@@ -1,0 +1,27 @@
+const dotenv = require('dotenv');
+const path = require('path');
+
+// Load .env from backend root
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+
+const config = {
+  PORT: parseInt(process.env.PORT || '5000', 10),
+  NODE_ENV: process.env.NODE_ENV || 'development',
+  CLIENT_ORIGIN: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+  MONGODB_URI: process.env.MONGODB_URI || '',
+  CLERK_PUBLISHABLE_KEY: process.env.CLERK_PUBLISHABLE_KEY || '',
+  CLERK_SECRET_KEY: process.env.CLERK_SECRET_KEY || '',
+  API_PREFIX: '/api/v1',
+};
+
+// Validate critical environment variables
+const missingVars = [];
+if (!config.MONGODB_URI) missingVars.push('MONGODB_URI');
+if (!config.CLERK_PUBLISHABLE_KEY) missingVars.push('CLERK_PUBLISHABLE_KEY');
+if (!config.CLERK_SECRET_KEY) missingVars.push('CLERK_SECRET_KEY');
+
+if (missingVars.length > 0) {
+  console.warn(`[Config Warning] Missing environment variables: ${missingVars.join(', ')}`);
+}
+
+module.exports = config;

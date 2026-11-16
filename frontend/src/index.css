@@ -1,0 +1,96 @@
+@import "tailwindcss";
+
+@theme {
+  --color-obsidian-950: #050608;
+  --color-obsidian-900: #090a0f;
+  --color-obsidian-850: #0d0f17;
+  --color-obsidian-800: #12151f;
+  --color-slate-card: #12151f;
+  --color-slate-card-hover: #181d2a;
+  --color-runic-border: #23293b;
+  --color-runic-border-subtle: #1a1f2e;
+  --color-reaper-crimson: #e63946;
+  --color-reaper-crimson-hover: #d12735;
+  --color-reaper-red: #e10600;
+  --color-ghostfire-cyan: #00f5d4;
+  --color-soul-gold: #ffd166;
+  --color-soul-gold-light: #ffe599;
+  --color-spectral-white: #f8fafc;
+  --color-spectral-gray: #94a3b8;
+  --color-spectral-muted: #64748b;
+
+  --font-brand: 'Cinzel', serif;
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  background-color: #090a0f;
+  color: #f8fafc;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+.font-brand {
+  font-family: var(--font-brand);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom RepReaper Dark-Fantasy Visual Utilities */
+.reaper-glass {
+  background: rgba(18, 21, 31, 0.75);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(35, 41, 59, 0.8);
+}
+
+.reaper-card {
+  background-color: #12151f;
+  border: 1px solid #23293b;
+  border-radius: 0.75rem;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.reaper-card:hover {
+  border-color: rgba(230, 57, 70, 0.4);
+  box-shadow: 0 4px 20px -2px rgba(230, 57, 70, 0.15);
+}
+
+.glow-crimson {
+  box-shadow: 0 0 25px -3px rgba(230, 57, 70, 0.35);
+}
+
+.glow-cyan {
+  box-shadow: 0 0 25px -3px rgba(0, 245, 212, 0.35);
+}
+
+.glow-gold {
+  box-shadow: 0 0 25px -3px rgba(255, 209, 102, 0.35);
+}
+
+/* Custom Scrollbar for Obsidian theme */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #090a0f;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #23293b;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #e63946;
+}

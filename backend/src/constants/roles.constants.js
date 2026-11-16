@@ -1,0 +1,21 @@
+const UserRoles = {
+  GUEST: 'GUEST',
+  ATHLETE: 'ATHLETE',
+  MINOR_ATHLETE: 'MINOR_ATHLETE',
+  ORGANIZER: 'ORGANIZER',
+  COACH: 'COACH',
+  ADMIN: 'ADMIN',
+  SUPER_ADMIN: 'SUPER_ADMIN',
+};
+
+const UserStatuses = {
+  PENDING_VERIFICATION: 'PENDING_VERIFICATION',
+  ACTIVE: 'ACTIVE',
+  SUSPENDED: 'SUSPENDED',
+  DELETED: 'DELETED',
+};
+
+module.exports = {
+  UserRoles,
+  UserStatuses,
+};
