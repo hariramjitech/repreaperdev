@@ -5,8 +5,6 @@ import {
   Trophy,
   Shield,
   Zap,
-  Activity,
-  CheckCircle2,
   Calendar,
   LogOut,
   UserCheck,
@@ -65,10 +63,6 @@ export const DashboardPage = () => {
                   <span className="px-2.5 py-0.5 rounded-full bg-[#E63946]/20 border border-[#E63946]/40 text-[#E63946] font-mono text-[11px] font-semibold tracking-wider uppercase">
                     {role}
                   </span>
-                  <div className="flex items-center gap-1.5 text-xs text-[#00F5D4] font-mono">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>MongoDB Synchronized</span>
-                  </div>
                 </div>
 
                 <h1 className="mt-1 font-brand text-2xl sm:text-3xl font-black tracking-wide text-[#F8FAFC]">
@@ -162,42 +156,6 @@ export const DashboardPage = () => {
               {profile?.primaryGoal || 'STRENGTH'}
             </p>
             <p className="mt-1 text-[11px] text-[#64748B]">Units: {profile?.preferredUnits || 'METRIC_KG'}</p>
-          </div>
-        </section>
-
-        {/* Integration Verification & Session Card */}
-        <section className="mt-6 p-6 rounded-2xl bg-[#12151F] border border-[#23293B]">
-          <div className="flex items-center gap-2 mb-4">
-            <Activity className="w-5 h-5 text-[#00F5D4]" />
-            <h3 className="font-brand text-lg font-bold tracking-wider text-[#F8FAFC]">
-              Live Authentication & Database Synchronization Verification
-            </h3>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-mono">
-            <div className="p-4 rounded-xl bg-[#090A0F] border border-[#23293B]">
-              <h4 className="text-[#E63946] font-semibold uppercase tracking-wider mb-2">
-                Clerk Auth Session
-              </h4>
-              <ul className="space-y-1.5 text-[#94A3B8]">
-                <li><span className="text-[#64748B]">Clerk User ID:</span> {clerkUser?.id}</li>
-                <li><span className="text-[#64748B]">Email:</span> {clerkUser?.primaryEmailAddress?.emailAddress}</li>
-                <li><span className="text-[#64748B]">Auth Provider:</span> {clerkUser?.externalAccounts?.length ? 'Google OAuth' : 'Email/Password'}</li>
-                <li><span className="text-[#64748B]">Session ID:</span> {clerkUser?.lastSignInAt ? new Date(clerkUser.lastSignInAt).toLocaleString() : 'Active'}</li>
-              </ul>
-            </div>
-
-            <div className="p-4 rounded-xl bg-[#090A0F] border border-[#23293B]">
-              <h4 className="text-[#00F5D4] font-semibold uppercase tracking-wider mb-2">
-                MongoDB Atlas Synced Record
-              </h4>
-              <ul className="space-y-1.5 text-[#94A3B8]">
-                <li><span className="text-[#64748B]">MongoDB User ID:</span> {backendUser?._id || 'Auto-Provisioned'}</li>
-                <li><span className="text-[#64748B]">System Role:</span> {backendUser?.role || 'ATHLETE'}</li>
-                <li><span className="text-[#64748B]">Account Status:</span> {backendUser?.status || 'ACTIVE'}</li>
-                <li><span className="text-[#64748B]">Last Synchronized:</span> {backendUser?.lastLoginAt ? new Date(backendUser.lastLoginAt).toLocaleString() : 'Just Now'}</li>
-              </ul>
-            </div>
           </div>
         </section>
       </main>

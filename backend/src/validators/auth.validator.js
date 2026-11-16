@@ -1,5 +1,11 @@
 const { z } = require('zod');
 
+/**
+ * Auth-domain validators.
+ * Profile-specific validators live in profile.validator.js.
+ * These are kept for backward compatibility with auth.routes.js.
+ */
+
 const updateProfileSchema = z.object({
   body: z.object({
     displayName: z.string().trim().min(2, 'Display name must be at least 2 characters').max(50).optional(),

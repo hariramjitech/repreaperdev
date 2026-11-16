@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthContext } from '../../auth/context/AuthContext';
-import { publicService } from '../../../services/api';
 import {
   Flame,
   Trophy,
@@ -18,24 +17,6 @@ import {
 
 export const LandingPage = () => {
   const { isSignedIn } = useAuthContext();
-  const [stats, setStats] = useState({
-    totalAthletes: 1420,
-    totalKilogramsLifted: 2489500,
-    activeTournaments: 6,
-  });
-
-  useEffect(() => {
-    publicService
-      .getStats()
-      .then((res) => {
-        if (res?.data) {
-          setStats(res.data);
-        }
-      })
-      .catch((err) => {
-        console.warn('Stats fetch notice:', err.message);
-      });
-  }, []);
 
   const ranks = [
     { rank: 'Trainee', lvl: 'Lv 1–9', color: '#94A3B8', desc: 'The journey begins under the bar. Master fundamental movement patterns.' },
@@ -101,28 +82,6 @@ export const LandingPage = () => {
               Athlete Sign In
             </Link>
           )}
-        </div>
-
-        {/* Live Arena Statistics Ticker (PG-01 API: /api/v1/public/stats) */}
-        <div className="mt-16 grid grid-cols-1 sm:grid-cols-3 gap-4 w-full max-w-3xl">
-          <div className="p-4 rounded-xl bg-[#12151F]/80 border border-[#23293B] backdrop-blur-md">
-            <span className="font-brand text-3xl font-black text-[#FFD166] tabular-nums">
-              {stats.totalAthletes.toLocaleString()}
-            </span>
-            <p className="text-xs uppercase font-semibold tracking-wider text-[#94A3B8] mt-1">Athletes in the Crucible</p>
-          </div>
-          <div className="p-4 rounded-xl bg-[#12151F]/80 border border-[#23293B] backdrop-blur-md">
-            <span className="font-brand text-3xl font-black text-[#00F5D4] tabular-nums">
-              {(stats.totalKilogramsLifted / 1000).toFixed(1)}k kg
-            </span>
-            <p className="text-xs uppercase font-semibold tracking-wider text-[#94A3B8] mt-1">Barbell Tonnage Logged</p>
-          </div>
-          <div className="p-4 rounded-xl bg-[#12151F]/80 border border-[#23293B] backdrop-blur-md">
-            <span className="font-brand text-3xl font-black text-[#E63946] tabular-nums">
-              {stats.activeTournaments} Active
-            </span>
-            <p className="text-xs uppercase font-semibold tracking-wider text-[#94A3B8] mt-1">Tournament Arenas</p>
-          </div>
         </div>
       </section>
 

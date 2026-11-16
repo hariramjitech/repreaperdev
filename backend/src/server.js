@@ -16,7 +16,6 @@ async function bootstrap() {
       console.log(`📡 Port:        ${config.PORT}`);
       console.log(`🌍 Environment: ${config.NODE_ENV}`);
       console.log(`🔗 API Base:    http://localhost:${config.PORT}${config.API_PREFIX}`);
-      console.log(`❤️  Health:      http://localhost:${config.PORT}${config.API_PREFIX}/health`);
       console.log('====================================================');
     });
   } catch (error) {

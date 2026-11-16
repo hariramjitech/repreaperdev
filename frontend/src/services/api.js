@@ -59,14 +59,8 @@ apiClient.interceptors.response.use(
   }
 );
 
-// Public Endpoints
-export const publicService = {
-  getStats: () => apiClient.get('/public/stats'),
-};
-
 // Authentication & Profile Endpoints
 export const authService = {
-  checkHealth: () => apiClient.get('/health'),
   getMe: () => apiClient.get('/auth/me'),
   syncUser: (userData = {}) => apiClient.post('/auth/sync', userData),
   updateProfile: (profileData) => apiClient.patch('/auth/profile', profileData),
