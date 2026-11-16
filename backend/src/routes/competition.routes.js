@@ -1,0 +1,82 @@
+const express = require('express');
+const {
+  requireApiAuth,
+  authenticateAndSyncUser,
+  requireRole,
+} = require('../middleware/auth.middleware');
+const validate = require('../middleware/validate.middleware');
+const { UserRoles } = require('../constants/roles.constants');
+const {
+  createCompetitionSchema,
+  submitEntrySchema,
+  reviewSubmissionSchema,
+  competitionIdParamSchema,
+  submissionIdParamSchema,
+} = require('../validators/competition.validator');
+const competitionController = require('../controllers/competition.controller');
+
+const router = express.Router();
+
+// ───────────── Public Endpoints ─────────────
+
+// GET /api/v1/competitions — Browse competitions
+router.get('/', competitionController.listCompetitions);
+
+// GET /api/v1/competitions/:id — Competition details
+router.get('/:id', validate(competitionIdParamSchema), competitionController.getCompetitionById);
+
+// ───────────── Athlete Actions (Private) ─────────────
+
+// POST /api/v1/competitions/:id/join — Join competition
+router.post(
+  '/:id/join',
+  requireApiAuth,
+  authenticateAndSyncUser,
+  validate(competitionIdParamSchema),
+  competitionController.joinCompetition
+);
+
+// POST /api/v1/competitions/:id/submit — Submit verified workout
+router.post(
+  '/:id/submit',
+  requireApiAuth,
+  authenticateAndSyncUser,
+  validate(competitionIdParamSchema),
+  validate(submitEntrySchema),
+  competitionController.submitEntry
+);
+
+// ───────────── Organizer / Referee Actions (Private) ─────────────
+
+// POST /api/v1/competitions — Create competition
+router.post(
+  '/',
+  requireApiAuth,
+  authenticateAndSyncUser,
+  requireRole(UserRoles.ORGANIZER, UserRoles.ADMIN, UserRoles.SUPER_ADMIN),
+  validate(createCompetitionSchema),
+  competitionController.createCompetition
+);
+
+// GET /api/v1/competitions/:id/review-queue — View submissions queue
+router.get(
+  '/:id/review-queue',
+  requireApiAuth,
+  authenticateAndSyncUser,
+  requireRole(UserRoles.ORGANIZER, UserRoles.ADMIN, UserRoles.SUPER_ADMIN),
+  validate(competitionIdParamSchema),
+  competitionController.getReviewQueue
+);
+
+// PATCH /api/v1/competitions/:id/submissions/:submissionId/review — Approve/reject submission
+router.patch(
+  '/:id/submissions/:submissionId/review',
+  requireApiAuth,
+  authenticateAndSyncUser,
+  requireRole(UserRoles.ORGANIZER, UserRoles.ADMIN, UserRoles.SUPER_ADMIN),
+  validate(submissionIdParamSchema),
+  validate(reviewSubmissionSchema),
+  competitionController.reviewSubmission
+);
+
+module.exports = router;

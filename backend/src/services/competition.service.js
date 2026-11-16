@@ -1,0 +1,268 @@
+const { CompetitionModel } = require('../models/competition.model');
+const { CompetitionParticipantModel } = require('../models/competitionParticipant.model');
+const { CompetitionSubmissionModel } = require('../models/competitionSubmission.model');
+const { WorkoutSessionModel } = require('../models/workoutSession.model');
+const { calculateSubmissionScore } = require('./scoring.service');
+const ApiError = require('../utils/ApiError');
+
+/**
+ * Lists public competitions with filtering and pagination.
+ */
+async function listCompetitions(query = {}) {
+  const { status, scoringMode, page = 1, limit = 20 } = query;
+  const filter = { isPrivate: false };
+
+  if (status) filter.status = status;
+  if (scoringMode) filter.scoringMode = scoringMode;
+
+  const skip = (Math.max(1, Number(page)) - 1) * Math.max(1, Number(limit));
+  const take = Math.min(50, Math.max(1, Number(limit)));
+
+  const [competitions, total] = await Promise.all([
+    CompetitionModel.find(filter)
+      .populate('organizerId', 'firstName lastName')
+      .populate('targetExerciseIds', 'canonicalName primaryMuscle equipmentRequired')
+      .sort({ startAt: -1 })
+      .skip(skip)
+      .limit(take)
+      .lean(),
+    CompetitionModel.countDocuments(filter),
+  ]);
+
+  return {
+    competitions,
+    pagination: {
+      total,
+      page: Number(page),
+      limit: take,
+      totalPages: Math.ceil(total / take),
+      hasMore: skip + competitions.length < total,
+    },
+  };
+}
+
+/**
+ * Gets competition details including caller registration state.
+ */
+async function getCompetitionById(competitionId, userId) {
+  const competition = await CompetitionModel.findById(competitionId)
+    .populate('organizerId', 'firstName lastName')
+    .populate('targetExerciseIds', 'canonicalName primaryMuscle equipmentRequired')
+    .lean();
+
+  if (!competition) {
+    throw ApiError.notFound('Competition not found');
+  }
+
+  let userParticipation = null;
+  if (userId) {
+    userParticipation = await CompetitionParticipantModel.findOne({
+      competitionId,
+      userId,
+    }).lean();
+  }
+
+  return {
+    ...competition,
+    userRegistration: userParticipation
+      ? {
+          status: userParticipation.status,
+          currentScore: userParticipation.currentScore,
+          registeredAt: userParticipation.registeredAt,
+        }
+      : null,
+  };
+}
+
+/**
+ * Creates a new competition (Organizer / Admin role).
+ */
+async function createCompetition(organizerId, data) {
+  const competition = await CompetitionModel.create({
+    ...data,
+    organizerId,
+    participantsCount: 0,
+    status: new Date(data.startAt) > new Date() ? 'UPCOMING' : 'ACTIVE',
+  });
+
+  return competition;
+}
+
+/**
+ * Enrolls an athlete into a competition.
+ */
+async function joinCompetition(competitionId, userId, passcode) {
+  const competition = await CompetitionModel.findById(competitionId);
+  if (!competition) {
+    throw ApiError.notFound('Competition not found');
+  }
+
+  if (competition.status === 'COMPLETED' || competition.status === 'ARCHIVED') {
+    throw ApiError.badRequest('This competition has already concluded.');
+  }
+
+  const now = new Date();
+  if (now > new Date(competition.registrationDeadline)) {
+    throw ApiError.badRequest('Registration deadline for this competition has passed.');
+  }
+
+  if (competition.participantsCount >= competition.participantLimit) {
+    throw ApiError.badRequest('Competition has reached its maximum participant limit.');
+  }
+
+  if (competition.isPrivate) {
+    if (!passcode || passcode !== competition.passcode) {
+      throw ApiError.forbidden('Invalid passcode for this private competition.');
+    }
+  }
+
+  // Upsert participation record
+  const existing = await CompetitionParticipantModel.findOne({
+    competitionId,
+    userId,
+  });
+
+  if (existing) {
+    if (existing.status === 'REGISTERED') {
+      throw ApiError.badRequest('You are already registered for this competition.');
+    }
+    existing.status = 'REGISTERED';
+    await existing.save();
+    return existing;
+  }
+
+  const participant = await CompetitionParticipantModel.create({
+    competitionId,
+    userId,
+    status: 'REGISTERED',
+    currentScore: 0,
+  });
+
+  // Increment participant count atomically
+  await CompetitionModel.updateOne({ _id: competitionId }, { $inc: { participantsCount: 1 } });
+
+  return participant;
+}
+
+/**
+ * Submits a completed workout to a competition for verification.
+ */
+async function submitEntry(competitionId, userId, data) {
+  const [competition, participant, workout] = await Promise.all([
+    CompetitionModel.findById(competitionId),
+    CompetitionParticipantModel.findOne({ competitionId, userId, status: 'REGISTERED' }),
+    WorkoutSessionModel.findOne({ _id: data.workoutSessionId, userId, status: 'COMPLETED' }),
+  ]);
+
+  if (!competition) throw ApiError.notFound('Competition not found');
+  if (!participant) throw ApiError.badRequest('You must be a registered participant to submit entries');
+  if (!workout) throw ApiError.notFound('Completed workout session not found or does not belong to you');
+
+  // Prevent duplicate submission of the same workout
+  const duplicate = await CompetitionSubmissionModel.findOne({
+    competitionId,
+    workoutSessionId: data.workoutSessionId,
+  });
+  if (duplicate) {
+    throw ApiError.conflict('This workout session has already been submitted to this competition.');
+  }
+
+  // Calculate score using platform scoring engine
+  const score = calculateSubmissionScore({
+    scoringMode: competition.scoringMode,
+    targetExerciseIds: competition.targetExerciseIds || [],
+    workoutSets: workout.sets || [],
+  });
+
+  const submission = await CompetitionSubmissionModel.create({
+    competitionId,
+    userId,
+    workoutSessionId: data.workoutSessionId,
+    scoreCalculated: score,
+    proofVideoUrl: data.proofVideoUrl || null,
+    proofNotes: data.proofNotes || '',
+    status: 'PENDING_VERIFICATION',
+  });
+
+  return submission;
+}
+
+/**
+ * Organizer / Admin reviews and verifies an entry submission.
+ */
+async function reviewSubmission(competitionId, submissionId, reviewerId, reviewData) {
+  const competition = await CompetitionModel.findById(competitionId);
+  if (!competition) throw ApiError.notFound('Competition not found');
+
+  const submission = await CompetitionSubmissionModel.findOne({
+    _id: submissionId,
+    competitionId,
+  });
+  if (!submission) throw ApiError.notFound('Submission entry not found');
+
+  const prevStatus = submission.status;
+  submission.status = reviewData.status;
+  submission.reviewedBy = reviewerId;
+  submission.reviewNotes = reviewData.reviewNotes || '';
+  submission.reviewedAt = new Date();
+  await submission.save();
+
+  // If newly approved, update participant cumulative score
+  if (reviewData.status === 'APPROVED' && prevStatus !== 'APPROVED') {
+    await CompetitionParticipantModel.updateOne(
+      { competitionId, userId: submission.userId },
+      {
+        $inc: {
+          currentScore: submission.scoreCalculated,
+          approvedSubmissionsCount: 1,
+        },
+      }
+    );
+  }
+
+  return submission;
+}
+
+/**
+ * Retrieves the verification review queue for competition organizers.
+ */
+async function getReviewQueue(competitionId, query = {}) {
+  const { status = 'PENDING_VERIFICATION', page = 1, limit = 20 } = query;
+  const skip = (Math.max(1, Number(page)) - 1) * Math.max(1, Number(limit));
+  const take = Math.min(50, Math.max(1, Number(limit)));
+
+  const filter = { competitionId };
+  if (status) filter.status = status;
+
+  const [submissions, total] = await Promise.all([
+    CompetitionSubmissionModel.find(filter)
+      .populate('userId', 'firstName lastName email')
+      .populate('workoutSessionId', 'title totalVolumeKg totalSetsCount durationSeconds')
+      .sort({ submittedAt: 1 }) // FIFO queue
+      .skip(skip)
+      .limit(take)
+      .lean(),
+    CompetitionSubmissionModel.countDocuments(filter),
+  ]);
+
+  return {
+    submissions,
+    pagination: {
+      total,
+      page: Number(page),
+      limit: take,
+      totalPages: Math.ceil(total / take),
+      hasMore: skip + submissions.length < total,
+    },
+  };
+}
+
+module.exports = {
+  listCompetitions,
+  getCompetitionById,
+  createCompetition,
+  joinCompetition,
+  submitEntry,
+  reviewSubmission,
+  getReviewQueue,
+};

@@ -1,140 +1,122 @@
 /**
- * RepReaper — 7 Reaper Ranks
+ * RepReaper — 7 Reaper Ranks & Level Progression
+ * Document Reference: maindocs/specs/05_GAME_ECONOMY_AND_PROGRESSION_RULES.md (v1.1.0 authoritative)
  *
- * Canonical rank definitions with XP thresholds calibrated for a 3+ year
- * mastery curve.  At realistic training (4×/week, ~72 000 XP/year) the
- * mythic "Grim Reaper" rank requires ≈2.8–3+ years of consistent effort.
- *
- * Level curve:  XP_for_level(L) = 100 × L^1.65
- *
- * XP sources (daily caps):
- *   Workout session:  max 500 XP/day
- *   Daily quests:     max 200 XP/day
- *   Rest-day claim:    75 XP
- *   ──────────────────────────
- *   Theoretical max:  700 XP/day
+ * Rules:
+ * 1. Each rank band's XP range is split into equal-sized levels (rounded up to whole XP),
+ *    so a rank is always entered exactly on its first level.
+ * 2. Level N of a band of n levels and width w starts at minXp + ceil((N - first) * w / n).
+ * 3. Grim Reaper (Level 100+) has no upper band. Each level above 100 costs GRIM_XP_PER_LEVEL (5,000 XP).
  */
 
-// ───────────────────────── Rank Definitions ─────────────────────────
-
-const REAPER_RANKS = Object.freeze([
+const RANK_BANDS = Object.freeze([
   {
     id: 'TRAINEE',
     name: 'Trainee',
-    minLevel: 1,
-    maxLevel: 9,
+    firstLevel: 1,
+    lastLevel: 5,
     minXp: 0,
-    maxXp: 2_499,
+    nextBandXp: 2500,
     badgeColor: '#94A3B8',
     borderStyle: 'Worn Iron Border',
     title: 'Initiate of the Forge',
-    cosmetics: ['Basic Dark Theme'],
+    cosmetics: ['Initiate Title', 'Basic Dark Theme'],
   },
   {
-    id: 'IRON_INITIATE',
-    name: 'Iron Initiate',
-    minLevel: 10,
-    maxLevel: 24,
-    minXp: 2_500,
-    maxXp: 9_999,
-    badgeColor: '#CBD5E1',
-    borderStyle: 'Cold Steel Runes',
-    title: 'Iron Initiate',
-    cosmetics: ['Iron Aura Profile Card', '+3 Custom Routine Slots'],
-  },
-  {
-    id: 'BRONZE_BERSERKER',
-    name: 'Bronze Berserker',
-    minLevel: 25,
-    maxLevel: 49,
-    minXp: 10_000,
-    maxXp: 39_999,
+    id: 'BRONZE_REAPER',
+    name: 'Bronze Reaper',
+    firstLevel: 6,
+    lastLevel: 15,
+    minXp: 2500,
+    nextBandXp: 10000,
     badgeColor: '#D97706',
     borderStyle: 'Aged Bronze Crest',
-    title: 'Bronze Berserker',
-    cosmetics: ['Bronze Scythe Icon', 'Advanced Volume Analytics'],
+    title: 'Bronze Reaper',
+    cosmetics: ['Bronze Aura Profile Card', 'Custom Routine Slots (+3)'],
   },
   {
-    id: 'SILVER_SLAYER',
-    name: 'Silver Slayer',
-    minLevel: 50,
-    maxLevel: 74,
-    minXp: 40_000,
-    maxXp: 79_999,
-    badgeColor: '#94A3B8',
+    id: 'SILVER_REAPER',
+    name: 'Silver Reaper',
+    firstLevel: 16,
+    lastLevel: 30,
+    minXp: 10000,
+    nextBandXp: 25000,
+    badgeColor: '#CBD5E1',
     borderStyle: 'Polished Steel & Runes',
-    title: 'Silver Slayer',
-    cosmetics: ['Silver Reaper Title', 'Tournament Organizer Badge'],
+    title: 'Silver Reaper',
+    cosmetics: ['Silver Scythe Icon', 'Advanced Volume Analytics'],
   },
   {
-    id: 'GOLD_GLADIATOR',
-    name: 'Gold Gladiator',
-    minLevel: 75,
-    maxLevel: 89,
-    minXp: 80_000,
-    maxXp: 129_999,
+    id: 'GOLD_REAPER',
+    name: 'Gold Reaper',
+    firstLevel: 31,
+    lastLevel: 50,
+    minXp: 25000,
+    nextBandXp: 50000,
     badgeColor: '#FFD166',
     borderStyle: 'Gleaming Gold Filigree',
-    title: 'Gold Gladiator',
-    cosmetics: ['Gold Frame', 'Custom Sound FX for PRs'],
+    title: 'Gold Reaper',
+    cosmetics: ['Gold Reaper Title', 'Tournament Organizer Badge'],
   },
   {
-    id: 'OBSIDIAN_OVERLORD',
-    name: 'Obsidian Overlord',
-    minLevel: 90,
-    maxLevel: 99,
-    minXp: 130_000,
-    maxXp: 199_999,
-    badgeColor: '#A855F7',
+    id: 'PLATINUM_REAPER',
+    name: 'Platinum Reaper',
+    firstLevel: 51,
+    lastLevel: 75,
+    minXp: 50000,
+    nextBandXp: 100000,
+    badgeColor: '#A78BFA',
+    borderStyle: 'Platinum Ghostfire',
+    title: 'Platinum Reaper',
+    cosmetics: ['Platinum Frame', 'Custom Sound FX for PRs'],
+  },
+  {
+    id: 'DIAMOND_REAPER',
+    name: 'Diamond Reaper',
+    firstLevel: 76,
+    lastLevel: 99,
+    minXp: 100000,
+    nextBandXp: 200000,
+    badgeColor: '#38BDF8',
     borderStyle: 'Obsidian & Purple Nebula',
-    title: 'Obsidian Overlord',
+    title: 'Diamond Reaper',
     cosmetics: ['Obsidian Player Card', 'Exclusive Diamond Tournaments'],
   },
   {
     id: 'GRIM_REAPER',
     name: 'Grim Reaper',
-    minLevel: 100,
-    maxLevel: Infinity,
-    minXp: 200_000,
-    maxXp: Infinity,
-    badgeColor: '#E63946',
+    firstLevel: 100,
+    lastLevel: null,
+    minXp: 200000,
+    nextBandXp: null,
+    badgeColor: '#E10600',
     borderStyle: 'Cursed Ethereal Flame',
     title: 'Harbinger of Iron',
-    cosmetics: ['Mythic Player Banner', 'Grim Reaper Crown'],
+    cosmetics: ['Mythic "Harbinger of Iron" Title', 'Custom Profile Banner'],
   },
 ]);
 
-// ───────────────────── XP / Level Constants ─────────────────────
+const GRIM_XP_PER_LEVEL = 5000; // OPEN DECISION OD-07
 
 const XP_CONSTANTS = Object.freeze({
-  LEVEL_EXPONENT: 1.65,
-  LEVEL_BASE_MULTIPLIER: 100,
-
-  // Workout XP
   BASE_SESSION_XP: 100,
   XP_PER_WORKING_SET: 10,
   MAX_COUNTED_SETS: 15,
+  MIN_WORKING_SETS_FOR_BASE: 3,
   PR_BONUS_XP: 50,
   MAX_PR_BONUSES_PER_SESSION: 2,
 
-  // Effort multipliers
-  EFFORT_LIGHT: 1.0,       // RPE 1-6
-  EFFORT_OPTIMAL: 1.2,     // RPE 7-9
-  EFFORT_MAXIMAL: 1.1,     // RPE 10 (discourages ego lifting)
+  EFFORT_LIGHT: 1.0,   // RPE <= 6
+  EFFORT_OPTIMAL: 1.2, // RPE 7-9
+  EFFORT_MAXIMAL: 1.1, // RPE 10 (discourages ego lifting)
 
-  // Daily caps
   DAILY_WORKOUT_XP_CAP: 500,
   DAILY_QUEST_XP_CAP: 200,
   DAILY_TOTAL_XP_CAP: 700,
 
-  // Rest day
   REST_DAY_XP: 75,
-
-  // Weekly adherence
   WEEKLY_ADHERENCE_BONUS: 200,
 });
-
-// ───────────────── Anti-Cheat Guardrail Constants ───────────────
 
 const GUARDRAIL_CONSTANTS = Object.freeze({
   MAX_WEIGHT_KG: 500,
@@ -142,82 +124,70 @@ const GUARDRAIL_CONSTANTS = Object.freeze({
   MAX_SETS_PER_EXERCISE: 12,
   MIN_SESSION_DURATION_SECONDS: 180,
   MAX_SETS_FOR_SHORT_SESSION: 3,
+  MAX_VOLUME_FOR_INSTANT_SESSION: 5000,
+  INSTANT_SESSION_DURATION_THRESHOLD: 120,
 });
 
-// ───────────────────── Calculation Functions ─────────────────────
-
 /**
- * Calculates the XP required to advance FROM level L to level L+1.
- *
- *   XP_for_level(L) = floor(100 × L^1.65)
- */
-function xpRequiredForLevel(level) {
-  return Math.floor(
-    XP_CONSTANTS.LEVEL_BASE_MULTIPLIER * Math.pow(level, XP_CONSTANTS.LEVEL_EXPONENT)
-  );
-}
-
-/**
- * Given a lifetime XP total, returns the current level, XP progress
- * within that level, and XP needed for the next level.
+ * Exact level calculator from maindocs/specs/05_GAME_ECONOMY_AND_PROGRESSION_RULES.md
  */
 function calculateLevelFromXp(lifetimeXp) {
-  let level = 1;
-  let xpAccumulated = 0;
-
-  while (true) {
-    const xpForNext = xpRequiredForLevel(level);
-    if (lifetimeXp < xpAccumulated + xpForNext) {
-      return {
-        level,
-        currentLevelXp: lifetimeXp - xpAccumulated,
-        nextLevelXp: xpForNext,
-        progressPercent: Math.round(
-          ((lifetimeXp - xpAccumulated) / xpForNext) * 100
-        ),
-      };
-    }
-    xpAccumulated += xpForNext;
-    level++;
+  if (!Number.isFinite(lifetimeXp) || lifetimeXp < 0) {
+    throw new RangeError('lifetimeXp must be a non-negative finite number');
   }
+  const xp = Math.floor(lifetimeXp);
+  const band = [...RANK_BANDS].reverse().find((b) => xp >= b.minXp);
+
+  if (band.nextBandXp === null) {
+    const above = Math.floor((xp - band.minXp) / GRIM_XP_PER_LEVEL);
+    const start = band.minXp + above * GRIM_XP_PER_LEVEL;
+    return {
+      rankId: band.id,
+      rank: band.name,
+      level: band.firstLevel + above,
+      currentLevelXp: xp - start,
+      nextLevelXp: GRIM_XP_PER_LEVEL,
+      progressPercent: Math.min(100, Math.round(((xp - start) / GRIM_XP_PER_LEVEL) * 100)),
+    };
+  }
+
+  const n = band.lastLevel - band.firstLevel + 1;
+  const width = band.nextBandXp - band.minXp;
+  // Integer-exact thresholds: no floating-point drift at band edges.
+  const idx = Math.min(n - 1, Math.floor(((xp - band.minXp) * n) / width));
+  const start = band.minXp + Math.ceil((idx * width) / n);
+  const end = idx === n - 1 ? band.nextBandXp : band.minXp + Math.ceil(((idx + 1) * width) / n);
+  const levelWidth = end - start;
+
+  return {
+    rankId: band.id,
+    rank: band.name,
+    level: band.firstLevel + idx,
+    currentLevelXp: xp - start,
+    nextLevelXp: levelWidth,
+    progressPercent: levelWidth > 0 ? Math.min(100, Math.round(((xp - start) / levelWidth) * 100)) : 100,
+  };
 }
 
-/**
- * Returns the Reaper Rank object for a given level.
- */
-function getRankForLevel(level) {
-  const rank = REAPER_RANKS.find(
-    (r) => level >= r.minLevel && level <= r.maxLevel
-  );
-  return rank || REAPER_RANKS[0];
+function getRankForXp(lifetimeXp) {
+  const result = calculateLevelFromXp(lifetimeXp);
+  return RANK_BANDS.find((b) => b.id === result.rankId) || RANK_BANDS[0];
 }
 
-/**
- * Returns the Reaper Rank id string for a given level.
- */
-function getRankIdForLevel(level) {
-  return getRankForLevel(level).id;
-}
-
-/**
- * Returns the effort multiplier for a given RPE value.
- */
 function getEffortMultiplier(rpe) {
-  if (rpe == null || rpe < 1) return XP_CONSTANTS.EFFORT_LIGHT;
+  if (rpe == null || rpe <= 6) return XP_CONSTANTS.EFFORT_LIGHT;
   if (rpe >= 10) return XP_CONSTANTS.EFFORT_MAXIMAL;
   if (rpe >= 7) return XP_CONSTANTS.EFFORT_OPTIMAL;
   return XP_CONSTANTS.EFFORT_LIGHT;
 }
 
-/**
- * Calculates session XP from workout data.
- *
- * Formula:
- *   sessionXp = min(500, (baseXP + workingSets×10 + prBonus) × effortMultiplier)
- */
-function calculateSessionXp({ completedWorkingSets, avgRpe, newPrCount }) {
-  const cappedSets = Math.min(completedWorkingSets || 0, XP_CONSTANTS.MAX_COUNTED_SETS);
-  const cappedPrs = Math.min(newPrCount || 0, XP_CONSTANTS.MAX_PR_BONUSES_PER_SESSION);
+function calculateSessionXp({ completedWorkingSets = 0, avgRpe = 8, newPrCount = 0 }) {
+  if (completedWorkingSets < XP_CONSTANTS.MIN_WORKING_SETS_FOR_BASE) {
+    return 0; // Needs at least 3 valid working sets for base session XP
+  }
+
+  const cappedSets = Math.min(completedWorkingSets, XP_CONSTANTS.MAX_COUNTED_SETS);
+  const cappedPrs = Math.min(newPrCount, XP_CONSTANTS.MAX_PR_BONUSES_PER_SESSION);
 
   const rawXp =
     XP_CONSTANTS.BASE_SESSION_XP +
@@ -231,13 +201,13 @@ function calculateSessionXp({ completedWorkingSets, avgRpe, newPrCount }) {
 }
 
 module.exports = {
-  REAPER_RANKS,
+  REAPER_RANKS: RANK_BANDS,
+  RANK_BANDS,
+  GRIM_XP_PER_LEVEL,
   XP_CONSTANTS,
   GUARDRAIL_CONSTANTS,
-  xpRequiredForLevel,
   calculateLevelFromXp,
-  getRankForLevel,
-  getRankIdForLevel,
+  getRankForXp,
   getEffortMultiplier,
   calculateSessionXp,
 };

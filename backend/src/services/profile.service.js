@@ -1,6 +1,6 @@
 const { ProfileModel } = require('../models/profile.model');
 const { UserModel, UserRoles } = require('../models/user.model');
-const { getRankForLevel, calculateLevelFromXp } = require('../constants/ranks.constants');
+const { getRankForXp, calculateLevelFromXp } = require('../constants/ranks.constants');
 const ApiError = require('../utils/ApiError');
 
 // ───────────────── Equipment Access Values ─────────────────
@@ -211,7 +211,7 @@ async function getProfileByUserIdAdmin(targetUserId) {
 function enrichProfileWithRankData(profile) {
   const totalXp = profile.totalXp || 0;
   const levelData = calculateLevelFromXp(totalXp);
-  const currentRank = getRankForLevel(levelData.level);
+  const currentRank = getRankForXp(totalXp);
 
   // Find next rank (if exists)
   const { REAPER_RANKS } = require('../constants/ranks.constants');
@@ -219,6 +219,15 @@ function enrichProfileWithRankData(profile) {
   const nextRank = currentRankIndex < REAPER_RANKS.length - 1
     ? REAPER_RANKS[currentRankIndex + 1]
     : null;
+
+  // Compute rank progress percent (XP within current rank tier)
+  const rankXpEarned = totalXp - currentRank.minXp;
+  const rankXpRange = currentRank.nextBandXp
+    ? currentRank.nextBandXp - currentRank.minXp
+    : null;
+  const rankProgressPercent = rankXpRange
+    ? Math.min(100, Math.round((rankXpEarned / rankXpRange) * 100))
+    : 100;
 
   return {
     ...profile,
@@ -232,6 +241,8 @@ function enrichProfileWithRankData(profile) {
       badgeColor: currentRank.badgeColor,
       borderStyle: currentRank.borderStyle,
       cosmetics: currentRank.cosmetics,
+      estimatedTime: currentRank.estimatedTime,
+      rankProgressPercent,
     },
     levelProgress: {
       level: levelData.level,
@@ -243,7 +254,6 @@ function enrichProfileWithRankData(profile) {
       ? {
           id: nextRank.id,
           name: nextRank.name,
-          minLevel: nextRank.minLevel,
           minXp: nextRank.minXp,
           xpRemaining: Math.max(0, nextRank.minXp - totalXp),
         }

@@ -1,0 +1,69 @@
+const { z } = require('zod');
+const { ScoringModes, CompetitionStatuses } = require('../models/competition.model');
+
+const createCompetitionSchema = z.object({
+  body: z
+    .object({
+      title: z.string().trim().min(3, 'Title must be at least 3 characters').max(100),
+      description: z.string().trim().min(10, 'Description must be at least 10 characters').max(2000),
+      scoringMode: z.enum(ScoringModes),
+      targetExerciseIds: z.array(z.string().regex(/^[0-9a-fA-F]{24}$/)).default([]),
+      startAt: z.string().datetime(),
+      endAt: z.string().datetime(),
+      registrationDeadline: z.string().datetime(),
+      participantLimit: z.number().int().min(2).max(10000).default(500),
+      isPrivate: z.boolean().default(false),
+      passcode: z.string().trim().min(4).max(30).optional(),
+      rules: z.array(z.string().trim()).default([]),
+      bannerImageUrl: z.string().url().optional(),
+    })
+    .strict()
+    .refine((data) => new Date(data.startAt) < new Date(data.endAt), {
+      message: 'startAt must be before endAt',
+      path: ['endAt'],
+    })
+    .refine((data) => new Date(data.registrationDeadline) <= new Date(data.endAt), {
+      message: 'registrationDeadline must be before or equal to endAt',
+      path: ['registrationDeadline'],
+    }),
+});
+
+const submitEntrySchema = z.object({
+  body: z
+    .object({
+      workoutSessionId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid workout ID'),
+      proofVideoUrl: z.string().url('Proof video must be a valid URL').optional(),
+      proofNotes: z.string().trim().max(500).optional().default(''),
+    })
+    .strict(),
+});
+
+const reviewSubmissionSchema = z.object({
+  body: z
+    .object({
+      status: z.enum(['APPROVED', 'REJECTED']),
+      reviewNotes: z.string().trim().max(500).optional().default(''),
+    })
+    .strict(),
+});
+
+const competitionIdParamSchema = z.object({
+  params: z.object({
+    id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid competition ID format'),
+  }),
+});
+
+const submissionIdParamSchema = z.object({
+  params: z.object({
+    id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid competition ID format'),
+    submissionId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid submission ID format'),
+  }),
+});
+
+module.exports = {
+  createCompetitionSchema,
+  submitEntrySchema,
+  reviewSubmissionSchema,
+  competitionIdParamSchema,
+  submissionIdParamSchema,
+};

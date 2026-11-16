@@ -3,7 +3,6 @@ import { useAuthContext } from '../../auth/context/AuthContext';
 import {
   Flame,
   Trophy,
-  Shield,
   Zap,
   Calendar,
   LogOut,
@@ -14,7 +13,6 @@ import {
 export const DashboardPage = () => {
   const {
     clerkUser,
-    backendUser,
     profile,
     rank,
     level,
@@ -30,8 +28,7 @@ export const DashboardPage = () => {
     clerkUser?.primaryEmailAddress?.emailAddress?.split('@')[0] ||
     'Warrior';
 
-  // XP progression calculation (e.g. Level formula: level * 1000 XP cap)
-  const xpForNextLevel = level * 1000;
+  // XP progression calculation
   const currentLevelXp = xp % 1000;
   const progressPercent = Math.min(100, Math.floor((currentLevelXp / 1000) * 100));
 

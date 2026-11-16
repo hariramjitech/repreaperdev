@@ -1,0 +1,71 @@
+const { z } = require('zod');
+const { SplitTypes } = require('../models/workoutRoutine.model');
+
+const routineExerciseSchema = z.object({
+  exerciseId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid exercise ID'),
+  exerciseName: z.string().trim().min(1).max(100),
+  orderIndex: z.number().int().min(0).default(0),
+  targetSets: z.number().int().min(1).max(12).default(3),
+  targetRepsMin: z.number().int().min(1).max(100).default(8),
+  targetRepsMax: z.number().int().min(1).max(100).default(12),
+  targetRpe: z.number().min(1).max(10).optional().default(8),
+  restSeconds: z.number().int().min(15).max(600).default(90),
+  notes: z.string().max(300).optional().default(''),
+});
+
+const routineDaySchema = z.object({
+  dayNumber: z.number().int().min(1).max(7),
+  dayName: z.string().trim().min(1).max(60),
+  targetMuscleGroups: z.array(z.string().trim()).default([]),
+  isRestDay: z.boolean().default(false),
+  exercises: z.array(routineExerciseSchema).default([]),
+});
+
+const createRoutineSchema = z.object({
+  body: z
+    .object({
+      name: z.string().trim().min(2, 'Name must be at least 2 characters').max(80),
+      description: z.string().trim().max(500).optional().default(''),
+      splitType: z.enum(SplitTypes).default('CUSTOM'),
+      daysPerWeek: z.number().int().min(1).max(7).default(4),
+      schedule: z.array(routineDaySchema).min(1, 'Routine must have at least one scheduled day'),
+    })
+    .strict(),
+});
+
+const updateRoutineSchema = z.object({
+  body: z
+    .object({
+      name: z.string().trim().min(2).max(80).optional(),
+      description: z.string().trim().max(500).optional(),
+      splitType: z.enum(SplitTypes).optional(),
+      daysPerWeek: z.number().int().min(1).max(7).optional(),
+      schedule: z.array(routineDaySchema).optional(),
+      isArchived: z.boolean().optional(),
+    })
+    .strict(),
+});
+
+const routineIdParamSchema = z.object({
+  params: z.object({
+    id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid routine ID format'),
+  }),
+});
+
+const generateRoutineSchema = z.object({
+  body: z
+    .object({
+      splitType: z.enum(['FULL_BODY', 'UPPER_LOWER', 'PUSH_PULL_LEGS']).optional(),
+      daysPerWeek: z.number().int().min(2).max(6).optional(),
+      primaryGoal: z.enum(['STRENGTH', 'HYPERTROPHY', 'ENDURANCE', 'HEALTH']).optional(),
+    })
+    .strict()
+    .optional(),
+});
+
+module.exports = {
+  createRoutineSchema,
+  updateRoutineSchema,
+  routineIdParamSchema,
+  generateRoutineSchema,
+};

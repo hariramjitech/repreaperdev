@@ -1,0 +1,40 @@
+const asyncHandler = require('../utils/asyncHandler');
+const ApiResponse = require('../utils/ApiResponse');
+const leaderboardService = require('../services/leaderboard.service');
+
+/**
+ * @desc    Get Global all-time XP Leaderboard
+ * @route   GET /api/v1/leaderboards/global
+ * @access  Public
+ */
+const getGlobalLeaderboard = asyncHandler(async (req, res) => {
+  const result = await leaderboardService.getGlobalLeaderboard(req.query);
+  return ApiResponse.success(res, result, 'Global leaderboard retrieved successfully');
+});
+
+/**
+ * @desc    Get Weekly rolling 7-day XP Leaderboard
+ * @route   GET /api/v1/leaderboards/weekly
+ * @access  Public
+ */
+const getWeeklyLeaderboard = asyncHandler(async (req, res) => {
+  const result = await leaderboardService.getWeeklyLeaderboard(req.query);
+  return ApiResponse.success(res, result, 'Weekly leaderboard retrieved successfully');
+});
+
+/**
+ * @desc    Get Competition tournament Leaderboard
+ * @route   GET /api/v1/leaderboards/competition/:id
+ * @access  Public
+ */
+const getCompetitionLeaderboard = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const result = await leaderboardService.getCompetitionLeaderboard(id, req.query);
+  return ApiResponse.success(res, result, 'Competition leaderboard retrieved successfully');
+});
+
+module.exports = {
+  getGlobalLeaderboard,
+  getWeeklyLeaderboard,
+  getCompetitionLeaderboard,
+};

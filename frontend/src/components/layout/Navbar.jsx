@@ -2,10 +2,10 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { UserButton } from '@clerk/react';
 import { useAuthContext } from '../../features/auth/context/AuthContext';
-import { Flame, Trophy, Shield, LogOut, User } from 'lucide-react';
+import { Flame, Trophy, Shield, LogOut } from 'lucide-react';
 
 export const Navbar = () => {
-  const { isSignedIn, rank, level, xp, backendUser, signOut } = useAuthContext();
+  const { isSignedIn, rank, level, signOut } = useAuthContext();
   const navigate = useNavigate();
 
   return (

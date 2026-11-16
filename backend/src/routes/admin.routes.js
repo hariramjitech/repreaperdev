@@ -1,0 +1,77 @@
+const express = require('express');
+const {
+  requireApiAuth,
+  authenticateAndSyncUser,
+  requireRole,
+} = require('../middleware/auth.middleware');
+const validate = require('../middleware/validate.middleware');
+const { UserRoles } = require('../constants/roles.constants');
+const {
+  updateUserRoleSchema,
+  updateUserStatusSchema,
+  manualXpAdjustSchema,
+  actionReportSchema,
+  userIdParamSchema,
+  reportIdParamSchema,
+} = require('../validators/admin.validator');
+const adminController = require('../controllers/admin.controller');
+
+const router = express.Router();
+
+// Strict authorization: all admin routes require ADMIN or SUPER_ADMIN role
+router.use(
+  requireApiAuth,
+  authenticateAndSyncUser,
+  requireRole(UserRoles.ADMIN, UserRoles.SUPER_ADMIN)
+);
+
+// Platform stats
+router.get('/stats', adminController.getPlatformStats);
+
+// User management
+router.get('/users', adminController.listUsers);
+
+// Role elevation (Super Admin only)
+router.patch(
+  '/users/:userId/role',
+  requireRole(UserRoles.SUPER_ADMIN),
+  validate(userIdParamSchema),
+  validate(updateUserRoleSchema),
+  adminController.updateUserRole
+);
+
+// User status (Suspension / Activation)
+router.patch(
+  '/users/:userId/status',
+  validate(userIdParamSchema),
+  validate(updateUserStatusSchema),
+  adminController.updateUserStatus
+);
+
+// Manual XP adjustment (with audit trail)
+router.post(
+  '/users/:userId/adjust-xp',
+  validate(userIdParamSchema),
+  validate(manualXpAdjustSchema),
+  adminController.adjustUserXp
+);
+
+// Audit logs
+router.get('/audit-logs', adminController.getAuditLogs);
+
+// Moderation reports
+router.patch(
+  '/reports/:id/resolve',
+  validate(reportIdParamSchema),
+  validate(actionReportSchema),
+  adminController.resolveReport
+);
+
+// India DPDP data export
+router.get(
+  '/users/:userId/dpdp-export',
+  validate(userIdParamSchema),
+  adminController.exportUserDataDpdp
+);
+
+module.exports = router;

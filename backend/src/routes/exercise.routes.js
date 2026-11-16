@@ -1,0 +1,62 @@
+const express = require('express');
+const {
+  requireApiAuth,
+  authenticateAndSyncUser,
+  requireRole,
+} = require('../middleware/auth.middleware');
+const validate = require('../middleware/validate.middleware');
+const { UserRoles } = require('../constants/roles.constants');
+const {
+  createExerciseSchema,
+  updateExerciseSchema,
+  queryExercisesSchema,
+  exerciseIdParamSchema,
+  createSubstitutionSchema,
+} = require('../validators/exercise.validator');
+const exerciseController = require('../controllers/exercise.controller');
+
+const router = express.Router();
+
+// ───────────── Public Catalog Endpoints ─────────────
+
+// GET /api/v1/exercises — search, filter, paginate
+router.get('/', validate(queryExercisesSchema), exerciseController.listExercises);
+
+// GET /api/v1/exercises/:id — exercise detail with substitutions
+router.get('/:id', validate(exerciseIdParamSchema), exerciseController.getExerciseById);
+
+// ───────────── Admin Management Endpoints ─────────────
+
+// POST /api/v1/exercises — create new exercise
+router.post(
+  '/',
+  requireApiAuth,
+  authenticateAndSyncUser,
+  requireRole(UserRoles.ADMIN, UserRoles.SUPER_ADMIN),
+  validate(createExerciseSchema),
+  exerciseController.createExercise
+);
+
+// PUT /api/v1/exercises/:id — update existing exercise
+router.put(
+  '/:id',
+  requireApiAuth,
+  authenticateAndSyncUser,
+  requireRole(UserRoles.ADMIN, UserRoles.SUPER_ADMIN),
+  validate(exerciseIdParamSchema),
+  validate(updateExerciseSchema),
+  exerciseController.updateExercise
+);
+
+// POST /api/v1/exercises/:id/substitutions — map biomechanical substitute
+router.post(
+  '/:id/substitutions',
+  requireApiAuth,
+  authenticateAndSyncUser,
+  requireRole(UserRoles.ADMIN, UserRoles.SUPER_ADMIN),
+  validate(exerciseIdParamSchema),
+  validate(createSubstitutionSchema),
+  exerciseController.addSubstitution
+);
+
+module.exports = router;

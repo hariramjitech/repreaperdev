@@ -5,13 +5,9 @@ import {
   Flame,
   Trophy,
   Dumbbell,
-  Shield,
   ArrowRight,
-  Sparkles,
-  ChevronRight,
   HeartPulse,
   Swords,
-  Timer,
   Check
 } from 'lucide-react';
 
@@ -19,13 +15,13 @@ export const LandingPage = () => {
   const { isSignedIn } = useAuthContext();
 
   const ranks = [
-    { rank: 'Trainee', lvl: 'Lv 1–9', color: '#94A3B8', desc: 'The journey begins under the bar. Master fundamental movement patterns.' },
-    { rank: 'Iron Initiate', lvl: 'Lv 10–24', color: '#CBD5E1', desc: 'Calluses form; technique solidifies under consistent compound load.' },
-    { rank: 'Bronze Berserker', lvl: 'Lv 25–49', color: '#D97706', desc: 'Volume multiplies into raw power. The iron bends to your discipline.' },
-    { rank: 'Silver Slayer', lvl: 'Lv 50–74', color: '#E2E8F0', desc: 'Form is law; intermediate tonnage breaks through training plateaus.' },
-    { rank: 'Gold Gladiator', lvl: 'Lv 75–89', color: '#FFD166', desc: 'Tournament contender; local legend. Podium honors in regional arenas.' },
-    { rank: 'Obsidian Overlord', lvl: 'Lv 90–99', color: '#C084FC', desc: 'Elite percentile. Master of heavy squats, deadlifts, and overhead presses.' },
-    { rank: 'Grim Reaper', lvl: 'Lv 100', color: '#E63946', desc: 'Ascended deity of the crucible. Undisputed strength, supreme glory.' },
+    { rank: 'Trainee', lvl: 'Lv 1–5', color: '#94A3B8', desc: 'The journey begins under the bar. Master fundamental movement patterns.' },
+    { rank: 'Bronze Reaper', lvl: 'Lv 6–15', color: '#D97706', desc: 'Calluses form; consistency builds initial compound foundation.' },
+    { rank: 'Silver Reaper', lvl: 'Lv 16–30', color: '#CBD5E1', desc: 'Form is law; intermediate tonnage breaks through training plateaus.' },
+    { rank: 'Gold Reaper', lvl: 'Lv 31–50', color: '#FFD166', desc: 'Advanced lifter. Consistent progressive overload across all movements.' },
+    { rank: 'Platinum Reaper', lvl: 'Lv 51–75', color: '#A78BFA', desc: 'Tournament contender; local legend. Master of high-volume hypertrophy.' },
+    { rank: 'Diamond Reaper', lvl: 'Lv 76–99', color: '#38BDF8', desc: 'Elite percentile. Supreme mastery of heavy squats, deadlifts, and presses.' },
+    { rank: 'Grim Reaper', lvl: 'Lv 100+', color: '#E10600', desc: 'Ascended deity of the crucible. 3+ years of iron discipline. Supreme glory.' },
   ];
 
   return (

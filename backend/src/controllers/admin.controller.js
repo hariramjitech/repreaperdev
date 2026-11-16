@@ -1,0 +1,107 @@
+const asyncHandler = require('../utils/asyncHandler');
+const ApiResponse = require('../utils/ApiResponse');
+const adminService = require('../services/admin.service');
+
+/**
+ * @desc    Get Admin Dashboard platform overview statistics
+ * @route   GET /api/v1/admin/stats
+ * @access  Private (Admin / Super Admin)
+ */
+const getPlatformStats = asyncHandler(async (req, res) => {
+  const stats = await adminService.getPlatformStats();
+  return ApiResponse.success(res, { stats }, 'Platform statistics retrieved');
+});
+
+/**
+ * @desc    Search and manage users
+ * @route   GET /api/v1/admin/users
+ * @access  Private (Admin / Super Admin)
+ */
+const listUsers = asyncHandler(async (req, res) => {
+  const result = await adminService.listUsers(req.query);
+  return ApiResponse.success(res, result, 'User directory retrieved');
+});
+
+/**
+ * @desc    Update user role (elevate/demote)
+ * @route   PATCH /api/v1/admin/users/:userId/role
+ * @access  Private (Super Admin)
+ */
+const updateUserRole = asyncHandler(async (req, res) => {
+  const { userId } = req.params;
+  const { role, reason } = req.validated?.body || req.body;
+  const ipAddress = req.ip || '127.0.0.1';
+  const user = await adminService.updateUserRole(req.user._id, userId, role, reason, ipAddress);
+  return ApiResponse.success(res, { user }, 'User role updated successfully');
+});
+
+/**
+ * @desc    Suspend or activate user
+ * @route   PATCH /api/v1/admin/users/:userId/status
+ * @access  Private (Admin / Super Admin)
+ */
+const updateUserStatus = asyncHandler(async (req, res) => {
+  const { userId } = req.params;
+  const { status, reason } = req.validated?.body || req.body;
+  const ipAddress = req.ip || '127.0.0.1';
+  const user = await adminService.updateUserStatus(req.user._id, userId, status, reason, ipAddress);
+  return ApiResponse.success(res, { user }, 'User status updated successfully');
+});
+
+/**
+ * @desc    Manual XP adjustment with audit trail
+ * @route   POST /api/v1/admin/users/:userId/adjust-xp
+ * @access  Private (Admin / Super Admin)
+ */
+const adjustUserXp = asyncHandler(async (req, res) => {
+  const { userId } = req.params;
+  const { xpDelta, reason } = req.validated?.body || req.body;
+  const ipAddress = req.ip || '127.0.0.1';
+  const result = await adminService.adjustUserXp(req.user._id, userId, xpDelta, reason, ipAddress);
+  return ApiResponse.success(res, result, 'User XP adjusted successfully');
+});
+
+/**
+ * @desc    Get immutable audit logs
+ * @route   GET /api/v1/admin/audit-logs
+ * @access  Private (Admin / Super Admin)
+ */
+const getAuditLogs = asyncHandler(async (req, res) => {
+  const result = await adminService.getAuditLogs(req.query);
+  return ApiResponse.success(res, result, 'Audit logs retrieved');
+});
+
+/**
+ * @desc    Review and resolve safety report
+ * @route   PATCH /api/v1/admin/reports/:id/resolve
+ * @access  Private (Admin / Super Admin)
+ */
+const resolveReport = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const data = req.validated?.body || req.body;
+  const ipAddress = req.ip || '127.0.0.1';
+  const report = await adminService.resolveReport(req.user._id, id, data, ipAddress);
+  return ApiResponse.success(res, { report }, 'Report resolved successfully');
+});
+
+/**
+ * @desc    Export user data for India DPDP Act compliance
+ * @route   GET /api/v1/admin/users/:userId/dpdp-export
+ * @access  Private (Admin / Super Admin)
+ */
+const exportUserDataDpdp = asyncHandler(async (req, res) => {
+  const { userId } = req.params;
+  const result = await adminService.exportUserDataDpdp(userId);
+  return ApiResponse.success(res, result, 'DPDP user archive generated');
+});
+
+module.exports = {
+  getPlatformStats,
+  listUsers,
+  updateUserRole,
+  updateUserStatus,
+  adjustUserXp,
+  getAuditLogs,
+  resolveReport,
+  exportUserDataDpdp,
+};

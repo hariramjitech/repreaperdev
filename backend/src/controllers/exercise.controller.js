@@ -1,0 +1,67 @@
+const asyncHandler = require('../utils/asyncHandler');
+const ApiResponse = require('../utils/ApiResponse');
+const exerciseService = require('../services/exercise.service');
+
+/**
+ * @desc    List and search exercises with filtering
+ * @route   GET /api/v1/exercises
+ * @access  Public
+ */
+const listExercises = asyncHandler(async (req, res) => {
+  const result = await exerciseService.listExercises(req.query);
+  return ApiResponse.success(res, result, 'Exercises retrieved successfully');
+});
+
+/**
+ * @desc    Get exercise details with substitutions
+ * @route   GET /api/v1/exercises/:id
+ * @access  Public
+ */
+const getExerciseById = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const exercise = await exerciseService.getExerciseById(id);
+  return ApiResponse.success(res, { exercise }, 'Exercise retrieved successfully');
+});
+
+/**
+ * @desc    Create new exercise (Admin/Super Admin only)
+ * @route   POST /api/v1/exercises
+ * @access  Private (Admin)
+ */
+const createExercise = asyncHandler(async (req, res) => {
+  const data = req.validated?.body || req.body;
+  const exercise = await exerciseService.createExercise(data);
+  return ApiResponse.created(res, { exercise }, 'Exercise created successfully');
+});
+
+/**
+ * @desc    Update existing exercise (Admin/Super Admin only)
+ * @route   PUT /api/v1/exercises/:id
+ * @access  Private (Admin)
+ */
+const updateExercise = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const updates = req.validated?.body || req.body;
+  const exercise = await exerciseService.updateExercise(id, updates);
+  return ApiResponse.success(res, { exercise }, 'Exercise updated successfully');
+});
+
+/**
+ * @desc    Add substitution mapping to exercise (Admin/Super Admin only)
+ * @route   POST /api/v1/exercises/:id/substitutions
+ * @access  Private (Admin)
+ */
+const addSubstitution = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const data = req.validated?.body || req.body;
+  const substitution = await exerciseService.addSubstitution(id, data);
+  return ApiResponse.created(res, { substitution }, 'Substitution mapped successfully');
+});
+
+module.exports = {
+  listExercises,
+  getExerciseById,
+  createExercise,
+  updateExercise,
+  addSubstitution,
+};

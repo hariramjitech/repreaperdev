@@ -1,0 +1,277 @@
+const { WorkoutRoutineModel } = require('../models/workoutRoutine.model');
+const { ExerciseModel } = require('../models/exercise.model');
+const { ProfileModel } = require('../models/profile.model');
+const ApiError = require('../utils/ApiError');
+
+/**
+ * Lists active routines for a user, including pre-built system templates.
+ */
+async function getUserRoutines(userId) {
+  const routines = await WorkoutRoutineModel.find({
+    $or: [{ userId }, { isTemplate: true }],
+    isArchived: false,
+  })
+    .sort({ isTemplate: -1, updatedAt: -1 })
+    .lean();
+
+  return routines;
+}
+
+/**
+ * Retrieves a single routine by ID with ownership verification.
+ */
+async function getRoutineById(id, userId) {
+  const routine = await WorkoutRoutineModel.findById(id).lean();
+  if (!routine || routine.isArchived) {
+    throw ApiError.notFound('Workout routine not found');
+  }
+
+  // Allow access if owner or if it is a public template
+  if (!routine.isTemplate && routine.userId.toString() !== userId.toString()) {
+    throw ApiError.forbidden('You do not have access to view this routine');
+  }
+
+  return routine;
+}
+
+/**
+ * Creates a new custom routine for the user.
+ */
+async function createRoutine(userId, data) {
+  const routine = await WorkoutRoutineModel.create({
+    ...data,
+    userId,
+    isTemplate: false,
+    isArchived: false,
+  });
+
+  return routine;
+}
+
+/**
+ * Updates a routine with strict ownership check (BOLA defense).
+ */
+async function updateRoutine(id, userId, updates) {
+  const routine = await WorkoutRoutineModel.findById(id);
+  if (!routine || routine.isArchived) {
+    throw ApiError.notFound('Workout routine not found');
+  }
+
+  if (routine.userId.toString() !== userId.toString()) {
+    throw ApiError.forbidden('You are not authorized to modify this routine');
+  }
+
+  Object.assign(routine, updates);
+  await routine.save();
+  return routine;
+}
+
+/**
+ * Archives (soft deletes) a user's routine.
+ */
+async function deleteRoutine(id, userId) {
+  const routine = await WorkoutRoutineModel.findById(id);
+  if (!routine || routine.isArchived) {
+    throw ApiError.notFound('Workout routine not found');
+  }
+
+  if (routine.userId.toString() !== userId.toString()) {
+    throw ApiError.forbidden('You are not authorized to delete this routine');
+  }
+
+  routine.isArchived = true;
+  await routine.save();
+  return { success: true, message: 'Routine archived successfully' };
+}
+
+/**
+ * Automatically generates a personalized routine based on profile or inputs.
+ * Splits:
+ *   3 days -> FULL_BODY (A, B, C)
+ *   4 days -> UPPER_LOWER (Upper 1, Lower 1, Upper 2, Lower 2)
+ *   5-6 days -> PUSH_PULL_LEGS
+ */
+async function generateAutoRoutine(userId, overrides = {}) {
+  const profile = await ProfileModel.findOne({ userId }).lean();
+
+  const days = overrides.daysPerWeek || profile?.trainingDaysPerWeek || 4;
+  const goal = overrides.primaryGoal || profile?.primaryGoal || 'STRENGTH';
+  let split = overrides.splitType;
+
+  if (!split) {
+    if (days <= 3) split = 'FULL_BODY';
+    else if (days === 4) split = 'UPPER_LOWER';
+    else split = 'PUSH_PULL_LEGS';
+  }
+
+  // Query available exercises from catalog
+  const equipment = profile?.equipmentAccess || ['BODYWEIGHT', 'BARBELL', 'DUMBBELLS'];
+  const allExercises = await ExerciseModel.find({
+    isPublished: true,
+    equipmentRequired: { $in: equipment },
+  }).lean();
+
+  const schedule = buildSplitSchedule(split, days, allExercises, goal);
+
+  const routine = await WorkoutRoutineModel.create({
+    userId,
+    name: `Personalized ${formatSplitName(split)} (${days}-Day)`,
+    description: `Auto-generated training program optimized for ${goal.toLowerCase()} with ${days} sessions per week.`,
+    splitType: split,
+    daysPerWeek: days,
+    isTemplate: false,
+    schedule,
+  });
+
+  return routine;
+}
+
+// ───────────────────── Split Builders ─────────────────────
+
+function buildSplitSchedule(split, days, exercises, goal) {
+  const schedule = [];
+
+  const findExercise = (pattern, fallback) => {
+    const match = exercises.find((e) => e.movementPattern === pattern);
+    if (match) {
+      return {
+        exerciseId: match._id,
+        exerciseName: match.canonicalName,
+        targetSets: goal === 'STRENGTH' ? 4 : 3,
+        targetRepsMin: goal === 'STRENGTH' ? 5 : 8,
+        targetRepsMax: goal === 'STRENGTH' ? 8 : 12,
+        targetRpe: 8,
+        restSeconds: goal === 'STRENGTH' ? 120 : 90,
+      };
+    }
+    return fallback;
+  };
+
+  if (split === 'FULL_BODY') {
+    for (let dayNum = 1; dayNum <= Math.min(3, days); dayNum++) {
+      const dayLetter = String.fromCharCode(64 + dayNum);
+      const isEven = dayNum % 2 === 0;
+
+      schedule.push({
+        dayNumber: dayNum,
+        dayName: `Full Body ${dayLetter}`,
+        targetMuscleGroups: ['Chest', 'Back', 'Quadriceps', 'Hamstrings', 'Deltoids'],
+        isRestDay: false,
+        exercises: [
+          {
+            ...findExercise(isEven ? 'HINGE' : 'SQUAT'),
+            orderIndex: 0,
+          },
+          {
+            ...findExercise(isEven ? 'PUSH_VERTICAL' : 'PUSH_HORIZONTAL'),
+            orderIndex: 1,
+          },
+          {
+            ...findExercise(isEven ? 'PULL_HORIZONTAL' : 'PULL_VERTICAL'),
+            orderIndex: 2,
+          },
+          {
+            ...findExercise(isEven ? 'SQUAT' : 'HINGE'),
+            orderIndex: 3,
+          },
+          {
+            ...findExercise('CORE'),
+            orderIndex: 4,
+          },
+        ].filter((e) => e && e.exerciseId),
+      });
+    }
+  } else if (split === 'UPPER_LOWER') {
+    const dayBlueprints = [
+      { name: 'Upper Strength', upper: true },
+      { name: 'Lower Strength', upper: false },
+      { name: 'Upper Hypertrophy', upper: true },
+      { name: 'Lower Hypertrophy', upper: false },
+    ];
+
+    for (let i = 0; i < Math.min(4, days); i++) {
+      const bp = dayBlueprints[i];
+      if (bp.upper) {
+        schedule.push({
+          dayNumber: i + 1,
+          dayName: bp.name,
+          targetMuscleGroups: ['Chest', 'Back', 'Shoulders', 'Arms'],
+          isRestDay: false,
+          exercises: [
+            { ...findExercise('PUSH_HORIZONTAL'), orderIndex: 0 },
+            { ...findExercise('PULL_HORIZONTAL'), orderIndex: 1 },
+            { ...findExercise('PUSH_VERTICAL'), orderIndex: 2 },
+            { ...findExercise('PULL_VERTICAL'), orderIndex: 3 },
+            { ...findExercise('ISOLATION'), orderIndex: 4 },
+          ].filter((e) => e && e.exerciseId),
+        });
+      } else {
+        schedule.push({
+          dayNumber: i + 1,
+          dayName: bp.name,
+          targetMuscleGroups: ['Quadriceps', 'Hamstrings', 'Glutes', 'Calves', 'Core'],
+          isRestDay: false,
+          exercises: [
+            { ...findExercise('SQUAT'), orderIndex: 0 },
+            { ...findExercise('HINGE'), orderIndex: 1 },
+            { ...findExercise('SQUAT'), orderIndex: 2 },
+            { ...findExercise('CORE'), orderIndex: 3 },
+          ].filter((e) => e && e.exerciseId),
+        });
+      }
+    }
+  } else {
+    // PUSH_PULL_LEGS
+    const pplTypes = ['Push', 'Pull', 'Legs', 'Push', 'Pull', 'Legs'];
+    for (let i = 0; i < Math.min(6, days); i++) {
+      const type = pplTypes[i];
+      let patterns = [];
+      let muscles = [];
+
+      if (type === 'Push') {
+        patterns = ['PUSH_HORIZONTAL', 'PUSH_VERTICAL', 'PUSH_HORIZONTAL', 'ISOLATION'];
+        muscles = ['Chest', 'Shoulders', 'Triceps'];
+      } else if (type === 'Pull') {
+        patterns = ['PULL_VERTICAL', 'PULL_HORIZONTAL', 'PULL_HORIZONTAL', 'ISOLATION'];
+        muscles = ['Lats', 'Upper Back', 'Biceps'];
+      } else {
+        patterns = ['SQUAT', 'HINGE', 'SQUAT', 'CORE'];
+        muscles = ['Quads', 'Hamstrings', 'Glutes', 'Calves'];
+      }
+
+      schedule.push({
+        dayNumber: i + 1,
+        dayName: `${type} Day`,
+        targetMuscleGroups: muscles,
+        isRestDay: false,
+        exercises: patterns
+          .map((pat, idx) => ({ ...findExercise(pat), orderIndex: idx }))
+          .filter((e) => e && e.exerciseId),
+      });
+    }
+  }
+
+  return schedule;
+}
+
+function formatSplitName(split) {
+  switch (split) {
+    case 'FULL_BODY':
+      return 'Full Body Split';
+    case 'UPPER_LOWER':
+      return 'Upper / Lower Split';
+    case 'PUSH_PULL_LEGS':
+      return 'Push / Pull / Legs Split';
+    default:
+      return 'Custom Routine';
+  }
+}
+
+module.exports = {
+  getUserRoutines,
+  getRoutineById,
+  createRoutine,
+  updateRoutine,
+  deleteRoutine,
+  generateAutoRoutine,
+};

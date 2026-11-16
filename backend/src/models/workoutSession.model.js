@@ -1,0 +1,159 @@
+const mongoose = require('mongoose');
+
+const SessionStatuses = ['IN_PROGRESS', 'COMPLETED', 'DISCARDED'];
+const SetTypes = ['WARMUP', 'WORKING', 'DROPSET', 'FAILURE'];
+
+const WorkoutSetSchema = new mongoose.Schema(
+  {
+    setId: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    exerciseId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Exercise',
+      required: true,
+    },
+    exerciseName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    setNumber: {
+      type: Number,
+      required: true,
+      min: 1,
+    },
+    setType: {
+      type: String,
+      enum: SetTypes,
+      default: 'WORKING',
+    },
+    weightKg: {
+      type: Number,
+      required: true,
+      min: 0,
+      max: 500, // Anti-cheat guardrail bound
+    },
+    repsCompleted: {
+      type: Number,
+      required: true,
+      min: 0,
+      max: 100, // Anti-cheat guardrail bound
+    },
+    rpe: {
+      type: Number,
+      min: 1,
+      max: 10,
+      default: null,
+    },
+    rir: {
+      type: Number,
+      min: 0,
+      max: 10,
+      default: null,
+    },
+    isCompleted: {
+      type: Boolean,
+      default: true,
+    },
+    completedAt: {
+      type: Date,
+      default: Date.now,
+    },
+  },
+  { _id: true }
+);
+
+const WorkoutSessionSchema = new mongoose.Schema(
+  {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+      index: true,
+    },
+    routineId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'WorkoutRoutine',
+      default: null,
+    },
+    title: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 80,
+    },
+    status: {
+      type: String,
+      enum: SessionStatuses,
+      default: 'IN_PROGRESS',
+      index: true,
+    },
+    startedAt: {
+      type: Date,
+      required: true,
+      default: Date.now,
+      index: true,
+    },
+    endedAt: {
+      type: Date,
+      default: null,
+    },
+    durationSeconds: {
+      type: Number,
+      default: 0,
+    },
+    perceivedRpe: {
+      type: Number,
+      min: 1,
+      max: 10,
+      default: null,
+    },
+    totalVolumeKg: {
+      type: Number,
+      default: 0,
+    },
+    totalSetsCount: {
+      type: Number,
+      default: 0,
+    },
+    idempotencyKey: {
+      type: String,
+      unique: true,
+      sparse: true,
+      trim: true,
+    },
+    revision: {
+      type: Number,
+      default: 1,
+    },
+    notes: {
+      type: String,
+      maxlength: 1000,
+      default: '',
+    },
+    sets: {
+      type: [WorkoutSetSchema],
+      default: [],
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+// Compound index for querying user workout history chronologically
+WorkoutSessionSchema.index({ userId: 1, startedAt: -1 });
+WorkoutSessionSchema.index({ userId: 1, status: 1 });
+
+const WorkoutSessionModel =
+  mongoose.models.WorkoutSession ||
+  mongoose.model('WorkoutSession', WorkoutSessionSchema);
+
+module.exports = {
+  WorkoutSessionModel,
+  SessionStatuses,
+  SetTypes,
+};

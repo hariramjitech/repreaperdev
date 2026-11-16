@@ -1,6 +1,16 @@
 const express = require('express');
 const authRoutes = require('./auth.routes');
 const profileRoutes = require('./profile.routes');
+const exerciseRoutes = require('./exercise.routes');
+const routineRoutes = require('./routine.routes');
+const workoutRoutes = require('./workout.routes');
+const progressionRoutes = require('./progression.routes');
+const questRoutes = require('./quest.routes');
+const competitionRoutes = require('./competition.routes');
+const leaderboardRoutes = require('./leaderboard.routes');
+const socialRoutes = require('./social.routes');
+const adminRoutes = require('./admin.routes');
+const notificationRoutes = require('./notification.routes');
 
 const router = express.Router();
 
@@ -19,5 +29,15 @@ router.get('/health', (req, res) => {
 // Mount Domains
 router.use('/auth', authRoutes);
 router.use('/profile', profileRoutes);
+router.use('/exercises', exerciseRoutes);
+router.use('/routines', routineRoutes);
+router.use('/workouts', workoutRoutes);
+router.use('/progression', progressionRoutes);
+router.use('/quests', questRoutes);
+router.use('/competitions', competitionRoutes);
+router.use('/leaderboards', leaderboardRoutes);
+router.use('/social', socialRoutes);
+router.use('/admin', adminRoutes);
+router.use('/notifications', notificationRoutes);
 
 module.exports = router;

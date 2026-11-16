@@ -73,10 +73,10 @@ const getReaperRanks = asyncHandler(async (req, res) => {
       ranks: REAPER_RANKS.map((r) => ({
         id: r.id,
         name: r.name,
-        minLevel: r.minLevel,
-        maxLevel: r.maxLevel === Infinity ? null : r.maxLevel,
+        firstLevel: r.firstLevel,
+        lastLevel: r.lastLevel,
         minXp: r.minXp,
-        maxXp: r.maxXp === Infinity ? null : r.maxXp,
+        nextBandXp: r.nextBandXp,
         badgeColor: r.badgeColor,
         borderStyle: r.borderStyle,
         title: r.title,

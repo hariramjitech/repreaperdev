@@ -66,9 +66,15 @@ export const AuthProvider = ({ children }) => {
   }, [isSignedIn, clerkUser]);
 
   useEffect(() => {
+    let active = true;
     if (isClerkLoaded) {
-      syncWithBackend();
+      Promise.resolve().then(() => {
+        if (active) syncWithBackend();
+      });
     }
+    return () => {
+      active = false;
+    };
   }, [isClerkLoaded, isSignedIn, clerkUser?.id, syncWithBackend]);
 
   const handleSignOut = async () => {
