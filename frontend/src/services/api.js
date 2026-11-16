@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/v1';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
 // Create Centralized Axios Client
 const apiClient = axios.create({
@@ -12,7 +12,7 @@ const apiClient = axios.create({
   timeout: 15000,
 });
 
-// Reference to Clerk's getToken function (injected at runtime)
+// Reference to Clerk's getToken function (injected at runtime via AuthContext)
 let tokenProvider = null;
 
 export const setTokenProvider = (provider) => {
@@ -59,12 +59,89 @@ apiClient.interceptors.response.use(
   }
 );
 
-// Authentication & Profile Endpoints
+// ───────────────────── Domain Service Definitions ─────────────────────
+
 export const authService = {
   getMe: () => apiClient.get('/auth/me'),
   syncUser: (userData = {}) => apiClient.post('/auth/sync', userData),
-  updateProfile: (profileData) => apiClient.patch('/auth/profile', profileData),
-  completeOnboarding: (onboardingData) => apiClient.post('/auth/onboarding', onboardingData),
+};
+
+export const profileService = {
+  getMyProfile: () => apiClient.get('/profile/me'),
+  getRanks: () => apiClient.get('/profile/ranks'),
+  getPublicProfile: (userId) => apiClient.get(`/profile/${userId}`),
+  updateProfile: (profileData) => apiClient.put('/profile', profileData),
+  completeOnboarding: (data) => apiClient.post('/profile/onboarding', data),
+};
+
+export const exerciseService = {
+  list: (params = {}) => apiClient.get('/exercises', { params }),
+  getById: (id) => apiClient.get(`/exercises/${id}`),
+};
+
+export const routineService = {
+  list: () => apiClient.get('/routines'),
+  getById: (id) => apiClient.get(`/routines/${id}`),
+  create: (data) => apiClient.post('/routines', data),
+  update: (id, data) => apiClient.put(`/routines/${id}`, data),
+  delete: (id) => apiClient.delete(`/routines/${id}`),
+  generate: (overrides = {}) => apiClient.post('/routines/generate', overrides),
+};
+
+export const workoutService = {
+  getActive: () => apiClient.get('/workouts/active'),
+  start: (data) => apiClient.post('/workouts', data),
+  syncSets: (id, sets) => apiClient.patch(`/workouts/${id}/sets`, { sets }),
+  complete: (id, data) => apiClient.post(`/workouts/${id}/complete`, data),
+  discard: (id) => apiClient.post(`/workouts/${id}/discard`),
+  getHistory: (params = {}) => apiClient.get('/workouts', { params }),
+  getById: (id) => apiClient.get(`/workouts/${id}`),
+};
+
+export const progressionService = {
+  getHistory: (params = {}) => apiClient.get('/progression/history', { params }),
+  claimSanctuaryOfRest: () => apiClient.post('/progression/sanctuary-of-rest'),
+  getRecords: () => apiClient.get('/progression/records'),
+};
+
+export const questService = {
+  getDaily: () => apiClient.get('/quests/daily'),
+  claim: (questId) => apiClient.post(`/quests/${questId}/claim`),
+};
+
+export const competitionService = {
+  list: (params = {}) => apiClient.get('/competitions', { params }),
+  getById: (id) => apiClient.get(`/competitions/${id}`),
+  join: (id, passcode) => apiClient.post(`/competitions/${id}/join`, { passcode }),
+  submit: (id, data) => apiClient.post(`/competitions/${id}/submit`, data),
+  getReviewQueue: (id, params = {}) => apiClient.get(`/competitions/${id}/review-queue`, { params }),
+  reviewSubmission: (id, subId, data) =>
+    apiClient.patch(`/competitions/${id}/submissions/${subId}/review`, data),
+};
+
+export const leaderboardService = {
+  getGlobal: (params = {}) => apiClient.get('/leaderboards/global', { params }),
+  getWeekly: (params = {}) => apiClient.get('/leaderboards/weekly', { params }),
+  getCompetition: (id, params = {}) => apiClient.get(`/leaderboards/competition/${id}`, { params }),
+};
+
+export const socialService = {
+  getFeed: (params = {}) => apiClient.get('/social/feed', { params }),
+  createPost: (data) => apiClient.post('/social/posts', data),
+  toggleKudos: (postId) => apiClient.post(`/social/posts/${postId}/kudos`),
+  listTeams: (params = {}) => apiClient.get('/social/teams', { params }),
+  createTeam: (data) => apiClient.post('/social/teams', data),
+  joinTeam: (teamId, passcode) => apiClient.post(`/social/teams/${teamId}/join`, { passcode }),
+  leaveTeam: (teamId) => apiClient.post(`/social/teams/${teamId}/leave`),
+  fileReport: (data) => apiClient.post('/social/reports', data),
+  blockUser: (targetUserId, isMuted) => apiClient.post(`/social/blocks/${targetUserId}`, { isMuted }),
+  unblockUser: (targetUserId) => apiClient.delete(`/social/blocks/${targetUserId}`),
+};
+
+export const notificationService = {
+  list: (params = {}) => apiClient.get('/notifications', { params }),
+  markAsRead: (id) => apiClient.patch(`/notifications/${id}/read`),
+  markAllAsRead: () => apiClient.post('/notifications/read-all'),
 };
 
 export default apiClient;
