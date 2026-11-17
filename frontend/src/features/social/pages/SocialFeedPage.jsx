@@ -36,8 +36,9 @@ export const SocialFeedPage = () => {
         setLoading(true);
         setError(null);
         const res = await socialService.getFeed();
-        if (res.data?.data && res.data.data.length > 0) {
-          setPosts(res.data.data);
+        const feedPosts = res?.data?.posts || res?.posts || res?.data;
+        if (Array.isArray(feedPosts) && feedPosts.length > 0) {
+          setPosts(feedPosts);
         } else {
           // Robust fallback feed matching dark fantasy theme
           setPosts([
@@ -124,7 +125,7 @@ export const SocialFeedPage = () => {
       };
 
       const res = await socialService.createPost(newPostPayload);
-      const saved = res.data?.data || {
+      const saved = res?.data?.post || res?.post || res?.data || {
         _id: `p-${Date.now()}`,
         authorHandle: user?.username || 'You',
         authorRank: rank,

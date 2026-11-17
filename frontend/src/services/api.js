@@ -19,14 +19,40 @@ export const setTokenProvider = (provider) => {
   tokenProvider = provider;
 };
 
+async function acquireToken() {
+  if (tokenProvider) {
+    try {
+      const token = await tokenProvider();
+      if (token) return token;
+    } catch (err) {
+      console.warn('[API Client] tokenProvider error:', err);
+    }
+  }
+
+  // Direct fallback to window.Clerk active session
+  if (typeof window !== 'undefined' && window.Clerk?.session) {
+    try {
+      const token = await window.Clerk.session.getToken();
+      if (token) return token;
+    } catch (err) {
+      console.warn('[API Client] window.Clerk session token note:', err);
+    }
+  }
+
+  return null;
+}
+
 // Request Interceptor: Injects Clerk Session Bearer Token
 apiClient.interceptors.request.use(
   async (config) => {
     try {
-      if (tokenProvider) {
-        const token = await tokenProvider();
-        if (token) {
+      const token = await acquireToken();
+      if (token) {
+        if (config.headers && typeof config.headers.set === 'function') {
+          config.headers.set('Authorization', `Bearer ${token}`);
+        } else if (config.headers) {
           config.headers.Authorization = `Bearer ${token}`;
+          config.headers['Authorization'] = `Bearer ${token}`;
         }
       }
     } catch (err) {
@@ -99,6 +125,7 @@ export const workoutService = {
 };
 
 export const progressionService = {
+  getState: () => apiClient.get('/progression/state'),
   getHistory: (params = {}) => apiClient.get('/progression/history', { params }),
   claimSanctuaryOfRest: () => apiClient.post('/progression/sanctuary-of-rest'),
   getRecords: () => apiClient.get('/progression/records'),
@@ -122,7 +149,14 @@ export const competitionService = {
 export const leaderboardService = {
   getGlobal: (params = {}) => apiClient.get('/leaderboards/global', { params }),
   getWeekly: (params = {}) => apiClient.get('/leaderboards/weekly', { params }),
+  getBlood: (params = {}) => apiClient.get('/leaderboards/blood', { params }),
   getCompetition: (id, params = {}) => apiClient.get(`/leaderboards/competition/${id}`, { params }),
+};
+
+export const aiService = {
+  askCoach: (message) => apiClient.post('/ai/coach', { message }),
+  analyzeWorkout: (session) => apiClient.post('/ai/analyze-workout', { session }),
+  generateRoutine: (options = {}) => apiClient.post('/ai/generate-routine', options),
 };
 
 export const socialService = {

@@ -2,7 +2,7 @@ const { ProfileModel } = require('../models/profile.model');
 const { UserModel } = require('../models/user.model');
 const { CompetitionParticipantModel } = require('../models/competitionParticipant.model');
 const { ProgressionLedgerModel } = require('../models/progressionLedger.model');
-const { getRankForXp } = require('../constants/ranks.constants');
+const { getRankForXp, calculateBloodLevelFromBlood } = require('../constants/ranks.constants');
 const ApiError = require('../utils/ApiError');
 
 /**
@@ -15,7 +15,7 @@ async function getGlobalLeaderboard(query = {}) {
   const take = Math.min(100, Math.max(1, Number(limit)));
 
   const filter = {
-    privacyVisibility: { $ne: 'PRIVATE' },
+    privacyVisibility: 'PUBLIC',
     isOnboardingCompleted: true,
   };
 
@@ -41,6 +41,10 @@ async function getGlobalLeaderboard(query = {}) {
       totalXp: p.totalXp || 0,
       currentLevel: p.currentLevel || 1,
       reaperRank: rankInfo.id,
+      isXpMaxed: p.isXpMaxed || false,
+      blood: p.blood || 0,
+      bloodLevel: p.bloodLevel || 0,
+      bloodRank: p.bloodRank || 'NONE',
       rankInfo: {
         name: rankInfo.name,
         badgeColor: rankInfo.badgeColor,
@@ -107,7 +111,7 @@ async function getWeeklyLeaderboard(query = {}) {
     { $unwind: { path: '$user', preserveNullAndEmptyArrays: true } },
     {
       $match: {
-        'profile.privacyVisibility': { $ne: 'PRIVATE' },
+        'profile.privacyVisibility': 'PUBLIC',
       },
     },
   ]);
@@ -203,8 +207,63 @@ async function getCompetitionLeaderboard(competitionId, query = {}) {
   };
 }
 
+/**
+ * Blood Ascendance Leaderboard.
+ * Ranks athletes who reached Max XP (7,440 XP) by their accumulated Blood.
+ */
+async function getBloodLeaderboard(query = {}) {
+  const { page = 1, limit = 50 } = query;
+  const skip = (Math.max(1, Number(page)) - 1) * Math.max(1, Number(limit));
+  const take = Math.min(100, Math.max(1, Number(limit)));
+
+  const filter = {
+    privacyVisibility: { $ne: 'PRIVATE' },
+    isOnboardingCompleted: true,
+    blood: { $gt: 0 },
+  };
+
+  const [profiles, total] = await Promise.all([
+    ProfileModel.find(filter)
+      .populate('userId', 'isMinor firstName lastName imageUrl')
+      .sort({ blood: -1, updatedAt: 1 })
+      .skip(skip)
+      .limit(take)
+      .lean(),
+    ProfileModel.countDocuments(filter),
+  ]);
+
+  const rankings = profiles.map((p, index) => {
+    const isMinor = p.userId?.isMinor || false;
+    const bloodInfo = calculateBloodLevelFromBlood(p.blood || 0);
+
+    return {
+      rankPosition: skip + index + 1,
+      userId: isMinor ? null : p.userId?._id,
+      displayName: isMinor ? 'Ascended Athlete (Minor)' : p.displayName,
+      avatarUrl: isMinor ? null : p.avatarUrl || p.userId?.imageUrl,
+      blood: p.blood || 0,
+      bloodLevel: bloodInfo.bloodLevel,
+      bloodRank: bloodInfo.bloodRank,
+      bloodInfo,
+      totalXp: p.totalXp || 7440,
+    };
+  });
+
+  return {
+    rankings,
+    pagination: {
+      total,
+      page: Number(page),
+      limit: take,
+      totalPages: Math.ceil(total / take),
+      hasMore: skip + profiles.length < total,
+    },
+  };
+}
+
 module.exports = {
   getGlobalLeaderboard,
   getWeeklyLeaderboard,
   getCompetitionLeaderboard,
+  getBloodLeaderboard,
 };

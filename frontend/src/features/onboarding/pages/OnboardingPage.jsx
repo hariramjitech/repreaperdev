@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useRef, useState } from 'react';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuthContext } from '../../auth/context/AuthContext';
 import { profileService, routineService } from '../../../services/api';
 import {
@@ -94,6 +94,7 @@ export const OnboardingPage = () => {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState(null);
+  const submitInProgress = useRef(false);
 
   const toggleEquipment = (id) => {
     setFormData((prev) => {
@@ -121,6 +122,13 @@ export const OnboardingPage = () => {
   };
 
   const handleSubmit = async () => {
+    if (profile?.isOnboardingCompleted) {
+      navigate('/dashboard', { replace: true });
+      return;
+    }
+    if (submitInProgress.current) return;
+
+    submitInProgress.current = true;
     setIsSubmitting(true);
     setErrorMessage(null);
 
@@ -152,9 +160,14 @@ export const OnboardingPage = () => {
       console.error('[Onboarding Error]:', err);
       setErrorMessage(err.message || 'Failed to complete onboarding. Please try again.');
     } finally {
+      submitInProgress.current = false;
       setIsSubmitting(false);
     }
   };
+
+  if (profile?.isOnboardingCompleted) {
+    return <Navigate to="/dashboard" replace />;
+  }
 
   return (
     <div className="min-h-screen bg-[#0B0B0B] text-[#FFFFFF] flex flex-col justify-center items-center px-4 py-12 relative overflow-hidden">

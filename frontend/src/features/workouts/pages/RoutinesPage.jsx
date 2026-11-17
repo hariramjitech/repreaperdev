@@ -1,6 +1,8 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { routineService, workoutService, exerciseService } from '../../../services/api';
+import { DEFAULT_EXERCISES, EQUIPMENT_FILTERS } from '../../../constants/defaultExercises';
+import { DEFAULT_ROUTINES } from '../../../constants/defaultRoutines';
 import {
   Flame,
   Plus,
@@ -13,8 +15,16 @@ import {
   ChevronRight,
   AlertCircle,
   Trash2,
-  X
+  X,
+  Search
 } from 'lucide-react';
+
+function getRoutineExercises(routine) {
+  if (Array.isArray(routine?.schedule)) {
+    return routine.schedule.flatMap((day) => day.exercises || []);
+  }
+  return routine?.exercises || [];
+}
 
 export const RoutinesPage = () => {
   const navigate = useNavigate();
@@ -29,7 +39,9 @@ export const RoutinesPage = () => {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [routineName, setRoutineName] = useState('');
   const [routineDesc, setRoutineDesc] = useState('');
-  const [exercisesList, setExercisesList] = useState([]);
+  const [exercisesList, setExercisesList] = useState(DEFAULT_EXERCISES);
+  const [exerciseSearch, setExerciseSearch] = useState('');
+  const [equipmentFilter, setEquipmentFilter] = useState('ALL');
   const [selectedExercises, setSelectedExercises] = useState([]);
   const [savingRoutine, setSavingRoutine] = useState(false);
 
@@ -42,55 +54,21 @@ export const RoutinesPage = () => {
         workoutService.getHistory({ limit: 10 })
       ]);
 
-      if (routinesRes.status === 'fulfilled' && routinesRes.value?.data?.data) {
-        setRoutines(routinesRes.value.data.data);
+      const rList = routinesRes.value?.data?.routines || routinesRes.value?.routines;
+      if (routinesRes.status === 'fulfilled' && Array.isArray(rList) && rList.length > 0) {
+        setRoutines(rList);
       } else {
-        // Fallback default starter routines if empty/offline
-        setRoutines([
-          {
-            _id: 'default-ppl-push',
-            name: 'Reaper Push (Chest & Shoulders)',
-            description: 'Hypertrophy and pressing strength split.',
-            exercises: [
-              { exerciseName: 'Barbell Bench Press', targetSets: 4, targetRepsMin: 6, targetRepsMax: 8 },
-              { exerciseName: 'Incline Dumbbell Press', targetSets: 3, targetRepsMin: 8, targetRepsMax: 12 },
-              { exerciseName: 'Dumbbell Lateral Raise', targetSets: 4, targetRepsMin: 12, targetRepsMax: 15 },
-              { exerciseName: 'Triceps Rope Pushdown', targetSets: 3, targetRepsMin: 10, targetRepsMax: 12 }
-            ],
-            estimatedDurationMinutes: 50
-          },
-          {
-            _id: 'default-ppl-pull',
-            name: 'Reaper Pull (Back & Biceps)',
-            description: 'Lat width, mid-back density and arm volume.',
-            exercises: [
-              { exerciseName: 'Conventional Barbell Deadlift', targetSets: 3, targetRepsMin: 5, targetRepsMax: 5 },
-              { exerciseName: 'Pull-Up', targetSets: 4, targetRepsMin: 6, targetRepsMax: 10 },
-              { exerciseName: 'Chest-Supported Row', targetSets: 3, targetRepsMin: 8, targetRepsMax: 12 },
-              { exerciseName: 'Incline Dumbbell Curl', targetSets: 3, targetRepsMin: 10, targetRepsMax: 12 }
-            ],
-            estimatedDurationMinutes: 55
-          },
-          {
-            _id: 'default-ppl-legs',
-            name: 'Reaper Legs & Abs',
-            description: 'Quad drive, posterior chain, and core armor.',
-            exercises: [
-              { exerciseName: 'Barbell Back Squat', targetSets: 4, targetRepsMin: 6, targetRepsMax: 8 },
-              { exerciseName: 'Romanian Deadlift', targetSets: 3, targetRepsMin: 8, targetRepsMax: 10 },
-              { exerciseName: 'Leg Press', targetSets: 3, targetRepsMin: 10, targetRepsMax: 12 },
-              { exerciseName: 'Hanging Leg Raise', targetSets: 3, targetRepsMin: 12, targetRepsMax: 15 }
-            ],
-            estimatedDurationMinutes: 50
-          }
-        ]);
+        setRoutines(DEFAULT_ROUTINES);
       }
 
-      if (historyRes.status === 'fulfilled' && historyRes.value?.data?.data) {
-        setHistory(historyRes.value.data.data);
+      const hList = historyRes.value?.data?.workouts || historyRes.value?.workouts;
+      if (historyRes.status === 'fulfilled' && Array.isArray(hList)) {
+        setHistory(hList);
+      } else {
+        setHistory([]);
       }
     } catch (err) {
-      setError(err?.response?.data?.message || 'Unable to retrieve routine data.');
+      setError(err?.message || 'Unable to retrieve routine data.');
     } finally {
       setLoading(false);
     }
@@ -105,29 +83,19 @@ export const RoutinesPage = () => {
   const handleStartWorkout = async (routine = null) => {
     try {
       setLoading(true);
+      setError(null);
       const payload = {
         title: routine ? routine.name : 'Free Training Session',
-        routineId: routine?._id && !routine._id.startsWith('default') ? routine._id : undefined,
-        exercises: routine?.exercises?.map((e, idx) => ({
-          exerciseId: e.exerciseId || `custom-ex-${idx}`,
-          exerciseName: e.exerciseName || 'Exercise',
-          targetSets: e.targetSets || 3,
-          sets: Array.from({ length: e.targetSets || 3 }, (_, sIdx) => ({
-            setNumber: sIdx + 1,
-            targetReps: e.targetRepsMin || 8,
-            weightKg: 20,
-            reps: e.targetRepsMin || 8,
-            isCompleted: false
-          }))
-        })) || []
+        routineId: routine?._id,
+        routineDayNumber: new Date().getDay() || 7,
       };
 
       const res = await workoutService.start(payload);
-      const workoutId = res.data?.data?._id || 'active-session';
+      const workoutId = res?.data?.workout?._id || res?.workout?._id;
+      if (!workoutId) throw new Error('The server did not return a workout session.');
       navigate(`/workouts/active?id=${workoutId}`);
-    } catch {
-      // If server is not reachable, open active logger in offline mode
-      navigate('/workouts/active?id=active-session');
+    } catch (err) {
+      setError(err?.message || 'Could not start the workout. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -136,10 +104,10 @@ export const RoutinesPage = () => {
   const handleGenerateSplit = async () => {
     try {
       setGenerating(true);
-      await routineService.generate({ splitType: 'PPL', experience: 'INTERMEDIATE' });
+      await routineService.generate({ splitType: 'PUSH_PULL_LEGS', daysPerWeek: 6 });
       await fetchRoutinesAndHistory();
     } catch (err) {
-      setError(err?.response?.data?.message || 'Could not auto-generate split. Try creating a routine manually.');
+      setError(err?.message || 'Could not auto-generate split. Try creating a routine manually.');
     } finally {
       setGenerating(false);
     }
@@ -147,35 +115,44 @@ export const RoutinesPage = () => {
 
   const handleOpenCreateModal = async () => {
     setIsCreateOpen(true);
-    if (exercisesList.length === 0) {
-      try {
-        const res = await exerciseService.list({ limit: 50 });
-        if (res.data?.data) {
-          setExercisesList(res.data.data);
-        }
-      } catch {
-        // Fallback list
-        setExercisesList([
-          { _id: 'ex-1', name: 'Barbell Bench Press', equipment: 'BARBELL', movementPattern: 'PUSH' },
-          { _id: 'ex-2', name: 'Barbell Back Squat', equipment: 'BARBELL', movementPattern: 'SQUAT' },
-          { _id: 'ex-3', name: 'Conventional Deadlift', equipment: 'BARBELL', movementPattern: 'HINGE' },
-          { _id: 'ex-4', name: 'Overhead Shoulder Press', equipment: 'BARBELL', movementPattern: 'PUSH' },
-          { _id: 'ex-5', name: 'Barbell Bent-Over Row', equipment: 'BARBELL', movementPattern: 'PULL' },
-          { _id: 'ex-6', name: 'Pull-Up', equipment: 'BODYWEIGHT', movementPattern: 'PULL' },
-          { _id: 'ex-7', name: 'Dumbbell Incline Bench Press', equipment: 'DUMBBELL', movementPattern: 'PUSH' },
-          { _id: 'ex-8', name: 'Dumbbell Biceps Curl', equipment: 'DUMBBELL', movementPattern: 'PULL' }
-        ]);
+    try {
+      const res = await exerciseService.list({ limit: 500 });
+      const exList = res?.data?.exercises || res?.exercises || res?.data;
+      if (Array.isArray(exList) && exList.length > 0) {
+        setExercisesList(exList);
+      } else {
+        setExercisesList(DEFAULT_EXERCISES);
       }
+    } catch (err) {
+      setExercisesList(DEFAULT_EXERCISES);
     }
   };
 
+  const filteredExercisesList = useMemo(() => {
+    return exercisesList.filter((ex) => {
+      const name = (ex.canonicalName || ex.name || '').toLowerCase();
+      const muscle = (ex.primaryMuscle || '').toLowerCase();
+      const searchMatch = !exerciseSearch || name.includes(exerciseSearch.toLowerCase()) || muscle.includes(exerciseSearch.toLowerCase());
+      
+      const equip = (ex.equipmentRequired || ex.equipment || '').toUpperCase();
+      const equipMatch = equipmentFilter === 'ALL' || equip.includes(equipmentFilter);
+      return searchMatch && equipMatch;
+    });
+  }, [exercisesList, exerciseSearch, equipmentFilter]);
+
   const handleAddExerciseToRoutine = (ex) => {
-    if (selectedExercises.some((item) => item.exerciseId === ex._id)) return;
+    if (!ex._id) {
+      setError('This exercise is missing its database ID. Reload the exercise catalog and try again.');
+      return;
+    }
+    const exId = ex._id;
+    const exName = ex.canonicalName || ex.name || 'Exercise';
+    if (selectedExercises.some((item) => item.exerciseId === exId)) return;
     setSelectedExercises([
       ...selectedExercises,
       {
-        exerciseId: ex._id,
-        exerciseName: ex.name,
+        exerciseId: exId,
+        exerciseName: exName,
         targetSets: 3,
         targetRepsMin: 8,
         targetRepsMax: 12
@@ -196,8 +173,17 @@ export const RoutinesPage = () => {
       await routineService.create({
         name: routineName,
         description: routineDesc,
-        exercises: selectedExercises,
-        estimatedDurationMinutes: selectedExercises.length * 12
+        splitType: 'CUSTOM',
+        daysPerWeek: 1,
+        schedule: [{
+          dayNumber: 1,
+          dayName: routineName.trim(),
+          isRestDay: false,
+          exercises: selectedExercises.map((exercise, index) => ({
+            ...exercise,
+            orderIndex: index,
+          })),
+        }],
       });
       setIsCreateOpen(false);
       setRoutineName('');
@@ -205,7 +191,7 @@ export const RoutinesPage = () => {
       setSelectedExercises([]);
       await fetchRoutinesAndHistory();
     } catch (err) {
-      setError(err?.response?.data?.message || 'Failed to save routine');
+      setError(err?.message || 'Failed to save routine');
     } finally {
       setSavingRoutine(false);
     }
@@ -365,22 +351,22 @@ export const RoutinesPage = () => {
 
                     <div className="space-y-1.5 mb-6">
                       <div className="text-[11px] uppercase tracking-wider text-[#A3A3A3] font-semibold mb-1">
-                        Exercises ({routine.exercises?.length || 0})
+                        Exercises ({getRoutineExercises(routine).length})
                       </div>
-                      {routine.exercises?.slice(0, 4).map((ex, i) => (
+                      {getRoutineExercises(routine).slice(0, 4).map((ex, i) => (
                         <div
                           key={i}
                           className="text-xs text-white/90 flex items-center justify-between py-1 border-b border-[#2A2A2A]/50"
                         >
-                          <span className="truncate pr-2">• {ex.exerciseName}</span>
+                          <span className="truncate pr-2">• {ex.exerciseName || ex.canonicalName || 'Exercise'}</span>
                           <span className="font-mono text-[11px] text-[#A3A3A3] shrink-0">
                             {ex.targetSets} sets × {ex.targetRepsMin || 8}r
                           </span>
                         </div>
                       ))}
-                      {routine.exercises?.length > 4 && (
+                      {getRoutineExercises(routine).length > 4 && (
                         <div className="text-[11px] text-[#A3A3A3] pt-1">
-                          +{routine.exercises.length - 4} more exercises
+                          +{getRoutineExercises(routine).length - 4} more exercises
                         </div>
                       )}
                     </div>
@@ -535,31 +521,99 @@ export const RoutinesPage = () => {
               </div>
 
               {/* Exercise Picker List */}
-              <div className="space-y-2">
-                <label className="text-xs font-semibold uppercase tracking-wider text-[#A3A3A3]">
-                  Available Library Exercises
-                </label>
-                <div className="max-h-48 overflow-y-auto border border-[#333333] rounded-xl bg-[#0B0B0B] divide-y divide-[#1F1F1F]">
-                  {exercisesList.map((ex) => (
-                    <div
-                      key={ex._id}
-                      className="p-3 flex items-center justify-between hover:bg-[#1F1F1F] transition-colors cursor-pointer text-xs"
-                      onClick={() => handleAddExerciseToRoutine(ex)}
-                    >
-                      <div>
-                        <div className="font-medium text-white">{ex.name}</div>
-                        <div className="text-[11px] text-[#A3A3A3] font-mono uppercase">
-                          {ex.equipment} • {ex.movementPattern}
-                        </div>
-                      </div>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-[#A3A3A3]">
+                    Available Library Exercises ({filteredExercisesList.length})
+                  </label>
+                  {selectedExercises.length > 0 && (
+                    <span className="text-[11px] font-mono text-[#E10600]">
+                      {selectedExercises.length} selected
+                    </span>
+                  )}
+                </div>
+
+                {/* Search & Equipment Filters */}
+                <div className="space-y-2">
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-[#A3A3A3] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={exerciseSearch}
+                      onChange={(e) => setExerciseSearch(e.target.value)}
+                      placeholder="Search armory (e.g. Bench, Squat, Pull-Up)..."
+                      className="w-full pl-9 pr-4 py-2 bg-[#0B0B0B] border border-[#333333] focus:border-[#E10600] rounded-lg text-xs text-white placeholder-[#737373] outline-none transition-colors"
+                    />
+                    {exerciseSearch && (
                       <button
                         type="button"
-                        className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#E10600] font-bold"
+                        onClick={() => setExerciseSearch('')}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-[#A3A3A3] hover:text-white"
                       >
-                        <Plus className="w-4 h-4" />
+                        Clear
                       </button>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-thin">
+                    {EQUIPMENT_FILTERS.map((cat) => (
+                      <button
+                        type="button"
+                        key={cat}
+                        onClick={() => setEquipmentFilter(cat)}
+                        className={`min-h-[28px] px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider shrink-0 transition-colors ${
+                          equipmentFilter === cat
+                            ? 'bg-[#E10600] text-white shadow-sm shadow-red-950'
+                            : 'bg-[#181818] text-[#A3A3A3] hover:text-white border border-[#333333]'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Scrollable Exercises List */}
+                <div className="max-h-56 overflow-y-auto border border-[#333333] rounded-xl bg-[#0B0B0B] divide-y divide-[#1F1F1F]">
+                  {filteredExercisesList.length === 0 ? (
+                    <div className="p-6 text-center text-xs text-[#A3A3A3]">
+                      No exercises matching "{exerciseSearch}".
                     </div>
-                  ))}
+                  ) : (
+                    filteredExercisesList.map((ex) => {
+                      const isAdded = selectedExercises.some((s) => s.exerciseId === (ex._id || ex.canonicalName));
+                      const exName = ex.canonicalName || ex.name || 'Exercise';
+                      const equip = ex.equipmentRequired || ex.equipment || 'BARBELL';
+                      const muscle = ex.primaryMuscle || ex.movementPattern || 'STRENGTH';
+                      return (
+                        <div
+                          key={ex._id || exName}
+                          className={`p-3 flex items-center justify-between hover:bg-[#181818] transition-colors cursor-pointer text-xs ${
+                            isAdded ? 'bg-[#1F1F1F]/40 opacity-60' : ''
+                          }`}
+                          onClick={() => handleAddExerciseToRoutine(ex)}
+                        >
+                          <div>
+                            <div className="font-medium text-white">{exName}</div>
+                            <div className="text-[11px] text-[#A3A3A3] font-mono flex items-center gap-2 mt-0.5">
+                              <span className="px-1.5 py-0.2 rounded bg-[#141414] border border-[#2A2A2A] text-[9px] uppercase">
+                                {equip}
+                              </span>
+                              <span>{muscle}</span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            className={`min-h-[44px] min-w-[44px] flex items-center justify-center font-bold ${
+                              isAdded ? 'text-emerald-400' : 'text-[#E10600]'
+                            }`}
+                          >
+                            {isAdded ? '✓' : <Plus className="w-4 h-4" />}
+                          </button>
+                        </div>
+                      );
+                    })
+                  )}
                 </div>
               </div>
 

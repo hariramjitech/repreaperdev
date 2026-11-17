@@ -42,7 +42,18 @@ const ProfileSchema = new mongoose.Schema(
     },
     equipmentAccess: {
       type: [String],
-      default: ['BODYWEIGHT', 'BARBELL', 'DUMBBELL'],
+      enum: [
+        'BODYWEIGHT',
+        'DUMBBELLS',
+        'BARBELL',
+        'KETTLEBELL',
+        'CABLES',
+        'MACHINES',
+        'RESISTANCE_BANDS',
+        'PULL_UP_BAR',
+        'FULL_GYM',
+      ],
+      default: ['BODYWEIGHT', 'BARBELL', 'DUMBBELLS'],
     },
     trainingDaysPerWeek: {
       type: Number,
@@ -58,7 +69,7 @@ const ProfileSchema = new mongoose.Schema(
     privacyVisibility: {
       type: String,
       enum: ['PUBLIC', 'FRIENDS_ONLY', 'PRIVATE'],
-      default: 'PUBLIC',
+      default: 'PRIVATE',
     },
     reaperRank: {
       type: String,
@@ -74,6 +85,24 @@ const ProfileSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    isXpMaxed: {
+      type: Boolean,
+      default: false,
+    },
+    blood: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    bloodLevel: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    bloodRank: {
+      type: String,
+      default: 'NONE',
+    },
     recoveryXpClaimedAt: {
       type: Date,
       default: null,
@@ -87,6 +116,14 @@ const ProfileSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+ProfileSchema.pre('validate', function () {
+  if (Array.isArray(this.equipmentAccess)) {
+    this.equipmentAccess = this.equipmentAccess.map((equipment) =>
+      equipment === 'DUMBBELL' ? 'DUMBBELLS' : equipment
+    );
+  }
+});
 
 const ProfileModel = mongoose.models.Profile || mongoose.model('Profile', ProfileSchema);
 

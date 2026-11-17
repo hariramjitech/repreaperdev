@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuthContext } from '../../auth/context/AuthContext';
+import { ReaperAiCoachModal } from '../../ai/components/ReaperAiCoachModal';
 import {
   questService,
   progressionService,
@@ -20,7 +21,9 @@ import {
   Award,
   ChevronRight,
   TrendingUp,
-  RotateCcw
+  RotateCcw,
+  Skull,
+  Droplets
 } from 'lucide-react';
 
 export const DashboardPage = () => {
@@ -47,6 +50,7 @@ export const DashboardPage = () => {
   const [isClaimingRest, setIsClaimingRest] = useState(false);
   const [claimingQuestId, setClaimingQuestId] = useState(null);
   const [feedbackMessage, setFeedbackMessage] = useState(null);
+  const [isAiCoachOpen, setIsAiCoachOpen] = useState(false);
 
   // Load Dashboard Data
   useEffect(() => {
@@ -62,14 +66,17 @@ export const DashboardPage = () => {
         ]);
 
         if (isMounted) {
-          if (questRes.status === 'fulfilled' && questRes.value?.data?.quests) {
-            setQuests(questRes.value.data.quests);
+          const qList = questRes.value?.data?.quests || questRes.value?.quests;
+          if (questRes.status === 'fulfilled' && Array.isArray(qList)) {
+            setQuests(qList);
           }
-          if (prRes.status === 'fulfilled' && prRes.value?.data?.records) {
-            setPersonalRecords(prRes.value.data.records);
+          const prList = prRes.value?.data?.records || prRes.value?.records;
+          if (prRes.status === 'fulfilled' && Array.isArray(prList)) {
+            setPersonalRecords(prList);
           }
-          if (workoutRes.status === 'fulfilled' && workoutRes.value?.data?.workout) {
-            setActiveWorkout(workoutRes.value.data.workout);
+          const wObj = workoutRes.value?.data?.workout || workoutRes.value?.workout;
+          if (workoutRes.status === 'fulfilled' && wObj) {
+            setActiveWorkout(wObj);
           }
         }
       } catch (err) {
@@ -290,6 +297,14 @@ export const DashboardPage = () => {
                 </button>
               )}
 
+              <button
+                onClick={() => setIsAiCoachOpen(true)}
+                className="px-4 py-3 rounded-xl bg-gradient-to-r from-red-950 to-[#1F1F1F] border border-[#E10600]/60 hover:border-[#E10600] text-xs font-bold uppercase tracking-wider text-red-200 hover:text-white transition-all touch-target flex items-center gap-2 shadow-md shadow-red-950/40"
+              >
+                <Skull className="w-4 h-4 text-[#E10600]" />
+                Reaper AI Coach
+              </button>
+
               <Link
                 to="/workouts"
                 className="px-4 py-3 rounded-xl bg-[#0B0B0B] border border-[#2E2E2E] hover:border-[#424242] text-xs font-semibold uppercase tracking-wider text-white transition-colors touch-target flex items-center gap-2"
@@ -300,40 +315,69 @@ export const DashboardPage = () => {
             </div>
           </div>
 
-          {/* Level Progression Progress Bar */}
-          <div className="mt-8 pt-6 border-t border-[#2E2E2E]">
-            <div className="flex items-center justify-between text-xs font-semibold mb-2">
-              <span className="text-[#A3A3A3] flex items-center gap-1.5">
-                <TrendingUp className="w-4 h-4 text-[#E10600]" />
-                Level {level} Progress
-              </span>
-              <span className="font-mono text-white">
-                {levelProgress?.currentLevelXp?.toLocaleString() || 0} /{' '}
-                {levelProgress?.nextLevelXp?.toLocaleString() || 1000} XP ({progressPercent}%)
-              </span>
+          {/* Blood Ascendance or XP Progression Progress Bar */}
+          {profile?.isXpMaxed || xp >= 7440 ? (
+            <div className="mt-8 pt-6 border-t border-[#E10600]/30 bg-gradient-to-r from-red-950/20 via-transparent to-transparent p-4 rounded-2xl">
+              <div className="flex items-center justify-between text-xs font-semibold mb-2">
+                <span className="text-red-400 font-bold flex items-center gap-2">
+                  <Droplets className="w-4 h-4 text-[#E10600] fill-current animate-pulse" />
+                  Blood Ascendance • Tier {profile?.bloodLevel || 1} ({profile?.bloodRank ? profile.bloodRank.replace('_', ' ') : 'Sanguine Initiate'})
+                </span>
+                <span className="font-mono text-red-300 font-bold">
+                  {(profile?.blood || 0).toLocaleString()} / 7,000 Blood
+                </span>
+              </div>
+              <div className="w-full bg-[#0B0B0B] h-3 rounded-full overflow-hidden border border-[#E10600]/50 shadow-inner">
+                <div
+                  className="h-full bg-gradient-to-r from-[#8B0000] via-[#E10600] to-[#FF4D4D] transition-all duration-500 ease-out shadow-lg shadow-red-600/50"
+                  style={{ width: `${Math.min(100, Math.round(((profile?.blood || 0) / 7000) * 100))}%` }}
+                />
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-[#A3A3A3] mt-2">
+                <span className="text-red-400/80">
+                  Daily Blood Pacing: Max 10 Blood/day (~700 days to Apex God)
+                </span>
+                <span className="text-white font-mono font-bold">
+                  {7000 - (profile?.blood || 0)} Blood to Apex God
+                </span>
+              </div>
             </div>
-            <div className="w-full bg-[#0B0B0B] h-2.5 rounded-full overflow-hidden border border-[#2E2E2E]">
-              <div
-                className="h-full bg-gradient-to-r from-red-600 to-[#E10600] transition-all duration-500 ease-out"
-                style={{ width: `${progressPercent}%` }}
-              />
-            </div>
+          ) : (
+            <div className="mt-8 pt-6 border-t border-[#2E2E2E]">
+              <div className="flex items-center justify-between text-xs font-semibold mb-2">
+                <span className="text-[#A3A3A3] flex items-center gap-1.5">
+                  <TrendingUp className="w-4 h-4 text-[#E10600]" />
+                  Level {level} of 7 Progress
+                </span>
+                <span className="font-mono text-white">
+                  {levelProgress?.currentLevelXp?.toLocaleString() || 0} /{' '}
+                  {levelProgress?.nextLevelXp?.toLocaleString() || 990} XP ({progressPercent}%)
+                </span>
+              </div>
+              <div className="w-full bg-[#0B0B0B] h-2.5 rounded-full overflow-hidden border border-[#2E2E2E]">
+                <div
+                  className="h-full bg-gradient-to-r from-red-600 to-[#E10600] transition-all duration-500 ease-out"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
 
-            {nextRankInfo && (
               <div className="flex items-center justify-between text-[11px] text-[#A3A3A3] mt-2">
                 <span>
-                  Next Rank:{' '}
-                  <strong className="text-white font-bold">{nextRankInfo.name}</strong>
+                  {nextRankInfo ? (
+                    <>Next: <strong className="text-white font-bold">{nextRankInfo.name}</strong></>
+                  ) : (
+                    <span className="text-[#E10600] font-bold">Final Crucible Level</span>
+                  )}
                 </span>
                 <span>
                   <strong className="font-mono text-white">
-                    {nextRankInfo.xpRemaining?.toLocaleString()} XP
+                    {7440 - xp > 0 ? (7440 - xp).toLocaleString() : 0} XP
                   </strong>{' '}
-                  to ascend
+                  to Blood Ascendance (Max 10 XP/day)
                 </span>
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </section>
 
         {/* ── GRID: DAILY QUESTS & SANCTUARY OF REST ── */}
@@ -520,6 +564,12 @@ export const DashboardPage = () => {
             </div>
           </section>
         </div>
+
+        {/* Reaper AI Coach Modal */}
+        <ReaperAiCoachModal
+          isOpen={isAiCoachOpen}
+          onClose={() => setIsAiCoachOpen(false)}
+        />
       </main>
     </div>
   );

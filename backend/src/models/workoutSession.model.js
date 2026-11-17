@@ -11,8 +11,7 @@ const WorkoutSetSchema = new mongoose.Schema(
       trim: true,
     },
     exerciseId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'Exercise',
+      type: mongoose.Schema.Types.Mixed,
       required: true,
     },
     exerciseName: {
@@ -119,6 +118,11 @@ const WorkoutSessionSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    xpAwarded: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     idempotencyKey: {
       type: String,
       unique: true,
@@ -147,6 +151,27 @@ const WorkoutSessionSchema = new mongoose.Schema(
 // Compound index for querying user workout history chronologically
 WorkoutSessionSchema.index({ userId: 1, startedAt: -1 });
 WorkoutSessionSchema.index({ userId: 1, status: 1 });
+
+// Virtual exercises grouping sets by exercise
+WorkoutSessionSchema.virtual('exercises').get(function () {
+  if (!this.sets || !this.sets.length) return [];
+  const exerciseMap = new Map();
+  this.sets.forEach((set) => {
+    const key = set.exerciseId ? set.exerciseId.toString() : set.exerciseName;
+    if (!exerciseMap.has(key)) {
+      exerciseMap.set(key, {
+        exerciseId: set.exerciseId,
+        exerciseName: set.exerciseName,
+        sets: [],
+      });
+    }
+    exerciseMap.get(key).sets.push(set);
+  });
+  return Array.from(exerciseMap.values());
+});
+
+WorkoutSessionSchema.set('toJSON', { virtuals: true });
+WorkoutSessionSchema.set('toObject', { virtuals: true });
 
 const WorkoutSessionModel =
   mongoose.models.WorkoutSession ||

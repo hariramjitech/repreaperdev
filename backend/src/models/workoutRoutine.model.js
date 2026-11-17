@@ -1,12 +1,20 @@
 const mongoose = require('mongoose');
 
-const SplitTypes = ['FULL_BODY', 'UPPER_LOWER', 'PUSH_PULL_LEGS', 'CUSTOM'];
+const SplitTypes = [
+  'FULL_BODY',
+  'UPPER_LOWER',
+  'PUSH_PULL_LEGS',
+  'ARNOLD_SPLIT',
+  'BRO_SPLIT',
+  'POWERLIFTING',
+  'CALISTHENICS',
+  'CUSTOM',
+];
 
 const RoutineExerciseSchema = new mongoose.Schema(
   {
     exerciseId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'Exercise',
+      type: mongoose.Schema.Types.Mixed,
       required: true,
     },
     exerciseName: {
@@ -96,7 +104,9 @@ const WorkoutRoutineSchema = new mongoose.Schema(
     userId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: true,
+      required: function () {
+        return !this.isTemplate;
+      },
       index: true,
     },
     name: {
@@ -145,6 +155,15 @@ const WorkoutRoutineSchema = new mongoose.Schema(
 
 // Compound index for user routines lookup
 WorkoutRoutineSchema.index({ userId: 1, isArchived: 1 });
+
+// Virtual exercises to return flat list of exercises from scheduled days
+WorkoutRoutineSchema.virtual('exercises').get(function () {
+  if (!this.schedule || !this.schedule.length) return [];
+  return this.schedule.flatMap((d) => d.exercises || []);
+});
+
+WorkoutRoutineSchema.set('toJSON', { virtuals: true });
+WorkoutRoutineSchema.set('toObject', { virtuals: true });
 
 const WorkoutRoutineModel =
   mongoose.models.WorkoutRoutine ||

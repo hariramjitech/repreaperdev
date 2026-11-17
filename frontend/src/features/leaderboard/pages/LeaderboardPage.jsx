@@ -1,15 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { useAuthContext } from '../../auth/context/AuthContext';
 import { leaderboardService } from '../../../services/api';
 import {
   Trophy,
-  Sparkles,
-  AlertCircle
+  AlertCircle,
+  Droplets
 } from 'lucide-react';
 
 export const LeaderboardPage = () => {
-  const { rank, level, totalXp, user } = useAuthContext();
-  const [activeBoard, setActiveBoard] = useState('GLOBAL'); // 'GLOBAL' | 'WEEKLY'
+  const [activeBoard, setActiveBoard] = useState('GLOBAL'); // 'GLOBAL' | 'WEEKLY' | 'BLOOD'
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -22,39 +20,61 @@ export const LeaderboardPage = () => {
         let res;
         if (activeBoard === 'GLOBAL') {
           res = await leaderboardService.getGlobal({ limit: 50 });
-        } else {
+        } else if (activeBoard === 'WEEKLY') {
           res = await leaderboardService.getWeekly({ limit: 50 });
+        } else {
+          res = await leaderboardService.getBlood({ limit: 50 });
         }
 
-        if (res.data?.data && res.data.data.length > 0) {
-          setRecords(res.data.data);
+        const rawRankings = res?.data?.rankings || res?.rankings || [];
+
+        if (rawRankings.length > 0) {
+          setRecords(
+            rawRankings.map((r) => ({
+              rank: r.rankPosition,
+              handle: r.displayName || 'Anonymous Athlete',
+              level: r.currentLevel || r.bloodLevel || 1,
+              reaperRank: r.rankInfo?.name || r.reaperRank || r.bloodRank || 'Trainee',
+              xp: r.totalXp ?? 0,
+              weeklyXp: r.weeklyXp ?? 0,
+              blood: r.blood ?? 0,
+              isMinor: !r.userId,
+              isBlood: activeBoard === 'BLOOD' || r.blood > 0,
+            }))
+          );
         } else {
-          // Canonical Reaper Ranks calibrated fallback data
+          // Authoritative calibrated fallback data matching the 7 XP levels and 7 Blood Tiers
           if (activeBoard === 'GLOBAL') {
             setRecords([
-              { rank: 1, handle: 'Ares_Ascendant', level: 104, reaperRank: 'Grim Reaper', xp: 212500, workoutsCount: 680, isMinor: false },
-              { rank: 2, handle: 'ValkyriePrime', level: 92, reaperRank: 'Diamond Reaper', xp: 168400, workoutsCount: 540, isMinor: false },
-              { rank: 3, handle: 'IronTitan', level: 86, reaperRank: 'Diamond Reaper', xp: 142000, workoutsCount: 490, isMinor: false },
-              { rank: 4, handle: 'ShadowReaper_99', level: 71, reaperRank: 'Platinum Reaper', xp: 92500, workoutsCount: 380, isMinor: false },
-              { rank: 5, handle: 'KratosIron', level: 64, reaperRank: 'Platinum Reaper', xp: 78000, workoutsCount: 310, isMinor: false },
-              { rank: 6, handle: 'ReaperShield_***', level: 48, reaperRank: 'Gold Reaper', xp: 47250, workoutsCount: 220, isMinor: true },
-              { rank: 7, handle: 'SteelPhoenix', level: 42, reaperRank: 'Gold Reaper', xp: 39500, workoutsCount: 195, isMinor: false },
-              { rank: 8, handle: 'AtlasDiver', level: 28, reaperRank: 'Silver Reaper', xp: 22800, workoutsCount: 140, isMinor: false },
-              { rank: 9, handle: 'IronNovice', level: 14, reaperRank: 'Bronze Reaper', xp: 9100, workoutsCount: 75, isMinor: false },
-              { rank: 10, handle: 'ForgeBound', level: 4, reaperRank: 'Trainee', xp: 1950, workoutsCount: 18, isMinor: false }
+              { rank: 1, handle: 'Ares_Ascendant', level: 7, reaperRank: 'Grim Reaper', xp: 7440, isMinor: false },
+              { rank: 2, handle: 'ValkyriePrime', level: 6, reaperRank: 'Obsidian Overlord', xp: 5820, isMinor: false },
+              { rank: 3, handle: 'IronTitan', level: 5, reaperRank: 'Gold Gladiator', xp: 4790, isMinor: false },
+              { rank: 4, handle: 'ShadowReaper_99', level: 4, reaperRank: 'Silver Slayer', xp: 3620, isMinor: false },
+              { rank: 5, handle: 'KratosIron', level: 3, reaperRank: 'Bronze Berserker', xp: 2540, isMinor: false },
+              { rank: 6, handle: 'ReaperShield_***', level: 3, reaperRank: 'Bronze Berserker', xp: 2100, isMinor: true },
+              { rank: 7, handle: 'SteelPhoenix', level: 2, reaperRank: 'Iron Initiate', xp: 1450, isMinor: false },
+              { rank: 8, handle: 'ForgeBound', level: 1, reaperRank: 'Trainee', xp: 620, isMinor: false }
+            ]);
+          } else if (activeBoard === 'WEEKLY') {
+            setRecords([
+              { rank: 1, handle: 'ValkyriePrime', level: 6, reaperRank: 'Obsidian Overlord', weeklyXp: 70, isMinor: false },
+              { rank: 2, handle: 'Ares_Ascendant', level: 7, reaperRank: 'Grim Reaper', weeklyXp: 68, isMinor: false },
+              { rank: 3, handle: 'IronTitan', level: 5, reaperRank: 'Gold Gladiator', weeklyXp: 60, isMinor: false },
+              { rank: 4, handle: 'ShadowReaper_99', level: 4, reaperRank: 'Silver Slayer', weeklyXp: 54, isMinor: false },
+              { rank: 5, handle: 'ReaperShield_***', level: 3, reaperRank: 'Bronze Berserker', weeklyXp: 45, isMinor: true }
             ]);
           } else {
+            // Blood Realm Podium
             setRecords([
-              { rank: 1, handle: 'ValkyriePrime', level: 92, reaperRank: 'Diamond Reaper', weeklyXp: 3150, workoutsCount: 6, isMinor: false },
-              { rank: 2, handle: 'Ares_Ascendant', level: 104, reaperRank: 'Grim Reaper', weeklyXp: 2940, workoutsCount: 5, isMinor: false },
-              { rank: 3, handle: 'IronTitan', level: 86, reaperRank: 'Diamond Reaper', weeklyXp: 2800, workoutsCount: 5, isMinor: false },
-              { rank: 4, handle: 'ShadowReaper_99', level: 71, reaperRank: 'Platinum Reaper', weeklyXp: 2520, workoutsCount: 5, isMinor: false },
-              { rank: 5, handle: 'ReaperShield_***', level: 48, reaperRank: 'Gold Reaper', weeklyXp: 2100, workoutsCount: 4, isMinor: true }
+              { rank: 1, handle: 'Ares_Ascendant', level: 4, reaperRank: 'Gore Executioner', blood: 3450, isMinor: false, isBlood: true },
+              { rank: 2, handle: 'BloodScythe_77', level: 3, reaperRank: 'Blood Forger', blood: 2800, isMinor: false, isBlood: true },
+              { rank: 3, handle: 'CrimsonDemon', level: 2, reaperRank: 'Crimson Stalker', blood: 1600, isMinor: false, isBlood: true },
+              { rank: 4, handle: 'ScarletBeast', level: 1, reaperRank: 'Sanguine Initiate', blood: 750, isMinor: false, isBlood: true },
             ]);
           }
         }
       } catch (err) {
-        setError(err?.response?.data?.message || 'Unable to load leaderboard records.');
+        setError(err?.message || 'Unable to load leaderboard records.');
       } finally {
         setLoading(false);
       }
@@ -64,18 +84,48 @@ export const LeaderboardPage = () => {
 
   const getRankBadgeColor = (reaperRank) => {
     switch (reaperRank) {
-      case 'Grim Reaper':
+      // 7 Blood Tiers
+      case 'Ascended Blood God':
+      case 'ASCENDED_BLOOD_GOD':
+        return 'text-[#FF3333] border-[#FF3333] bg-red-950/80 shadow-md shadow-red-600/40';
+      case 'Blood Overlord':
+      case 'BLOOD_OVERLORD':
+        return 'text-[#FF1A1A] border-[#FF1A1A] bg-red-950/60';
+      case 'Scarlet Sovereign':
+      case 'SCARLET_SOVEREIGN':
+        return 'text-[#F00000] border-[#F00000] bg-red-950/50';
+      case 'Gore Executioner':
+      case 'GORE_EXECUTIONER':
         return 'text-[#E10600] border-[#E10600] bg-red-950/40';
-      case 'Diamond Reaper':
-        return 'text-cyan-400 border-cyan-500 bg-cyan-950/40';
-      case 'Platinum Reaper':
-        return 'text-emerald-400 border-emerald-500 bg-emerald-950/40';
-      case 'Gold Reaper':
+      case 'Blood Forger':
+      case 'BLOOD_FORGER':
+        return 'text-[#D60000] border-[#D60000] bg-red-950/30';
+      case 'Crimson Stalker':
+      case 'CRIMSON_STALKER':
+        return 'text-[#C40000] border-[#C40000] bg-red-950/20';
+      case 'Sanguine Initiate':
+      case 'SANGUINE_INITIATE':
+        return 'text-[#B30000] border-[#B30000] bg-red-950/20';
+
+      // 7 XP Levels
+      case 'Grim Reaper':
+      case 'GRIM_REAPER':
+        return 'text-[#E10600] border-[#E10600] bg-red-950/40 shadow-sm shadow-red-900/40';
+      case 'Obsidian Overlord':
+      case 'OBSIDIAN_OVERLORD':
+        return 'text-red-400 border-red-500 bg-red-950/30';
+      case 'Gold Gladiator':
+      case 'GOLD_GLADIATOR':
         return 'text-amber-400 border-amber-500 bg-amber-950/40';
-      case 'Silver Reaper':
+      case 'Silver Slayer':
+      case 'SILVER_SLAYER':
         return 'text-zinc-300 border-zinc-400 bg-zinc-900/60';
-      case 'Bronze Reaper':
-        return 'text-amber-700 border-amber-800 bg-amber-950/30';
+      case 'Bronze Berserker':
+      case 'BRONZE_BERSERKER':
+        return 'text-[#CD7F32] border-[#CD7F32] bg-amber-950/30';
+      case 'Iron Initiate':
+      case 'IRON_INITIATE':
+        return 'text-zinc-300 border-zinc-600 bg-zinc-900';
       default:
         return 'text-zinc-400 border-zinc-700 bg-zinc-900';
     }
@@ -97,31 +147,42 @@ export const LeaderboardPage = () => {
               LEADERBOARDS
             </h1>
             <p className="text-sm text-[#A3A3A3] mt-1 max-w-xl">
-              Immutable rankings anchored by the 3-Year Mastery Progression curve. DPDP privacy shielded for minor athletes.
+              7-Level XP Crucible ladder with ~10 XP/day calibrated pacing. Minor athletes shielded via India DPDP Act.
             </p>
           </div>
 
           {/* Board Selector Tabs */}
-          <div className="flex items-center gap-2 bg-[#1F1F1F] p-1.5 rounded-xl border border-[#333333]">
+          <div className="flex items-center gap-1.5 bg-[#1F1F1F] p-1.5 rounded-xl border border-[#333333]">
             <button
               onClick={() => setActiveBoard('GLOBAL')}
-              className={`min-h-[44px] px-4 py-2 text-xs font-mono font-bold uppercase rounded-lg transition-colors ${
+              className={`min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase rounded-lg transition-colors ${
                 activeBoard === 'GLOBAL'
                   ? 'bg-[#E10600] text-white shadow-md'
                   : 'text-[#A3A3A3] hover:text-white'
               }`}
             >
-              All-Time Master
+              All-Time (7 Lvls)
             </button>
             <button
               onClick={() => setActiveBoard('WEEKLY')}
-              className={`min-h-[44px] px-4 py-2 text-xs font-mono font-bold uppercase rounded-lg transition-colors ${
+              className={`min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase rounded-lg transition-colors ${
                 activeBoard === 'WEEKLY'
                   ? 'bg-[#E10600] text-white shadow-md'
                   : 'text-[#A3A3A3] hover:text-white'
               }`}
             >
               Weekly Sprint
+            </button>
+            <button
+              onClick={() => setActiveBoard('BLOOD')}
+              className={`min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase rounded-lg transition-colors flex items-center gap-1.5 ${
+                activeBoard === 'BLOOD'
+                  ? 'bg-gradient-to-r from-red-700 to-red-900 text-white shadow-lg shadow-red-950/80'
+                  : 'text-red-400/80 hover:text-red-300'
+              }`}
+            >
+              <Droplets className="w-3.5 h-3.5 fill-current" />
+              Blood Realm
             </button>
           </div>
         </div>
@@ -147,12 +208,14 @@ export const LeaderboardPage = () => {
                 </span>
                 <div className="text-base font-bold text-white truncate">{records[1].handle}</div>
                 <div className="text-[11px] font-mono text-[#A3A3A3] mt-0.5">
-                  LVL {records[1].level} • {records[1].reaperRank}
+                  {records[1].isBlood ? `BLOOD LVL ${records[1].level}` : `LVL ${records[1].level}`} • {records[1].reaperRank}
                 </div>
               </div>
               <div className="text-2xl font-black font-mono text-white mt-4 tabular-nums">
-                {(records[1].xp || records[1].weeklyXp || 0).toLocaleString()}{' '}
-                <span className="text-xs text-[#E10600]">XP</span>
+                {activeBoard === 'BLOOD'
+                  ? records[1].blood.toLocaleString()
+                  : (records[1].xp || records[1].weeklyXp || 0).toLocaleString()}{' '}
+                <span className="text-xs text-[#E10600]">{activeBoard === 'BLOOD' ? 'BLOOD' : 'XP'}</span>
               </div>
             </div>
 
@@ -163,16 +226,18 @@ export const LeaderboardPage = () => {
                   <Trophy className="w-6 h-6 fill-amber-400" />
                 </div>
                 <span className="text-[10px] font-mono uppercase tracking-widest text-amber-400 font-bold">
-                  Apex Dominator
+                  {activeBoard === 'BLOOD' ? 'Apex Blood God' : 'Apex Dominator'}
                 </span>
                 <div className="text-lg font-bold text-white mt-1 truncate">{records[0].handle}</div>
                 <div className="text-xs font-mono text-[#A3A3A3] mt-0.5">
-                  LVL {records[0].level} • {records[0].reaperRank}
+                  {records[0].isBlood ? `BLOOD LVL ${records[0].level}` : `LVL ${records[0].level}`} • {records[0].reaperRank}
                 </div>
               </div>
               <div className="text-3xl font-black font-mono text-amber-400 mt-4 tabular-nums">
-                {(records[0].xp || records[0].weeklyXp || 0).toLocaleString()}{' '}
-                <span className="text-sm">XP</span>
+                {activeBoard === 'BLOOD'
+                  ? records[0].blood.toLocaleString()
+                  : (records[0].xp || records[0].weeklyXp || 0).toLocaleString()}{' '}
+                <span className="text-sm">{activeBoard === 'BLOOD' ? 'BLOOD' : 'XP'}</span>
               </div>
             </div>
 
@@ -184,12 +249,14 @@ export const LeaderboardPage = () => {
                 </span>
                 <div className="text-base font-bold text-white truncate">{records[2].handle}</div>
                 <div className="text-[11px] font-mono text-[#A3A3A3] mt-0.5">
-                  LVL {records[2].level} • {records[2].reaperRank}
+                  {records[2].isBlood ? `BLOOD LVL ${records[2].level}` : `LVL ${records[2].level}`} • {records[2].reaperRank}
                 </div>
               </div>
               <div className="text-2xl font-black font-mono text-white mt-4 tabular-nums">
-                {(records[2].xp || records[2].weeklyXp || 0).toLocaleString()}{' '}
-                <span className="text-xs text-[#E10600]">XP</span>
+                {activeBoard === 'BLOOD'
+                  ? records[2].blood.toLocaleString()
+                  : (records[2].xp || records[2].weeklyXp || 0).toLocaleString()}{' '}
+                <span className="text-xs text-[#E10600]">{activeBoard === 'BLOOD' ? 'BLOOD' : 'XP'}</span>
               </div>
             </div>
           </div>
@@ -209,9 +276,11 @@ export const LeaderboardPage = () => {
                 <tr>
                   <th className="py-3.5 px-4 text-center w-16">RANK</th>
                   <th className="py-3.5 px-4">ATHLETE</th>
-                  <th className="py-3.5 px-4">REAPER RANK</th>
+                  <th className="py-3.5 px-4">{activeBoard === 'BLOOD' ? 'BLOOD TIER' : 'REAPER RANK'}</th>
                   <th className="py-3.5 px-4 text-center">LEVEL</th>
-                  <th className="py-3.5 px-4 text-right">TOTAL XP</th>
+                  <th className="py-3.5 px-4 text-right">
+                    {activeBoard === 'BLOOD' ? 'TOTAL BLOOD' : activeBoard === 'WEEKLY' ? 'WEEKLY XP' : 'TOTAL XP'}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#2A2A2A]">
@@ -249,46 +318,24 @@ export const LeaderboardPage = () => {
                     </td>
 
                     {/* Level */}
-                    <td className="py-3.5 px-4 text-center font-mono font-bold text-white">
+                    <td className="py-3.5 px-4 text-center font-mono text-[#A3A3A3]">
                       {entry.level}
                     </td>
 
-                    {/* XP Score */}
+                    {/* Score / XP / Blood */}
                     <td className="py-3.5 px-4 text-right font-mono font-bold text-white tabular-nums">
-                      {(entry.xp || entry.weeklyXp || 0).toLocaleString()} XP
+                      {activeBoard === 'BLOOD'
+                        ? entry.blood.toLocaleString()
+                        : (activeBoard === 'WEEKLY' ? entry.weeklyXp : entry.xp).toLocaleString()}{' '}
+                      <span className="text-[10px] text-[#E10600]">
+                        {activeBoard === 'BLOOD' ? 'BLOOD' : 'XP'}
+                      </span>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           )}
-        </div>
-      </div>
-
-      {/* Sticky Bottom User Rank Pill (Gym Floor Ergonomics) */}
-      <div className="fixed bottom-0 inset-x-0 z-40 bg-[#1F1F1F]/95 backdrop-blur-md border-t-2 border-[#E10600] p-4 shadow-2xl">
-        <div className="max-w-5xl mx-auto flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-[#0B0B0B] border border-[#E10600] flex items-center justify-center font-mono font-bold text-sm text-white">
-              #42
-            </div>
-            <div>
-              <div className="text-xs font-bold text-white flex items-center gap-2">
-                <span>{user?.username || 'You (Active Reaper)'}</span>
-                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-red-950 border border-[#E10600] text-[#E10600]">
-                  {rank}
-                </span>
-              </div>
-              <div className="text-[11px] font-mono text-[#A3A3A3]">
-                Level {level} • Total XP: {totalXp.toLocaleString()}
-              </div>
-            </div>
-          </div>
-
-          <div className="hidden sm:flex items-center gap-2 font-mono text-xs text-[#A3A3A3]">
-            <Sparkles className="w-4 h-4 text-[#E10600]" />
-            <span>Complete today's daily quest to ascend higher</span>
-          </div>
         </div>
       </div>
     </div>

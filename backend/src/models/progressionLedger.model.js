@@ -7,6 +7,7 @@ const ProgressionSourceTypes = [
   'REST_DAY_ADHERENCE',
   'COMPETITION_AWARD',
   'ADMIN_ADJUST',
+  'BLOOD_GAIN',
 ];
 
 const ProgressionLedgerSchema = new mongoose.Schema(
@@ -38,10 +39,19 @@ const ProgressionLedgerSchema = new mongoose.Schema(
     xpDelta: {
       type: Number,
       required: true,
+      default: 0,
     },
     balanceSnapshot: {
       type: Number,
       required: true,
+    },
+    bloodDelta: {
+      type: Number,
+      default: 0,
+    },
+    bloodSnapshot: {
+      type: Number,
+      default: 0,
     },
     metadata: {
       type: mongoose.Schema.Types.Mixed,

@@ -39,26 +39,25 @@ async function getPublicProfile(targetUserId, requestingUserId) {
   if (!profile) {
     throw ApiError.notFound('Athlete profile not found.');
   }
+  const user = await UserModel.findById(targetUserId).select('isMinor').lean();
 
   // Owner always gets full profile
   if (profile.userId.toString() === requestingUserId?.toString()) {
     return enrichProfileWithRankData(profile);
   }
 
-  // Privacy check
-  if (profile.privacyVisibility === 'PRIVATE') {
+  // Friends-only profiles stay hidden until friend relationships are implemented.
+  if (user?.isMinor || profile.privacyVisibility !== 'PUBLIC') {
     return {
       _id: profile._id,
-      displayName: profile.displayName,
+      displayName: user?.isMinor ? 'Private Athlete' : profile.displayName,
       reaperRank: profile.reaperRank,
       currentLevel: profile.currentLevel,
-      privacyVisibility: 'PRIVATE',
+      privacyVisibility: user?.isMinor ? 'PRIVATE' : profile.privacyVisibility,
       isRestricted: true,
     };
   }
 
-  // FRIENDS_ONLY — for now treat the same as PUBLIC since friends
-  // system is Module 9.  When that lands, add the check here.
   return enrichProfileWithRankData(profile);
 }
 
@@ -122,13 +121,10 @@ async function updateProfile(userId, updates, isMinor) {
     profile.preferredUnits = updates.preferredUnits;
   }
 
-  if (updates.privacyVisibility !== undefined) {
-    // Minor accounts are always forced to PRIVATE
-    if (isMinor) {
-      profile.privacyVisibility = 'PRIVATE';
-    } else {
-      profile.privacyVisibility = updates.privacyVisibility;
-    }
+  if (isMinor) {
+    profile.privacyVisibility = 'PRIVATE';
+  } else if (updates.privacyVisibility !== undefined) {
+    profile.privacyVisibility = updates.privacyVisibility;
   }
 
   await profile.save();

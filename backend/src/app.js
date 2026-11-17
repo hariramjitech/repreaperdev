@@ -35,7 +35,7 @@ app.use(
       if (!origin || allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
-        callback(null, true); // Allow during dev, or callback(new Error('Not allowed by CORS'))
+        callback(null, false);
       }
     },
     credentials: true,

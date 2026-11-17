@@ -2,16 +2,20 @@ const { ProgressionLedgerModel } = require('../models/progressionLedger.model');
 const { ProfileModel } = require('../models/profile.model');
 const {
   REAPER_RANKS,
+  BLOOD_BANDS,
+  MAX_XP,
+  MAX_BLOOD,
   XP_CONSTANTS,
   calculateLevelFromXp,
+  calculateBloodLevelFromBlood,
   getRankForXp,
   calculateSessionXp,
 } = require('../constants/ranks.constants');
 const ApiError = require('../utils/ApiError');
 
 /**
- * Grants XP to an athlete, writes an immutable ledger entry,
- * checks daily caps, updates profile balances, and detects level/rank ups.
+ * Grants XP or Blood to an athlete, writes an immutable ledger entry,
+ * checks daily caps, updates profile balances, and detects level/rank/blood ups.
  */
 async function awardProgressionXp({
   userId,
@@ -22,18 +26,30 @@ async function awardProgressionXp({
 }) {
   const eventKey = `evt_${sourceType}_${sourceId}`;
 
-  // 1. Idempotency check: prevent duplicate XP awards for the same event
+  // 1. Idempotency check: prevent duplicate awards for the same event
   const existingTx = await ProgressionLedgerModel.findOne({ eventKey });
   if (existingTx) {
     const profile = await ProfileModel.findOne({ userId }).lean();
     return {
       xpGranted: 0,
+      bloodGranted: 0,
       isDuplicate: true,
       balanceSnapshot: existingTx.balanceSnapshot,
       currentLevel: profile ? profile.currentLevel : 1,
       reaperRank: profile ? profile.reaperRank : 'TRAINEE',
+      blood: profile ? (profile.blood || 0) : 0,
+      bloodLevel: profile ? (profile.bloodLevel || 0) : 0,
+      isXpMaxed: profile ? !!profile.isXpMaxed : false,
     };
   }
+
+  const profile = await ProfileModel.findOne({ userId });
+  if (!profile) {
+    throw ApiError.notFound('Profile record not found for user');
+  }
+
+  const prevXp = profile.totalXp || 0;
+  const isAlreadyMaxed = prevXp >= MAX_XP || profile.isXpMaxed;
 
   // 2. Daily cap check
   const startOfDay = new Date();
@@ -44,46 +60,119 @@ async function awardProgressionXp({
     createdAt: { $gte: startOfDay },
   }).lean();
 
-  let todayWorkoutXp = 0;
-  let todayQuestXp = 0;
-  let todayTotalXp = 0;
+  let todayWorkout = 0;
+  let todayQuest = 0;
+  let todayTotal = 0;
 
   for (const tx of todayTxs) {
-    todayTotalXp += tx.xpDelta;
-    if (tx.sourceType === 'WORKOUT_COMPLETE' || tx.sourceType === 'PR_ACHIEVED') {
-      todayWorkoutXp += tx.xpDelta;
+    const amount = isAlreadyMaxed ? (tx.bloodDelta || 0) : (tx.xpDelta || 0);
+    todayTotal += amount;
+    if (tx.sourceType === 'WORKOUT_COMPLETE' || tx.sourceType === 'PR_ACHIEVED' || tx.sourceType === 'BLOOD_GAIN') {
+      todayWorkout += amount;
     } else if (tx.sourceType === 'QUEST_COMPLETE') {
-      todayQuestXp += tx.xpDelta;
+      todayQuest += amount;
     }
   }
 
-  let finalXpDelta = xpDelta;
+  let finalDelta = xpDelta;
 
   if (sourceType === 'WORKOUT_COMPLETE' || sourceType === 'PR_ACHIEVED') {
-    const remainingWorkoutCap = Math.max(0, XP_CONSTANTS.DAILY_WORKOUT_XP_CAP - todayWorkoutXp);
-    finalXpDelta = Math.min(finalXpDelta, remainingWorkoutCap);
+    const remainingWorkoutCap = Math.max(0, XP_CONSTANTS.DAILY_WORKOUT_XP_CAP - todayWorkout);
+    finalDelta = Math.min(finalDelta, remainingWorkoutCap);
   } else if (sourceType === 'QUEST_COMPLETE') {
-    const remainingQuestCap = Math.max(0, XP_CONSTANTS.DAILY_QUEST_XP_CAP - todayQuestXp);
-    finalXpDelta = Math.min(finalXpDelta, remainingQuestCap);
+    const remainingQuestCap = Math.max(0, XP_CONSTANTS.DAILY_QUEST_XP_CAP - todayQuest);
+    finalDelta = Math.min(finalDelta, remainingQuestCap);
   }
 
-  // Check global 700 XP daily cap
-  const remainingTotalCap = Math.max(0, XP_CONSTANTS.DAILY_TOTAL_XP_CAP - todayTotalXp);
-  finalXpDelta = Math.min(finalXpDelta, remainingTotalCap);
+  // Check global 10 XP / Blood daily cap
+  const remainingTotalCap = Math.max(0, XP_CONSTANTS.DAILY_TOTAL_XP_CAP - todayTotal);
+  finalDelta = Math.min(finalDelta, remainingTotalCap);
 
-  // If daily cap reached, record 0 XP transaction for audit
-  const profile = await ProfileModel.findOne({ userId });
-  if (!profile) {
-    throw ApiError.notFound('Profile record not found for user');
+  // If already at Max XP (7,440 XP), athlete earns BLOOD instead!
+  if (isAlreadyMaxed) {
+    const prevBlood = profile.blood || 0;
+    const prevBloodLevel = profile.bloodLevel || 1;
+    const prevBloodRank = profile.bloodRank || 'SANGUINE_INITIATE';
+
+    const bloodGained = Math.min(finalDelta, Math.max(0, MAX_BLOOD - prevBlood));
+    const newBlood = prevBlood + bloodGained;
+    const bloodData = calculateBloodLevelFromBlood(newBlood);
+
+    await ProgressionLedgerModel.create({
+      userId,
+      eventKey,
+      sourceType: 'BLOOD_GAIN',
+      sourceId,
+      xpDelta: 0,
+      balanceSnapshot: prevXp,
+      bloodDelta: bloodGained,
+      bloodSnapshot: newBlood,
+      metadata: {
+        ...metadata,
+        originalSourceType: sourceType,
+        uncappedRequestedXp: xpDelta,
+        dailyCapReached: finalDelta < xpDelta,
+      },
+    });
+
+    profile.blood = newBlood;
+    profile.bloodLevel = bloodData.bloodLevel;
+    profile.bloodRank = bloodData.bloodRankId;
+    profile.isXpMaxed = true;
+    await profile.save();
+
+    const isBloodLevelUp = bloodData.bloodLevel > prevBloodLevel;
+    const isBloodRankUp = bloodData.bloodRankId !== prevBloodRank;
+
+    return {
+      xpGranted: 0,
+      bloodGranted: bloodGained,
+      isDuplicate: false,
+      newTotalXp: prevXp,
+      newTotalBlood: newBlood,
+      isXpMaxed: true,
+      currentLevel: 7,
+      reaperRank: 'GRIM_REAPER',
+      bloodLevel: bloodData.bloodLevel,
+      bloodRank: bloodData.bloodRankId,
+      bloodInfo: bloodData,
+      isLevelUp: false,
+      isRankUp: false,
+      isBloodLevelUp,
+      isBloodRankUp,
+      celebration: {
+        isLevelUp: false,
+        isRankUp: false,
+        isBloodLevelUp,
+        isBloodRankUp,
+        promotedBloodRank: isBloodRankUp ? bloodData.bloodRank : null,
+        cosmeticsUnlocked: isBloodRankUp ? bloodData.cosmetics : [],
+      },
+    };
   }
 
-  const prevXp = profile.totalXp || 0;
+  // Regular XP Progression (Levels 1-7)
   const prevRank = profile.reaperRank || 'TRAINEE';
   const prevLevel = profile.currentLevel || 1;
 
-  const newTotalXp = prevXp + finalXpDelta;
+  let newTotalXp = prevXp + finalDelta;
+  let spilledBlood = 0;
+
+  if (newTotalXp >= MAX_XP) {
+    spilledBlood = newTotalXp - MAX_XP;
+    newTotalXp = MAX_XP;
+    profile.isXpMaxed = true;
+  }
+
   const newLevelData = calculateLevelFromXp(newTotalXp);
   const newRank = getRankForXp(newTotalXp);
+
+  // If spilled into Blood on reaching max
+  let finalBlood = profile.blood || 0;
+  if (spilledBlood > 0) {
+    finalBlood = Math.min(MAX_BLOOD, finalBlood + spilledBlood);
+  }
+  const bloodData = calculateBloodLevelFromBlood(finalBlood);
 
   // Append transaction to ledger
   await ProgressionLedgerModel.create({
@@ -91,12 +180,15 @@ async function awardProgressionXp({
     eventKey,
     sourceType,
     sourceId,
-    xpDelta: finalXpDelta,
+    xpDelta: finalDelta,
     balanceSnapshot: newTotalXp,
+    bloodDelta: spilledBlood,
+    bloodSnapshot: finalBlood,
     metadata: {
       ...metadata,
       uncappedRequestedXp: xpDelta,
-      dailyCapReached: finalXpDelta < xpDelta,
+      dailyCapReached: finalDelta < xpDelta,
+      spilledBlood,
     },
   });
 
@@ -104,23 +196,33 @@ async function awardProgressionXp({
   profile.totalXp = newTotalXp;
   profile.currentLevel = newLevelData.level;
   profile.reaperRank = newRank.id;
+  if (profile.isXpMaxed) {
+    profile.blood = finalBlood;
+    profile.bloodLevel = bloodData.bloodLevel;
+    profile.bloodRank = bloodData.bloodRankId;
+  }
   await profile.save();
 
   const isLevelUp = newLevelData.level > prevLevel;
   const isRankUp = newRank.id !== prevRank;
+  const justUnlockedBlood = !isAlreadyMaxed && profile.isXpMaxed;
 
   return {
-    xpGranted: finalXpDelta,
+    xpGranted: finalDelta,
+    bloodGranted: spilledBlood,
     isDuplicate: false,
     newTotalXp,
+    newTotalBlood: finalBlood,
     newLevel: newLevelData.level,
     newRank: newRank.id,
     rankInfo: newRank,
+    isXpMaxed: profile.isXpMaxed,
     isLevelUp,
     isRankUp,
     celebration: {
       isLevelUp,
       isRankUp,
+      justUnlockedBlood,
       previousRank: isRankUp ? prevRank : null,
       promotedRank: isRankUp ? newRank.name : null,
       cosmeticsUnlocked: isRankUp ? newRank.cosmetics : [],
@@ -129,7 +231,7 @@ async function awardProgressionXp({
 }
 
 /**
- * Claims the daily Sanctuary of Rest (+75 XP) on a scheduled recovery day.
+ * Claims the daily Sanctuary of Rest (+5 XP or Blood) on a scheduled recovery day.
  * Protected against multiple claims within the same calendar day.
  */
 async function claimSanctuaryOfRest(userId) {
@@ -143,7 +245,7 @@ async function claimSanctuaryOfRest(userId) {
   startOfToday.setUTCHours(0, 0, 0, 0);
 
   if (profile.recoveryXpClaimedAt && profile.recoveryXpClaimedAt >= startOfToday) {
-    throw ApiError.badRequest('Sanctuary of Rest recovery XP has already been claimed today.');
+    throw ApiError.badRequest('Sanctuary of Rest recovery progression has already been claimed today.');
   }
 
   const fakeId = new (require('mongoose').Types.ObjectId)();
@@ -163,8 +265,13 @@ async function claimSanctuaryOfRest(userId) {
 
   return {
     xpGranted: result.xpGranted,
+    bloodGranted: result.bloodGranted,
     newTotalXp: result.newTotalXp,
-    message: 'Sanctuary of Rest claimed! +75 Recovery XP added to your ledger.',
+    newTotalBlood: result.newTotalBlood,
+    isXpMaxed: result.isXpMaxed,
+    message: result.isXpMaxed
+      ? `Sanctuary of Rest claimed! +${result.bloodGranted || 5} Blood Essence added to your blood ledger.`
+      : `Sanctuary of Rest claimed! +${result.xpGranted || 5} Recovery XP added to your ledger.`,
     celebration: result.celebration,
   };
 }

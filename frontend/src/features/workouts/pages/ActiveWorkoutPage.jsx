@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { workoutService, exerciseService } from '../../../services/api';
+import { DEFAULT_EXERCISES, EQUIPMENT_FILTERS } from '../../../constants/defaultExercises';
 import {
   Clock,
   Dumbbell,
@@ -13,8 +14,62 @@ import {
   ArrowRight,
   Volume2,
   VolumeX,
-  X
+  X,
+  Search,
+  Loader2
 } from 'lucide-react';
+
+function formatWorkoutExercises(session) {
+  const groupedExercises = session?.exercises?.length
+    ? session.exercises
+    : (session?.sets || []).reduce((groups, set) => {
+        const key = String(set.exerciseId);
+        let exercise = groups.find((item) => item.id === key);
+        if (!exercise) {
+          exercise = {
+            id: key,
+            name: set.exerciseName || 'Exercise',
+            sets: [],
+          };
+          groups.push(exercise);
+        }
+        exercise.sets.push(set);
+        return groups;
+      }, []);
+
+  return groupedExercises.map((exercise) => ({
+    id: String(exercise.exerciseId || exercise.id),
+    name: exercise.exerciseName || exercise.name || 'Exercise',
+    equipment: exercise.equipmentRequired || exercise.equipment || '—',
+    movementPattern: exercise.movementPattern || '—',
+    sets: (exercise.sets || []).map((set, index) => ({
+      id: set.setId || set._id || `set-${index}-${Date.now()}`,
+      setNumber: set.setNumber || index + 1,
+      type: set.setType || 'WORKING',
+      prev: '—',
+      weightKg: Number(set.weightKg) || 0,
+      reps: Number(set.repsCompleted ?? set.reps) || 0,
+      rpe: Number(set.rpe) || 8,
+      isCompleted: Boolean(set.isCompleted),
+    })),
+  }));
+}
+
+function getWorkoutSetPayload(exercises) {
+  return exercises.flatMap((exercise) =>
+    exercise.sets.map((set) => ({
+      setId: set.id,
+      exerciseId: exercise.id,
+      exerciseName: exercise.name,
+      setNumber: set.setNumber,
+      setType: set.type === 'WARMUP' ? 'WARMUP' : 'WORKING',
+      weightKg: Number(set.weightKg) || 0,
+      repsCompleted: Number(set.reps) || 0,
+      rpe: Number(set.rpe) || 8,
+      isCompleted: Boolean(set.isCompleted),
+    }))
+  );
+}
 
 export const ActiveWorkoutPage = () => {
   const navigate = useNavigate();
@@ -23,29 +78,12 @@ export const ActiveWorkoutPage = () => {
 
   // Workout state
   const [workoutTitle, setWorkoutTitle] = useState('Training Session');
-  const [exercises, setExercises] = useState([
-    {
-      id: 'ex-bench',
-      name: 'Barbell Bench Press',
-      equipment: 'BARBELL',
-      movementPattern: 'PUSH',
-      sets: [
-        { id: 's1', setNumber: 1, type: 'NORMAL', prev: '80 kg × 8', weightKg: 80, reps: 8, rpe: 8, isCompleted: false },
-        { id: 's2', setNumber: 2, type: 'NORMAL', prev: '80 kg × 8', weightKg: 80, reps: 8, rpe: 8.5, isCompleted: false },
-        { id: 's3', setNumber: 3, type: 'NORMAL', prev: '80 kg × 7', weightKg: 80, reps: 8, rpe: 9, isCompleted: false }
-      ]
-    },
-    {
-      id: 'ex-incline',
-      name: 'Incline Dumbbell Press',
-      equipment: 'DUMBBELL',
-      movementPattern: 'PUSH',
-      sets: [
-        { id: 's4', setNumber: 1, type: 'NORMAL', prev: '32 kg × 10', weightKg: 32, reps: 10, rpe: 8, isCompleted: false },
-        { id: 's5', setNumber: 2, type: 'NORMAL', prev: '32 kg × 10', weightKg: 32, reps: 10, rpe: 8.5, isCompleted: false }
-      ]
-    }
-  ]);
+  const [exercises, setExercises] = useState([]);
+  const [workoutLoaded, setWorkoutLoaded] = useState(false);
+  const [workoutError, setWorkoutError] = useState('');
+  const [saveStatus, setSaveStatus] = useState('saved');
+  const [isCompleting, setIsCompleting] = useState(false);
+  const saveTimerRef = useRef(null);
 
   // Timer & Session state
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -61,7 +99,9 @@ export const ActiveWorkoutPage = () => {
 
   // Exercise Picker Modal
   const [isAddExerciseOpen, setIsAddExerciseOpen] = useState(false);
-  const [availableExercises, setAvailableExercises] = useState([]);
+  const [availableExercises, setAvailableExercises] = useState(DEFAULT_EXERCISES);
+  const [exerciseSearch, setExerciseSearch] = useState('');
+  const [equipmentFilter, setEquipmentFilter] = useState('ALL');
 
   // Celebration state
   const [celebration, setCelebration] = useState(null); // { xpEarned, level, rank, prCount }
@@ -116,43 +156,71 @@ export const ActiveWorkoutPage = () => {
     };
   }, [isRestActive, restRemaining, playChime]);
 
-  // Load existing active workout from API if valid ID
+  // Load the selected session, or resume/create one when the route has no valid ID.
   useEffect(() => {
+    let cancelled = false;
     async function loadActive() {
-      if (workoutId && workoutId !== 'active-session') {
-        try {
-          const res = await workoutService.getActive();
-          if (res.data?.data) {
-            const data = res.data.data;
-            if (data.title) setWorkoutTitle(data.title);
-            if (data.exercises && data.exercises.length > 0) {
-              setExercises(
-                data.exercises.map((e, idx) => ({
-                  id: e.exerciseId || `ex-${idx}`,
-                  name: e.exerciseName || 'Exercise',
-                  equipment: e.equipment || 'BARBELL',
-                  movementPattern: e.movementPattern || 'COMPOUND',
-                  sets: e.sets?.map((s, sIdx) => ({
-                    id: s._id || `s-${idx}-${sIdx}`,
-                    setNumber: s.setNumber || sIdx + 1,
-                    type: s.type || 'NORMAL',
-                    prev: 'Previous record',
-                    weightKg: s.weightKg || 20,
-                    reps: s.reps || 8,
-                    rpe: s.rpe || 8,
-                    isCompleted: s.isCompleted || false
-                  })) || []
-                }))
-              );
-            }
+      try {
+        const hasSessionId = /^[a-f\d]{24}$/i.test(workoutId);
+        let response;
+        if (hasSessionId) {
+          response = await workoutService.getById(workoutId);
+        } else {
+          response = await workoutService.getActive();
+          let session = response?.data?.workout || response?.workout;
+          if (!session) {
+            response = await workoutService.start({ title: 'Free Training Session' });
+            session = response?.data?.workout || response?.workout;
           }
-        } catch {
-          // Keep initial template
+          if (session?._id) {
+            navigate(`/workouts/active?id=${session._id}`, { replace: true });
+            return;
+          }
+        }
+
+        const session = response?.data?.workout || response?.workout || response?.data;
+        if (!session) throw new Error('The active workout could not be loaded.');
+        if (cancelled) return;
+
+        setWorkoutTitle(session.title || 'Training Session');
+        setWorkoutNotes(session.notes || '');
+        setExercises(formatWorkoutExercises(session));
+        if (session.startedAt) {
+          setElapsedSeconds(Math.max(0, Math.floor((Date.now() - new Date(session.startedAt).getTime()) / 1000)));
+        }
+        setWorkoutLoaded(true);
+      } catch (err) {
+        if (!cancelled) {
+          setWorkoutError(err?.message || 'Could not load the workout session.');
         }
       }
     }
     loadActive();
-  }, [workoutId]);
+    return () => {
+      cancelled = true;
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    };
+  }, [workoutId, navigate]);
+
+  useEffect(() => {
+    if (!workoutLoaded || !/^[a-f\d]{24}$/i.test(workoutId) || isCompleting) return undefined;
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(async () => {
+      setSaveStatus('saving');
+      try {
+        await workoutService.syncSets(workoutId, getWorkoutSetPayload(exercises));
+        setSaveStatus('saved');
+        setWorkoutError('');
+      } catch (err) {
+        setSaveStatus('error');
+        setWorkoutError(`Autosave failed: ${err?.message || 'Please retry before ending the workout.'}`);
+      }
+    }, 500);
+
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    };
+  }, [workoutId, workoutLoaded, exercises, isCompleting]);
 
   // Calculate Net Volume
   const totalVolumeKg = exercises.reduce((acc, ex) => {
@@ -168,150 +236,172 @@ export const ActiveWorkoutPage = () => {
     return acc + ex.sets.filter((s) => s.isCompleted).length;
   }, 0);
 
+  const updateSet = (exIndex, setIndex, updates) => {
+    setExercises((previous) =>
+      previous.map((exercise, index) =>
+        index === exIndex
+          ? {
+              ...exercise,
+              sets: exercise.sets.map((set, currentSetIndex) =>
+                currentSetIndex === setIndex ? { ...set, ...updates } : set
+              ),
+            }
+          : exercise
+      )
+    );
+  };
+
   // Steppers handlers
   const handleWeightDelta = (exIndex, setIndex, delta) => {
-    setExercises((prev) => {
-      const copy = [...prev];
-      const targetSet = { ...copy[exIndex].sets[setIndex] };
-      const newWeight = Math.max(0, Math.min(500, (Number(targetSet.weightKg) || 0) + delta));
-      targetSet.weightKg = Math.round(newWeight * 10) / 10;
-      copy[exIndex].sets[setIndex] = targetSet;
-      return copy;
-    });
+    const targetSet = exercises[exIndex].sets[setIndex];
+    const newWeight = Math.max(0, Math.min(500, (Number(targetSet.weightKg) || 0) + delta));
+    updateSet(exIndex, setIndex, { weightKg: Math.round(newWeight * 10) / 10 });
   };
 
   const handleRepsDelta = (exIndex, setIndex, delta) => {
-    setExercises((prev) => {
-      const copy = [...prev];
-      const targetSet = { ...copy[exIndex].sets[setIndex] };
-      const newReps = Math.max(1, Math.min(100, (Number(targetSet.reps) || 0) + delta));
-      targetSet.reps = newReps;
-      copy[exIndex].sets[setIndex] = targetSet;
-      return copy;
-    });
+    const targetSet = exercises[exIndex].sets[setIndex];
+    const newReps = Math.max(1, Math.min(100, (Number(targetSet.reps) || 0) + delta));
+    updateSet(exIndex, setIndex, { reps: newReps });
   };
 
   const handleToggleSetComplete = (exIndex, setIndex) => {
-    setExercises((prev) => {
-      const copy = [...prev];
-      const targetSet = { ...copy[exIndex].sets[setIndex] };
-      const willComplete = !targetSet.isCompleted;
-      targetSet.isCompleted = willComplete;
-      copy[exIndex].sets[setIndex] = targetSet;
-
-      // If marked complete, launch rest timer
-      if (willComplete) {
-        setRestRemaining(restDuration);
-        setIsRestActive(true);
-      }
-      return copy;
-    });
+    const willComplete = !exercises[exIndex].sets[setIndex].isCompleted;
+    updateSet(exIndex, setIndex, { isCompleted: willComplete });
+    if (willComplete) {
+      setRestRemaining(restDuration);
+      setIsRestActive(true);
+    }
   };
 
   const handleAddSet = (exIndex) => {
-    setExercises((prev) => {
-      const copy = [...prev];
-      const ex = copy[exIndex];
+    setExercises((previous) => previous.map((exercise, index) => {
+      if (index !== exIndex) return exercise;
+      const ex = exercise;
       const lastSet = ex.sets[ex.sets.length - 1];
       const newSetNumber = ex.sets.length + 1;
       const newSet = {
-        id: `s-${Date.now()}`,
+        id: `set-${Date.now()}-${newSetNumber}`,
         setNumber: newSetNumber,
-        type: 'NORMAL',
+        type: 'WORKING',
         prev: lastSet ? `${lastSet.weightKg} kg × ${lastSet.reps}` : '20 kg × 8',
-        weightKg: lastSet ? lastSet.weightKg : 20,
+        weightKg: lastSet ? lastSet.weightKg : 0,
         reps: lastSet ? lastSet.reps : 8,
         rpe: 8,
         isCompleted: false
       };
-      copy[exIndex].sets = [...copy[exIndex].sets, newSet];
-      return copy;
-    });
+      return { ...exercise, sets: [...exercise.sets, newSet] };
+    }));
   };
 
   const handleDeleteSet = (exIndex, setIndex) => {
-    setExercises((prev) => {
-      const copy = [...prev];
-      copy[exIndex].sets = copy[exIndex].sets.filter((_, idx) => idx !== setIndex);
-      return copy;
-    });
+    setExercises((previous) =>
+      previous.map((exercise, index) =>
+        index === exIndex
+          ? { ...exercise, sets: exercise.sets.filter((_, currentIndex) => currentIndex !== setIndex) }
+          : exercise
+      )
+    );
   };
 
   // Add exercise from catalog modal
   const handleOpenAddExercise = async () => {
     setIsAddExerciseOpen(true);
-    if (availableExercises.length === 0) {
-      try {
-        const res = await exerciseService.list({ limit: 40 });
-        if (res.data?.data) {
-          setAvailableExercises(res.data.data);
-        }
-      } catch {
-        setAvailableExercises([
-          { _id: 'e1', name: 'Barbell Romanian Deadlift', equipment: 'BARBELL', movementPattern: 'HINGE' },
-          { _id: 'e2', name: 'Bulgarian Split Squat', equipment: 'DUMBBELL', movementPattern: 'LUNGE' },
-          { _id: 'e3', name: 'Cable Lateral Raise', equipment: 'CABLE', movementPattern: 'PUSH' },
-          { _id: 'e4', name: 'Lat Pulldown', equipment: 'CABLE', movementPattern: 'PULL' },
-          { _id: 'e5', name: 'Standing Calf Raise', equipment: 'MACHINE', movementPattern: 'SQUAT' }
-        ]);
+    try {
+      const res = await exerciseService.list({ limit: 500 });
+      const exList = res?.data?.exercises || res?.exercises || res?.data;
+      if (Array.isArray(exList) && exList.length > 0) {
+        setAvailableExercises(exList);
+      } else {
+        setAvailableExercises(DEFAULT_EXERCISES);
       }
+    } catch {
+      setAvailableExercises(DEFAULT_EXERCISES);
     }
   };
 
+  const filteredAvailableExercises = useMemo(() => {
+    return availableExercises.filter((ex) => {
+      const name = (ex.canonicalName || ex.name || '').toLowerCase();
+      const muscle = (ex.primaryMuscle || '').toLowerCase();
+      const searchMatch = !exerciseSearch || name.includes(exerciseSearch.toLowerCase()) || muscle.includes(exerciseSearch.toLowerCase());
+      
+      const equip = (ex.equipmentRequired || ex.equipment || '').toUpperCase();
+      const filter = equipmentFilter.toUpperCase();
+      let equipMatch = filter === 'ALL' || equip.includes(filter);
+      if (filter === 'DUMBBELLS' && equip.includes('DUMBBELL')) equipMatch = true;
+      if (filter === 'CABLES' && equip.includes('CABLE')) equipMatch = true;
+      if (filter === 'MACHINES' && equip.includes('MACHINE')) equipMatch = true;
+      return searchMatch && equipMatch;
+    });
+  }, [availableExercises, exerciseSearch, equipmentFilter]);
+
   const handleSelectNewExercise = (ex) => {
+    if (!ex._id) {
+      setWorkoutError('This exercise is missing its database ID. Reload the exercise catalog and try again.');
+      return;
+    }
+    const exName = ex.canonicalName || ex.name || 'New Exercise';
+    const exEquip = ex.equipmentRequired || ex.equipment || 'BARBELL';
+    const exPattern = ex.movementPattern || 'COMPOUND';
     setExercises((prev) => [
       ...prev,
       {
         id: ex._id,
-        name: ex.name,
-        equipment: ex.equipment,
-        movementPattern: ex.movementPattern,
+        name: exName,
+        equipment: exEquip,
+        movementPattern: exPattern,
         sets: [
-          { id: `s-${Date.now()}-1`, setNumber: 1, type: 'NORMAL', prev: 'New Exercise', weightKg: 20, reps: 10, rpe: 8, isCompleted: false },
-          { id: `s-${Date.now()}-2`, setNumber: 2, type: 'NORMAL', prev: 'New Exercise', weightKg: 20, reps: 10, rpe: 8, isCompleted: false },
-          { id: `s-${Date.now()}-3`, setNumber: 3, type: 'NORMAL', prev: 'New Exercise', weightKg: 20, reps: 10, rpe: 8.5, isCompleted: false }
+          { id: `set-${Date.now()}-1`, setNumber: 1, type: 'WORKING', prev: '—', weightKg: 0, reps: 10, rpe: 8, isCompleted: false },
+          { id: `set-${Date.now()}-2`, setNumber: 2, type: 'WORKING', prev: '—', weightKg: 0, reps: 10, rpe: 8, isCompleted: false },
+          { id: `set-${Date.now()}-3`, setNumber: 3, type: 'WORKING', prev: '—', weightKg: 0, reps: 10, rpe: 8.5, isCompleted: false }
         ]
       }
     ]);
     setIsAddExerciseOpen(false);
+    setExerciseSearch('');
   };
 
   // Finish Workout Submission
   const handleFinishWorkout = async () => {
-    try {
-      // Calculate XP breakdown in accordance with specs
-      const baseXP = 100;
-      const workingSetsBonus = Math.min(150, completedSetsCount * 10);
-      const prBonus = 50; // default PR bonus for completed workout
-      const calculatedTotal = Math.min(500, Math.round((baseXP + workingSetsBonus + prBonus) * effortMultiplier));
+    if (!/^[a-f\d]{24}$/i.test(workoutId)) {
+      setWorkoutError('Workout session is not ready to save. Reload this page and try again.');
+      return;
+    }
 
-      // Attempt backend completion
-      if (workoutId && workoutId !== 'active-session') {
-        try {
-          await workoutService.complete(workoutId, {
-            effortRating: effortMultiplier,
-            notes: workoutNotes,
-            durationSeconds: elapsedSeconds,
-            totalVolumeKg
-          });
-        } catch {
-          // Allow celebration locally if network is offline
-        }
+    setIsCompleting(true);
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    try {
+      const res = await workoutService.complete(workoutId, {
+        title: workoutTitle,
+        perceivedRpe: effortMultiplier >= 1.2 ? 10 : effortMultiplier >= 1.1 ? 9 : 8,
+        notes: workoutNotes,
+        durationSeconds: elapsedSeconds,
+        sets: getWorkoutSetPayload(exercises),
+      });
+      const backendResult = res?.data || res;
+      if (!backendResult?.workout) {
+        throw new Error('The server did not confirm the completed workout.');
       }
 
       setCelebration({
-        xpEarned: calculatedTotal,
-        baseXP,
-        setsBonus: workingSetsBonus,
-        prBonus,
-        effortMultiplier,
-        totalVolumeKg,
-        completedSetsCount,
-        durationMinutes: Math.max(1, Math.round(elapsedSeconds / 60))
+        xpEarned: backendResult.xpAwarded ?? 0,
+        bloodEarned: backendResult?.bloodAwarded ?? 0,
+        level: backendResult?.level,
+        rank: backendResult?.rank,
+        bloodLevel: backendResult?.bloodLevel,
+        bloodRank: backendResult?.bloodRank,
+        isXpMaxed: backendResult?.isXpMaxed || false,
+        totalVolumeKg: backendResult.workout.totalVolumeKg ?? totalVolumeKg,
+        completedSetsCount: backendResult.workout.totalSetsCount ?? completedSetsCount,
+        durationMinutes: Math.max(1, Math.round(elapsedSeconds / 60)),
+        prCount: backendResult?.prCount || 0,
       });
+      setWorkoutError('');
       setIsFinishing(false);
-    } catch {
-      setIsFinishing(false);
+    } catch (err) {
+      setWorkoutError(err?.message || 'Could not save this workout. Your session is still open; please retry.');
+    } finally {
+      setIsCompleting(false);
     }
   };
 
@@ -320,6 +410,31 @@ export const ActiveWorkoutPage = () => {
     const remainder = secs % 60;
     return `${mins.toString().padStart(2, '0')}:${remainder.toString().padStart(2, '0')}`;
   };
+
+  if (!workoutLoaded) {
+    return (
+      <div className="min-h-screen bg-[#0B0B0B] text-white flex items-center justify-center px-4">
+        <div className="max-w-md text-center space-y-4">
+          {workoutError ? (
+            <>
+              <p className="text-sm text-red-200" role="alert">{workoutError}</p>
+              <button
+                onClick={() => navigate('/workouts')}
+                className="min-h-[44px] px-5 rounded-xl bg-[#E10600] text-xs font-bold uppercase"
+              >
+                Back to Workouts
+              </button>
+            </>
+          ) : (
+            <>
+              <Loader2 className="w-8 h-8 animate-spin text-[#E10600] mx-auto" />
+              <p className="text-sm text-[#A3A3A3]">Loading your saved workout...</p>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#0B0B0B] text-white pb-32">
@@ -380,6 +495,14 @@ export const ActiveWorkoutPage = () => {
         </div>
       </div>
 
+      {workoutError && (
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-4 w-full">
+          <div className="rounded-xl border border-red-500/40 bg-red-950/30 p-3 text-sm text-red-200" role="alert">
+            {workoutError}
+          </div>
+        </div>
+      )}
+
       {/* Main Logger Workspace */}
       <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
         {/* Title & Routine Info */}
@@ -390,6 +513,9 @@ export const ActiveWorkoutPage = () => {
             onChange={(e) => setWorkoutTitle(e.target.value)}
             className="text-2xl font-bold font-brand tracking-tight bg-transparent text-white border-none focus:outline-none focus:ring-1 focus:ring-[#E10600] rounded px-1"
           />
+          <span className="text-[11px] font-mono text-[#A3A3A3]" aria-live="polite">
+            {!workoutLoaded ? 'Loading session…' : saveStatus === 'saving' ? 'Saving…' : saveStatus === 'error' ? 'Save failed' : 'Saved'}
+          </span>
           <button
             onClick={() => setSoundEnabled(!soundEnabled)}
             className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#A3A3A3] hover:text-white"
@@ -398,6 +524,14 @@ export const ActiveWorkoutPage = () => {
             {soundEnabled ? <Volume2 className="w-5 h-5 text-emerald-400" /> : <VolumeX className="w-5 h-5 text-[#A3A3A3]" />}
           </button>
         </div>
+
+        {exercises.length === 0 && (
+          <div className="rounded-2xl border border-[#333333] bg-[#1F1F1F] p-6 text-center">
+            <p className="text-sm text-[#A3A3A3]">
+              This workout has no exercises yet. Add movements from the exercise library to start logging sets.
+            </p>
+          </div>
+        )}
 
         {/* Exercises List */}
         {exercises.map((ex, exIndex) => (
@@ -469,14 +603,9 @@ export const ActiveWorkoutPage = () => {
                             type="number"
                             step="0.5"
                             value={set.weightKg}
-                            onChange={(e) => {
-                              const val = parseFloat(e.target.value) || 0;
-                              setExercises((prev) => {
-                                const copy = [...prev];
-                                copy[exIndex].sets[setIndex].weightKg = Math.min(500, Math.max(0, val));
-                                return copy;
-                              });
-                            }}
+                            onChange={(e) => updateSet(exIndex, setIndex, {
+                              weightKg: Math.min(500, Math.max(0, parseFloat(e.target.value) || 0)),
+                            })}
                             className="w-16 min-h-[44px] bg-[#0B0B0B] border border-[#333333] rounded-lg text-center font-mono text-base font-bold text-white focus:outline-none focus:border-[#E10600] tabular-nums"
                           />
                           <button
@@ -502,14 +631,9 @@ export const ActiveWorkoutPage = () => {
                           <input
                             type="number"
                             value={set.reps}
-                            onChange={(e) => {
-                              const val = parseInt(e.target.value, 10) || 1;
-                              setExercises((prev) => {
-                                const copy = [...prev];
-                                copy[exIndex].sets[setIndex].reps = Math.min(100, Math.max(1, val));
-                                return copy;
-                              });
-                            }}
+                            onChange={(e) => updateSet(exIndex, setIndex, {
+                              reps: Math.min(100, Math.max(1, parseInt(e.target.value, 10) || 1)),
+                            })}
                             className="w-16 min-h-[44px] bg-[#0B0B0B] border border-[#333333] rounded-lg text-center font-mono text-base font-bold text-white focus:outline-none focus:border-[#E10600] tabular-nums"
                           />
                           <button
@@ -526,14 +650,9 @@ export const ActiveWorkoutPage = () => {
                       <td className="py-3 px-2 text-center">
                         <select
                           value={set.rpe || 8}
-                          onChange={(e) => {
-                            const val = parseFloat(e.target.value);
-                            setExercises((prev) => {
-                              const copy = [...prev];
-                              copy[exIndex].sets[setIndex].rpe = val;
-                              return copy;
-                            });
-                          }}
+                          onChange={(e) => updateSet(exIndex, setIndex, {
+                            rpe: parseFloat(e.target.value),
+                          })}
                           className="min-h-[44px] bg-[#0B0B0B] border border-[#333333] rounded-lg px-2 text-xs font-mono text-white text-center focus:outline-none focus:border-[#E10600]"
                         >
                           <option value="6">6</option>
@@ -642,33 +761,108 @@ export const ActiveWorkoutPage = () => {
 
       {/* Add Exercise Modal */}
       {isAddExerciseOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#1F1F1F] border border-[#333333] rounded-2xl w-full max-w-lg max-h-[80vh] flex flex-col overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-[#1F1F1F] border border-[#333333] rounded-2xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
+            {/* Modal Header */}
             <div className="p-4 border-b border-[#333333] flex items-center justify-between">
-              <h3 className="text-base font-bold text-white font-brand">Add Exercise to Session</h3>
+              <div className="flex items-center gap-2">
+                <Dumbbell className="w-5 h-5 text-[#E10600]" />
+                <h3 className="text-base font-bold text-white font-brand">Add Exercise to Session</h3>
+              </div>
               <button
-                onClick={() => setIsAddExerciseOpen(false)}
+                onClick={() => {
+                  setIsAddExerciseOpen(false);
+                  setExerciseSearch('');
+                }}
                 className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#A3A3A3] hover:text-white"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="p-4 overflow-y-auto divide-y divide-[#2A2A2A] flex-1">
-              {availableExercises.map((ex) => (
-                <div
-                  key={ex._id}
-                  onClick={() => handleSelectNewExercise(ex)}
-                  className="py-3 px-2 flex items-center justify-between hover:bg-[#252525] rounded-lg cursor-pointer transition-colors"
-                >
-                  <div>
-                    <div className="text-sm font-semibold text-white">{ex.name}</div>
-                    <div className="text-[11px] font-mono text-[#A3A3A3] uppercase">
-                      {ex.equipment} • {ex.movementPattern}
-                    </div>
-                  </div>
-                  <Plus className="w-4 h-4 text-[#E10600]" />
+
+            {/* Search & Filter Bar */}
+            <div className="p-4 border-b border-[#2A2A2A] space-y-3 bg-[#151515]">
+              <div className="relative">
+                <Search className="w-4 h-4 text-[#A3A3A3] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={exerciseSearch}
+                  onChange={(e) => setExerciseSearch(e.target.value)}
+                  placeholder="Search exercise by name or muscle (e.g. Squat, Chest)..."
+                  className="w-full pl-9 pr-4 py-2 bg-[#0B0B0B] border border-[#333333] focus:border-[#E10600] rounded-lg text-xs text-white placeholder-[#737373] outline-none transition-colors"
+                />
+                {exerciseSearch && (
+                  <button
+                    onClick={() => setExerciseSearch('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-[#A3A3A3] hover:text-white"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+
+              {/* Equipment Filter Chips */}
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-thin">
+                {EQUIPMENT_FILTERS.map((cat) => (
+                  <button
+                    key={cat}
+                    onClick={() => setEquipmentFilter(cat)}
+                    className={`min-h-[32px] px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider shrink-0 transition-colors ${
+                      equipmentFilter === cat
+                        ? 'bg-[#E10600] text-white shadow-sm shadow-red-950'
+                        : 'bg-[#222222] text-[#A3A3A3] hover:text-white border border-[#333333]'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Exercise List */}
+            <div className="p-3 overflow-y-auto divide-y divide-[#2A2A2A] flex-1 max-h-[50vh]">
+              {filteredAvailableExercises.length === 0 ? (
+                <div className="py-12 text-center text-xs text-[#A3A3A3] space-y-2">
+                  <p>No exercises matching "{exerciseSearch}"</p>
+                  <button
+                    onClick={() => {
+                      setExerciseSearch('');
+                      setEquipmentFilter('ALL');
+                    }}
+                    className="text-[#E10600] font-semibold hover:underline"
+                  >
+                    Reset Filters
+                  </button>
                 </div>
-              ))}
+              ) : (
+                filteredAvailableExercises.map((ex) => {
+                  const exName = ex.canonicalName || ex.name || 'Exercise';
+                  const equip = ex.equipmentRequired || ex.equipment || 'BARBELL';
+                  const muscle = ex.primaryMuscle || ex.movementPattern || 'STRENGTH';
+                  return (
+                    <div
+                      key={ex._id || exName}
+                      onClick={() => handleSelectNewExercise(ex)}
+                      className="py-3 px-3 flex items-center justify-between hover:bg-[#2A2A2A] rounded-xl cursor-pointer transition-colors group"
+                    >
+                      <div>
+                        <div className="text-sm font-semibold text-white group-hover:text-[#E10600] transition-colors">
+                          {exName}
+                        </div>
+                        <div className="text-[11px] font-mono text-[#A3A3A3] flex items-center gap-2 mt-0.5">
+                          <span className="px-1.5 py-0.5 rounded bg-[#111111] border border-[#333333] text-[10px] text-zinc-300">
+                            {equip}
+                          </span>
+                          <span>{muscle}</span>
+                        </div>
+                      </div>
+                      <div className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#E10600] group-hover:scale-110 transition-transform">
+                        <Plus className="w-5 h-5" />
+                      </div>
+                    </div>
+                  );
+                })
+              )}
             </div>
           </div>
         </div>
@@ -728,6 +922,11 @@ export const ActiveWorkoutPage = () => {
                 <span className="text-[#A3A3A3]">Accumulated Volume:</span>
                 <span className="text-white font-bold">{totalVolumeKg.toLocaleString()} kg</span>
               </div>
+              {completedSetsCount === 0 && (
+                <p className="text-xs text-amber-300">
+                  No sets are marked complete. The workout will be recorded with no training volume or workout XP.
+                </p>
+              )}
             </div>
 
             <div className="flex gap-3">
@@ -741,9 +940,10 @@ export const ActiveWorkoutPage = () => {
               <button
                 type="button"
                 onClick={handleFinishWorkout}
-                className="flex-1 min-h-[44px] bg-[#E10600] hover:bg-[#C00500] rounded-xl text-xs font-bold uppercase tracking-wider text-white shadow-lg shadow-red-950/40"
+                disabled={isCompleting}
+                className="flex-1 min-h-[44px] bg-[#E10600] hover:bg-[#C00500] disabled:opacity-60 rounded-xl text-xs font-bold uppercase tracking-wider text-white shadow-lg shadow-red-950/40"
               >
-                Claim XP & End
+                {isCompleting ? 'Saving Workout…' : 'Save & End Workout'}
               </button>
             </div>
           </div>
@@ -776,9 +976,7 @@ export const ActiveWorkoutPage = () => {
                 +{celebration.xpEarned} <span className="text-xl text-[#E10600]">XP</span>
               </div>
               <div className="text-xs text-[#A3A3A3] mt-2 flex justify-center gap-4 font-mono">
-                <span>Base: +{celebration.baseXP}</span>
-                <span>Sets: +{celebration.setsBonus}</span>
-                <span>PR Bonus: +{celebration.prBonus}</span>
+                <span>Calculated from completed sets</span>
               </div>
             </div>
 
@@ -807,10 +1005,10 @@ export const ActiveWorkoutPage = () => {
             {/* CTA actions */}
             <div className="flex gap-3 pt-2">
               <button
-                onClick={() => navigate('/dashboard')}
+                onClick={() => navigate(`/workouts/${workoutId}`)}
                 className="w-full min-h-[48px] bg-[#E10600] hover:bg-[#C00500] text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg shadow-red-950/50 flex items-center justify-center gap-2"
               >
-                Return to Dashboard
+                View Workout Summary
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>

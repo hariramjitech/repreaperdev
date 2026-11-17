@@ -14,15 +14,23 @@ export const AuthProvider = ({ children }) => {
   const [isLoadingBackend, setIsLoadingBackend] = useState(false);
   const [syncError, setSyncError] = useState(null);
 
-  // Register token provider with Axios instance
-  useEffect(() => {
-    setTokenProvider(async () => {
+  // Register token provider with Axios instance immediately and on auth change
+  const provideToken = useCallback(async () => {
+    try {
       if (isSignedIn) {
         return await getToken();
       }
-      return null;
-    });
+    } catch (e) {
+      console.warn('[AuthContext] getToken error:', e);
+    }
+    return null;
   }, [isSignedIn, getToken]);
+
+  setTokenProvider(provideToken);
+
+  useEffect(() => {
+    setTokenProvider(provideToken);
+  }, [provideToken]);
 
   // Synchronize authenticated Clerk session with MongoDB Atlas
   const syncWithBackend = useCallback(async () => {
@@ -99,6 +107,11 @@ export const AuthProvider = ({ children }) => {
     isOnboardingCompleted: Boolean(profile?.isOnboardingCompleted),
     level: profile?.currentLevel || 1,
     xp: profile?.totalXp || 0,
+    totalXp: profile?.totalXp || 0,
+    blood: profile?.blood || 0,
+    bloodLevel: profile?.bloodLevel || 0,
+    bloodRank: profile?.bloodRank || 'NONE',
+    isXpMaxed: Boolean(profile?.isXpMaxed),
     isLoaded: isClerkLoaded && !isLoadingBackend,
     isSignedIn: Boolean(isSignedIn),
     syncError,

@@ -52,7 +52,7 @@ const UserSchema = new mongoose.Schema(
     },
     guardianConsentId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'guardianConsents',
+      ref: 'GuardianConsent',
       default: null,
     },
     lastLoginAt: {
@@ -66,18 +66,32 @@ const UserSchema = new mongoose.Schema(
 );
 
 // Pre-save hook: auto-compute minor status if dateOfBirth is updated
-UserSchema.pre('save', function (next) {
+UserSchema.pre('save', function () {
   if (this.isModified('dateOfBirth') && this.dateOfBirth) {
-    const ageDiffMs = Date.now() - new Date(this.dateOfBirth).getTime();
-    const ageDate = new Date(ageDiffMs);
-    const age = Math.abs(ageDate.getUTCFullYear() - 1970);
+    const age = calculateAge(this.dateOfBirth);
     this.isMinor = age < 18;
     if (this.isMinor && this.role === UserRoles.ATHLETE) {
       this.role = UserRoles.MINOR_ATHLETE;
+    } else if (!this.isMinor && this.role === UserRoles.MINOR_ATHLETE) {
+      this.role = UserRoles.ATHLETE;
     }
   }
-  next();
 });
+
+function calculateAge(dateOfBirth, today = new Date()) {
+  const birthDate = new Date(dateOfBirth);
+  let age = today.getUTCFullYear() - birthDate.getUTCFullYear();
+  const monthDifference = today.getUTCMonth() - birthDate.getUTCMonth();
+
+  if (
+    monthDifference < 0 ||
+    (monthDifference === 0 && today.getUTCDate() < birthDate.getUTCDate())
+  ) {
+    age -= 1;
+  }
+
+  return age;
+}
 
 const UserModel = mongoose.models.User || mongoose.model('User', UserSchema);
 
@@ -85,4 +99,5 @@ module.exports = {
   UserModel,
   UserRoles,
   UserStatuses,
+  calculateAge,
 };

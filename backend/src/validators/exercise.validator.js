@@ -48,7 +48,7 @@ const queryExercisesSchema = z.object({
       equipmentRequired: z.enum(EquipmentTypes).optional(),
       primaryMuscle: z.string().trim().optional(),
       skillLevel: z.enum(SkillLevels).optional(),
-      limit: z.coerce.number().int().min(1).max(100).default(50),
+      limit: z.coerce.number().int().min(1).max(500).default(50),
       page: z.coerce.number().int().min(1).default(1),
     })
     .optional(),

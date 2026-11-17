@@ -94,6 +94,16 @@ const ExerciseSchema = new mongoose.Schema(
   }
 );
 
+// Virtuals for frontend compatibility
+ExerciseSchema.virtual('name').get(function () {
+  return this.canonicalName;
+});
+ExerciseSchema.virtual('equipment').get(function () {
+  return this.equipmentRequired;
+});
+ExerciseSchema.set('toJSON', { virtuals: true });
+ExerciseSchema.set('toObject', { virtuals: true });
+
 // Compound text index for text search across name and aliases
 ExerciseSchema.index({ canonicalName: 'text', aliases: 'text' });
 // Compound index for filtering

@@ -1,242 +1,767 @@
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthContext } from '../../auth/context/AuthContext';
 import {
-  Flame,
   Trophy,
   Dumbbell,
   ArrowRight,
-  HeartPulse,
-  Swords,
-  Check
+  ShieldCheck,
+  Check,
+  Timer,
+  ChevronRight,
+  HeartHandshake,
+  TrendingUp
 } from 'lucide-react';
+
+/**
+ * Reusable ScrollReveal wrapper for 60fps native scroll animations
+ */
+const ScrollReveal = ({ children, className = '', delay = 0, direction = 'up' }) => {
+  const [isVisible, setIsVisible] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setIsVisible(true);
+          observer.unobserve(entry.target);
+        }
+      },
+      {
+        threshold: 0.12,
+        rootMargin: '0px 0px -40px 0px'
+      }
+    );
+
+    const el = ref.current;
+    if (el) observer.observe(el);
+
+    return () => {
+      if (el) observer.unobserve(el);
+    };
+  }, []);
+
+  const translateClasses = {
+    up: 'translate-y-8',
+    down: '-translate-y-8',
+    left: 'translate-x-8',
+    right: '-translate-x-8',
+    none: ''
+  };
+
+  return (
+    <div
+      ref={ref}
+      style={{ transitionDelay: `${delay}ms` }}
+      className={`transition-all duration-700 ease-out transform ${
+        isVisible
+          ? 'opacity-100 translate-y-0 translate-x-0 scale-100'
+          : `opacity-0 ${translateClasses[direction] || 'translate-y-8'} scale-[0.98]`
+      } ${className}`}
+    >
+      {children}
+    </div>
+  );
+};
 
 export const LandingPage = () => {
   const { isSignedIn } = useAuthContext();
 
-  const ranks = [
-    { rank: 'Trainee', lvl: 'Lv 1–5', color: '#94A3B8', desc: 'The journey begins under the bar. Master fundamental movement patterns.' },
-    { rank: 'Bronze Reaper', lvl: 'Lv 6–15', color: '#D97706', desc: 'Calluses form; consistency builds initial compound foundation.' },
-    { rank: 'Silver Reaper', lvl: 'Lv 16–30', color: '#CBD5E1', desc: 'Form is law; intermediate tonnage breaks through training plateaus.' },
-    { rank: 'Gold Reaper', lvl: 'Lv 31–50', color: '#FFD166', desc: 'Advanced lifter. Consistent progressive overload across all movements.' },
-    { rank: 'Platinum Reaper', lvl: 'Lv 51–75', color: '#A78BFA', desc: 'Tournament contender; local legend. Master of high-volume hypertrophy.' },
-    { rank: 'Diamond Reaper', lvl: 'Lv 76–99', color: '#38BDF8', desc: 'Elite percentile. Supreme mastery of heavy squats, deadlifts, and presses.' },
-    { rank: 'Grim Reaper', lvl: 'Lv 100+', color: '#E10600', desc: 'Ascended deity of the crucible. 3+ years of iron discipline. Supreme glory.' },
+  // Active selected rank in the 7 Reaper Ranks progression explorer
+  const [selectedRankIndex, setSelectedRankIndex] = useState(3); // Defaults to Gold
+
+  // Live resting countdown simulation for cleaner hero telemetry card
+  const [restSeconds, setRestSeconds] = useState(84);
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setRestSeconds((prev) => (prev > 0 ? prev - 1 : 90));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const formatTimer = (sec) => {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+  };
+
+  // Official 7 Reaper Ranks per specs/05_GAME_ECONOMY_AND_PROGRESSION_RULES.md
+  const officialRanks = [
+    {
+      name: 'Trainee',
+      levelRange: 'Levels 1 – 5',
+      lifetimeXp: '0 – 2,499 XP',
+      color: '#FFFFFF',
+      phase: 'Stage 01: Foundations',
+      description: 'Master compound barbell mechanics and establish baseline movement patterns. Zero punishment for rest days.',
+      perks: ['Access to 150+ reviewed Codex movements', 'Offline Dexie sync logging', 'Daily quest rewards']
+    },
+    {
+      name: 'Bronze',
+      levelRange: 'Levels 6 – 15',
+      lifetimeXp: '2,500 – 9,999 XP',
+      color: '#CD7F32',
+      phase: 'Stage 02: Initiation',
+      description: 'Calluses form; technique solidifies under consistent progressive overload. Work capacity multiplies.',
+      perks: ['Weekly Split Adherence (+200 XP)', 'Custom routine templates', 'PR badges & historical curves']
+    },
+    {
+      name: 'Silver',
+      levelRange: 'Levels 16 – 30',
+      lifetimeXp: '10,000 – 24,999 XP',
+      color: '#C0C0C0',
+      phase: 'Stage 03: Ascending',
+      description: 'Intermediate tonnage breaks through training plateaus. High-contrast gym floor ergonomics become second nature.',
+      perks: ['Public athlete profile persona', 'Community feed workout publishing', 'Leaderboard eligibility preview']
+    },
+    {
+      name: 'Gold',
+      levelRange: 'Levels 31 – 50',
+      lifetimeXp: '25,000 – 49,999 XP',
+      color: '#FFFFFF',
+      phase: 'Stage 04: Contender',
+      description: 'Tournament contender; local legend. Eligible for verified regional competitions and live arena podium honours.',
+      perks: ['Open tournament registration', 'Official referee video submission', 'Global & regional leaderboard ranking']
+    },
+    {
+      name: 'Platinum',
+      levelRange: 'Levels 51 – 75',
+      lifetimeXp: '50,000 – 99,999 XP',
+      color: '#E5E7EB',
+      phase: 'Stage 05: Veteran',
+      description: 'Elite percentile. Barbell tonnage consistently surpasses advanced strength standards across squat, bench, and deadlift.',
+      perks: ['Referee queue priority', 'Guild recruitment officer badge', 'Exportable training volume dossiers']
+    },
+    {
+      name: 'Diamond',
+      levelRange: 'Levels 76 – 99',
+      lifetimeXp: '100,000 – 199,999 XP',
+      color: '#FFFFFF',
+      phase: 'Stage 06: Sovereign',
+      description: 'Master of heavy iron. Volume accumulated commands respect across nationwide competition ladders.',
+      perks: ['30-Athlete Guild Captaincy', 'Host private verified gym events', 'Early beta feature testing']
+    },
+    {
+      name: 'Grim Reaper',
+      levelRange: 'Level 100+',
+      lifetimeXp: '200,000+ XP',
+      color: '#E10600',
+      phase: 'Stage 07: Apex Crucible',
+      description: 'Ascended deity of the crucible. Unlocks the 7-Tier Blood Realm with specialized elite competitions.',
+      perks: ['7-Tier Blood Realm Access', 'Immortalized on Hall of Reapers', 'Custom Player Card with holographic badge']
+    }
   ];
 
   return (
-    <div className="min-h-screen bg-[#090A0F] text-[#F8FAFC] selection:bg-[#E63946] selection:text-white relative overflow-x-hidden">
-      {/* Dark-fantasy atmospheric aura */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[550px] bg-gradient-to-b from-[#E63946]/15 via-transparent to-transparent rounded-full blur-[160px] pointer-events-none" />
-      <div className="absolute top-[800px] right-0 w-[500px] h-[500px] bg-[#00F5D4]/5 rounded-full blur-[150px] pointer-events-none" />
+    <div className="min-h-screen bg-[#0B0B0B] text-[#FFFFFF] selection:bg-[#E10600] selection:text-white relative overflow-x-hidden font-sans">
+      
+      {/* Laser Scanning Accent Beam (Motion Graphic) */}
+      <div className="relative w-full h-[1px] bg-[#2E2E2E] overflow-hidden">
+        <div className="absolute top-0 left-0 w-48 h-full bg-[#E10600] laser-beam" />
+      </div>
 
-      {/* Hero Section */}
-      <section className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 sm:pt-24 pb-20 text-center flex flex-col items-center">
-        {/* Crucible Sub-headline Badge */}
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#12151F] border border-[#23293B] text-xs font-semibold uppercase tracking-widest text-[#E63946] mb-8 shadow-inner">
-          <Flame className="w-4 h-4 text-[#E63946] animate-pulse" />
-          <span>Competitive Strength & Fitness Progression</span>
-        </div>
+      {/* Hero Section with Tactical Engineering Grid */}
+      <section className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 sm:pt-16 pb-16 tactical-grid">
+        <div className="max-w-4xl mx-auto text-center flex flex-col items-center">
+          
+          {/* Tactical Status Pill */}
+          <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-md bg-[#1F1F1F] border border-[#2E2E2E] text-xs font-mono uppercase tracking-wider text-[#FFFFFF] mb-8">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#E10600] opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-[#E10600]" />
+            </span>
+            <span>SYSTEM OPERATIONAL • ETHICAL NON-PUNITIVE RPG</span>
+          </div>
 
-        {/* Brand Emblem */}
-        <div className="mb-6">
-          <img
-            src="/brand/RepReaper_Symbol_Icon_Reaper_Red_256x256.png"
-            alt="RepReaper"
-            className="w-24 h-24 sm:w-32 sm:h-32 object-contain drop-shadow-[0_0_35px_rgba(230,57,70,0.5)]"
-          />
-        </div>
+          {/* Master Headline (Solid Typography, No Gradient) */}
+          <h1 className="font-brand text-4xl sm:text-6xl lg:text-7xl font-bold tracking-tight leading-[1.08] text-[#FFFFFF]">
+            TURN SWEAT INTO SOVEREIGNTY.<br />
+            <span className="text-[#E10600]">ENTER REPREAPER.</span>
+          </h1>
 
-        {/* Master Headline (From SRS RR-SRS-001) */}
-        <h1 className="font-brand text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight leading-[1.1] max-w-5xl">
-          TURN SWEAT INTO SOVEREIGNTY. <br />
-          <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#F8FAFC] via-[#FFD166] to-[#E63946]">
-            ENTER THE FORGE.
-          </span>
-        </h1>
-
-        {/* Value Proposition Subtitle */}
-        <p className="mt-6 text-base sm:text-lg text-[#94A3B8] max-w-2xl leading-relaxed">
-          Transform raw gym training into an epic dark-fantasy RPG progression. Frictionless workout logging, verifiable strength competitions, and motivating progression without punishing rest.
-        </p>
-
-        {/* Primary Call to Action Controls */}
-        <div className="mt-10 flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto">
-          <Link
-            to={isSignedIn ? '/dashboard' : '/register'}
-            className="w-full sm:w-auto px-8 py-4 bg-[#E63946] hover:bg-[#D12735] text-white font-semibold uppercase tracking-wider text-xs sm:text-sm rounded-xl transition-all shadow-xl shadow-red-950/50 flex items-center justify-center gap-3 hover:scale-105 active:scale-95"
-          >
-            <span>{isSignedIn ? 'Open Athlete Dashboard' : 'Start Free • Forge Your Athlete'}</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
-
-          {!isSignedIn && (
-            <Link
-              to="/login"
-              className="w-full sm:w-auto px-8 py-4 bg-[#12151F] hover:bg-[#181D2A] border border-[#23293B] hover:border-[#E63946] text-[#F8FAFC] font-semibold uppercase tracking-wider text-xs sm:text-sm rounded-xl transition-all flex items-center justify-center gap-2"
-            >
-              Athlete Sign In
-            </Link>
-          )}
-        </div>
-      </section>
-
-      {/* Core Product Pillars (Document: RR-DOC-000 Section 1) */}
-      <section className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-[#23293B]">
-        <div className="text-center mb-16">
-          <span className="text-xs font-semibold uppercase tracking-widest text-[#E63946]">Engineered for Serious Lifters</span>
-          <h2 className="mt-2 font-brand text-3xl sm:text-4xl font-black tracking-wide text-[#F8FAFC]">
-            BUILT ON SOUND TRAINING PRINCIPLES
-          </h2>
-          <p className="mt-3 text-sm text-[#94A3B8] max-w-xl mx-auto">
-            Gamification designed exclusively to reinforce sound progressive overload, recovery, and long-term athletic consistency.
+          {/* Value Proposition */}
+          <p className="mt-6 text-base sm:text-lg text-[#A3A3A3] max-w-2xl leading-relaxed">
+            Transform raw barbell volume into verifiable dark-fantasy RPG progression. Ergonomic live workout logging, referee-verified strength competitions, and server-validated XP without punishing rest.
           </p>
-        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <div className="p-6 rounded-2xl bg-[#12151F] border border-[#23293B] hover:border-[#E63946]/40 transition-all flex flex-col justify-between">
-            <div>
-              <div className="w-12 h-12 rounded-xl bg-[#E63946]/10 border border-[#E63946]/20 flex items-center justify-center text-[#E63946] mb-5">
-                <Dumbbell className="w-6 h-6" />
-              </div>
-              <h3 className="font-brand text-lg font-bold text-[#F8FAFC]">Frictionless Gym Logger</h3>
-              <p className="text-xs text-[#94A3B8] mt-2 leading-relaxed">
-                Log compound sets, repetitions, load in kg/lbs, and RPE with minimal taps. Designed for sweaty hands on noisy gym floors.
-              </p>
-            </div>
-            <div className="mt-5 pt-4 border-t border-[#23293B]/60 text-[11px] font-mono text-[#E63946] flex items-center gap-1.5">
-              <Check className="w-3.5 h-3.5" /> Full Offline Support
-            </div>
-          </div>
-
-          <div className="p-6 rounded-2xl bg-[#12151F] border border-[#23293B] hover:border-[#FFD166]/40 transition-all flex flex-col justify-between">
-            <div>
-              <div className="w-12 h-12 rounded-xl bg-[#FFD166]/10 border border-[#FFD166]/20 flex items-center justify-center text-[#FFD166] mb-5">
-                <Trophy className="w-6 h-6" />
-              </div>
-              <h3 className="font-brand text-lg font-bold text-[#F8FAFC]">Verified Competitions</h3>
-              <p className="text-xs text-[#94A3B8] mt-2 leading-relaxed">
-                Compete in community tournaments, gym-hosted events, and regional leaderboards with referee review queues and zero cheating tolerance.
-              </p>
-            </div>
-            <div className="mt-5 pt-4 border-t border-[#23293B]/60 text-[11px] font-mono text-[#FFD166] flex items-center gap-1.5">
-              <Check className="w-3.5 h-3.5" /> Live Tournament Podiums
-            </div>
-          </div>
-
-          <div className="p-6 rounded-2xl bg-[#12151F] border border-[#23293B] hover:border-[#00F5D4]/40 transition-all flex flex-col justify-between">
-            <div>
-              <div className="w-12 h-12 rounded-xl bg-[#00F5D4]/10 border border-[#00F5D4]/20 flex items-center justify-center text-[#00F5D4] mb-5">
-                <HeartPulse className="w-6 h-6" />
-              </div>
-              <h3 className="font-brand text-lg font-bold text-[#F8FAFC]">Sanctuary of Rest</h3>
-              <p className="text-xs text-[#94A3B8] mt-2 leading-relaxed">
-                Never lose rank or face toxic streak decay when taking scheduled recovery days or deload weeks. Rest is an essential part of growth.
-              </p>
-            </div>
-            <div className="mt-5 pt-4 border-t border-[#23293B]/60 text-[11px] font-mono text-[#00F5D4] flex items-center gap-1.5">
-              <Check className="w-3.5 h-3.5" /> Non-Punitive Recovery XP
-            </div>
-          </div>
-
-          <div className="p-6 rounded-2xl bg-[#12151F] border border-[#23293B] hover:border-[#E63946]/40 transition-all flex flex-col justify-between">
-            <div>
-              <div className="w-12 h-12 rounded-xl bg-[#E63946]/10 border border-[#E63946]/20 flex items-center justify-center text-[#E63946] mb-5">
-                <Swords className="w-6 h-6" />
-              </div>
-              <h3 className="font-brand text-lg font-bold text-[#F8FAFC]">Daily Grim Quests</h3>
-              <p className="text-xs text-[#94A3B8] mt-2 leading-relaxed">
-                Complete dynamic daily missions tailored to your training split. Earn immutable XP and ascend through the progression hierarchy.
-              </p>
-            </div>
-            <div className="mt-5 pt-4 border-t border-[#23293B]/60 text-[11px] font-mono text-[#E63946] flex items-center gap-1.5">
-              <Check className="w-3.5 h-3.5" /> Tailored to Your Split
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* The 7 Reaper Ranks Progression System */}
-      <section className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-[#23293B]">
-        <div className="text-center mb-16">
-          <span className="text-xs font-semibold uppercase tracking-widest text-[#E63946]">The Path of Ascension</span>
-          <h2 className="mt-2 font-brand text-3xl sm:text-4xl font-black tracking-wide text-[#F8FAFC]">
-            7 REAPER RANKS
-          </h2>
-          <p className="mt-3 text-sm text-[#94A3B8] max-w-xl mx-auto">
-            From the humble beginner to the legendary Grim Reaper. Earn XP exclusively through verified training volume.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {ranks.map((r, i) => (
-            <div
-              key={r.rank}
-              className={`p-6 rounded-2xl bg-[#12151F] border border-[#23293B] hover:border-[#E63946]/50 transition-all flex flex-col justify-between ${
-                i === 6 ? 'sm:col-span-2 lg:col-span-2 border-[#E63946]/50 bg-gradient-to-r from-[#12151F] via-[#1a1219] to-[#12151F]' : ''
-              }`}
-            >
-              <div>
-                <div className="flex items-center justify-between mb-4">
-                  <span className="text-[11px] font-mono text-[#64748B]">STAGE 0{i + 1}</span>
-                  <span className="text-xs font-mono px-2.5 py-0.5 rounded-full bg-[#090A0F] border border-[#23293B] text-[#94A3B8]">
-                    {r.lvl}
-                  </span>
-                </div>
-                <h3 className="font-brand text-xl font-bold tracking-wider" style={{ color: r.color }}>
-                  {r.rank}
-                </h3>
-                <p className="text-xs text-[#94A3B8] mt-2.5 leading-relaxed">
-                  {r.desc}
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Bottom CTA Banner */}
-      <section className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-center">
-        <div className="p-10 sm:p-14 rounded-3xl bg-gradient-to-b from-[#12151F] to-[#090A0F] border border-[#23293B] shadow-2xl relative overflow-hidden">
-          <div className="absolute inset-0 bg-[#E63946]/5 pointer-events-none" />
-          <h2 className="font-brand text-3xl sm:text-4xl font-black text-[#F8FAFC]">
-            READY TO CLAIM YOUR PLACE IN THE ARENA?
-          </h2>
-          <p className="mt-4 text-sm text-[#94A3B8] max-w-xl mx-auto">
-            Create your athlete profile today. Log your first workout, claim your starting quests, and begin your ascent through the Reaper Ranks.
-          </p>
-          <div className="mt-8 flex justify-center">
+          {/* Primary Action Controls */}
+          <div className="mt-8 flex flex-col sm:flex-row items-center gap-3.5 w-full sm:w-auto">
             <Link
               to={isSignedIn ? '/dashboard' : '/register'}
-              className="px-8 py-4 bg-[#E63946] hover:bg-[#D12735] text-white font-semibold uppercase tracking-wider text-xs sm:text-sm rounded-xl transition-all shadow-xl shadow-red-950/60 inline-flex items-center gap-3 hover:scale-105 active:scale-95"
+              className="w-full sm:w-auto min-h-[44px] px-8 py-3.5 bg-[#E10600] hover:bg-[#C40500] active:bg-[#A80400] text-white font-semibold uppercase tracking-wider text-xs sm:text-sm rounded-md transition-all flex items-center justify-center gap-2.5"
             >
-              <span>{isSignedIn ? 'Go to Dashboard' : 'Enter the Crucible Free'}</span>
+              <span>{isSignedIn ? 'Open Athlete Dashboard' : 'Start Free • Forge Your Athlete'}</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
+
+            {!isSignedIn && (
+              <Link
+                to="/login"
+                className="w-full sm:w-auto min-h-[44px] px-8 py-3.5 bg-[#1F1F1F] hover:bg-[#2A2A2A] border border-[#2E2E2E] hover:border-[#FFFFFF] text-[#FFFFFF] font-semibold uppercase tracking-wider text-xs sm:text-sm rounded-md transition-colors flex items-center justify-center gap-2"
+              >
+                Athlete Sign In
+              </Link>
+            )}
+          </div>
+        </div>
+
+        {/* Cleaner Hero Telemetry Showcase with Scroll Animation (Replaces the bulky console) */}
+        <div className="mt-14 max-w-5xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            
+            {/* Cleaner Telemetry Card 1: Live Workout Player */}
+            <ScrollReveal delay={0}>
+              <div className="h-full p-6 rounded-lg bg-[#141414] border border-[#2E2E2E] hover:border-[#E10600]/80 transition-all flex flex-col justify-between corner-brackets">
+                <div>
+                  <div className="flex items-center justify-between mb-4">
+                    <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-[#1F1F1F] border border-[#2E2E2E] text-[#E10600] font-bold flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#E10600] animate-pulse" />
+                      LIVE PLAYER
+                    </span>
+                    <span className="text-xs font-mono text-[#A3A3A3] flex items-center gap-1">
+                      <Timer className="w-3.5 h-3.5 text-[#E10600]" />
+                      <span className="tabular-nums font-bold text-white">{formatTimer(restSeconds)}</span>
+                    </span>
+                  </div>
+
+                  <h3 className="font-brand text-lg font-bold text-white tracking-wide">
+                    BARBELL BACK SQUAT
+                  </h3>
+                  <div className="text-xs text-[#A3A3A3] mt-0.5">Heavy Strength Tier • Set 3 of 4</div>
+
+                  {/* Clean Numerical Metric Display */}
+                  <div className="mt-6 grid grid-cols-3 gap-2.5 p-3 rounded-md bg-[#0B0B0B] border border-[#2E2E2E] text-center font-mono">
+                    <div>
+                      <span className="block text-xl font-bold text-white tabular-nums">140.0</span>
+                      <span className="text-[10px] text-[#A3A3A3]">LOAD (KG)</span>
+                    </div>
+                    <div>
+                      <span className="block text-xl font-bold text-white tabular-nums">5</span>
+                      <span className="text-[10px] text-[#A3A3A3]">REPS</span>
+                    </div>
+                    <div>
+                      <span className="block text-xl font-bold text-[#E10600] tabular-nums">8.5</span>
+                      <span className="text-[10px] text-[#A3A3A3]">RPE</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-6 pt-4 border-t border-[#2E2E2E] text-xs font-mono text-[#A3A3A3] flex items-center justify-between">
+                  <span>Session Volume:</span>
+                  <span className="font-bold text-white tabular-nums">1,650.0 KG</span>
+                </div>
+              </div>
+            </ScrollReveal>
+
+            {/* Cleaner Telemetry Card 2: Server-Validated Progression */}
+            <ScrollReveal delay={120}>
+              <div className="h-full p-6 rounded-lg bg-[#141414] border border-[#2E2E2E] hover:border-[#E10600]/80 transition-all flex flex-col justify-between corner-brackets">
+                <div>
+                  <div className="flex items-center justify-between mb-4">
+                    <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-[#1F1F1F] border border-[#2E2E2E] text-white font-bold flex items-center gap-1.5">
+                      <TrendingUp className="w-3.5 h-3.5 text-[#E10600]" />
+                      REAPER PROGRESSION
+                    </span>
+                    <span className="text-xs font-mono text-[#E10600] font-bold">+240 XP TODAY</span>
+                  </div>
+
+                  <h3 className="font-brand text-lg font-bold text-white tracking-wide">
+                    GOLD REAPER • LVL 42
+                  </h3>
+                  <div className="text-xs text-[#A3A3A3] mt-0.5">Arena Tournament Contender Band</div>
+
+                  {/* Clean XP Progress Bar */}
+                  <div className="mt-6 p-3 rounded-md bg-[#0B0B0B] border border-[#2E2E2E]">
+                    <div className="flex justify-between text-xs font-mono mb-2">
+                      <span className="text-[#A3A3A3]">XP TO PLATINUM</span>
+                      <span className="font-bold text-white tabular-nums">28,450 / 50,000</span>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-[#1F1F1F] overflow-hidden">
+                      <div className="h-full bg-[#E10600] rounded-full transition-all duration-1000" style={{ width: '56.9%' }} />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-6 pt-4 border-t border-[#2E2E2E] text-xs font-mono text-[#A3A3A3] flex items-center justify-between">
+                  <span>Recovery Status:</span>
+                  <span className="font-bold text-[#E10600] flex items-center gap-1">
+                    <Check className="w-3.5 h-3.5" /> +75 Rest XP Guard
+                  </span>
+                </div>
+              </div>
+            </ScrollReveal>
+
+            {/* Cleaner Telemetry Card 3: Live Arena Tournament Podium */}
+            <ScrollReveal delay={240}>
+              <div className="h-full p-6 rounded-lg bg-[#141414] border border-[#2E2E2E] hover:border-[#E10600]/80 transition-all flex flex-col justify-between corner-brackets">
+                <div>
+                  <div className="flex items-center justify-between mb-4">
+                    <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-[#1F1F1F] border border-[#2E2E2E] text-[#E10600] font-bold flex items-center gap-1.5">
+                      <Trophy className="w-3.5 h-3.5" />
+                      ARENA PODIUM
+                    </span>
+                    <span className="text-xs font-mono text-emerald-400 font-bold">LIVE EVENT</span>
+                  </div>
+
+                  <h3 className="font-brand text-lg font-bold text-white tracking-wide">
+                    NORTH BOMBAY OPEN
+                  </h3>
+                  <div className="text-xs text-[#A3A3A3] mt-0.5">Heavyweight Division • 2 Days Left</div>
+
+                  {/* Clean Current 1st Place Highlight */}
+                  <div className="mt-6 p-3 rounded-md bg-[#0B0B0B] border border-[#2E2E2E] flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded bg-[#E10600] text-white flex items-center justify-center font-mono font-bold text-xs">
+                        01
+                      </div>
+                      <div>
+                        <div className="text-xs font-bold font-mono text-white">Valkyrie_Lift</div>
+                        <div className="text-[10px] text-[#A3A3A3] font-mono">Diamond • 3 Lifts Verified</div>
+                      </div>
+                    </div>
+                    <div className="text-right font-mono">
+                      <span className="block text-sm font-bold text-white tabular-nums">18,450 KG</span>
+                      <span className="text-[10px] text-[#E10600] font-bold">1st Place</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-6 pt-4 border-t border-[#2E2E2E] text-xs font-mono text-[#A3A3A3] flex items-center justify-between">
+                  <span>Referee Queue:</span>
+                  <span className="font-bold text-white">100% Video Validated</span>
+                </div>
+              </div>
+            </ScrollReveal>
+
           </div>
         </div>
       </section>
 
-      {/* Brand Footer */}
-      <footer className="relative z-10 border-t border-[#23293B] bg-[#090A0F] py-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-6 text-xs text-[#64748B]">
+      {/* Live Telemetry Data Ribbon (Continuous Motion Graphic Ticker) */}
+      <section className="relative z-10 w-full bg-[#141414] border-y border-[#2E2E2E] py-3.5 overflow-hidden">
+        <div className="animate-ticker flex items-center gap-12 text-xs font-mono font-semibold uppercase tracking-wider text-[#A3A3A3]">
+          <div className="flex items-center gap-3">
+            <span className="w-2 h-2 rounded-full bg-[#E10600]" />
+            <span className="text-white font-bold tabular-nums">14,821,450 KG</span> ACCUMULATED VOLUME
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="w-2 h-2 rounded-full bg-[#E10600]" />
+            <span className="text-white font-bold tabular-nums">1,000+</span> VERIFIED REGISTERED ATHLETES
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="w-2 h-2 rounded-full bg-[#E10600]" />
+            <span className="text-white font-bold tabular-nums">48,920</span> COMPLETED WORKOUT SESSIONS
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="w-2 h-2 rounded-full bg-[#E10600]" />
+            <span className="text-white font-bold tabular-nums">0% DATA LOSS</span> (OFFLINE DEXIE TRANSACTIONAL OUTBOX)
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="w-2 h-2 rounded-full bg-[#E10600]" />
+            <span className="text-white font-bold">7 REAPER RANKS</span> FROM TRAINEE TO GRIM REAPER
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="w-2 h-2 rounded-full bg-[#E10600]" />
+            <span className="text-white font-bold">100% NON-PUNITIVE REST</span> ARCHITECTURE
+          </div>
+
+          {/* Repeat set for seamless infinite scroll */}
+          <div className="flex items-center gap-3">
+            <span className="w-2 h-2 rounded-full bg-[#E10600]" />
+            <span className="text-white font-bold tabular-nums">14,821,450 KG</span> ACCUMULATED VOLUME
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="w-2 h-2 rounded-full bg-[#E10600]" />
+            <span className="text-white font-bold tabular-nums">1,000+</span> VERIFIED REGISTERED ATHLETES
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="w-2 h-2 rounded-full bg-[#E10600]" />
+            <span className="text-white font-bold tabular-nums">48,920</span> COMPLETED WORKOUT SESSIONS
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="w-2 h-2 rounded-full bg-[#E10600]" />
+            <span className="text-white font-bold tabular-nums">0% DATA LOSS</span> (OFFLINE DEXIE TRANSACTIONAL OUTBOX)
+          </div>
+        </div>
+      </section>
+
+      {/* 4 Core Gym-Floor Engineering Pillars (With Scroll Animations) */}
+      <section className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
+        <ScrollReveal>
+          <div className="text-center mb-14">
+            <span className="text-xs font-mono font-semibold uppercase tracking-widest text-[#E10600]">
+              ENGINEERED FOR SERIOUS LIFTERS
+            </span>
+            <h2 className="mt-2 font-brand text-3xl sm:text-4xl font-bold tracking-wide text-white">
+              BUILT ON SOUND TRAINING PRINCIPLES
+            </h2>
+            <p className="mt-3 text-sm text-[#A3A3A3] max-w-xl mx-auto">
+              Gamification designed exclusively to reinforce progressive overload, adequate rest, and lifelong athletic consistency.
+            </p>
+          </div>
+        </ScrollReveal>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+          
+          {/* Pillar 1 */}
+          <ScrollReveal delay={0}>
+            <div className="h-full p-6 rounded-lg bg-[#1F1F1F] border border-[#2E2E2E] hover:border-[#E10600] transition-colors flex flex-col justify-between">
+              <div>
+                <div className="w-11 h-11 rounded-md bg-[#0B0B0B] border border-[#2E2E2E] flex items-center justify-center text-white mb-5">
+                  <Dumbbell className="w-5 h-5" />
+                </div>
+                <h3 className="font-brand text-lg font-bold text-white">Frictionless Gym Logger</h3>
+                <p className="text-xs text-[#A3A3A3] mt-2.5 leading-relaxed">
+                  Log compound sets, repetitions, load in kg/lbs, and RPE with rapid steppers. Designed specifically for chalky hands on busy gym floors.
+                </p>
+              </div>
+              <div className="mt-6 pt-4 border-t border-[#2E2E2E] text-[11px] font-mono text-[#E10600] flex items-center gap-1.5 font-bold">
+                <Check className="w-3.5 h-3.5" /> Full Offline Dexie Queue
+              </div>
+            </div>
+          </ScrollReveal>
+
+          {/* Pillar 2 */}
+          <ScrollReveal delay={100}>
+            <div className="h-full p-6 rounded-lg bg-[#1F1F1F] border border-[#2E2E2E] hover:border-[#E10600] transition-colors flex flex-col justify-between">
+              <div>
+                <div className="w-11 h-11 rounded-md bg-[#0B0B0B] border border-[#2E2E2E] flex items-center justify-center text-white mb-5">
+                  <Trophy className="w-5 h-5" />
+                </div>
+                <h3 className="font-brand text-lg font-bold text-white">Verifiable Arena Competitions</h3>
+                <p className="text-xs text-[#A3A3A3] mt-2.5 leading-relaxed">
+                  Compete in Volume Heavyweight, Rep Reaper, and Consistency tournaments with referee video queues and zero cheating tolerance.
+                </p>
+              </div>
+              <div className="mt-6 pt-4 border-t border-[#2E2E2E] text-[11px] font-mono text-[#E10600] flex items-center gap-1.5 font-bold">
+                <Check className="w-3.5 h-3.5" /> Referee Video Proof
+              </div>
+            </div>
+          </ScrollReveal>
+
+          {/* Pillar 3 */}
+          <ScrollReveal delay={200}>
+            <div className="h-full p-6 rounded-lg bg-[#1F1F1F] border border-[#2E2E2E] hover:border-[#E10600] transition-colors flex flex-col justify-between">
+              <div>
+                <div className="w-11 h-11 rounded-md bg-[#0B0B0B] border border-[#2E2E2E] flex items-center justify-center text-white mb-5">
+                  <HeartHandshake className="w-5 h-5" />
+                </div>
+                <h3 className="font-brand text-lg font-bold text-white">Sanctuary of Rest</h3>
+                <p className="text-xs text-[#A3A3A3] mt-2.5 leading-relaxed">
+                  Never lose rank or suffer toxic streak resets when taking scheduled deloads or recovery days. Rest is recognized as a vital training discipline.
+                </p>
+              </div>
+              <div className="mt-6 pt-4 border-t border-[#2E2E2E] text-[11px] font-mono text-[#E10600] flex items-center gap-1.5 font-bold">
+                <Check className="w-3.5 h-3.5" /> +75 Non-Punitive Rest XP
+              </div>
+            </div>
+          </ScrollReveal>
+
+          {/* Pillar 4 */}
+          <ScrollReveal delay={300}>
+            <div className="h-full p-6 rounded-lg bg-[#1F1F1F] border border-[#2E2E2E] hover:border-[#E10600] transition-colors flex flex-col justify-between">
+              <div>
+                <div className="w-11 h-11 rounded-md bg-[#0B0B0B] border border-[#2E2E2E] flex items-center justify-center text-[#E10600] mb-5">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <h3 className="font-brand text-lg font-bold text-white">Cryptographic XP Ledger</h3>
+                <p className="text-xs text-[#A3A3A3] mt-2.5 leading-relaxed">
+                  Every XP point is computed server-side into an immutable audit journal with unique idempotency keys. No client-side manipulation possible.
+                </p>
+              </div>
+              <div className="mt-6 pt-4 border-t border-[#2E2E2E] text-[11px] font-mono text-[#E10600] flex items-center gap-1.5 font-bold">
+                <Check className="w-3.5 h-3.5" /> Immutable Outbox Events
+              </div>
+            </div>
+          </ScrollReveal>
+        </div>
+      </section>
+
+      {/* The 7 Official Reaper Ranks (Interactive Progression System with Scroll Motion) */}
+      <section className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-[#2E2E2E]">
+        <ScrollReveal>
+          <div className="text-center mb-14">
+            <span className="text-xs font-mono font-semibold uppercase tracking-widest text-[#E10600]">
+              THE PATH OF ASCENSION
+            </span>
+            <h2 className="mt-2 font-brand text-3xl sm:text-4xl font-bold tracking-wide text-white">
+              7 OFFICIAL REAPER RANKS
+            </h2>
+            <p className="mt-3 text-sm text-[#A3A3A3] max-w-xl mx-auto">
+              From beginner under the bar to the apex Grim Reaper. Progression is governed strictly by server-validated tonnage.
+            </p>
+          </div>
+        </ScrollReveal>
+
+        {/* Interactive Rank Selector Bar */}
+        <ScrollReveal delay={100}>
+          <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-8 no-scrollbar">
+            {officialRanks.map((r, i) => (
+              <button
+                key={r.name}
+                onClick={() => setSelectedRankIndex(i)}
+                className={`min-h-[44px] px-4 py-2.5 rounded-md font-mono text-xs uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer flex items-center gap-2 ${
+                  selectedRankIndex === i
+                    ? 'bg-[#E10600] text-white font-bold'
+                    : 'bg-[#1F1F1F] text-[#A3A3A3] hover:text-white border border-[#2E2E2E]'
+                }`}
+              >
+                <span>0{i + 1}</span>
+                <span>{r.name}</span>
+              </button>
+            ))}
+          </div>
+        </ScrollReveal>
+
+        {/* Active Selected Rank Inspector Card */}
+        {officialRanks[selectedRankIndex] && (
+          <ScrollReveal delay={200}>
+            <div className="p-8 rounded-lg bg-[#1F1F1F] border border-[#2E2E2E] relative corner-brackets">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-center">
+                <div className="lg:col-span-2">
+                  <div className="flex flex-wrap items-center gap-3 mb-3 text-xs font-mono">
+                    <span className="px-2.5 py-0.5 rounded bg-[#0B0B0B] border border-[#2E2E2E] text-[#E10600] font-bold">
+                      {officialRanks[selectedRankIndex].phase}
+                    </span>
+                    <span className="text-[#A3A3A3]">
+                      {officialRanks[selectedRankIndex].levelRange}
+                    </span>
+                    <span className="text-[#A3A3A3]">
+                      • Threshold: {officialRanks[selectedRankIndex].lifetimeXp}
+                    </span>
+                  </div>
+
+                  <h3 className="font-brand text-3xl font-bold text-white tracking-wide">
+                    {officialRanks[selectedRankIndex].name}
+                  </h3>
+
+                  <p className="mt-3 text-sm text-[#A3A3A3] leading-relaxed max-w-2xl">
+                    {officialRanks[selectedRankIndex].description}
+                  </p>
+
+                  {/* Unlocked Perks List */}
+                  <div className="mt-6 pt-6 border-t border-[#2E2E2E]">
+                    <div className="text-xs font-mono font-bold text-white uppercase tracking-wider mb-3">
+                      Crucible Unlocks & Privileges
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      {officialRanks[selectedRankIndex].perks.map((perk) => (
+                        <div key={perk} className="p-3 rounded bg-[#0B0B0B] border border-[#2E2E2E] text-xs font-mono text-white flex items-start gap-2">
+                          <Check className="w-3.5 h-3.5 text-[#E10600] shrink-0 mt-0.5" />
+                          <span>{perk}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Rank Insignia Visual */}
+                <div className="p-6 rounded-md bg-[#0B0B0B] border border-[#2E2E2E] text-center flex flex-col items-center justify-center">
+                  <img
+                    src="/brand/RepReaper_Symbol_Icon_Reaper_Red_256x256.png"
+                    alt="Rank Emblem"
+                    className="w-20 h-20 object-contain mb-3"
+                  />
+                  <div className="font-brand text-xl font-bold text-white tracking-wider">
+                    {officialRanks[selectedRankIndex].name}
+                  </div>
+                  <div className="text-xs font-mono text-[#E10600] mt-1 font-bold">
+                    {officialRanks[selectedRankIndex].levelRange}
+                  </div>
+                  <div className="text-[11px] font-mono text-[#A3A3A3] mt-2">
+                    Requirement: {officialRanks[selectedRankIndex].lifetimeXp}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </ScrollReveal>
+        )}
+      </section>
+
+      {/* Verified Live Competition Arena Preview (With Scroll Motion) */}
+      <section className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-[#2E2E2E]">
+        <div className="max-w-4xl mx-auto">
+          <ScrollReveal>
+            <div className="text-center mb-12">
+              <span className="text-xs font-mono font-semibold uppercase tracking-widest text-[#E10600]">
+                VERIFIED TOURNAMENT ARENA
+              </span>
+              <h2 className="mt-2 font-brand text-3xl sm:text-4xl font-bold tracking-wide text-white">
+                LIVE ARENA PODIUM STANDINGS
+              </h2>
+              <p className="mt-3 text-sm text-[#A3A3A3]">
+                Every lift verified by appointed referee queues. Real tonnage, zero fabricated metrics.
+              </p>
+            </div>
+          </ScrollReveal>
+
+          <ScrollReveal delay={150}>
+            <div className="rounded-lg bg-[#1F1F1F] border border-[#2E2E2E] overflow-hidden">
+              {/* Tournament Header Bar */}
+              <div className="px-6 py-4 bg-[#141414] border-b border-[#2E2E2E] flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
+                <div className="flex items-center gap-2">
+                  <Trophy className="w-4 h-4 text-[#E10600]" />
+                  <span className="font-bold text-white">NORTH BOMBAY HEAVYWEIGHT OPEN</span>
+                  <span className="px-2 py-0.5 rounded bg-[#0B0B0B] border border-[#2E2E2E] text-[#E10600]">
+                    LIVE (2 DAYS REMAINING)
+                  </span>
+                </div>
+                <div className="text-[#A3A3A3]">
+                  Format: Volume Heavyweight (Squat + Bench + Deadlift)
+                </div>
+              </div>
+
+              {/* Podium Roster Rows */}
+              <div className="divide-y divide-[#2E2E2E] text-xs font-mono">
+                {/* Rank 1 */}
+                <div className="p-4 flex items-center justify-between hover:bg-[#141414] transition-colors">
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-7 h-7 rounded bg-[#E10600] text-white flex items-center justify-center font-bold">
+                      01
+                    </div>
+                    <div>
+                      <div className="font-bold text-white flex items-center gap-2">
+                        <span>Valkyrie_Lift</span>
+                        <span className="text-[10px] px-1.5 py-0.2 rounded bg-[#0B0B0B] border border-[#2E2E2E] text-[#A3A3A3]">
+                          Diamond • Lvl 88
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[#A3A3A3]">Referee Status: Video Verified (3 Lifts)</div>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-sm font-bold text-white tabular-nums">18,450.0 KG</div>
+                    <div className="text-[10px] text-[#E10600]">Current 1st Podium</div>
+                  </div>
+                </div>
+
+                {/* Rank 2 */}
+                <div className="p-4 flex items-center justify-between hover:bg-[#141414] transition-colors">
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-7 h-7 rounded bg-[#2E2E2E] text-white flex items-center justify-center font-bold">
+                      02
+                    </div>
+                    <div>
+                      <div className="font-bold text-white flex items-center gap-2">
+                        <span>IronReaper_99</span>
+                        <span className="text-[10px] px-1.5 py-0.2 rounded bg-[#0B0B0B] border border-[#2E2E2E] text-[#A3A3A3]">
+                          Platinum • Lvl 64
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[#A3A3A3]">Referee Status: Video Verified (3 Lifts)</div>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-sm font-bold text-white tabular-nums">16,800.0 KG</div>
+                    <div className="text-[10px] text-[#A3A3A3]">Current 2nd Podium</div>
+                  </div>
+                </div>
+
+                {/* Rank 3 */}
+                <div className="p-4 flex items-center justify-between hover:bg-[#141414] transition-colors">
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-7 h-7 rounded bg-[#2E2E2E] text-white flex items-center justify-center font-bold">
+                      03
+                    </div>
+                    <div>
+                      <div className="font-bold text-white flex items-center gap-2">
+                        <span>Titan_Kolkata</span>
+                        <span className="text-[10px] px-1.5 py-0.2 rounded bg-[#0B0B0B] border border-[#2E2E2E] text-[#A3A3A3]">
+                          Gold • Lvl 48
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[#A3A3A3]">Referee Status: Video Verified (3 Lifts)</div>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-sm font-bold text-white tabular-nums">15,220.0 KG</div>
+                    <div className="text-[10px] text-[#A3A3A3]">Current 3rd Podium</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Action Footer */}
+              <div className="p-4 bg-[#141414] border-t border-[#2E2E2E] flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
+                <span className="text-[#A3A3A3]">Verified tournament entries updated every 15 minutes.</span>
+                <Link
+                  to="/competitions"
+                  className="text-[#E10600] hover:text-white font-bold flex items-center gap-1 transition-colors"
+                >
+                  <span>Browse All 8 Tournaments</span>
+                  <ChevronRight className="w-4 h-4" />
+                </Link>
+              </div>
+            </div>
+          </ScrollReveal>
+        </div>
+      </section>
+
+      {/* Bottom CTA Banner (Solid Styling, No AI Glow Gradient, With Scroll Motion) */}
+      <section className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-20 text-center">
+        <ScrollReveal>
+          <div className="p-10 sm:p-14 rounded-lg bg-[#1F1F1F] border border-[#2E2E2E] relative corner-brackets">
+            
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-[#0B0B0B] border border-[#2E2E2E] text-xs font-mono uppercase tracking-wider text-[#FFFFFF] mb-5">
+              <span className="w-2 h-2 rounded-full bg-[#E10600]" />
+              JOIN THE CRUCIBLE
+            </div>
+
+            <h2 className="font-brand text-3xl sm:text-5xl font-bold text-white max-w-2xl mx-auto tracking-wide">
+              YOUR ASCENSION BEGINS UNDER THE BAR.
+            </h2>
+            
+            <p className="mt-4 text-sm text-[#A3A3A3] max-w-xl mx-auto leading-relaxed">
+              Create your athlete profile today. Log your sets offline or online, claim starting quests, and begin earning verifiable XP through the 7 Reaper Ranks.
+            </p>
+
+            <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
+              <Link
+                to={isSignedIn ? '/dashboard' : '/register'}
+                className="w-full sm:w-auto min-h-[44px] px-8 py-3.5 bg-[#E10600] hover:bg-[#C40500] active:bg-[#A80400] text-white font-semibold uppercase tracking-wider text-xs sm:text-sm rounded-md transition-all flex items-center justify-center gap-2.5"
+              >
+                <span>{isSignedIn ? 'Go to Athlete Dashboard' : 'Forge Athlete Account Free'}</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+
+              <Link
+                to="/about"
+                className="w-full sm:w-auto min-h-[44px] px-8 py-3.5 bg-[#0B0B0B] hover:bg-[#141414] border border-[#2E2E2E] hover:border-[#FFFFFF] text-[#FFFFFF] font-semibold uppercase tracking-wider text-xs sm:text-sm rounded-md transition-colors flex items-center justify-center"
+              >
+                Read Our Architecture
+              </Link>
+            </div>
+          </div>
+        </ScrollReveal>
+      </section>
+
+      {/* Official Brand Footer */}
+      <footer className="relative z-10 border-t border-[#2E2E2E] bg-[#0B0B0B] py-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-6 text-xs text-[#A3A3A3]">
+          {/* Official Lockup per Brand Guidelines */}
           <div className="flex items-center gap-3">
             <img
               src="/brand/RepReaper_Symbol_Icon_Reaper_Red_256x256.png"
               alt="RepReaper"
-              className="w-6 h-6 object-contain"
+              className="w-7 h-7 object-contain"
             />
-            <span className="font-brand text-sm font-bold text-[#F8FAFC]">
-              REP<span className="text-[#E63946]">REAPER</span>
+            <img
+              src="/brand/RepReaper_Wordmark_White_600x150.png"
+              alt="RepReaper"
+              className="h-5 object-contain"
+            />
+            <span className="pl-3 border-l border-[#2E2E2E] text-[11px]">
+              © 2026 RepReaper Inc. India DPDP Act Compliant.
             </span>
-            <span className="pl-3 border-l border-[#23293B]">© 2026 RepReaper Inc. All rights reserved.</span>
           </div>
 
-          <div className="flex items-center gap-6 text-[#94A3B8]">
-            <Link to="/login" className="hover:text-[#E63946] transition-colors">Sign In</Link>
-            <Link to="/register" className="hover:text-[#E63946] transition-colors">Start Free</Link>
-            <a href="#terms" onClick={(e) => e.preventDefault()} className="hover:text-[#E63946] transition-colors">Terms of Service</a>
-            <a href="#privacy" onClick={(e) => e.preventDefault()} className="hover:text-[#E63946] transition-colors">Privacy Policy</a>
+          <div className="flex items-center gap-6 font-mono text-xs">
+            <Link to="/login" className="hover:text-white transition-colors">Sign In</Link>
+            <Link to="/register" className="hover:text-white transition-colors">Start Free</Link>
+            <Link to="/competitions" className="hover:text-white transition-colors">Tournaments</Link>
+            <Link to="/leaderboards" className="hover:text-white transition-colors">Leaderboard</Link>
+            <Link to="/terms" className="hover:text-white transition-colors">Terms</Link>
+            <Link to="/privacy-policy" className="hover:text-white transition-colors">Privacy</Link>
           </div>
         </div>
       </footer>

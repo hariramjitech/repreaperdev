@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { exerciseService } from '../../../services/api';
+import { DEFAULT_EXERCISES } from '../../../constants/defaultExercises';
 import {
   Search,
   Dumbbell,
@@ -30,135 +31,44 @@ export const ExerciseCatalogPage = () => {
       try {
         setLoading(true);
         setError(null);
-        const res = await exerciseService.list({ limit: 100 });
-        if (res.data?.data && res.data.data.length > 0) {
-          setExercises(res.data.data);
-        } else {
-          // Robust seed fallback matching backend seeds/exercises.seed.data.js
-          setExercises([
-            {
-              _id: 'ex-bench-barbell',
-              name: 'Barbell Flat Bench Press',
-              category: 'CHEST',
-              equipment: 'BARBELL',
-              movementPattern: 'PUSH',
-              targetMuscleGroups: ['Pectoralis Major', 'Anterior Deltoids', 'Triceps Brachii'],
-              coachingCues: ['Retract scapulae and drive heels into floor.', 'Lower bar to sternum with controlled tempo.', 'Drive bar up with locked wrists.'],
-              substitutions: ['Dumbbell Flat Bench Press', 'Incline Barbell Bench Press', 'Weighted Dips']
-            },
-            {
-              _id: 'ex-squat-barbell',
-              name: 'Barbell Back Squat',
-              category: 'LEGS',
-              equipment: 'BARBELL',
-              movementPattern: 'SQUAT',
-              targetMuscleGroups: ['Quadriceps', 'Gluteus Maximus', 'Erector Spinae'],
-              coachingCues: ['Brace core with intra-abdominal pressure.', 'Descend until hip crease is below knee caps.', 'Drive knees outward while ascending.'],
-              substitutions: ['Front Squat', 'Bulgarian Split Squat', 'Leg Press']
-            },
-            {
-              _id: 'ex-deadlift-conv',
-              name: 'Conventional Barbell Deadlift',
-              category: 'BACK',
-              equipment: 'BARBELL',
-              movementPattern: 'HINGE',
-              targetMuscleGroups: ['Hamstrings', 'Glutes', 'Erectors', 'Latissimus Dorsi'],
-              coachingCues: ['Barbell cuts over midfoot.', 'Pull slack out of bar before breaking the ground.', 'Drive hips through to lockout.'],
-              substitutions: ['Romanian Deadlift', 'Trap Bar Deadlift', 'Sumo Deadlift']
-            },
-            {
-              _id: 'ex-ohp-barbell',
-              name: 'Overhead Standing Shoulder Press',
-              category: 'SHOULDERS',
-              equipment: 'BARBELL',
-              movementPattern: 'PUSH',
-              targetMuscleGroups: ['Anterior Deltoid', 'Lateral Deltoid', 'Triceps'],
-              coachingCues: ['Squeeze glutes and abs to prevent lower back arch.', 'Press straight up through the crown of head.', 'Lock out overhead with shrug.'],
-              substitutions: ['Seated Dumbbell Shoulder Press', 'Push Press', 'Machine Shoulder Press']
-            },
-            {
-              _id: 'ex-pullup',
-              name: 'Strict Pull-Up',
-              category: 'BACK',
-              equipment: 'BODYWEIGHT',
-              movementPattern: 'PULL',
-              targetMuscleGroups: ['Latissimus Dorsi', 'Teres Major', 'Biceps Brachii'],
-              coachingCues: ['Start from complete dead hang.', 'Depress scapulae first before pulling elbows downward.', 'Bring chin fully above bar.'],
-              substitutions: ['Lat Pulldown', 'Neutral Grip Pull-Up', 'Inverted Row']
-            },
-            {
-              _id: 'ex-barbell-row',
-              name: 'Barbell Bent-Over Row',
-              category: 'BACK',
-              equipment: 'BARBELL',
-              movementPattern: 'PULL',
-              targetMuscleGroups: ['Latissimus Dorsi', 'Rhomboids', 'Mid Trapezius'],
-              coachingCues: ['Hinge at 45 degrees with neutral spine.', 'Pull elbows toward hip pockets.', 'Pause at contraction without swinging.'],
-              substitutions: ['Chest-Supported Dumbbell Row', 'Seated Cable Row', 'T-Bar Row']
-            },
-            {
-              _id: 'ex-db-incline',
-              name: 'Incline Dumbbell Press',
-              category: 'CHEST',
-              equipment: 'DUMBBELL',
-              movementPattern: 'PUSH',
-              targetMuscleGroups: ['Clavicular Pectoralis', 'Anterior Deltoid', 'Triceps'],
-              coachingCues: ['Set incline bench to 30 degrees.', 'Control eccentric descent to clavicle level.', 'Press slightly inward at apex.'],
-              substitutions: ['Incline Barbell Bench Press', 'Incline Smith Press', 'Low-to-High Cable Flye']
-            },
-            {
-              _id: 'ex-rdl',
-              name: 'Romanian Deadlift (RDL)',
-              category: 'LEGS',
-              equipment: 'BARBELL',
-              movementPattern: 'HINGE',
-              targetMuscleGroups: ['Hamstrings', 'Gluteus Maximus', 'Lower Back'],
-              coachingCues: ['Slight knee flexion locked in place.', 'Push hips backward as if touching a wall behind you.', 'Feel maximal hamstring stretch before returning.'],
-              substitutions: ['Dumbbell RDL', 'Good Mornings', 'Seated Leg Curl']
-            },
-            {
-              _id: 'ex-lat-raise',
-              name: 'Dumbbell Lateral Raise',
-              category: 'SHOULDERS',
-              equipment: 'DUMBBELL',
-              movementPattern: 'PUSH',
-              targetMuscleGroups: ['Lateral Deltoid'],
-              coachingCues: ['Lead with elbows in scapular plane (15 deg forward).', 'Slight forward lean to eliminate trap shrugging.', 'Control 2-second negative.'],
-              substitutions: ['Cable Lateral Raise', 'Machine Lateral Raise', 'Behind-the-Back Cable Raise']
-            },
-            {
-              _id: 'ex-bicep-curl',
-              name: 'Incline Dumbbell Biceps Curl',
-              category: 'ARMS',
-              equipment: 'DUMBBELL',
-              movementPattern: 'PULL',
-              targetMuscleGroups: ['Biceps Brachii (Long Head)'],
-              coachingCues: ['Set bench to 60 degrees.', 'Keep upper arm pinned vertically throughout.', 'Supinate wrist aggressively at peak.'],
-              substitutions: ['Barbell Curl', 'Preacher Curl', 'Hammer Curl']
-            },
-            {
-              _id: 'ex-tricep-pushdown',
-              name: 'Cable Triceps Rope Pushdown',
-              category: 'ARMS',
-              equipment: 'CABLE',
-              movementPattern: 'PUSH',
-              targetMuscleGroups: ['Triceps Lateral & Medial Head'],
-              coachingCues: ['Elbows pinned to ribcage.', 'Spread rope ends outward at full lockout.', 'Full stretch at 90 degrees elbow bend.'],
-              substitutions: ['Skullcrushers', 'Overhead Cable Extension', 'Dips']
-            },
-            {
-              _id: 'ex-hanging-leg-raise',
-              name: 'Hanging Leg Raise',
-              category: 'CORE',
-              equipment: 'BODYWEIGHT',
-              movementPattern: 'PULL',
-              targetMuscleGroups: ['Rectus Abdominis', 'Hip Flexors'],
-              coachingCues: ['Tilt pelvis upward; don’t just swing legs.', 'Bring toes to bar height with controlled descent.', 'Avoid momentum swings.'],
-              substitutions: ['Captain’s Chair Knee Raise', 'Cable Crunch', 'Ab Wheel Rollout']
-            }
-          ]);
-        }
+        const res = await exerciseService.list({ limit: 500 });
+        const exList = res?.data?.exercises || res?.exercises || res?.data;
+        const sourceList = Array.isArray(exList) && exList.length > 0 ? exList : DEFAULT_EXERCISES;
+        setExercises(sourceList.map((exercise) => {
+          const muscleGroups = [
+            exercise.primaryMuscle,
+            ...(exercise.secondaryMuscles || []),
+          ].filter(Boolean);
+          const muscleText = muscleGroups.join(' ').toUpperCase();
+          const category = exercise.category || (muscleText.includes('CHEST') || muscleText.includes('PECTOR')
+            ? 'CHEST'
+            : muscleText.includes('BACK') || muscleText.includes('LAT') || muscleText.includes('TRAPEZ')
+              ? 'BACK'
+              : muscleText.includes('QUAD') || muscleText.includes('HAMSTRING') || muscleText.includes('GLUTE') || muscleText.includes('CALF')
+                ? 'LEGS'
+                : muscleText.includes('DELTOID') || muscleText.includes('SHOULDER')
+                  ? 'SHOULDERS'
+                  : muscleText.includes('BICEP') || muscleText.includes('TRICEP') || muscleText.includes('FOREARM')
+                    ? 'ARMS'
+                    : muscleText.includes('ABDOM') || muscleText.includes('CORE')
+                      ? 'CORE'
+                      : 'OTHER');
+          return {
+            ...exercise,
+            name: exercise.canonicalName || exercise.name || 'Exercise',
+            equipment: exercise.equipmentRequired || exercise.equipment || '—',
+            category,
+            targetMuscleGroups: exercise.targetMuscleGroups && exercise.targetMuscleGroups.length > 0
+              ? exercise.targetMuscleGroups
+              : muscleGroups,
+          };
+        }));
       } catch (err) {
+        setExercises(DEFAULT_EXERCISES.map((exercise) => ({
+          ...exercise,
+          name: exercise.canonicalName || exercise.name || 'Exercise',
+          equipment: exercise.equipmentRequired || exercise.equipment || '—',
+        })));
         setError(err?.response?.data?.message || 'Failed to load exercises.');
       } finally {
         setLoading(false);
@@ -167,13 +77,36 @@ export const ExerciseCatalogPage = () => {
     fetchExercises();
   }, []);
 
+  const openExerciseDetails = async (exercise) => {
+    setActiveExercise(exercise);
+    try {
+      const response = await exerciseService.getById(exercise._id);
+      const detail = response?.data?.exercise || response?.exercise;
+      if (detail) {
+        setActiveExercise({
+          ...exercise,
+          ...detail,
+          name: detail.canonicalName || detail.name || exercise.name,
+          equipment: detail.equipmentRequired || detail.equipment || exercise.equipment,
+          targetMuscleGroups: [
+            detail.primaryMuscle,
+            ...(detail.secondaryMuscles || []),
+          ].filter(Boolean),
+          substitutions: (detail.substitutions || []).filter((item) => item.targetExercise),
+        });
+      }
+    } catch (err) {
+      setError(err?.message || 'Could not load exercise details.');
+    }
+  };
+
   // Filtered exercises computation
   const filteredExercises = useMemo(() => {
     return exercises.filter((ex) => {
       // Query filter
       if (
         searchQuery.trim() &&
-        !ex.name.toLowerCase().includes(searchQuery.toLowerCase()) &&
+        !(ex.canonicalName || ex.name || '').toLowerCase().includes(searchQuery.toLowerCase()) &&
         !ex.movementPattern?.toLowerCase().includes(searchQuery.toLowerCase()) &&
         !ex.targetMuscleGroups?.some((m) => m.toLowerCase().includes(searchQuery.toLowerCase()))
       ) {
@@ -186,19 +119,25 @@ export const ExerciseCatalogPage = () => {
       }
       // Equipment filter
       if (selectedEquipment !== 'ALL') {
-        if (ex.equipment?.toUpperCase() !== selectedEquipment) return false;
+        const eq = (ex.equipmentRequired || ex.equipment || '').toUpperCase();
+        const selEq = selectedEquipment.toUpperCase();
+        if (selEq === 'DUMBBELLS' && !eq.includes('DUMBBELL')) return false;
+        else if (selEq === 'CABLES' && !eq.includes('CABLE')) return false;
+        else if (selEq === 'MACHINES' && !eq.includes('MACHINE')) return false;
+        else if (selEq !== 'DUMBBELLS' && selEq !== 'CABLES' && selEq !== 'MACHINES' && !eq.includes(selEq)) return false;
       }
       // Movement filter
       if (selectedMovement !== 'ALL') {
-        if (ex.movementPattern?.toUpperCase() !== selectedMovement) return false;
+        const mov = (ex.movementPattern || '').toUpperCase();
+        if (mov !== selectedMovement) return false;
       }
       return true;
     });
   }, [exercises, searchQuery, selectedMuscle, selectedEquipment, selectedMovement]);
 
   const muscleCategories = ['ALL', 'CHEST', 'BACK', 'LEGS', 'SHOULDERS', 'ARMS', 'CORE'];
-  const equipmentTypes = ['ALL', 'BARBELL', 'DUMBBELL', 'CABLE', 'MACHINE', 'BODYWEIGHT'];
-  const movementPatterns = ['ALL', 'PUSH', 'PULL', 'SQUAT', 'HINGE', 'LUNGE'];
+  const equipmentTypes = ['ALL', 'BARBELL', 'DUMBBELLS', 'CABLES', 'MACHINES', 'BODYWEIGHT', 'KETTLEBELL', 'PULL_UP_BAR'];
+  const movementPatterns = ['ALL', 'SQUAT', 'HINGE', 'PUSH_HORIZONTAL', 'PUSH_VERTICAL', 'PULL_HORIZONTAL', 'PULL_VERTICAL', 'CARRY', 'CORE', 'ISOLATION'];
 
   return (
     <div className="min-h-screen bg-[#0B0B0B] text-white py-8 px-4 sm:px-6 lg:px-8">
@@ -215,7 +154,7 @@ export const ExerciseCatalogPage = () => {
             EXERCISE CODEX
           </h1>
           <p className="text-sm text-[#A3A3A3] mt-1 max-w-2xl">
-            Explore 40+ standardized movements with anatomical targets, strict form cues, and instant 1-to-1 biomechanical substitutions when gym equipment is taken.
+            Explore 130+ standardized movements across all major patterns with anatomical targets, strict form cues, and instant 1-to-1 biomechanical substitutions when gym equipment is taken.
           </p>
         </div>
 
@@ -347,16 +286,16 @@ export const ExerciseCatalogPage = () => {
             {filteredExercises.map((ex) => (
               <div
                 key={ex._id}
-                onClick={() => setActiveExercise(ex)}
+                onClick={() => openExerciseDetails(ex)}
                 className="bg-[#1F1F1F] border border-[#333333] hover:border-[#E10600]/60 rounded-2xl p-5 flex flex-col justify-between cursor-pointer transition-all hover:scale-[1.01] group shadow-lg"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2 mb-2">
                     <h3 className="text-base font-bold text-white group-hover:text-[#E10600] transition-colors">
-                      {ex.name}
+                      {ex.canonicalName || ex.name}
                     </h3>
                     <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#0B0B0B] border border-[#333333] text-[#A3A3A3] uppercase shrink-0">
-                      {ex.equipment}
+                      {ex.equipmentRequired || ex.equipment}
                     </span>
                   </div>
 
@@ -401,10 +340,10 @@ export const ExerciseCatalogPage = () => {
             <div className="p-6 border-b border-[#333333] flex items-center justify-between">
               <div>
                 <span className="text-[11px] font-mono uppercase tracking-widest text-[#E10600] font-bold">
-                  {activeExercise.equipment} • {activeExercise.movementPattern}
+                  {activeExercise.equipmentRequired || activeExercise.equipment} • {activeExercise.movementPattern}
                 </span>
                 <h2 className="text-xl font-bold font-brand text-white mt-0.5">
-                  {activeExercise.name}
+                  {activeExercise.canonicalName || activeExercise.name}
                 </h2>
               </div>
               <button
@@ -464,17 +403,38 @@ export const ExerciseCatalogPage = () => {
                   1-to-1 Biomechanical Swaps (Equipment Occupied)
                 </h4>
                 <div className="space-y-2">
-                  {activeExercise.substitutions?.map((sub, idx) => (
-                    <div
-                      key={idx}
-                      className="p-3 bg-[#0B0B0B] border border-[#333333] hover:border-[#E10600]/50 rounded-xl flex items-center justify-between text-white font-semibold"
-                    >
-                      <span>{sub}</span>
-                      <span className="text-[10px] font-mono text-[#A3A3A3] uppercase">
-                        Matched Resistance Profile
-                      </span>
-                    </div>
-                  ))}
+                  {activeExercise.substitutions && activeExercise.substitutions.length > 0 ? (
+                    activeExercise.substitutions.map((sub, idx) => {
+                      const name = typeof sub === 'string'
+                        ? sub
+                        : (sub.targetExercise?.canonicalName || sub.targetExercise?.name || sub.name || 'Alternative Movement');
+                      const type = typeof sub === 'object' && sub.equivalenceType
+                        ? sub.equivalenceType.replaceAll('_', ' ')
+                        : 'DIRECT EQUIVALENT';
+                      const rationale = typeof sub === 'object' && sub.rationale ? sub.rationale : null;
+
+                      return (
+                        <div
+                          key={idx}
+                          className="p-3 bg-[#0B0B0B] border border-[#333333] hover:border-[#E10600]/50 rounded-xl flex flex-col gap-1 text-white font-semibold"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span>{name}</span>
+                            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#1F1F1F] text-[#E10600] uppercase font-bold">
+                              {type}
+                            </span>
+                          </div>
+                          {rationale && (
+                            <p className="text-[11px] text-[#A3A3A3] font-normal">{rationale}</p>
+                          )}
+                        </div>
+                      );
+                    })
+                  ) : (
+                    <p className="text-[#A3A3A3] italic bg-[#0B0B0B] border border-[#333333] p-3 rounded-xl">
+                      Standard anatomical movement. When equipment is occupied, substitute with a corresponding dumbbell or bodyweight equivalent.
+                    </p>
+                  )}
                 </div>
               </div>
             </div>

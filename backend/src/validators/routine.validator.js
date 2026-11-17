@@ -2,7 +2,7 @@ const { z } = require('zod');
 const { SplitTypes } = require('../models/workoutRoutine.model');
 
 const routineExerciseSchema = z.object({
-  exerciseId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid exercise ID'),
+  exerciseId: z.string().min(1, 'Invalid exercise ID'),
   exerciseName: z.string().trim().min(1).max(100),
   orderIndex: z.number().int().min(0).default(0),
   targetSets: z.number().int().min(1).max(12).default(3),
@@ -14,8 +14,8 @@ const routineExerciseSchema = z.object({
 });
 
 const routineDaySchema = z.object({
-  dayNumber: z.number().int().min(1).max(7),
-  dayName: z.string().trim().min(1).max(60),
+  dayNumber: z.number().int().min(1).max(7).default(1),
+  dayName: z.string().trim().min(1).max(60).default('Day 1'),
   targetMuscleGroups: z.array(z.string().trim()).default([]),
   isRestDay: z.boolean().default(false),
   exercises: z.array(routineExerciseSchema).default([]),
@@ -28,9 +28,11 @@ const createRoutineSchema = z.object({
       description: z.string().trim().max(500).optional().default(''),
       splitType: z.enum(SplitTypes).default('CUSTOM'),
       daysPerWeek: z.number().int().min(1).max(7).default(4),
-      schedule: z.array(routineDaySchema).min(1, 'Routine must have at least one scheduled day'),
+      schedule: z.array(routineDaySchema).optional(),
+      exercises: z.array(routineExerciseSchema).optional(),
+      estimatedDurationMinutes: z.number().optional(),
     })
-    .strict(),
+    .passthrough(),
 });
 
 const updateRoutineSchema = z.object({
@@ -55,7 +57,7 @@ const routineIdParamSchema = z.object({
 const generateRoutineSchema = z.object({
   body: z
     .object({
-      splitType: z.enum(['FULL_BODY', 'UPPER_LOWER', 'PUSH_PULL_LEGS']).optional(),
+      splitType: z.enum(SplitTypes).optional(),
       daysPerWeek: z.number().int().min(2).max(6).optional(),
       primaryGoal: z.enum(['STRENGTH', 'HYPERTROPHY', 'ENDURANCE', 'HEALTH']).optional(),
     })

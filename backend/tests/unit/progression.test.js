@@ -2,41 +2,42 @@ const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const {
   calculateLevelFromXp,
+  calculateBloodLevelFromBlood,
   getRankForXp,
   calculateSessionXp,
   RANK_BANDS,
+  BLOOD_BANDS,
+  MAX_XP,
+  MAX_BLOOD,
   XP_CONSTANTS,
 } = require('../../src/constants/ranks.constants');
 const { calculateEstimated1RM } = require('../../src/services/personalRecord.service');
 const { calculateSubmissionScore, calculateDotsCoefficient } = require('../../src/services/scoring.service');
 
-describe('Progression & Level Engine (TC-XP-04)', () => {
-  test('Canonical rank and level boundary tests', () => {
+describe('7-Level XP Progression Engine', () => {
+  test('Exact 7 canonical level boundaries (990 step, 1500 final)', () => {
     const cases = [
-      { xp: 0, level: 1, rank: 'Trainee' },
-      { xp: 499, level: 1, rank: 'Trainee' },
-      { xp: 500, level: 2, rank: 'Trainee' },
-      { xp: 2499, level: 5, rank: 'Trainee' },
-      { xp: 2500, level: 6, rank: 'Bronze Reaper' },
-      { xp: 9999, level: 15, rank: 'Bronze Reaper' },
-      { xp: 10000, level: 16, rank: 'Silver Reaper' },
-      { xp: 24999, level: 30, rank: 'Silver Reaper' },
-      { xp: 25000, level: 31, rank: 'Gold Reaper' },
-      { xp: 49999, level: 50, rank: 'Gold Reaper' },
-      { xp: 50000, level: 51, rank: 'Platinum Reaper' },
-      { xp: 99999, level: 75, rank: 'Platinum Reaper' },
-      { xp: 100000, level: 76, rank: 'Diamond Reaper' },
-      { xp: 199999, level: 99, rank: 'Diamond Reaper' },
-      { xp: 200000, level: 100, rank: 'Grim Reaper' },
-      { xp: 205000, level: 101, rank: 'Grim Reaper' },
+      { xp: 0, level: 1, rank: 'Trainee', isMax: false },
+      { xp: 989, level: 1, rank: 'Trainee', isMax: false },
+      { xp: 990, level: 2, rank: 'Iron Initiate', isMax: false },
+      { xp: 1979, level: 2, rank: 'Iron Initiate', isMax: false },
+      { xp: 1980, level: 3, rank: 'Bronze Berserker', isMax: false },
+      { xp: 2970, level: 4, rank: 'Silver Slayer', isMax: false },
+      { xp: 3960, level: 5, rank: 'Gold Gladiator', isMax: false },
+      { xp: 4950, level: 6, rank: 'Obsidian Overlord', isMax: false },
+      { xp: 5940, level: 7, rank: 'Grim Reaper', isMax: false },
+      { xp: 7439, level: 7, rank: 'Grim Reaper', isMax: false },
+      { xp: 7440, level: 7, rank: 'Grim Reaper', isMax: true },
+      { xp: 10000, level: 7, rank: 'Grim Reaper', isMax: true },
     ];
 
     for (const c of cases) {
       const res = calculateLevelFromXp(c.xp);
       assert.equal(res.level, c.level, `Expected level ${c.level} for ${c.xp} XP`);
       assert.equal(res.rank, c.rank, `Expected rank ${c.rank} for ${c.xp} XP`);
+      assert.equal(res.isMaxXp, c.isMax, `Expected isMaxXp ${c.isMax} for ${c.xp} XP`);
       assert.ok(res.currentLevelXp >= 0, 'currentLevelXp must be >= 0');
-      assert.ok(res.currentLevelXp < res.nextLevelXp, 'currentLevelXp must be < nextLevelXp');
+      assert.ok(res.currentLevelXp <= res.nextLevelXp, 'currentLevelXp must be <= nextLevelXp');
     }
   });
 
@@ -45,22 +46,53 @@ describe('Progression & Level Engine (TC-XP-04)', () => {
     assert.throws(() => calculateLevelFromXp(NaN), RangeError);
     assert.throws(() => calculateLevelFromXp(Infinity), RangeError);
   });
+});
 
-  test('Session XP respects base requirements, multipliers, and daily caps', () => {
+describe('7-Level Blood Ascendance Engine', () => {
+  test('Exact 7 Blood level boundaries (1,000 Blood per level, 7,000 Max)', () => {
+    const cases = [
+      { blood: 0, level: 1, rank: 'Sanguine Initiate', isMax: false },
+      { blood: 999, level: 1, rank: 'Sanguine Initiate', isMax: false },
+      { blood: 1000, level: 2, rank: 'Crimson Stalker', isMax: false },
+      { blood: 2000, level: 3, rank: 'Blood Forger', isMax: false },
+      { blood: 3000, level: 4, rank: 'Gore Executioner', isMax: false },
+      { blood: 4000, level: 5, rank: 'Scarlet Sovereign', isMax: false },
+      { blood: 5000, level: 6, rank: 'Blood Overlord', isMax: false },
+      { blood: 6000, level: 7, rank: 'Ascended Blood God', isMax: false },
+      { blood: 7000, level: 7, rank: 'Ascended Blood God', isMax: true },
+      { blood: 9999, level: 7, rank: 'Ascended Blood God', isMax: true },
+    ];
+
+    for (const c of cases) {
+      const res = calculateBloodLevelFromBlood(c.blood);
+      assert.equal(res.bloodLevel, c.level, `Expected bloodLevel ${c.level} for ${c.blood} Blood`);
+      assert.equal(res.bloodRank, c.rank, `Expected bloodRank ${c.rank} for ${c.blood} Blood`);
+      assert.equal(res.isMaxBlood, c.isMax, `Expected isMaxBlood ${c.isMax} for ${c.blood} Blood`);
+      assert.ok(res.currentLevelBlood >= 0, 'currentLevelBlood must be >= 0');
+      assert.ok(res.currentLevelBlood <= res.nextLevelBlood, 'currentLevelBlood must be <= nextLevelBlood');
+    }
+  });
+
+  test('Rejects negative and non-finite Blood', () => {
+    assert.throws(() => calculateBloodLevelFromBlood(-1), RangeError);
+    assert.throws(() => calculateBloodLevelFromBlood(NaN), RangeError);
+    assert.throws(() => calculateBloodLevelFromBlood(Infinity), RangeError);
+  });
+});
+
+describe('Calibrated Session XP & Daily Pacing (~10 XP/day max)', () => {
+  test('Session XP respects base requirements, set tiers, and daily caps', () => {
     // Less than 3 working sets gets 0 base XP
     assert.equal(calculateSessionXp({ completedWorkingSets: 2, avgRpe: 8 }), 0);
 
-    // 10 sets, RPE 8 (1.2x) -> (100 + 100) * 1.2 = 240
-    assert.equal(calculateSessionXp({ completedWorkingSets: 10, avgRpe: 8, newPrCount: 0 }), 240);
+    // 3 sets, RPE 8 (1.2x) -> (6 base + 1 set bonus) * 1.2 = 8.4 -> 8 XP (capped at 8)
+    assert.equal(calculateSessionXp({ completedWorkingSets: 3, avgRpe: 8, newPrCount: 0 }), 8);
 
-    // 10 sets, RPE 10 (1.1x) -> (100 + 100) * 1.1 = 220
-    assert.equal(calculateSessionXp({ completedWorkingSets: 10, avgRpe: 10, newPrCount: 0 }), 220);
+    // 6 sets, RPE 8, 1 PR -> (6 + 2 + 2) * 1.2 = 12 -> capped at 8 XP daily workout cap
+    assert.equal(calculateSessionXp({ completedWorkingSets: 6, avgRpe: 8, newPrCount: 1 }), 8);
 
-    // 15 sets, RPE 9, 2 PRs -> (100 + 150 + 100) * 1.2 = 420
-    assert.equal(calculateSessionXp({ completedWorkingSets: 15, avgRpe: 9, newPrCount: 2 }), 420);
-
-    // Single session is capped at 15 working sets + 2 PRs -> max 420 XP (under 500 daily cap)
-    assert.equal(calculateSessionXp({ completedWorkingSets: 50, avgRpe: 9, newPrCount: 10 }), 420);
+    // High volume session still capped at daily workout cap
+    assert.equal(calculateSessionXp({ completedWorkingSets: 30, avgRpe: 9, newPrCount: 5 }), 8);
   });
 });
 

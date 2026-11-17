@@ -29,8 +29,9 @@ export const CompetitionsPage = () => {
         setLoading(true);
         setError(null);
         const res = await competitionService.list();
-        if (res.data?.data && res.data.data.length > 0) {
-          setCompetitions(res.data.data);
+        const compList = res?.data?.competitions || res?.competitions || res?.data;
+        if (Array.isArray(compList) && compList.length > 0) {
+          setCompetitions(compList);
         } else {
           // Robust seed fallback matching backend seeds & PRD
           setCompetitions([

@@ -38,11 +38,12 @@ export const CompetitionDetailsPage = () => {
           leaderboardService.getCompetition(id)
         ]);
 
-        if (compRes.status === 'fulfilled' && compRes.value?.data?.data) {
-          const cData = compRes.value.data.data;
+        const cData = compRes.value?.data?.competition || compRes.value?.competition || compRes.value?.data;
+        if (compRes.status === 'fulfilled' && cData) {
           setCompetition(cData);
-          if (cData.endDate) {
-            setDaysRemaining(Math.max(0, Math.ceil((new Date(cData.endDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24))));
+          if (cData.endDate || cData.endAt) {
+            const targetDate = new Date(cData.endDate || cData.endAt).getTime();
+            setDaysRemaining(Math.max(0, Math.ceil((targetDate - Date.now()) / (1000 * 60 * 60 * 24))));
           }
         } else {
           // Fallback tournament data
@@ -64,8 +65,15 @@ export const CompetitionDetailsPage = () => {
           });
         }
 
-        if (boardRes.status === 'fulfilled' && boardRes.value?.data?.data) {
-          setLeaderboard(boardRes.value.data.data);
+        const bData = boardRes.value?.data?.rankings || boardRes.value?.rankings || boardRes.value?.data;
+        if (boardRes.status === 'fulfilled' && Array.isArray(bData) && bData.length > 0) {
+          setLeaderboard(bData.map((item, idx) => ({
+            rank: item.rankPosition || idx + 1,
+            handle: item.displayName || 'Athlete',
+            reaperRank: item.reaperRank || item.rankInfo?.name || 'Trainee',
+            score: item.score || 0,
+            verified: true,
+          })));
         } else {
           // Fallback podium leaderboard
           setLeaderboard([

@@ -10,6 +10,9 @@ const router = express.Router();
 // All progression endpoints require authentication & synced profile
 router.use(requireApiAuth, authenticateAndSyncUser);
 
+// GET /api/v1/progression/state — Current XP & Blood progression status
+router.get('/state', progressionController.getMyProgression);
+
 // GET /api/v1/progression/history — Athlete's XP statement ledger
 router.get('/history', progressionController.getProgressionHistory);
 

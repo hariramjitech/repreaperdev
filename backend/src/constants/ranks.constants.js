@@ -1,121 +1,283 @@
 /**
- * RepReaper — 7 Reaper Ranks & Level Progression
- * Document Reference: maindocs/specs/05_GAME_ECONOMY_AND_PROGRESSION_RULES.md (v1.1.0 authoritative)
+ * RepReaper — 7 Canonical Levels & 7 Blood Ascendance Tiers
+ * Brand Specification: RepReaper_Brand_Guidelines.pdf (Obsidian #0B0B0B, Steel #1F1F1F, White #FFFFFF, Reaper Red #E10600)
  *
- * Rules:
- * 1. Each rank band's XP range is split into equal-sized levels (rounded up to whole XP),
- *    so a rank is always entered exactly on its first level.
- * 2. Level N of a band of n levels and width w starts at minXp + ceil((N - first) * w / n).
- * 3. Grim Reaper (Level 100+) has no upper band. Each level above 100 costs GRIM_XP_PER_LEVEL (5,000 XP).
+ * 7 XP Levels ("7 leaves"):
+ * Level 1: 0 – 989 XP      (990 XP)  | Trainee
+ * Level 2: 990 – 1,979 XP  (990 XP)  | Iron Initiate
+ * Level 3: 1,980 – 2,969 XP (990 XP) | Bronze Berserker
+ * Level 4: 2,970 – 3,959 XP (990 XP) | Silver Slayer
+ * Level 5: 3,960 – 4,949 XP (990 XP) | Gold Gladiator
+ * Level 6: 4,950 – 5,939 XP (990 XP) | Obsidian Overlord
+ * Level 7: 5,940 – 7,440 XP (1500 XP)| Grim Reaper (MAX XP = 7,440)
+ *
+ * After MAX XP is achieved, the 7 Blood Tiers unlock ("7 blood leaves", 1,000 Blood each, 7,000 MAX):
+ * Blood Lv 1: 0 – 999 Blood        | Sanguine Initiate
+ * Blood Lv 2: 1,000 – 1,999 Blood  | Crimson Stalker
+ * Blood Lv 3: 2,000 – 2,999 Blood  | Blood Forger
+ * Blood Lv 4: 3,000 – 3,999 Blood  | Gore Executioner
+ * Blood Lv 5: 4,000 – 4,999 Blood  | Scarlet Sovereign
+ * Blood Lv 6: 5,000 – 5,999 Blood  | Blood Overlord
+ * Blood Lv 7: 6,000 – 7,000 Blood  | Ascended Blood God
+ *
+ * Daily Pacing:
+ * Best daily gain is calibrated to ~10 XP / Blood per day (~744 days of daily training to reach MAX XP).
  */
+
+const MAX_XP = 7440;
+const MAX_BLOOD = 7000;
 
 const RANK_BANDS = Object.freeze([
   {
+    stage: 1,
     id: 'TRAINEE',
     name: 'Trainee',
     firstLevel: 1,
-    lastLevel: 5,
+    lastLevel: 1,
     minXp: 0,
-    nextBandXp: 2500,
-    badgeColor: '#94A3B8',
-    borderStyle: 'Worn Iron Border',
-    title: 'Initiate of the Forge',
-    cosmetics: ['Initiate Title', 'Basic Dark Theme'],
+    nextBandXp: 990,
+    title: 'Initiate of the Crucible',
+    description: 'The journey begins under the bar. Master fundamental movement patterns.',
+    feats: [
+      'Fundamental Barbell Movement Access',
+      'Starter Armory Split Protocols',
+      'Core Volume Tracking',
+    ],
+    badgeColor: '#FFFFFF',
+    borderStyle: 'Steel Gray Border',
+    cosmetics: ['Initiate Title', 'Basic Obsidian Interface'],
   },
   {
-    id: 'BRONZE_REAPER',
-    name: 'Bronze Reaper',
+    stage: 2,
+    id: 'IRON_INITIATE',
+    name: 'Iron Initiate',
+    firstLevel: 2,
+    lastLevel: 2,
+    minXp: 990,
+    nextBandXp: 1980,
+    title: 'Iron Initiate',
+    description: 'Calluses form; technique solidifies under consistent compound load.',
+    feats: [
+      'Custom Routine Creation & Management',
+      'Rest Interval Presets & Audio Chimes',
+      'Automated Epley 1RM Personal Record Tracking',
+    ],
+    badgeColor: '#FFFFFF',
+    borderStyle: 'Steel Reinforced Border',
+    cosmetics: ['Iron Callus Badge', 'Routine Builder Slots (+5)'],
+  },
+  {
+    stage: 3,
+    id: 'BRONZE_BERSERKER',
+    name: 'Bronze Berserker',
+    firstLevel: 3,
+    lastLevel: 3,
+    minXp: 1980,
+    nextBandXp: 2970,
+    title: 'Bronze Berserker',
+    description: 'Volume multiplies into raw power. The iron bends to your discipline.',
+    feats: [
+      'Volume Gauntlet Tournaments',
+      'Syndicate Guild Membership',
+      'Daily Grim Quest Multipliers',
+    ],
+    badgeColor: '#CD7F32',
+    borderStyle: 'Forged Bronze Plate',
+    cosmetics: ['Berserker Crest', 'Custom Effort Multiplier Rating'],
+  },
+  {
+    stage: 4,
+    id: 'SILVER_SLAYER',
+    name: 'Silver Slayer',
+    firstLevel: 4,
+    lastLevel: 4,
+    minXp: 2970,
+    nextBandXp: 3960,
+    title: 'Silver Slayer',
+    description: 'Form is law; intermediate tonnage breaks through training plateaus.',
+    feats: [
+      'Advanced Tonnage & Velocity Analytics',
+      '1-to-1 Biomechanical Equipment Substitution Codex',
+      'Public Tournament Entry & Video Proof Submission',
+    ],
+    badgeColor: '#C0C0C0',
+    borderStyle: 'Honed Silver Crest',
+    cosmetics: ['Silver Scythe Icon', 'Advanced Volume Charts'],
+  },
+  {
+    stage: 5,
+    id: 'GOLD_GLADIATOR',
+    name: 'Gold Gladiator',
+    firstLevel: 5,
+    lastLevel: 5,
+    minXp: 3960,
+    nextBandXp: 4950,
+    title: 'Gold Gladiator',
+    description: 'Tournament contender; local legend. Podium honors in regional arenas.',
+    feats: [
+      'Competitive Arena Podium Eligibility',
+      'Referee Video Queue Review Access',
+      'Host Private Gym Invitational Tournaments',
+    ],
+    badgeColor: '#FFD700',
+    borderStyle: 'Reaper Red Accent Border',
+    cosmetics: ['Gladiator Arena Crown', 'Referee Verification Queue Access'],
+  },
+  {
+    stage: 6,
+    id: 'OBSIDIAN_OVERLORD',
+    name: 'Obsidian Overlord',
     firstLevel: 6,
-    lastLevel: 15,
-    minXp: 2500,
-    nextBandXp: 10000,
-    badgeColor: '#D97706',
-    borderStyle: 'Aged Bronze Crest',
-    title: 'Bronze Reaper',
-    cosmetics: ['Bronze Aura Profile Card', 'Custom Routine Slots (+3)'],
+    lastLevel: 6,
+    minXp: 4950,
+    nextBandXp: 5940,
+    title: 'Obsidian Overlord',
+    description: 'Elite percentile. Master of heavy squats, deadlifts, and overhead presses.',
+    feats: [
+      'Elite Arena League Invitation',
+      'Obsidian Armory Profile Customization',
+      'Syndicate Guild Captaincy',
+    ],
+    badgeColor: '#E10600',
+    borderStyle: 'Obsidian & Crimson Inset',
+    cosmetics: ['Obsidian Monolith Banner', 'Exclusive High-Tonnage Tournaments'],
   },
   {
-    id: 'SILVER_REAPER',
-    name: 'Silver Reaper',
-    firstLevel: 16,
-    lastLevel: 30,
-    minXp: 10000,
-    nextBandXp: 25000,
-    badgeColor: '#CBD5E1',
-    borderStyle: 'Polished Steel & Runes',
-    title: 'Silver Reaper',
-    cosmetics: ['Silver Scythe Icon', 'Advanced Volume Analytics'],
-  },
-  {
-    id: 'GOLD_REAPER',
-    name: 'Gold Reaper',
-    firstLevel: 31,
-    lastLevel: 50,
-    minXp: 25000,
-    nextBandXp: 50000,
-    badgeColor: '#FFD166',
-    borderStyle: 'Gleaming Gold Filigree',
-    title: 'Gold Reaper',
-    cosmetics: ['Gold Reaper Title', 'Tournament Organizer Badge'],
-  },
-  {
-    id: 'PLATINUM_REAPER',
-    name: 'Platinum Reaper',
-    firstLevel: 51,
-    lastLevel: 75,
-    minXp: 50000,
-    nextBandXp: 100000,
-    badgeColor: '#A78BFA',
-    borderStyle: 'Platinum Ghostfire',
-    title: 'Platinum Reaper',
-    cosmetics: ['Platinum Frame', 'Custom Sound FX for PRs'],
-  },
-  {
-    id: 'DIAMOND_REAPER',
-    name: 'Diamond Reaper',
-    firstLevel: 76,
-    lastLevel: 99,
-    minXp: 100000,
-    nextBandXp: 200000,
-    badgeColor: '#38BDF8',
-    borderStyle: 'Obsidian & Purple Nebula',
-    title: 'Diamond Reaper',
-    cosmetics: ['Obsidian Player Card', 'Exclusive Diamond Tournaments'],
-  },
-  {
+    stage: 7,
     id: 'GRIM_REAPER',
     name: 'Grim Reaper',
-    firstLevel: 100,
-    lastLevel: null,
-    minXp: 200000,
-    nextBandXp: null,
-    badgeColor: '#E10600',
-    borderStyle: 'Cursed Ethereal Flame',
+    firstLevel: 7,
+    lastLevel: 7,
+    minXp: 5940,
+    nextBandXp: 7440,
     title: 'Harbinger of Iron',
-    cosmetics: ['Mythic "Harbinger of Iron" Title', 'Custom Profile Banner'],
+    description: 'Ascended deity of the crucible. 2+ years of iron discipline. Supreme glory.',
+    feats: [
+      'Supreme Harbinger of Iron Accolade',
+      'Hall of Reapers Apex Dominator',
+      'Immortal Player Card & Custom Heraldry',
+      'Unlock Blood Ascendance Realm',
+    ],
+    badgeColor: '#E10600',
+    borderStyle: 'Grim Reaper Pure Crimson Seal',
+    cosmetics: ['Mythic "Harbinger of Iron" Title', 'Immortal Crimson Avatar Frame', 'Blood Realm Gate'],
   },
 ]);
 
-const GRIM_XP_PER_LEVEL = 5000; // OPEN DECISION OD-07
+const BLOOD_BANDS = Object.freeze([
+  {
+    stage: 1,
+    id: 'SANGUINE_INITIATE',
+    name: 'Sanguine Initiate',
+    firstLevel: 1,
+    lastLevel: 1,
+    minBlood: 0,
+    nextBandBlood: 1000,
+    title: 'Sanguine Initiate',
+    description: 'Blood essence binds to iron. The first pulse of immortality begins.',
+    badgeColor: '#B30000',
+    cosmetics: ['Sanguine Pulsing Glow', 'Blood Initiate Card Border'],
+  },
+  {
+    stage: 2,
+    id: 'CRIMSON_STALKER',
+    name: 'Crimson Stalker',
+    firstLevel: 2,
+    lastLevel: 2,
+    minBlood: 1000,
+    nextBandBlood: 2000,
+    title: 'Crimson Stalker',
+    description: 'Vascular precision and deep stamina awaken through unyielding effort.',
+    badgeColor: '#C40000',
+    cosmetics: ['Blood Scythe Icon', 'Crimson Flame Footsteps'],
+  },
+  {
+    stage: 3,
+    id: 'BLOOD_FORGER',
+    name: 'Blood Forger',
+    firstLevel: 3,
+    lastLevel: 3,
+    minBlood: 2000,
+    nextBandBlood: 3000,
+    title: 'Blood Forger',
+    description: 'The barbell is bathed in crimson willpower. Tonnage transmutes into vitality.',
+    badgeColor: '#D60000',
+    cosmetics: ['Blood Forged Heraldry', 'Gore Audio Soundpack'],
+  },
+  {
+    stage: 4,
+    id: 'GORE_EXECUTIONER',
+    name: 'Gore Executioner',
+    firstLevel: 4,
+    lastLevel: 4,
+    minBlood: 3000,
+    nextBandBlood: 4000,
+    title: 'Gore Executioner',
+    description: 'Lifting heavy sets with ruthless execution. Plateaus are severed in two.',
+    badgeColor: '#E10600',
+    cosmetics: ['Executioner Plate Banner', 'Crimson Lightning Aura'],
+  },
+  {
+    stage: 5,
+    id: 'SCARLET_SOVEREIGN',
+    name: 'Scarlet Sovereign',
+    firstLevel: 5,
+    lastLevel: 5,
+    minBlood: 4000,
+    nextBandBlood: 5000,
+    title: 'Scarlet Sovereign',
+    description: 'Supreme command of the iron cathedral. Lesser lifters revere your lineage.',
+    badgeColor: '#F00000',
+    cosmetics: ['Scarlet Sovereign Crown', 'Radiant Blood Halo'],
+  },
+  {
+    stage: 6,
+    id: 'BLOOD_OVERLORD',
+    name: 'Blood Overlord',
+    firstLevel: 6,
+    lastLevel: 6,
+    minBlood: 5000,
+    nextBandBlood: 6000,
+    title: 'Blood Overlord',
+    description: 'Master of blood and iron. Tonnage flows like a torrent of crimson fire.',
+    badgeColor: '#FF1A1A',
+    cosmetics: ['Blood Citadel Theme', 'Blood Host Invitational Access'],
+  },
+  {
+    stage: 7,
+    id: 'ASCENDED_BLOOD_GOD',
+    name: 'Ascended Blood God',
+    firstLevel: 7,
+    lastLevel: 7,
+    minBlood: 6000,
+    nextBandBlood: 7000,
+    title: 'Apex Blood God',
+    description: 'Supreme mythic perfection. Immortal champion of the RepReaper Pantheon.',
+    badgeColor: '#FF3333',
+    cosmetics: ['Apex Blood God Eternal Crest', 'Hall of Immortals Gold Plaque'],
+  },
+]);
 
 const XP_CONSTANTS = Object.freeze({
-  BASE_SESSION_XP: 100,
-  XP_PER_WORKING_SET: 10,
-  MAX_COUNTED_SETS: 15,
-  MIN_WORKING_SETS_FOR_BASE: 3,
-  PR_BONUS_XP: 50,
-  MAX_PR_BONUSES_PER_SESSION: 2,
+  BASE_SESSION_XP: 6,
+  XP_PER_SET_TIER: 1,
+  PR_BONUS_XP: 2,
 
   EFFORT_LIGHT: 1.0,   // RPE <= 6
   EFFORT_OPTIMAL: 1.2, // RPE 7-9
   EFFORT_MAXIMAL: 1.1, // RPE 10 (discourages ego lifting)
 
-  DAILY_WORKOUT_XP_CAP: 500,
-  DAILY_QUEST_XP_CAP: 200,
-  DAILY_TOTAL_XP_CAP: 700,
+  DAILY_WORKOUT_XP_CAP: 8,
+  DAILY_QUEST_XP_CAP: 2,
+  DAILY_TOTAL_XP_CAP: 10,
 
-  REST_DAY_XP: 75,
-  WEEKLY_ADHERENCE_BONUS: 200,
+  REST_DAY_XP: 5,
+  WEEKLY_ADHERENCE_BONUS: 10,
+
+  MAX_XP,
+  MAX_BLOOD,
+  DAILY_BLOOD_CAP: 10,
+  MIN_WORKING_SETS_FOR_BASE: 3,
 });
 
 const GUARDRAIL_CONSTANTS = Object.freeze({
@@ -129,43 +291,91 @@ const GUARDRAIL_CONSTANTS = Object.freeze({
 });
 
 /**
- * Exact level calculator from maindocs/specs/05_GAME_ECONOMY_AND_PROGRESSION_RULES.md
+ * Calculates level from total XP across the 7 canonical levels.
  */
 function calculateLevelFromXp(lifetimeXp) {
   if (!Number.isFinite(lifetimeXp) || lifetimeXp < 0) {
     throw new RangeError('lifetimeXp must be a non-negative finite number');
   }
   const xp = Math.floor(lifetimeXp);
-  const band = [...RANK_BANDS].reverse().find((b) => xp >= b.minXp);
 
-  if (band.nextBandXp === null) {
-    const above = Math.floor((xp - band.minXp) / GRIM_XP_PER_LEVEL);
-    const start = band.minXp + above * GRIM_XP_PER_LEVEL;
+  // If capped at or beyond MAX_XP
+  if (xp >= MAX_XP) {
+    const lastBand = RANK_BANDS[RANK_BANDS.length - 1];
     return {
-      rankId: band.id,
-      rank: band.name,
-      level: band.firstLevel + above,
-      currentLevelXp: xp - start,
-      nextLevelXp: GRIM_XP_PER_LEVEL,
-      progressPercent: Math.min(100, Math.round(((xp - start) / GRIM_XP_PER_LEVEL) * 100)),
+      stage: 7,
+      rankId: lastBand.id,
+      rank: lastBand.name,
+      level: 7,
+      currentLevelXp: 1500,
+      nextLevelXp: 1500,
+      progressPercent: 100,
+      isMaxXp: true,
+      description: lastBand.description,
+      feats: lastBand.feats,
     };
   }
 
-  const n = band.lastLevel - band.firstLevel + 1;
-  const width = band.nextBandXp - band.minXp;
-  // Integer-exact thresholds: no floating-point drift at band edges.
-  const idx = Math.min(n - 1, Math.floor(((xp - band.minXp) * n) / width));
-  const start = band.minXp + Math.ceil((idx * width) / n);
-  const end = idx === n - 1 ? band.nextBandXp : band.minXp + Math.ceil(((idx + 1) * width) / n);
-  const levelWidth = end - start;
+  const band = [...RANK_BANDS].reverse().find((b) => xp >= b.minXp) || RANK_BANDS[0];
+  const levelWidth = band.nextBandXp - band.minXp;
+  const currentLevelXp = xp - band.minXp;
+  const progressPercent = Math.min(100, Math.round((currentLevelXp / levelWidth) * 100));
 
   return {
+    stage: band.stage,
     rankId: band.id,
     rank: band.name,
-    level: band.firstLevel + idx,
-    currentLevelXp: xp - start,
+    level: band.firstLevel,
+    currentLevelXp,
     nextLevelXp: levelWidth,
-    progressPercent: levelWidth > 0 ? Math.min(100, Math.round(((xp - start) / levelWidth) * 100)) : 100,
+    progressPercent,
+    isMaxXp: false,
+    description: band.description,
+    feats: band.feats,
+  };
+}
+
+/**
+ * Calculates Blood Level from total Blood across the 7 Blood tiers.
+ */
+function calculateBloodLevelFromBlood(lifetimeBlood) {
+  if (!Number.isFinite(lifetimeBlood) || lifetimeBlood < 0) {
+    throw new RangeError('lifetimeBlood must be a non-negative finite number');
+  }
+  const blood = Math.floor(lifetimeBlood);
+
+  if (blood >= MAX_BLOOD) {
+    const lastBloodBand = BLOOD_BANDS[BLOOD_BANDS.length - 1];
+    return {
+      stage: 7,
+      bloodRankId: lastBloodBand.id,
+      bloodRank: lastBloodBand.name,
+      bloodLevel: 7,
+      currentLevelBlood: 1000,
+      nextLevelBlood: 1000,
+      progressPercent: 100,
+      isMaxBlood: true,
+      description: lastBloodBand.description,
+      cosmetics: lastBloodBand.cosmetics,
+    };
+  }
+
+  const band = [...BLOOD_BANDS].reverse().find((b) => blood >= b.minBlood) || BLOOD_BANDS[0];
+  const levelWidth = band.nextBandBlood - band.minBlood;
+  const currentLevelBlood = blood - band.minBlood;
+  const progressPercent = Math.min(100, Math.round((currentLevelBlood / levelWidth) * 100));
+
+  return {
+    stage: band.stage,
+    bloodRankId: band.id,
+    bloodRank: band.name,
+    bloodLevel: band.firstLevel,
+    currentLevelBlood,
+    nextLevelBlood: levelWidth,
+    progressPercent,
+    isMaxBlood: false,
+    description: band.description,
+    cosmetics: band.cosmetics,
   };
 }
 
@@ -181,19 +391,18 @@ function getEffortMultiplier(rpe) {
   return XP_CONSTANTS.EFFORT_LIGHT;
 }
 
+/**
+ * Calibrated daily session XP calculation (~10 XP/day maximum pacing).
+ */
 function calculateSessionXp({ completedWorkingSets = 0, avgRpe = 8, newPrCount = 0 }) {
   if (completedWorkingSets < XP_CONSTANTS.MIN_WORKING_SETS_FOR_BASE) {
     return 0; // Needs at least 3 valid working sets for base session XP
   }
 
-  const cappedSets = Math.min(completedWorkingSets, XP_CONSTANTS.MAX_COUNTED_SETS);
-  const cappedPrs = Math.min(newPrCount, XP_CONSTANTS.MAX_PR_BONUSES_PER_SESSION);
+  const setBonus = Math.min(2, Math.floor(completedWorkingSets / 3));
+  const prBonus = Math.min(1, newPrCount) * XP_CONSTANTS.PR_BONUS_XP;
 
-  const rawXp =
-    XP_CONSTANTS.BASE_SESSION_XP +
-    cappedSets * XP_CONSTANTS.XP_PER_WORKING_SET +
-    cappedPrs * XP_CONSTANTS.PR_BONUS_XP;
-
+  const rawXp = XP_CONSTANTS.BASE_SESSION_XP + setBonus + prBonus;
   const multiplier = getEffortMultiplier(avgRpe);
   const totalXp = Math.floor(rawXp * multiplier);
 
@@ -203,10 +412,13 @@ function calculateSessionXp({ completedWorkingSets = 0, avgRpe = 8, newPrCount =
 module.exports = {
   REAPER_RANKS: RANK_BANDS,
   RANK_BANDS,
-  GRIM_XP_PER_LEVEL,
+  BLOOD_BANDS,
+  MAX_XP,
+  MAX_BLOOD,
   XP_CONSTANTS,
   GUARDRAIL_CONSTANTS,
   calculateLevelFromXp,
+  calculateBloodLevelFromBlood,
   getRankForXp,
   getEffortMultiplier,
   calculateSessionXp,

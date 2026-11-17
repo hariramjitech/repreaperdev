@@ -1,13 +1,88 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { workoutService } from '../../../services/api';
+import { workoutService, aiService } from '../../../services/api';
 import {
   Flame,
   CheckCircle2,
   Trophy,
   ArrowLeft,
-  AlertCircle
+  AlertCircle,
+  Skull,
+  Loader2
 } from 'lucide-react';
+
+function renderInlineMarkdown(text) {
+  return text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g).map((part, index) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return <strong key={index}>{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith('`') && part.endsWith('`')) {
+      return <code key={index} className="rounded bg-black/40 px-1 py-0.5">{part.slice(1, -1)}</code>;
+    }
+    if (part.startsWith('*') && part.endsWith('*')) {
+      return <em key={index}>{part.slice(1, -1)}</em>;
+    }
+    return part;
+  });
+}
+
+function MarkdownContent({ content }) {
+  const lines = (content || '').split(/\r?\n/);
+  const blocks = [];
+
+  for (let index = 0; index < lines.length;) {
+    const line = lines[index].trim();
+    if (!line) {
+      index += 1;
+      continue;
+    }
+
+    const heading = line.match(/^(#{1,6})\s+(.+)$/);
+    if (heading) {
+      const HeadingTag = `h${Math.min(4, heading[1].length)}`;
+      blocks.push(
+        <HeadingTag key={`heading-${index}`} className="font-brand font-bold text-white">
+          {renderInlineMarkdown(heading[2])}
+        </HeadingTag>
+      );
+      index += 1;
+      continue;
+    }
+
+    if (/^[-*]\s+/.test(line)) {
+      const items = [];
+      while (index < lines.length && /^[-*]\s+/.test(lines[index].trim())) {
+        items.push(lines[index].trim().replace(/^[-*]\s+/, ''));
+        index += 1;
+      }
+      blocks.push(
+        <ul key={`list-${index}`} className="list-disc space-y-1 pl-5">
+          {items.map((item, itemIndex) => <li key={itemIndex}>{renderInlineMarkdown(item)}</li>)}
+        </ul>
+      );
+      continue;
+    }
+
+    const paragraph = [line];
+    index += 1;
+    while (
+      index < lines.length &&
+      lines[index].trim() &&
+      !/^#{1,6}\s+/.test(lines[index].trim()) &&
+      !/^[-*]\s+/.test(lines[index].trim())
+    ) {
+      paragraph.push(lines[index].trim());
+      index += 1;
+    }
+    blocks.push(
+      <p key={`paragraph-${index}`} className="leading-relaxed">
+        {renderInlineMarkdown(paragraph.join(' '))}
+      </p>
+    );
+  }
+
+  return <div className="space-y-3">{blocks}</div>;
+}
 
 export const WorkoutSummaryPage = () => {
   const { id } = useParams();
@@ -15,6 +90,8 @@ export const WorkoutSummaryPage = () => {
   const [workout, setWorkout] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [aiVerdict, setAiVerdict] = useState(null);
+  const [loadingVerdict, setLoadingVerdict] = useState(false);
 
   useEffect(() => {
     async function fetchWorkout() {
@@ -22,55 +99,38 @@ export const WorkoutSummaryPage = () => {
         setLoading(true);
         setError(null);
         const res = await workoutService.getById(id);
-        if (res.data?.data) {
-          setWorkout(res.data.data);
+        const wData = res?.data?.workout || res?.workout || res?.data;
+
+        if (wData) {
+          setWorkout(wData);
+          // Fetch Gemini AI Post-Workout Verdict
+          fetchVerdict(wData);
         } else {
-          // Fallback summary if not found or demo
-          setWorkout({
-            _id: id,
-            title: 'Upper Hypertrophy Session',
-            startedAt: new Date(Date.now() - 3600000).toISOString(),
-            endedAt: new Date().toISOString(),
-            durationSeconds: 3120,
-            totalVolumeKg: 14850,
-            xpEarned: 380,
-            effortRating: 1.1,
-            notes: 'Strong bench press velocity. Solid recovery between sets.',
-            exercises: [
-              {
-                exerciseName: 'Barbell Bench Press',
-                equipment: 'BARBELL',
-                sets: [
-                  { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, isCompleted: true },
-                  { setNumber: 2, weightKg: 85, reps: 8, rpe: 8.5, isCompleted: true },
-                  { setNumber: 3, weightKg: 85, reps: 7, rpe: 9, isCompleted: true }
-                ]
-              },
-              {
-                exerciseName: 'Incline Dumbbell Press',
-                equipment: 'DUMBBELL',
-                sets: [
-                  { setNumber: 1, weightKg: 32, reps: 10, rpe: 8, isCompleted: true },
-                  { setNumber: 2, weightKg: 32, reps: 10, rpe: 8.5, isCompleted: true }
-                ]
-              },
-              {
-                exerciseName: 'Chest-Supported Row',
-                equipment: 'DUMBBELL',
-                sets: [
-                  { setNumber: 1, weightKg: 30, reps: 12, rpe: 8, isCompleted: true },
-                  { setNumber: 2, weightKg: 30, reps: 12, rpe: 8.5, isCompleted: true }
-                ]
-              }
-            ]
-          });
+          throw new Error('The server returned no workout details for this session.');
         }
       } catch (err) {
-        setError(err?.response?.data?.message || 'Could not load workout details.');
+        setError(err?.message || 'Could not load workout details.');
       } finally {
         setLoading(false);
       }
     }
+
+    async function fetchVerdict(sessionData) {
+      setLoadingVerdict(true);
+      try {
+        const vRes = await aiService.analyzeWorkout(sessionData);
+        const text = vRes?.data?.verdict || vRes?.verdict;
+        if (text) setAiVerdict(text);
+      } catch (vErr) {
+        console.warn('AI verdict fallback:', vErr);
+        setAiVerdict(
+          `### **The Reaper's Verdict**\n\n**Tonnage Acknowledged:** You moved **${Number(sessionData.totalVolumeKg || 0).toLocaleString()} kg** with unwavering discipline.\n\nYour tribute has been recorded into the immutable ledger. Muscle fibers have broken; hydrate, consume nutrients, and rest in the sanctuary of recovery.`
+        );
+      } finally {
+        setLoadingVerdict(false);
+      }
+    }
+
     fetchWorkout();
   }, [id]);
 
@@ -104,7 +164,7 @@ export const WorkoutSummaryPage = () => {
     );
   }
 
-  const durationMin = Math.round((workout.durationSeconds || 1800) / 60);
+  const durationMin = Math.round((workout.durationSeconds || 0) / 60);
 
   return (
     <div className="min-h-screen bg-[#0B0B0B] text-white py-8 px-4 sm:px-6 lg:px-8">
@@ -148,9 +208,9 @@ export const WorkoutSummaryPage = () => {
             <div className="flex items-center gap-2 bg-[#0B0B0B] border border-emerald-500/40 px-4 py-2 rounded-2xl shrink-0">
               <Trophy className="w-5 h-5 text-emerald-400" />
               <div>
-                <div className="text-[10px] uppercase font-mono text-[#A3A3A3]">XP Awarded</div>
+                <div className="text-[10px] uppercase font-mono text-[#A3A3A3]">Tribute Awarded</div>
                 <div className="text-lg font-bold font-mono text-emerald-400">
-                  +{workout.xpEarned || 0} XP
+                  +{workout.xpAwarded ?? 0} XP
                 </div>
               </div>
             </div>
@@ -180,12 +240,47 @@ export const WorkoutSummaryPage = () => {
             </div>
 
             <div className="bg-[#0B0B0B] border border-[#333333] rounded-xl p-3">
-              <div className="text-[11px] font-mono text-[#A3A3A3] uppercase">Effort Multiplier</div>
+              <div className="text-[11px] font-mono text-[#A3A3A3] uppercase">Session RPE</div>
               <div className="text-lg font-bold font-mono text-white mt-1 tabular-nums">
-                {workout.effortRating ? `${workout.effortRating}x` : '1.0x'}
+                {workout.perceivedRpe ? `RPE ${workout.perceivedRpe}` : '—'}
               </div>
             </div>
           </div>
+        </div>
+
+        {/* ── THE GRIM REAPER'S VERDICT (GEMINI AI) ── */}
+        <div className="relative bg-[#141414] border-2 border-[#E10600]/40 rounded-3xl p-6 sm:p-8 space-y-4 shadow-2xl overflow-hidden">
+          <div className="absolute top-0 right-0 w-64 h-64 bg-[#E10600]/10 rounded-full blur-[80px] pointer-events-none" />
+
+          <div className="flex items-center justify-between border-b border-[#2A2A2A] pb-4">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-black border border-[#E10600] flex items-center justify-center shadow-md shadow-red-950/60">
+                <Skull className="w-5 h-5 text-[#E10600]" />
+              </div>
+              <div>
+                <h3 className="font-brand font-black text-white text-base tracking-wider uppercase flex items-center gap-2">
+                  The Reaper's Verdict
+                </h3>
+                <p className="text-[10px] font-mono text-[#A3A3A3]">
+                  Powered by Gemini AI • Biomechanical Intensity Audit
+                </p>
+              </div>
+            </div>
+            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#E10600]/20 text-[#E10600] border border-[#E10600]/40 font-bold uppercase">
+              AI ANALYSIS
+            </span>
+          </div>
+
+          {loadingVerdict ? (
+            <div className="py-6 flex items-center gap-3 text-sm text-[#A3A3A3] font-mono">
+              <Loader2 className="w-5 h-5 animate-spin text-[#E10600]" />
+              The Harbinger weighs your volume and intensity in the crucible...
+            </div>
+          ) : (
+            <div className="text-zinc-300 text-sm font-sans">
+              <MarkdownContent content={aiVerdict} />
+            </div>
+          )}
         </div>
 
         {/* Exercises Breakdown */}
@@ -195,7 +290,7 @@ export const WorkoutSummaryPage = () => {
           </h2>
 
           <div className="space-y-4">
-            {workout.exercises?.map((ex, idx) => (
+            {workout.exercises?.length ? workout.exercises.map((ex, idx) => (
               <div
                 key={idx}
                 className="bg-[#1F1F1F] border border-[#333333] rounded-2xl p-5 space-y-3"
@@ -218,7 +313,7 @@ export const WorkoutSummaryPage = () => {
                           {set.setNumber || sIdx + 1}
                         </span>
                         <span className="text-white font-bold tabular-nums">
-                          {set.weightKg} kg × {set.reps} reps
+                          {set.weightKg} kg × {set.repsCompleted ?? set.reps ?? 0} reps
                         </span>
                       </div>
 
@@ -232,7 +327,11 @@ export const WorkoutSummaryPage = () => {
                   ))}
                 </div>
               </div>
-            ))}
+            )) : (
+            <p className="rounded-xl border border-[#333333] bg-[#1F1F1F] p-5 text-sm text-[#A3A3A3]">
+              No sets were saved for this workout.
+            </p>
+          )}
           </div>
         </div>
       </div>

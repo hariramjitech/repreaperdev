@@ -3,18 +3,54 @@ const { ExerciseModel } = require('../models/exercise.model');
 const { ProfileModel } = require('../models/profile.model');
 const ApiError = require('../utils/ApiError');
 
+function formatRoutine(routine) {
+  if (!routine) return null;
+  const r = routine.toObject ? routine.toObject({ virtuals: true }) : { ...routine };
+  if (!r.exercises && r.schedule) {
+    r.exercises = r.schedule.flatMap((d) => d.exercises || []);
+  }
+  return r;
+}
+
+const routinesSeedData = require('../seeds/routines.seed.data');
+
+async function ensureRoutinesSeeded() {
+  try {
+    if (mongoose.connection.readyState !== 1) return;
+    const templateCount = await WorkoutRoutineModel.countDocuments({ isTemplate: true, isArchived: false });
+    if (templateCount === 0 && Array.isArray(routinesSeedData) && routinesSeedData.length > 0) {
+      console.log('🌱 [Routine Service] Seeding global routine templates on first run...');
+      for (const r of routinesSeedData) {
+        await WorkoutRoutineModel.findOneAndUpdate(
+          { name: r.name, isTemplate: true },
+          { $set: { ...r, isArchived: false } },
+          { upsert: true, new: true, setDefaultsOnInsert: true }
+        );
+      }
+    }
+  } catch (err) {
+    console.warn('[Routine Service] Auto-seed note:', err.message);
+  }
+}
+
 /**
  * Lists active routines for a user, including pre-built system templates.
  */
 async function getUserRoutines(userId) {
-  const routines = await WorkoutRoutineModel.find({
+  await ensureRoutinesSeeded();
+
+  let routines = await WorkoutRoutineModel.find({
     $or: [{ userId }, { isTemplate: true }],
     isArchived: false,
   })
     .sort({ isTemplate: -1, updatedAt: -1 })
     .lean();
 
-  return routines;
+  if ((!routines || routines.length === 0) && Array.isArray(routinesSeedData)) {
+    routines = routinesSeedData;
+  }
+
+  return routines.map(formatRoutine);
 }
 
 /**
@@ -31,21 +67,38 @@ async function getRoutineById(id, userId) {
     throw ApiError.forbidden('You do not have access to view this routine');
   }
 
-  return routine;
+  return formatRoutine(routine);
 }
 
 /**
  * Creates a new custom routine for the user.
  */
 async function createRoutine(userId, data) {
+  let schedule = data.schedule || [];
+  if (schedule.length === 0 && Array.isArray(data.exercises) && data.exercises.length > 0) {
+    schedule = [
+      {
+        dayNumber: 1,
+        dayName: data.name || 'Day 1',
+        targetMuscleGroups: [],
+        isRestDay: false,
+        exercises: data.exercises,
+      },
+    ];
+  }
+
   const routine = await WorkoutRoutineModel.create({
-    ...data,
+    name: data.name,
+    description: data.description || '',
+    splitType: data.splitType || 'CUSTOM',
+    daysPerWeek: data.daysPerWeek || 4,
+    schedule,
     userId,
     isTemplate: false,
     isArchived: false,
   });
 
-  return routine;
+  return formatRoutine(routine);
 }
 
 /**

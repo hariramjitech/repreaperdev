@@ -1,9 +1,39 @@
 const asyncHandler = require('../utils/asyncHandler');
 const ApiResponse = require('../utils/ApiResponse');
-const ApiError = require('../utils/ApiError');
 const { UserModel } = require('../models/user.model');
 const { ProfileModel } = require('../models/profile.model');
 const { clerkClient } = require('../middleware/auth.middleware');
+const { calculateLevelFromXp, calculateBloodLevelFromBlood, RANK_BANDS } = require('../constants/ranks.constants');
+const profileService = require('../services/profile.service');
+
+function enrichProfile(profile) {
+  if (!profile) return null;
+  const profileObj = profile.toObject ? profile.toObject() : { ...profile };
+  const xpData = calculateLevelFromXp(profileObj.totalXp || 0);
+  const bloodData = calculateBloodLevelFromBlood(profileObj.blood || 0);
+  const nextRank = RANK_BANDS.find((b) => b.stage === xpData.stage + 1) || null;
+
+  return {
+    ...profileObj,
+    currentLevel: xpData.level,
+    reaperRank: xpData.rankId,
+    rankInfo: {
+      name: xpData.rank,
+      id: xpData.rankId,
+      stage: xpData.stage,
+      badgeColor: xpData.stage === 7 ? '#E10600' : '#FFFFFF',
+      description: xpData.description,
+      feats: xpData.feats,
+    },
+    levelProgress: xpData,
+    nextRankInfo: nextRank,
+    isXpMaxed: xpData.isMaxXp || profileObj.isXpMaxed || false,
+    blood: profileObj.blood || 0,
+    bloodLevel: bloodData.bloodLevel,
+    bloodRank: bloodData.bloodRankId,
+    bloodInfo: bloodData,
+  };
+}
 
 /**
  * @desc Get currently authenticated user and linked profile
@@ -12,7 +42,7 @@ const { clerkClient } = require('../middleware/auth.middleware');
  */
 const getMe = asyncHandler(async (req, res) => {
   const user = req.user;
-  const profile = req.profile;
+  const profile = enrichProfile(req.profile);
 
   return ApiResponse.success(res, {
     user,
@@ -26,17 +56,30 @@ const getMe = asyncHandler(async (req, res) => {
  * @access Private
  */
 const syncUser = asyncHandler(async (req, res) => {
-  const clerkId = req.auth.userId;
+  const clerkId = req.auth?.userId || req.user?.clerkId;
+  if (!clerkId) {
+    throw ApiError.unauthorized('No authenticated Clerk user ID found');
+  }
 
-  // Retrieve user details from Clerk
-  const clerkUser = await clerkClient.users.getUser(clerkId);
-  const primaryEmail = clerkUser.emailAddresses?.find(
-    (e) => e.id === clerkUser.primaryEmailAddressId
-  )?.emailAddress || clerkUser.emailAddresses?.[0]?.emailAddress || '';
+  const body = req.body || {};
+  let primaryEmail = body.email || '';
+  let firstName = body.firstName || '';
+  let lastName = body.lastName || '';
+  let imageUrl = body.imageUrl || null;
 
-  const firstName = clerkUser.firstName || '';
-  const lastName = clerkUser.lastName || '';
-  const imageUrl = clerkUser.imageUrl || null;
+  // Retrieve user details from Clerk SDK if available
+  try {
+    const clerkUser = await clerkClient.users.getUser(clerkId);
+    primaryEmail =
+      clerkUser.emailAddresses?.find((e) => e.id === clerkUser.primaryEmailAddressId)?.emailAddress ||
+      clerkUser.emailAddresses?.[0]?.emailAddress ||
+      primaryEmail;
+    firstName = clerkUser.firstName || firstName;
+    lastName = clerkUser.lastName || lastName;
+    imageUrl = clerkUser.imageUrl || imageUrl;
+  } catch (clerkErr) {
+    console.warn('[Sync User] Clerk getUser note:', clerkErr.message);
+  }
 
   let user = await UserModel.findOne({ clerkId });
   if (!user) {
@@ -80,7 +123,7 @@ const syncUser = asyncHandler(async (req, res) => {
 
   return ApiResponse.success(res, {
     user,
-    profile,
+    profile: enrichProfile(profile),
   }, 'User synchronized successfully');
 });
 
@@ -90,36 +133,11 @@ const syncUser = asyncHandler(async (req, res) => {
  * @access Private
  */
 const updateProfile = asyncHandler(async (req, res) => {
-  const {
-    displayName,
-    bio,
-    experienceLevel,
-    primaryGoal,
-    equipmentAccess,
-    trainingDaysPerWeek,
-    preferredUnits,
-    privacyVisibility,
-  } = req.body;
-
-  const profile = await ProfileModel.findOne({ userId: req.user._id });
-  if (!profile) {
-    throw ApiError.notFound('Profile record not found');
-  }
-
-  if (displayName !== undefined) profile.displayName = displayName.trim();
-  if (bio !== undefined) profile.bio = bio.slice(0, 500);
-  if (experienceLevel !== undefined) profile.experienceLevel = experienceLevel;
-  if (primaryGoal !== undefined) profile.primaryGoal = primaryGoal;
-  if (equipmentAccess !== undefined && Array.isArray(equipmentAccess)) {
-    profile.equipmentAccess = equipmentAccess;
-  }
-  if (trainingDaysPerWeek !== undefined) {
-    profile.trainingDaysPerWeek = Math.max(1, Math.min(7, Number(trainingDaysPerWeek)));
-  }
-  if (preferredUnits !== undefined) profile.preferredUnits = preferredUnits;
-  if (privacyVisibility !== undefined) profile.privacyVisibility = privacyVisibility;
-
-  await profile.save();
+  const profile = await profileService.updateProfile(
+    req.user._id,
+    req.validated?.body || req.body,
+    req.user.isMinor
+  );
 
   return ApiResponse.success(res, profile, 'Profile updated successfully');
 });
@@ -130,33 +148,11 @@ const updateProfile = asyncHandler(async (req, res) => {
  * @access Private
  */
 const completeOnboarding = asyncHandler(async (req, res) => {
-  const {
-    primaryGoal,
-    experienceLevel,
-    equipmentAccess,
-    trainingDaysPerWeek,
-    preferredUnits,
-    displayName,
-  } = req.body;
-
-  let profile = await ProfileModel.findOne({ userId: req.user._id });
-  if (!profile) {
-    throw ApiError.notFound('Profile not found');
-  }
-
-  if (displayName) profile.displayName = displayName.trim();
-  if (primaryGoal) profile.primaryGoal = primaryGoal;
-  if (experienceLevel) profile.experienceLevel = experienceLevel;
-  if (equipmentAccess && Array.isArray(equipmentAccess)) {
-    profile.equipmentAccess = equipmentAccess;
-  }
-  if (trainingDaysPerWeek) {
-    profile.trainingDaysPerWeek = Math.max(1, Math.min(7, Number(trainingDaysPerWeek)));
-  }
-  if (preferredUnits) profile.preferredUnits = preferredUnits;
-
-  profile.isOnboardingCompleted = true;
-  await profile.save();
+  const profile = await profileService.completeOnboarding(
+    req.user._id,
+    req.validated?.body || req.body,
+    req.user.isMinor
+  );
 
   return ApiResponse.success(res, profile, 'Onboarding completed successfully');
 });

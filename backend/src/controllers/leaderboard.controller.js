@@ -33,8 +33,19 @@ const getCompetitionLeaderboard = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, result, 'Competition leaderboard retrieved successfully');
 });
 
+/**
+ * @desc    Get Blood Ascendance Leaderboard
+ * @route   GET /api/v1/leaderboards/blood
+ * @access  Public
+ */
+const getBloodLeaderboard = asyncHandler(async (req, res) => {
+  const result = await leaderboardService.getBloodLeaderboard(req.query);
+  return ApiResponse.success(res, result, 'Blood leaderboard retrieved successfully');
+});
+
 module.exports = {
   getGlobalLeaderboard,
   getWeeklyLeaderboard,
   getCompetitionLeaderboard,
+  getBloodLeaderboard,
 };
