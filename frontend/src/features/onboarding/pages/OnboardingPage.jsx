@@ -23,28 +23,24 @@ const GOALS = [
     title: 'Raw Strength',
     subtitle: 'Overload heavy compound lifts (Squat, Bench, Deadlift, Press)',
     icon: Dumbbell,
-    accent: 'border-red-500/50 bg-red-950/20 text-red-400',
   },
   {
     id: 'HYPERTROPHY',
     title: 'Muscle Hypertrophy',
     subtitle: 'High training volume for maximum muscle mass and density',
     icon: Flame,
-    accent: 'border-amber-500/50 bg-amber-950/20 text-amber-400',
   },
   {
     id: 'ENDURANCE',
     title: 'Work Capacity',
     subtitle: 'Conditioning, high-density circuits, and stamina building',
     icon: Zap,
-    accent: 'border-emerald-500/50 bg-emerald-950/20 text-emerald-400',
   },
   {
     id: 'HEALTH',
     title: 'Functional Longevity',
     subtitle: 'Mobility, joint integrity, and sustainable everyday fitness',
     icon: Shield,
-    accent: 'border-blue-500/50 bg-blue-950/20 text-blue-400',
   },
 ];
 
@@ -170,28 +166,29 @@ export const OnboardingPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-[#FFFFFF] flex flex-col justify-center items-center px-3.5 sm:px-6 py-8 sm:py-12 pb-24 relative overflow-hidden">
+    <div className="min-h-screen bg-[#0B0B0B] text-[#FFFFFF] flex flex-col justify-center items-center px-3.5 sm:px-6 py-8 sm:py-12 pb-36 relative overflow-hidden font-sans">
       {/* Dark fantasy backdrop glow */}
       <div className="absolute top-1/4 -left-32 w-96 h-96 bg-[#E10600]/10 rounded-full blur-[140px] pointer-events-none" />
       <div className="absolute bottom-10 -right-32 w-96 h-96 bg-red-900/10 rounded-full blur-[140px] pointer-events-none" />
 
-      <div className="w-full max-w-2xl relative z-10">
+      <div className="w-full max-w-2xl relative z-10 space-y-6">
+        
         {/* Header Header */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#1F1F1F] border border-[#2E2E2E] text-xs font-semibold uppercase tracking-widest text-[#E10600] mb-3">
+        <div className="text-center">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#141414] border border-white/10 text-xs font-semibold uppercase tracking-widest text-[#E10600] mb-3">
             <Sparkles className="w-3.5 h-3.5" />
-            Crucible Protocol • Step {step} of {totalSteps}
+            <span>Crucible Protocol • Step {step} of {totalSteps}</span>
           </div>
-          <h1 className="font-brand text-2xl sm:text-3xl font-black tracking-wider text-white">
+          <h1 className="font-brand text-2xl sm:text-4xl font-black tracking-wider text-white">
             FORGE YOUR <span className="text-[#E10600]">REAPER</span>
           </h1>
-          <p className="text-sm text-[#A3A3A3] mt-2">
+          <p className="text-xs sm:text-sm text-neutral-400 mt-2 max-w-md mx-auto leading-relaxed">
             Calibrate your physical parameters. RepReaper will sculpt your progression engine.
           </p>
         </div>
 
         {/* Step Indicator Progress Bar */}
-        <div className="w-full bg-[#1F1F1F] h-1.5 rounded-full overflow-hidden mb-8 border border-[#2E2E2E]">
+        <div className="w-full bg-[#141414] h-2 rounded-full overflow-hidden border border-white/10">
           <div
             className="bg-[#E10600] h-full transition-all duration-300 ease-out"
             style={{ width: `${(step / totalSteps) * 100}%` }}
@@ -200,22 +197,23 @@ export const OnboardingPage = () => {
 
         {/* Error Banner */}
         {errorMessage && (
-          <div className="mb-6 p-4 rounded-xl bg-red-950/40 border border-red-500/50 text-red-300 text-sm flex items-center gap-3">
+          <div className="p-4 rounded-xl bg-red-950/40 border border-red-500/40 text-red-200 text-xs sm:text-sm flex items-center gap-3">
             <AlertCircle className="w-5 h-5 shrink-0 text-red-400" />
             <span>{errorMessage}</span>
           </div>
         )}
 
         {/* Card Container */}
-        <div className="reaper-card p-6 sm:p-8 rounded-2xl bg-[#1F1F1F] border border-[#2E2E2E] shadow-2xl">
+        <div className="p-5 sm:p-8 rounded-3xl bg-[#141414] border border-white/[0.08] shadow-2xl space-y-6">
+          
           {/* STEP 1: PRIMARY FITNESS GOAL */}
           {step === 1 && (
             <div className="space-y-4">
-              <h2 className="text-lg font-bold text-white flex items-center gap-2">
+              <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
                 <Target className="w-5 h-5 text-[#E10600]" />
                 What is your primary training ambition?
               </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 {GOALS.map((goal) => {
                   const Icon = goal.icon;
                   const isSelected = formData.primaryGoal === goal.id;
@@ -224,18 +222,20 @@ export const OnboardingPage = () => {
                       key={goal.id}
                       type="button"
                       onClick={() => setFormData({ ...formData, primaryGoal: goal.id })}
-                      className={`p-4 rounded-xl border text-left transition-all flex flex-col justify-between touch-target ${
+                      className={`min-h-[96px] p-4 rounded-2xl border text-left transition-all flex flex-col justify-between cursor-pointer active:scale-95 ${
                         isSelected
-                          ? 'border-[#E10600] bg-[#0B0B0B] shadow-lg shadow-red-950/30'
-                          : 'border-[#2E2E2E] bg-[#1F1F1F] hover:border-[#424242]'
+                          ? 'border-[#E10600] bg-[#0B0B0B] shadow-lg shadow-red-950/40'
+                          : 'border-white/10 bg-[#0B0B0B] hover:border-white/20'
                       }`}
                     >
                       <div className="flex items-center justify-between mb-2">
-                        <Icon className={`w-6 h-6 ${isSelected ? 'text-[#E10600]' : 'text-[#A3A3A3]'}`} />
+                        <Icon className={`w-5 h-5 ${isSelected ? 'text-[#E10600]' : 'text-neutral-400'}`} />
                         {isSelected && <CheckCircle2 className="w-5 h-5 text-[#E10600]" />}
                       </div>
-                      <div className="font-bold text-white text-base">{goal.title}</div>
-                      <div className="text-xs text-[#A3A3A3] mt-1">{goal.subtitle}</div>
+                      <div>
+                        <div className="font-bold text-white text-sm sm:text-base">{goal.title}</div>
+                        <div className="text-xs text-neutral-400 mt-0.5 leading-relaxed">{goal.subtitle}</div>
+                      </div>
                     </button>
                   );
                 })}
@@ -246,11 +246,11 @@ export const OnboardingPage = () => {
           {/* STEP 2: EXPERIENCE LEVEL */}
           {step === 2 && (
             <div className="space-y-4">
-              <h2 className="text-lg font-bold text-white flex items-center gap-2">
+              <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
                 <Dumbbell className="w-5 h-5 text-[#E10600]" />
                 Select your lifting experience
               </h2>
-              <div className="space-y-3 pt-2">
+              <div className="space-y-3 pt-1">
                 {EXPERIENCE_LEVELS.map((exp) => {
                   const isSelected = formData.experienceLevel === exp.id;
                   return (
@@ -258,15 +258,15 @@ export const OnboardingPage = () => {
                       key={exp.id}
                       type="button"
                       onClick={() => setFormData({ ...formData, experienceLevel: exp.id })}
-                      className={`w-full p-4 rounded-xl border text-left transition-all flex items-center justify-between touch-target ${
+                      className={`w-full min-h-[64px] p-4 rounded-2xl border text-left transition-all flex items-center justify-between cursor-pointer active:scale-95 ${
                         isSelected
-                          ? 'border-[#E10600] bg-[#0B0B0B] shadow-lg shadow-red-950/30'
-                          : 'border-[#2E2E2E] bg-[#1F1F1F] hover:border-[#424242]'
+                          ? 'border-[#E10600] bg-[#0B0B0B] shadow-lg shadow-red-950/40'
+                          : 'border-white/10 bg-[#0B0B0B] hover:border-white/20'
                       }`}
                     >
                       <div>
                         <div className="font-bold text-white text-sm sm:text-base">{exp.title}</div>
-                        <div className="text-xs text-[#A3A3A3] mt-0.5">{exp.description}</div>
+                        <div className="text-xs text-neutral-400 mt-0.5">{exp.description}</div>
                       </div>
                       {isSelected && <CheckCircle2 className="w-5 h-5 text-[#E10600] shrink-0 ml-3" />}
                     </button>
@@ -279,14 +279,16 @@ export const OnboardingPage = () => {
           {/* STEP 3: EQUIPMENT ACCESS */}
           {step === 3 && (
             <div className="space-y-4">
-              <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                <Shield className="w-5 h-5 text-[#E10600]" />
-                What training equipment do you have access to?
-              </h2>
-              <p className="text-xs text-[#A3A3A3]">
-                Select all that apply. RepReaper tailors exercise recommendations and substitutions to your gear.
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
+              <div>
+                <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                  <Shield className="w-5 h-5 text-[#E10600]" />
+                  What equipment do you have access to?
+                </h2>
+                <p className="text-xs text-neutral-400 mt-1">
+                  Select all that apply. RepReaper tailors routine recommendations and swaps to your gear.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                 {EQUIPMENT_OPTIONS.map((item) => {
                   const isChecked = formData.equipmentAccess.includes(item.id);
                   return (
@@ -294,10 +296,10 @@ export const OnboardingPage = () => {
                       key={item.id}
                       type="button"
                       onClick={() => toggleEquipment(item.id)}
-                      className={`p-3.5 rounded-xl border text-left text-sm font-semibold transition-all flex items-center justify-between touch-target ${
+                      className={`min-h-[48px] p-3.5 rounded-xl border text-left text-xs sm:text-sm font-semibold transition-all flex items-center justify-between cursor-pointer active:scale-95 ${
                         isChecked
-                          ? 'border-[#E10600] bg-[#0B0B0B] text-white'
-                          : 'border-[#2E2E2E] bg-[#1F1F1F] text-[#A3A3A3] hover:border-[#424242]'
+                          ? 'border-[#E10600] bg-[#0B0B0B] text-white shadow-md'
+                          : 'border-white/10 bg-[#0B0B0B] text-neutral-400 hover:border-white/20'
                       }`}
                     >
                       <span>{item.label}</span>
@@ -311,20 +313,20 @@ export const OnboardingPage = () => {
 
           {/* STEP 4: FREQUENCY, UNITS & ATHLETE HANDLE */}
           {step === 4 && (
-            <div className="space-y-6">
+            <div className="space-y-5">
               <div>
-                <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
                   <Calendar className="w-5 h-5 text-[#E10600]" />
                   Weekly Schedule & Athlete Persona
                 </h2>
-                <p className="text-xs text-[#A3A3A3] mt-1">
+                <p className="text-xs text-neutral-400 mt-1">
                   Final details to configure your weekly consistency adherence target.
                 </p>
               </div>
 
               {/* Training Days Stepper */}
-              <div className="space-y-2">
-                <label className="text-xs font-semibold uppercase tracking-wider text-[#A3A3A3]">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
                   Workouts Per Week ({formData.trainingDaysPerWeek} Days)
                 </label>
                 <div className="grid grid-cols-5 gap-2">
@@ -333,21 +335,21 @@ export const OnboardingPage = () => {
                       key={days}
                       type="button"
                       onClick={() => setFormData({ ...formData, trainingDaysPerWeek: days })}
-                      className={`py-3 rounded-xl border text-center font-bold text-sm touch-target transition-all ${
+                      className={`min-h-[44px] py-2.5 rounded-xl border text-center font-bold text-xs sm:text-sm transition-all cursor-pointer ${
                         formData.trainingDaysPerWeek === days
                           ? 'border-[#E10600] bg-[#E10600] text-white shadow-md shadow-red-950/50'
-                          : 'border-[#2E2E2E] bg-[#0B0B0B] text-[#A3A3A3] hover:border-[#424242]'
+                          : 'border-white/10 bg-[#0B0B0B] text-neutral-400 hover:border-white/20'
                       }`}
                     >
-                      {days} Days
+                      {days}d
                     </button>
                   ))}
                 </div>
               </div>
 
               {/* Units Selection */}
-              <div className="space-y-2">
-                <label className="text-xs font-semibold uppercase tracking-wider text-[#A3A3A3]">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
                   Preferred Weight Units
                 </label>
                 <div className="grid grid-cols-2 gap-3">
@@ -359,10 +361,10 @@ export const OnboardingPage = () => {
                       key={unit.id}
                       type="button"
                       onClick={() => setFormData({ ...formData, preferredUnits: unit.id })}
-                      className={`p-3 rounded-xl border text-center text-xs font-bold touch-target transition-all ${
+                      className={`min-h-[44px] p-3 rounded-xl border text-center text-xs font-bold transition-all cursor-pointer ${
                         formData.preferredUnits === unit.id
-                          ? 'border-[#E10600] bg-[#0B0B0B] text-white'
-                          : 'border-[#2E2E2E] bg-[#1F1F1F] text-[#A3A3A3] hover:border-[#424242]'
+                          ? 'border-[#E10600] bg-[#0B0B0B] text-white shadow-md'
+                          : 'border-white/10 bg-[#0B0B0B] text-neutral-400 hover:border-white/20'
                       }`}
                     >
                       {unit.label}
@@ -372,8 +374,8 @@ export const OnboardingPage = () => {
               </div>
 
               {/* Display Name Input */}
-              <div className="space-y-2">
-                <label className="text-xs font-semibold uppercase tracking-wider text-[#A3A3A3]">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
                   Athlete Handle / Display Name
                 </label>
                 <input
@@ -382,47 +384,47 @@ export const OnboardingPage = () => {
                   onChange={(e) => setFormData({ ...formData, displayName: e.target.value })}
                   placeholder="e.g. IronReaper_07"
                   maxLength={50}
-                  className="w-full px-4 py-3 bg-[#0B0B0B] border border-[#2E2E2E] focus:border-[#E10600] rounded-xl text-white text-sm outline-none transition-colors"
+                  className="w-full min-h-[44px] px-4 py-2.5 bg-[#0B0B0B] border border-white/10 focus:border-[#E10600] rounded-xl text-white text-xs sm:text-sm outline-none transition-colors"
                 />
               </div>
             </div>
           )}
 
           {/* Navigation Controls */}
-          <div className="flex items-center justify-between pt-8 border-t border-[#2E2E2E] mt-8">
+          <div className="flex items-center justify-between pt-6 border-t border-white/[0.08]">
             <button
               type="button"
               onClick={handlePrev}
               disabled={step === 1 || isSubmitting}
-              className={`px-4 py-2.5 rounded-xl border border-[#2E2E2E] text-xs font-semibold uppercase tracking-wider flex items-center gap-2 touch-target transition-colors ${
+              className={`min-h-[44px] px-4 py-2.5 rounded-xl border border-white/10 text-xs font-semibold uppercase tracking-wider flex items-center gap-2 transition-colors cursor-pointer ${
                 step === 1 || isSubmitting
-                  ? 'opacity-40 cursor-not-allowed text-[#A3A3A3]'
-                  : 'text-white hover:bg-[#2E2E2E]'
+                  ? 'opacity-30 cursor-not-allowed text-neutral-500'
+                  : 'text-white hover:bg-[#1E1E1E]'
               }`}
             >
               <ArrowLeft className="w-4 h-4" />
-              Previous
+              <span>Previous</span>
             </button>
 
             <button
               type="button"
               onClick={handleNext}
               disabled={isSubmitting}
-              className="px-6 py-2.5 rounded-xl bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-bold uppercase tracking-wider flex items-center gap-2 touch-target transition-all shadow-lg shadow-red-950/40"
+              className="min-h-[44px] px-6 py-2.5 rounded-xl bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all shadow-lg shadow-red-950/50 cursor-pointer active:scale-95"
             >
               {isSubmitting ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  Forging Profile...
+                  <span>Forging Profile...</span>
                 </>
               ) : step === totalSteps ? (
                 <>
-                  Enter Crucible
+                  <span>Enter Crucible</span>
                   <Sparkles className="w-4 h-4" />
                 </>
               ) : (
                 <>
-                  Next Step
+                  <span>Next Step</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}

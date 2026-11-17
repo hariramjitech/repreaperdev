@@ -27,6 +27,15 @@ router.get('/:id', validate(exerciseIdParamSchema), exerciseController.getExerci
 
 // ───────────── Admin Management Endpoints ─────────────
 
+// POST /api/v1/exercises/bulk — bulk import exercises from spreadsheet/json
+router.post(
+  '/bulk',
+  requireApiAuth,
+  authenticateAndSyncUser,
+  requireRole(UserRoles.ADMIN, UserRoles.SUPER_ADMIN),
+  exerciseController.bulkImportExercises
+);
+
 // POST /api/v1/exercises — create new exercise
 router.post(
   '/',
@@ -46,6 +55,16 @@ router.put(
   validate(exerciseIdParamSchema),
   validate(updateExerciseSchema),
   exerciseController.updateExercise
+);
+
+// DELETE /api/v1/exercises/:id — delete exercise
+router.delete(
+  '/:id',
+  requireApiAuth,
+  authenticateAndSyncUser,
+  requireRole(UserRoles.ADMIN, UserRoles.SUPER_ADMIN),
+  validate(exerciseIdParamSchema),
+  exerciseController.deleteExercise
 );
 
 // POST /api/v1/exercises/:id/substitutions — map biomechanical substitute

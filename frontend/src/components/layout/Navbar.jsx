@@ -14,7 +14,7 @@ import {
   Menu,
   X,
   Skull,
-  Droplets
+  Utensils,
 } from 'lucide-react';
 
 export const Navbar = () => {
@@ -26,6 +26,7 @@ export const Navbar = () => {
   const navLinks = [
     { label: 'Dashboard', path: '/dashboard', icon: Flame, authOnly: true },
     { label: 'Workouts', path: '/workouts', icon: Dumbbell, authOnly: true },
+    { label: 'Nutrition', path: '/nutrition', icon: Utensils, authOnly: true },
     { label: 'Codex', path: '/exercises', icon: BookOpen, authOnly: true },
     { label: 'Arena', path: '/competitions', icon: Shield, authOnly: true },
     { label: 'Leaderboard', path: '/leaderboards', icon: Trophy, authOnly: true },
@@ -108,28 +109,20 @@ export const Navbar = () => {
                 <Skull className="w-5 h-5 text-[#E10600]" />
               </button>
 
-              {/* Reaper Rank or Blood Pill (Desktop) */}
-              {profile?.isXpMaxed || profile?.blood > 0 ? (
-                <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#1F1F1F] border border-[#E10600] text-white">
-                  <Droplets className="w-3 h-3 text-[#E10600] fill-current animate-pulse" />
-                  <span className="text-xs font-brand tracking-wider font-bold text-white">
-                    {profile?.bloodRank ? profile.bloodRank.replace('_', ' ') : 'Sanguine'}
-                  </span>
-                  <span className="text-[10px] font-mono text-neutral-300 font-bold tabular-nums">
-                    B-LVL {profile?.bloodLevel || 1}
-                  </span>
-                </div>
-              ) : (
-                <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-md bg-[#1F1F1F] border border-[#2E2E2E]">
-                  <span className="w-2 h-2 rounded-full bg-[#E10600]" />
-                  <span className="text-xs font-brand tracking-wider font-bold text-white">
-                    {rank}
-                  </span>
-                  <span className="text-[11px] font-mono text-neutral-300 tabular-nums">
-                    LVL {level}
-                  </span>
-                </div>
-              )}
+              {/* Nutrition Quick Action */}
+              <Link
+                to="/nutrition"
+                title="Crucible Nutrition & Macro Forge"
+                aria-label="Crucible Nutrition"
+                className={`hidden sm:flex items-center gap-1.5 min-h-[40px] px-3.5 py-1.5 rounded-lg border transition-all cursor-pointer ${
+                  location.pathname === '/nutrition'
+                    ? 'bg-[#E10600] text-white border-red-500/60 shadow-lg shadow-red-950/60'
+                    : 'bg-[#1F1F1F] border-[#2E2E2E] hover:border-[#E10600] text-neutral-300 hover:text-white'
+                }`}
+              >
+                <Utensils className="w-3.5 h-3.5 text-[#E10600]" />
+                <span className="text-xs font-mono font-semibold">Nutrition</span>
+              </Link>
 
               {/* Clerk User Button */}
               <div className="flex items-center gap-1 sm:gap-2">

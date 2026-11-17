@@ -18,8 +18,6 @@ import {
   Plus,
   Save,
   Dumbbell,
-  Clock,
-  Sparkles,
 } from 'lucide-react';
 
 function renderInlineMarkdown(text) {

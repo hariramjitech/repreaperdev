@@ -115,9 +115,33 @@ const exportUserDataDpdp = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, result, 'DPDP user archive generated');
 });
 
+/**
+ * @desc    Get user detailed dossier with stats
+ * @route   GET /api/v1/admin/users/:userId
+ * @access  Private (Admin / Super Admin)
+ */
+const getUserDetails = asyncHandler(async (req, res) => {
+  const { userId } = req.params;
+  const result = await adminService.getUserDetails(userId);
+  return ApiResponse.success(res, result, 'User dossier retrieved');
+});
+
+/**
+ * @desc    Register a new member or staff directly
+ * @route   POST /api/v1/admin/users
+ * @access  Private (Admin / Super Admin)
+ */
+const createMember = asyncHandler(async (req, res) => {
+  const ipAddress = req.ip || '127.0.0.1';
+  const result = await adminService.createMember(req.user._id, req.body, ipAddress);
+  return ApiResponse.created(res, result, 'Member registered successfully');
+});
+
 module.exports = {
   getPlatformStats,
   listUsers,
+  getUserDetails,
+  createMember,
   updateUserRole,
   updateUserStatus,
   adjustUserXp,

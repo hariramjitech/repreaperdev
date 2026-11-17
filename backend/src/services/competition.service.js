@@ -257,6 +257,55 @@ async function getReviewQueue(competitionId, query = {}) {
   };
 }
 
+/**
+ * Admin: delete competition and cascade participants/submissions.
+ */
+async function deleteCompetition(competitionId) {
+  const comp = await CompetitionModel.findByIdAndDelete(competitionId);
+  if (!comp) throw ApiError.notFound('Competition not found');
+  await Promise.all([
+    CompetitionParticipantModel.deleteMany({ competitionId }),
+    CompetitionSubmissionModel.deleteMany({ competitionId }),
+  ]);
+  return comp;
+}
+
+/**
+ * Gets ranked participants for a competition leaderboard.
+ */
+async function getCompetitionLeaderboard(competitionId, query = {}) {
+  const { limit = 50, page = 1 } = query;
+  const skip = (Math.max(1, Number(page)) - 1) * Math.max(1, Number(limit));
+  const take = Math.min(100, Math.max(1, Number(limit)));
+
+  const filter = { competitionId, status: 'REGISTERED' };
+
+  const [participants, total] = await Promise.all([
+    CompetitionParticipantModel.find(filter)
+      .populate('userId', 'firstName lastName email imageUrl role')
+      .sort({ currentScore: -1, approvedSubmissionsCount: -1, registeredAt: 1 })
+      .skip(skip)
+      .limit(take)
+      .lean(),
+    CompetitionParticipantModel.countDocuments(filter),
+  ]);
+
+  const ranked = participants.map((p, idx) => ({
+    rank: skip + idx + 1,
+    ...p,
+  }));
+
+  return {
+    leaderboard: ranked,
+    pagination: {
+      total,
+      page: Number(page),
+      limit: take,
+      totalPages: Math.ceil(total / take),
+    },
+  };
+}
+
 module.exports = {
   listCompetitions,
   getCompetitionById,
@@ -265,4 +314,6 @@ module.exports = {
   submitEntry,
   reviewSubmission,
   getReviewQueue,
+  deleteCompetition,
+  getCompetitionLeaderboard,
 };

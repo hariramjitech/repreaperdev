@@ -1,9 +1,13 @@
 const { ExerciseModel } = require('../models/exercise.model');
 const { ExerciseSubstitutionModel } = require('../models/exerciseSubstitution.model');
 const { WorkoutRoutineModel } = require('../models/workoutRoutine.model');
-const exercisesData = require('./exercises.seed.data');
+const exercisesData = [
+  ...require('./exercises.seed.data'),
+  ...require('./exercises.seed.sourced'),
+];
 const routinesSeedData = require('./routines.seed.data');
 const { connectDatabase, disconnectDatabase } = require('../config/database');
+const { ensureExerciseSubstitutionsSeeded } = require('../services/exercise.service');
 
 async function seedExercises() {
   console.log('🌱 [Seed] Seeding exercise catalogue into MongoDB...');
@@ -354,6 +358,7 @@ async function seedExercises() {
     }
   }
 
+  await ensureExerciseSubstitutionsSeeded();
   console.log(`✅ [Seed] Successfully mapped ${subCount} substitution relationships.`);
 
   // ── SEED WORKOUT ROUTINE TEMPLATES ──

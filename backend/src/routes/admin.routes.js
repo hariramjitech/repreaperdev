@@ -30,6 +30,8 @@ router.get('/stats', adminController.getPlatformStats);
 
 // User management
 router.get('/users', adminController.listUsers);
+router.post('/users', adminController.createMember);
+router.get('/users/:userId', validate(userIdParamSchema), adminController.getUserDetails);
 
 // Role elevation (Super Admin only)
 router.patch(

@@ -87,6 +87,28 @@ const getReviewQueue = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, result, 'Verification queue retrieved');
 });
 
+/**
+ * @desc    Delete competition (Admin / Super Admin only)
+ * @route   DELETE /api/v1/competitions/:id
+ * @access  Private (Admin)
+ */
+const deleteCompetition = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  await competitionService.deleteCompetition(id);
+  return ApiResponse.success(res, null, 'Competition deleted successfully');
+});
+
+/**
+ * @desc    Get competition leaderboard rankings
+ * @route   GET /api/v1/competitions/:id/leaderboard
+ * @access  Public
+ */
+const getCompetitionLeaderboard = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const result = await competitionService.getCompetitionLeaderboard(id, req.query);
+  return ApiResponse.success(res, result, 'Competition leaderboard retrieved');
+});
+
 module.exports = {
   listCompetitions,
   getCompetitionById,
@@ -95,4 +117,6 @@ module.exports = {
   submitEntry,
   reviewSubmission,
   getReviewQueue,
+  deleteCompetition,
+  getCompetitionLeaderboard,
 };

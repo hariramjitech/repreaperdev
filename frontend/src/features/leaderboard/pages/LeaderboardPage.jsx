@@ -5,7 +5,7 @@ import {
   Trophy,
   AlertCircle,
   Droplets,
-  Sparkles
+  Sparkles,
 } from 'lucide-react';
 
 export const LeaderboardPage = () => {
@@ -68,47 +68,47 @@ export const LeaderboardPage = () => {
       // 7 Blood Tiers
       case 'Ascended Blood God':
       case 'ASCENDED_BLOOD_GOD':
-        return 'text-[#FF3333] border-[#FF3333] bg-red-950/80 shadow-md shadow-red-600/40';
+        return 'text-[#FF3333] border-[#FF3333]/80 bg-red-950/80 shadow-md shadow-red-600/40';
       case 'Blood Overlord':
       case 'BLOOD_OVERLORD':
-        return 'text-[#FF1A1A] border-[#FF1A1A] bg-red-950/60';
+        return 'text-[#FF2222] border-[#FF2222]/60 bg-red-950/60';
       case 'Scarlet Sovereign':
       case 'SCARLET_SOVEREIGN':
-        return 'text-[#F00000] border-[#F00000] bg-red-950/50';
+        return 'text-[#F00000] border-[#F00000]/50 bg-red-950/50';
       case 'Gore Executioner':
       case 'GORE_EXECUTIONER':
-        return 'text-[#E10600] border-[#E10600] bg-red-950/40';
+        return 'text-[#E10600] border-[#E10600]/40 bg-red-950/40';
       case 'Blood Forger':
       case 'BLOOD_FORGER':
-        return 'text-[#D60000] border-[#D60000] bg-red-950/30';
+        return 'text-[#D60000] border-[#D60000]/30 bg-red-950/30';
       case 'Crimson Stalker':
       case 'CRIMSON_STALKER':
-        return 'text-[#C40000] border-[#C40000] bg-red-950/20';
+        return 'text-[#C40000] border-[#C40000]/20 bg-red-950/20';
       case 'Sanguine Initiate':
       case 'SANGUINE_INITIATE':
-        return 'text-[#B30000] border-[#B30000] bg-red-950/20';
+        return 'text-[#B30000] border-[#B30000]/20 bg-red-950/20';
 
       // 7 XP Levels
       case 'Grim Reaper':
       case 'GRIM_REAPER':
-        return 'text-[#E10600] border-[#E10600] bg-red-950/40 shadow-sm shadow-red-900/40';
+        return 'text-[#E10600] border-[#E10600]/60 bg-red-950/40 shadow-sm shadow-red-900/40';
       case 'Obsidian Overlord':
       case 'OBSIDIAN_OVERLORD':
-        return 'text-red-400 border-red-500 bg-red-950/30';
+        return 'text-red-400 border-red-500/50 bg-red-950/30';
       case 'Gold Gladiator':
       case 'GOLD_GLADIATOR':
-        return 'text-amber-400 border-amber-500 bg-amber-950/40';
+        return 'text-amber-400 border-amber-500/50 bg-amber-950/40';
       case 'Silver Slayer':
       case 'SILVER_SLAYER':
-        return 'text-zinc-300 border-zinc-400 bg-zinc-900/60';
+        return 'text-zinc-300 border-zinc-400/50 bg-zinc-900/60';
       case 'Bronze Berserker':
       case 'BRONZE_BERSERKER':
-        return 'text-[#CD7F32] border-[#CD7F32] bg-amber-950/30';
+        return 'text-[#CD7F32] border-[#CD7F32]/50 bg-amber-950/30';
       case 'Iron Initiate':
       case 'IRON_INITIATE':
-        return 'text-zinc-300 border-zinc-600 bg-zinc-900';
+        return 'text-zinc-300 border-white/10 bg-[#0B0B0B]';
       default:
-        return 'text-zinc-400 border-zinc-700 bg-zinc-900';
+        return 'text-zinc-400 border-white/10 bg-[#0B0B0B]';
     }
   };
 
@@ -124,53 +124,54 @@ export const LeaderboardPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white py-6 sm:py-8 px-3.5 sm:px-6 lg:px-8 pb-32">
+    <div className="min-h-screen bg-[#0B0B0B] text-white py-6 sm:py-8 px-3.5 sm:px-6 lg:px-8 pb-36 font-sans">
       <div className="max-w-5xl mx-auto space-y-6 sm:space-y-8">
+        
         {/* Header Hero */}
-        <div className="border-b border-[#2E2E2E] pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="border-b border-white/[0.08] pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 mb-2">
+            <div className="flex items-center gap-2 mb-1.5">
               <Trophy className="w-5 h-5 text-amber-400 shrink-0" />
-              <span className="text-[11px] sm:text-xs uppercase font-mono tracking-widest text-amber-400 font-bold truncate">
+              <span className="text-[11px] uppercase font-mono tracking-widest text-amber-400 font-bold">
                 Hall of Reapers • {activeBoard === 'GLOBAL' ? 'All-Time XP' : activeBoard === 'WEEKLY' ? 'Weekly Sprint' : 'Blood Realm'}
               </span>
             </div>
-            <h1 className="text-2xl sm:text-4xl font-brand font-black text-white tracking-wide">
+            <h1 className="text-2xl sm:text-4xl font-brand font-black text-white tracking-tight">
               LEADERBOARDS
             </h1>
-            <p className="text-xs sm:text-sm text-[#A3A3A3] mt-1 max-w-xl">
-              Calibrated athlete rankings with India DPDP Act minor privacy shielding.
+            <p className="text-xs sm:text-sm text-neutral-400 mt-1 max-w-xl leading-relaxed">
+              Calibrated athlete rankings with India DPDP Act minor privacy shielding and server-verified training tonnage.
             </p>
           </div>
 
-          {/* Board Selector Tabs (Responsive horizontal bar) */}
+          {/* Board Selector Tabs */}
           <div className="w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
-            <div className="flex items-center gap-1.5 bg-[#1F1F1F] p-1.5 rounded-xl border border-[#333333] min-w-max">
+            <div className="flex items-center gap-1.5 bg-[#141414] p-1.5 rounded-2xl border border-white/10 min-w-max">
               <button
                 onClick={() => setActiveBoard('GLOBAL')}
-                className={`min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase rounded-lg transition-colors flex items-center gap-1.5 ${
+                className={`min-h-[40px] px-4 py-2 text-xs font-mono font-bold uppercase rounded-xl transition-all cursor-pointer ${
                   activeBoard === 'GLOBAL'
-                    ? 'bg-[#E10600] text-white shadow-md'
-                    : 'text-[#A3A3A3] hover:text-white'
+                    ? 'bg-[#E10600] text-white shadow-lg shadow-red-950/60'
+                    : 'text-neutral-400 hover:text-white'
                 }`}
               >
                 <span>All-Time XP</span>
               </button>
               <button
                 onClick={() => setActiveBoard('WEEKLY')}
-                className={`min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase rounded-lg transition-colors flex items-center gap-1.5 ${
+                className={`min-h-[40px] px-4 py-2 text-xs font-mono font-bold uppercase rounded-xl transition-all cursor-pointer ${
                   activeBoard === 'WEEKLY'
-                    ? 'bg-[#E10600] text-white shadow-md'
-                    : 'text-[#A3A3A3] hover:text-white'
+                    ? 'bg-[#E10600] text-white shadow-lg shadow-red-950/60'
+                    : 'text-neutral-400 hover:text-white'
                 }`}
               >
                 <span>Weekly Sprint</span>
               </button>
               <button
                 onClick={() => setActiveBoard('BLOOD')}
-                className={`min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase rounded-lg transition-colors flex items-center gap-1.5 ${
+                className={`min-h-[40px] px-4 py-2 text-xs font-mono font-bold uppercase rounded-xl transition-all cursor-pointer flex items-center gap-1.5 ${
                   activeBoard === 'BLOOD'
-                    ? 'bg-gradient-to-r from-red-700 to-red-900 text-white shadow-lg shadow-red-950/80'
+                    ? 'bg-gradient-to-r from-red-700 to-red-900 text-white shadow-lg shadow-red-950/80 border border-red-500/40'
                     : 'text-red-400/80 hover:text-red-300'
                 }`}
               >
@@ -183,8 +184,8 @@ export const LeaderboardPage = () => {
 
         {/* Error Alert */}
         {error && (
-          <div className="p-4 rounded-xl bg-red-950/30 border border-[#E10600]/40 flex items-center justify-between text-xs sm:text-sm">
-            <div className="flex items-center gap-2.5 text-red-200">
+          <div className="p-4 rounded-xl bg-red-950/40 border border-red-500/40 flex items-center justify-between text-xs sm:text-sm text-red-200">
+            <div className="flex items-center gap-2.5">
               <AlertCircle className="w-5 h-5 text-[#E10600] shrink-0" />
               <span>{error}</span>
             </div>
@@ -194,8 +195,9 @@ export const LeaderboardPage = () => {
         {/* Top 3 Podium Cards */}
         {!loading && records.length >= 3 && (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4 pt-1 sm:pt-2">
+            
             {/* Rank 2 - Silver */}
-            <div className="bg-[#191919] border border-zinc-700/80 rounded-2xl p-4 sm:p-5 text-center flex flex-col justify-between order-2 sm:order-1 sm:translate-y-3 shadow-lg">
+            <div className="bg-[#141414] border border-white/10 rounded-2xl p-4 sm:p-5 text-center flex flex-col justify-between order-2 sm:order-1 sm:translate-y-3 shadow-xl">
               <div>
                 <div className="w-10 h-10 rounded-full bg-zinc-800 border-2 border-zinc-400 mx-auto flex items-center justify-center font-bold font-mono text-zinc-300 text-sm mb-2 shadow-sm">
                   #2
@@ -203,7 +205,7 @@ export const LeaderboardPage = () => {
                 <div className="text-sm sm:text-base font-bold text-white truncate max-w-full px-1">
                   {records[1]?.handle || 'Athlete #2'}
                 </div>
-                <div className="text-[11px] font-mono text-[#A3A3A3] mt-0.5 truncate">
+                <div className="text-[11px] font-mono text-neutral-400 mt-0.5 truncate">
                   {records[1]?.isBlood ? `BLOOD LVL ${records[1]?.level}` : `LVL ${records[1]?.level}`} • {records[1]?.reaperRank}
                 </div>
               </div>
@@ -214,7 +216,7 @@ export const LeaderboardPage = () => {
             </div>
 
             {/* Rank 1 - Gold (Elevated & Highlighted) */}
-            <div className="bg-[#1C1A14] border-2 border-amber-500 rounded-3xl p-5 sm:p-6 text-center flex flex-col justify-between order-1 sm:order-2 shadow-2xl shadow-amber-950/30 sm:-translate-y-2 relative overflow-hidden">
+            <div className="bg-[#18150D] border-2 border-amber-500 rounded-3xl p-5 sm:p-6 text-center flex flex-col justify-between order-1 sm:order-2 shadow-2xl shadow-amber-950/40 sm:-translate-y-2 relative overflow-hidden">
               <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-1 bg-amber-500 rounded-b-full" />
               <div>
                 <div className="w-12 h-12 rounded-full bg-amber-500/20 border-2 border-amber-400 mx-auto flex items-center justify-center text-amber-400 mb-2 shadow-md">
@@ -227,7 +229,7 @@ export const LeaderboardPage = () => {
                 <div className="text-base sm:text-lg font-bold text-white mt-1 truncate max-w-full px-1">
                   {records[0]?.handle || 'Apex Athlete'}
                 </div>
-                <div className="text-xs font-mono text-[#A3A3A3] mt-0.5 truncate">
+                <div className="text-xs font-mono text-neutral-400 mt-0.5 truncate">
                   {records[0]?.isBlood ? `BLOOD LVL ${records[0]?.level}` : `LVL ${records[0]?.level}`} • {records[0]?.reaperRank}
                 </div>
               </div>
@@ -238,7 +240,7 @@ export const LeaderboardPage = () => {
             </div>
 
             {/* Rank 3 - Bronze */}
-            <div className="bg-[#191919] border border-amber-900/60 rounded-2xl p-4 sm:p-5 text-center flex flex-col justify-between order-3 sm:order-3 sm:translate-y-5 shadow-lg">
+            <div className="bg-[#141414] border border-amber-900/40 rounded-2xl p-4 sm:p-5 text-center flex flex-col justify-between order-3 sm:order-3 sm:translate-y-5 shadow-xl">
               <div>
                 <div className="w-10 h-10 rounded-full bg-amber-950/40 border-2 border-amber-700 mx-auto flex items-center justify-center font-bold font-mono text-amber-300 text-sm mb-2 shadow-sm">
                   #3
@@ -246,7 +248,7 @@ export const LeaderboardPage = () => {
                 <div className="text-sm sm:text-base font-bold text-white truncate max-w-full px-1">
                   {records[2]?.handle || 'Athlete #3'}
                 </div>
-                <div className="text-[11px] font-mono text-[#A3A3A3] mt-0.5 truncate">
+                <div className="text-[11px] font-mono text-neutral-400 mt-0.5 truncate">
                   {records[2]?.isBlood ? `BLOOD LVL ${records[2]?.level}` : `LVL ${records[2]?.level}`} • {records[2]?.reaperRank}
                 </div>
               </div>
@@ -258,22 +260,22 @@ export const LeaderboardPage = () => {
           </div>
         )}
 
-        {/* Table View (Responsive scroll & mobile card styling) */}
-        <div className="bg-[#1A1A1A] border border-[#2E2E2E] rounded-2xl sm:rounded-3xl overflow-hidden shadow-xl">
+        {/* Table View */}
+        <div className="bg-[#141414] border border-white/[0.08] rounded-3xl overflow-hidden shadow-2xl">
           {loading ? (
-            <div className="p-6 sm:p-8 space-y-3 sm:space-y-4">
+            <div className="p-6 sm:p-8 space-y-3">
               {[1, 2, 3, 4, 5].map((i) => (
-                <div key={i} className="h-10 sm:h-12 bg-[#0E0E0E] rounded-xl animate-pulse" />
+                <div key={i} className="h-10 sm:h-12 bg-[#0B0B0B] rounded-xl animate-pulse" />
               ))}
             </div>
           ) : records.length === 0 ? (
-            <div className="p-8 text-center text-sm text-[#A3A3A3] font-mono">
+            <div className="p-8 text-center text-xs sm:text-sm text-neutral-400 font-mono">
               {error ? 'Leaderboard results are unavailable.' : 'No athletes recorded in this realm yet.'}
             </div>
           ) : (
             <div className="overflow-x-auto w-full">
               <table className="w-full text-left text-xs min-w-[500px] sm:min-w-full">
-                <thead className="bg-[#0D0D0D] border-b border-[#2E2E2E] font-mono uppercase text-[10px] sm:text-[11px] text-[#A3A3A3]">
+                <thead className="bg-[#0B0B0B] border-b border-white/[0.08] font-mono uppercase text-[10px] sm:text-[11px] text-neutral-400">
                   <tr>
                     <th className="py-3 px-3 sm:px-4 text-center w-12 sm:w-16">RANK</th>
                     <th className="py-3 px-3 sm:px-4">ATHLETE</th>
@@ -284,12 +286,12 @@ export const LeaderboardPage = () => {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#262626]">
+                <tbody className="divide-y divide-white/[0.04]">
                   {records.map((entry, idx) => (
-                    <tr key={entry.id || idx} className="hover:bg-[#222222] transition-colors">
+                    <tr key={entry.id || idx} className="hover:bg-[#1A1A1A] transition-colors">
                       {/* Rank */}
                       <td className="py-3 px-3 sm:px-4 text-center font-mono font-bold text-white text-xs sm:text-sm">
-                        <span className={idx < 3 ? 'text-amber-400 font-black' : 'text-zinc-400'}>
+                        <span className={idx < 3 ? 'text-amber-400 font-black' : 'text-neutral-400'}>
                           #{entry.rank || idx + 1}
                         </span>
                       </td>
@@ -303,13 +305,13 @@ export const LeaderboardPage = () => {
                           <div className="flex items-center gap-1.5">
                             {entry.isMinor && (
                               <span
-                                className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700"
+                                className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-300 border border-white/10"
                                 title="India DPDP Protected Minor Handle"
                               >
                                 DPDP
                               </span>
                             )}
-                            <span className="sm:hidden text-[10px] font-mono text-zinc-400">
+                            <span className="sm:hidden text-[10px] font-mono text-neutral-400">
                               LVL {entry.level}
                             </span>
                           </div>
@@ -319,7 +321,7 @@ export const LeaderboardPage = () => {
                       {/* Reaper Rank Pill */}
                       <td className="py-3 px-3 sm:px-4">
                         <span
-                          className={`text-[9px] sm:text-[10px] font-mono px-2 py-0.5 rounded border uppercase font-bold inline-block truncate max-w-[130px] sm:max-w-none ${getRankBadgeColor(
+                          className={`text-[9px] sm:text-[10px] font-mono px-2 py-0.5 rounded-lg border uppercase font-bold inline-block truncate max-w-[130px] sm:max-w-none ${getRankBadgeColor(
                             entry.reaperRank
                           )}`}
                         >
@@ -328,7 +330,7 @@ export const LeaderboardPage = () => {
                       </td>
 
                       {/* Level (Desktop) */}
-                      <td className="hidden sm:table-cell py-3 px-4 text-center font-mono text-[#A3A3A3]">
+                      <td className="hidden sm:table-cell py-3 px-4 text-center font-mono text-neutral-400">
                         {entry.level}
                       </td>
 

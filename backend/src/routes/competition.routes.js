@@ -22,6 +22,9 @@ const router = express.Router();
 // GET /api/v1/competitions — Browse competitions
 router.get('/', competitionController.listCompetitions);
 
+// GET /api/v1/competitions/:id/leaderboard — Competition leaderboard
+router.get('/:id/leaderboard', validate(competitionIdParamSchema), competitionController.getCompetitionLeaderboard);
+
 // GET /api/v1/competitions/:id — Competition details
 router.get('/:id', validate(competitionIdParamSchema), competitionController.getCompetitionById);
 
@@ -77,6 +80,16 @@ router.patch(
   validate(submissionIdParamSchema),
   validate(reviewSubmissionSchema),
   competitionController.reviewSubmission
+);
+
+// DELETE /api/v1/competitions/:id — Delete competition (Admin / Super Admin)
+router.delete(
+  '/:id',
+  requireApiAuth,
+  authenticateAndSyncUser,
+  requireRole(UserRoles.ADMIN, UserRoles.SUPER_ADMIN),
+  validate(competitionIdParamSchema),
+  competitionController.deleteCompetition
 );
 
 module.exports = router;

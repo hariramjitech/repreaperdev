@@ -26,8 +26,6 @@ import {
   Skull,
   Droplets,
   Trash2,
-  Shield,
-  Zap,
 } from 'lucide-react';
 
 export const DashboardPage = () => {

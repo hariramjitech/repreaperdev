@@ -1,8 +1,48 @@
 const mongoose = require('mongoose');
 const { ExerciseModel } = require('../models/exercise.model');
 const { ExerciseSubstitutionModel } = require('../models/exerciseSubstitution.model');
-const exercisesSeedData = require('../seeds/exercises.seed.data');
+const curatedExercises = require('../seeds/exercises.seed.data');
+const sourcedExercises = require('../seeds/exercises.seed.sourced');
 const ApiError = require('../utils/ApiError');
+
+const exercisesSeedData = [...curatedExercises, ...sourcedExercises];
+let substitutionsSeeded = false;
+
+const exerciseSearchSynonyms = {
+  chest: ['pectoralis', 'pecs', 'pectoral'],
+  pec: ['chest', 'pectoralis', 'pectoral'],
+  pecs: ['chest', 'pectoralis', 'pectoral'],
+  pectoralis: ['chest', 'pecs'],
+  back: ['latissimus', 'lats', 'rhomboids', 'trapezius'],
+  lats: ['back', 'latissimus'],
+  latissimus: ['back', 'lats'],
+  legs: ['quadriceps', 'quads', 'hamstrings', 'glutes', 'calves'],
+  quads: ['quadriceps'],
+  quadriceps: ['quads'],
+  glutes: ['gluteus'],
+  glute: ['glutes', 'gluteus'],
+  hamstrings: ['biceps femoris'],
+  shoulders: ['deltoids', 'deltoid'],
+  shoulder: ['deltoids', 'deltoid'],
+  deltoids: ['shoulders'],
+  biceps: ['bicep'],
+  triceps: ['tricep'],
+  abs: ['abdominals', 'rectus abdominis', 'core'],
+  core: ['abs', 'abdominals'],
+};
+
+function normalizeMuscleGroup(muscle) {
+  const normalized = muscle.toLowerCase().replace(/[^a-z]/g, '');
+  if (/quadriceps|quads/.test(normalized)) return 'quadriceps';
+  if (/glute/.test(normalized)) return 'glutes';
+  if (/hamstring/.test(normalized)) return 'hamstrings';
+  if (/calf|calves|gastrocnemius|soleus|tibialis/.test(normalized)) return 'calves';
+  if (/deltoid|shoulder/.test(normalized)) return 'shoulders';
+  if (/trapezius|traps|upperback/.test(normalized)) return 'upperback';
+  if (/abdominal|oblique|core/.test(normalized)) return 'core';
+  if (/bicep|tricep|forearm/.test(normalized)) return 'arms';
+  return normalized;
+}
 
 function formatExercise(e) {
   if (!e) return e;
@@ -20,7 +60,7 @@ function formatExercise(e) {
     else if (muscle.includes('DELTOID') || muscle.includes('SHOULDER') || pattern === 'PUSH_VERTICAL') category = 'SHOULDERS';
     else if (muscle.includes('BICEP') || muscle.includes('TRICEP') || muscle.includes('FOREARM') || muscle.includes('ARM') || (pattern === 'ISOLATION' && (muscle.includes('BICEPS') || muscle.includes('TRICEPS')))) category = 'ARMS';
     else if (muscle.includes('AB') || muscle.includes('CORE') || muscle.includes('OBLIQUE') || pattern === 'CORE') category = 'CORE';
-    else category = 'LEGS'; // default compound fallback
+    else category = 'OTHER';
   }
 
   const targetMuscles = e.targetMuscleGroups && e.targetMuscleGroups.length > 0
@@ -44,10 +84,9 @@ function formatExercise(e) {
 async function ensureExercisesSeeded(requiredNames = []) {
   if (mongoose.connection.readyState !== 1) return;
 
-  const catalogueIsEmpty = (await ExerciseModel.countDocuments({})) === 0;
-  const candidateExercises = catalogueIsEmpty
-    ? exercisesSeedData
-    : exercisesSeedData.filter((exercise) => requiredNames.includes(exercise.canonicalName));
+  const candidateExercises = requiredNames.length
+    ? exercisesSeedData.filter((exercise) => requiredNames.includes(exercise.canonicalName))
+    : exercisesSeedData;
   if (candidateExercises.length === 0) return;
 
   const candidateNames = candidateExercises.map((exercise) => exercise.canonicalName);
@@ -65,6 +104,71 @@ async function ensureExercisesSeeded(requiredNames = []) {
     console.log(`🌱 [Exercise Service] Adding ${missingExercises.length} missing catalogue exercises...`);
     await ExerciseModel.insertMany(missingExercises, { ordered: false });
   }
+
+  if (requiredNames.length === 0) {
+    await ensureExerciseSubstitutionsSeeded();
+  }
+}
+
+async function ensureExerciseSubstitutionsSeeded() {
+  if (mongoose.connection.readyState !== 1 || substitutionsSeeded) return;
+
+  const exercises = await ExerciseModel.find({ isPublished: { $ne: false } })
+    .select('canonicalName movementPattern primaryMuscle secondaryMuscles equipmentRequired')
+    .lean();
+  const exerciseIds = exercises.map((exercise) => exercise._id);
+  const existingSources = new Set(
+    (await ExerciseSubstitutionModel.distinct('sourceExerciseId', {
+      sourceExerciseId: { $in: exerciseIds },
+    })).map(String)
+  );
+  const substitutionOperations = [];
+
+  for (const source of exercises) {
+    if (existingSources.has(String(source._id))) continue;
+
+    const sourceMuscles = new Set([
+      source.primaryMuscle,
+      ...(source.secondaryMuscles || []),
+    ].map(normalizeMuscleGroup));
+    const target = exercises
+      .filter((candidate) =>
+        String(candidate._id) !== String(source._id) &&
+        candidate.movementPattern === source.movementPattern &&
+        candidate.equipmentRequired !== source.equipmentRequired &&
+        candidate.primaryMuscle &&
+        sourceMuscles.has(normalizeMuscleGroup(candidate.primaryMuscle))
+      )
+      .sort((left, right) => {
+        const leftMatch = normalizeMuscleGroup(left.primaryMuscle) === normalizeMuscleGroup(source.primaryMuscle);
+        const rightMatch = normalizeMuscleGroup(right.primaryMuscle) === normalizeMuscleGroup(source.primaryMuscle);
+        return Number(rightMatch) - Number(leftMatch) ||
+          left.canonicalName.localeCompare(right.canonicalName);
+      })[0];
+
+    if (!target) continue;
+
+    substitutionOperations.push({
+      updateOne: {
+        filter: {
+          sourceExerciseId: source._id,
+          targetExerciseId: target._id,
+        },
+        update: {
+          $setOnInsert: {
+            equivalenceType: 'DIRECT_EQUIVALENT',
+            rationale: `Shares the ${source.movementPattern.toLowerCase().replaceAll('_', ' ')} pattern and a target muscle group. Adjust load for equipment and stability differences.`,
+          },
+        },
+        upsert: true,
+      },
+    });
+  }
+
+  if (substitutionOperations.length > 0) {
+    await ExerciseSubstitutionModel.bulkWrite(substitutionOperations, { ordered: false });
+  }
+  substitutionsSeeded = true;
 }
 
 /**
@@ -93,10 +197,27 @@ async function listExercises(query = {}) {
   const filter = { isPublished: { $ne: false } };
 
   if (search) {
-    filter.$or = [
-      { canonicalName: { $regex: escapeRegex(search), $options: 'i' } },
-      { aliases: { $regex: escapeRegex(search), $options: 'i' } },
+    const searchableFields = [
+      'canonicalName',
+      'aliases',
+      'movementPattern',
+      'primaryMuscle',
+      'secondaryMuscles',
+      'instructions',
+      'coachingCues',
+      'contraindications',
     ];
+    const searchTerms = search.trim().toLowerCase().split(/\s+/);
+    filter.$and = searchTerms.map((term) => {
+      const candidates = [term, ...(exerciseSearchSynonyms[term] || [])];
+      return {
+        $or: candidates.flatMap((candidate) =>
+          searchableFields.map((field) => ({
+            [field]: { $regex: escapeRegex(candidate), $options: 'i' },
+          }))
+        ),
+      };
+    });
   }
 
   if (movementPattern) {
@@ -140,19 +261,27 @@ async function listExercises(query = {}) {
  * Retrieves a single exercise by ID and bundles its registered substitutions.
  */
 async function getExerciseById(id) {
-  const exercise = await ExerciseModel.findById(id).lean();
+  const exercise = await ExerciseModel.findOne({
+    _id: id,
+    isPublished: { $ne: false },
+  }).lean();
   if (!exercise) {
     throw ApiError.notFound('Exercise not found');
   }
 
-  // Find all substitutions where this exercise is either source or target
-  const substitutions = await ExerciseSubstitutionModel.find({ sourceExerciseId: id })
-    .populate('targetExerciseId', 'canonicalName equipmentRequired skillLevel primaryMuscle')
+  const substitutions = await ExerciseSubstitutionModel.find({
+    sourceExerciseId: id,
+  })
+    .populate({
+      path: 'targetExerciseId',
+      match: { isPublished: { $ne: false } },
+      select: 'canonicalName equipmentRequired skillLevel primaryMuscle',
+    })
     .lean();
 
   return {
     ...exercise,
-    substitutions: substitutions.map((s) => ({
+    substitutions: substitutions.filter((s) => s.targetExerciseId).map((s) => ({
       _id: s._id,
       equivalenceType: s.equivalenceType,
       rationale: s.rationale,
@@ -229,15 +358,87 @@ async function addSubstitution(sourceExerciseId, data) {
   return substitution;
 }
 
+/**
+ * Admin: deletes an exercise by ID.
+ */
+async function deleteExercise(id) {
+  const exercise = await ExerciseModel.findByIdAndDelete(id);
+  if (!exercise) throw ApiError.notFound('Exercise not found');
+  await ExerciseSubstitutionModel.deleteMany({
+    $or: [{ sourceExerciseId: id }, { targetExerciseId: id }],
+  });
+  return exercise;
+}
+
+/**
+ * Admin: bulk import exercises from array/spreadsheet.
+ */
+async function bulkImportExercises(exercisesList) {
+  if (!Array.isArray(exercisesList) || exercisesList.length === 0) {
+    throw ApiError.badRequest('Expected a non-empty array of exercises');
+  }
+
+  let imported = 0;
+  let skipped = 0;
+  const errors = [];
+
+  for (const item of exercisesList) {
+    try {
+      const canonicalName = (item.canonicalName || item.name || '').trim();
+      if (!canonicalName) {
+        skipped++;
+        continue;
+      }
+
+      const existing = await ExerciseModel.findOne({
+        canonicalName: { $regex: new RegExp(`^${escapeRegex(canonicalName)}$`, 'i') },
+      });
+
+      const payload = {
+        canonicalName,
+        aliases: Array.isArray(item.aliases) ? item.aliases : [],
+        movementPattern: item.movementPattern || 'ISOLATION',
+        primaryMuscle: (item.primaryMuscle || 'Full Body').trim(),
+        secondaryMuscles: Array.isArray(item.secondaryMuscles) ? item.secondaryMuscles : [],
+        equipmentRequired: item.equipmentRequired || item.equipment || 'BARBELL',
+        skillLevel: item.skillLevel || 'BEGINNER',
+        instructions: Array.isArray(item.instructions)
+          ? item.instructions
+          : typeof item.instructions === 'string'
+          ? item.instructions.split('\n').filter(Boolean)
+          : [],
+        isPublished: item.isPublished !== false,
+      };
+
+      if (existing) {
+        Object.assign(existing, payload);
+        await existing.save();
+        imported++;
+      } else {
+        await ExerciseModel.create(payload);
+        imported++;
+      }
+    } catch (err) {
+      errors.push({ name: item.canonicalName || item.name, error: err.message });
+      skipped++;
+    }
+  }
+
+  return { imported, skipped, total: exercisesList.length, errors };
+}
+
 function escapeRegex(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 module.exports = {
   ensureExercisesSeeded,
+  ensureExerciseSubstitutionsSeeded,
   listExercises,
   getExerciseById,
   createExercise,
   updateExercise,
+  deleteExercise,
+  bulkImportExercises,
   addSubstitution,
 };

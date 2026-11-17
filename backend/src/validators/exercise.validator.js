@@ -43,7 +43,7 @@ const updateExerciseSchema = z.object({
 const queryExercisesSchema = z.object({
   query: z
     .object({
-      search: z.string().trim().optional(),
+      search: z.string().trim().max(100).optional(),
       movementPattern: z.enum(MovementPatterns).optional(),
       equipmentRequired: z.enum(EquipmentTypes).optional(),
       primaryMuscle: z.string().trim().optional(),

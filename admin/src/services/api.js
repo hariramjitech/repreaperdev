@@ -54,6 +54,8 @@ export const adminApi = {
 
   // User Management
   getUsers: (params = {}) => apiClient.get('/admin/users', { params }),
+  getUserDetails: (userId) => apiClient.get(`/admin/users/${userId}`),
+  createMember: (data) => apiClient.post('/admin/users', data),
   updateUserRole: (userId, data) => apiClient.patch(`/admin/users/${userId}/role`, data),
   updateUserStatus: (userId, data) => apiClient.patch(`/admin/users/${userId}/status`, data),
   adjustUserXp: (userId, data) => apiClient.post(`/admin/users/${userId}/adjust-xp`, data),
@@ -68,6 +70,20 @@ export const adminApi = {
 
   // Exercises
   getExercises: (params = {}) => apiClient.get('/exercises', { params }),
+  createExercise: (data) => apiClient.post('/exercises', data),
+  updateExercise: (id, data) => apiClient.put(`/exercises/${id}`, data),
+  deleteExercise: (id) => apiClient.delete(`/exercises/${id}`),
+  bulkImportExercises: (exercises) => apiClient.post('/exercises/bulk', { exercises }),
+
+  // Battle Arena / Competitions
+  getCompetitions: (params = {}) => apiClient.get('/competitions', { params }),
+  getCompetitionById: (id) => apiClient.get(`/competitions/${id}`),
+  getCompetitionLeaderboard: (id, params = {}) => apiClient.get(`/competitions/${id}/leaderboard`, { params }),
+  createCompetition: (data) => apiClient.post('/competitions', data),
+  deleteCompetition: (id) => apiClient.delete(`/competitions/${id}`),
+  getReviewQueue: (id, params = {}) => apiClient.get(`/competitions/${id}/review-queue`, { params }),
+  reviewSubmission: (id, submissionId, data) =>
+    apiClient.patch(`/competitions/${id}/submissions/${submissionId}/review`, data),
 };
 
 export default adminApi;

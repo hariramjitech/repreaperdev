@@ -11,6 +11,7 @@ const {
   validateSetCountLimits,
   completeWorkout,
   discardWorkout,
+  getCompletionTiming,
 } = require('../../src/services/workout.service');
 const { WorkoutSessionModel } = require('../../src/models/workoutSession.model');
 const {
@@ -19,6 +20,8 @@ const {
   calculateSessionXp,
 } = require('../../src/constants/ranks.constants');
 const { calculateEstimated1RM } = require('../../src/services/personalRecord.service');
+const { evaluateSessionPersonalRecords } = require('../../src/services/personalRecord.service');
+const { PersonalRecordModel } = require('../../src/models/personalRecord.model');
 
 describe('Workout Edit and Delete Suite', () => {
   test('updateWorkoutSchema validates correct payloads and rejects out-of-range values', () => {
@@ -83,6 +86,83 @@ describe('Workout Edit and Delete Suite', () => {
     );
   });
 
+  test('completion timing is derived from the session and rejects invalid end times', () => {
+    const startedAt = new Date('2026-11-17T10:00:00.000Z');
+    const now = new Date('2026-11-17T10:10:00.000Z');
+    const workout = { startedAt };
+
+    assert.deepEqual(getCompletionTiming(workout, '2026-11-17T10:05:00.000Z', now), {
+      endedAt: new Date('2026-11-17T10:05:00.000Z'),
+      durationSeconds: 300,
+    });
+    assert.throws(
+      () => getCompletionTiming(workout, '2026-11-17T09:59:59.000Z', now),
+      /between its start time and the current time/
+    );
+    assert.throws(
+      () => getCompletionTiming(workout, '2026-11-17T10:10:01.000Z', now),
+      /between its start time and the current time/
+    );
+  });
+
+  test('completion cannot use client duration to bypass the velocity guardrail', async () => {
+    const originalFindOne = WorkoutSessionModel.findOne;
+    WorkoutSessionModel.findOne = async () => ({
+      status: 'IN_PROGRESS',
+      startedAt: new Date(Date.now() - 1000),
+      sets: Array.from({ length: 4 }, (_, index) => ({
+        exerciseId: 'exercise-id',
+        setType: 'WORKING',
+        weightKg: 20,
+        repsCompleted: 8,
+        isCompleted: true,
+        setNumber: index + 1,
+      })),
+    });
+
+    try {
+      await assert.rejects(
+        completeWorkout('workout-id', 'user-id', {
+          durationSeconds: 600,
+        }),
+        (error) => error.statusCode === 400 && error.code === 'SUSPICIOUS_VELOCITY'
+      );
+    } finally {
+      WorkoutSessionModel.findOne = originalFindOne;
+    }
+  });
+
+  test('completed workout retries return the saved progression result', async () => {
+    const originalFindOne = WorkoutSessionModel.findOne;
+    const savedResult = {
+      newPersonalRecords: [{ type: 'MAX_WEIGHT', value: 100 }],
+      progression: { xpGranted: 5 },
+      xpAwarded: 5,
+      bloodAwarded: 0,
+      newXp: 500,
+      newBlood: 0,
+      prCount: 1,
+      message: 'Workout completed, PRs checked, and XP awarded successfully.',
+    };
+    WorkoutSessionModel.findOne = async () => ({
+      status: 'COMPLETED',
+      completionResult: savedResult,
+      sets: [],
+    });
+
+    try {
+      const result = await completeWorkout('workout-id', 'user-id', {});
+      assert.deepEqual(result.newPersonalRecords, savedResult.newPersonalRecords);
+      assert.deepEqual(result.progression, savedResult.progression);
+      assert.equal(result.xpAwarded, savedResult.xpAwarded);
+      assert.equal(result.newXp, savedResult.newXp);
+      assert.equal(result.isAlreadyCompleted, true);
+      assert.equal(result.message, savedResult.message);
+    } finally {
+      WorkoutSessionModel.findOne = originalFindOne;
+    }
+  });
+
   test('discarded and completed workouts cannot take invalid state transitions', async () => {
     const originalFindOne = WorkoutSessionModel.findOne;
     const workout = { status: 'DISCARDED' };
@@ -141,6 +221,34 @@ describe('Workout Edit and Delete Suite', () => {
     assert.equal(calculateEstimated1RM(100, 1), 100);
     // 100kg for 10 reps: 100 * (1 + 10/30) = 133.3kg
     assert.equal(calculateEstimated1RM(100, 10), 133.3);
+  });
+
+  test('session personal-record evaluation includes total per-exercise volume', async () => {
+    const originalFindOne = PersonalRecordModel.findOne;
+    const originalFindOneAndUpdate = PersonalRecordModel.findOneAndUpdate;
+    const createdRecords = [];
+    PersonalRecordModel.findOne = async () => null;
+    PersonalRecordModel.findOneAndUpdate = async (filter, update) => {
+      createdRecords.push({ type: filter.recordType, value: update.value });
+      return {};
+    };
+
+    try {
+      const newRecords = await evaluateSessionPersonalRecords(
+        'user-id',
+        'workout-id',
+        [
+          { exerciseId: 'exercise-id', exerciseName: 'Squat', isCompleted: true, setType: 'WORKING', weightKg: 100, repsCompleted: 3 },
+          { exerciseId: 'exercise-id', exerciseName: 'Squat', isCompleted: true, setType: 'WORKING', weightKg: 50, repsCompleted: 2 },
+        ]
+      );
+
+      assert.equal(createdRecords.find((record) => record.type === 'MAX_VOLUME').value, 400);
+      assert.ok(newRecords.some((record) => record.type === 'MAX_VOLUME' && record.value === 400));
+    } finally {
+      PersonalRecordModel.findOne = originalFindOne;
+      PersonalRecordModel.findOneAndUpdate = originalFindOneAndUpdate;
+    }
   });
 
   test('Workout service exposes updateWorkout and deleteWorkout functions', () => {

@@ -58,10 +58,34 @@ const addSubstitution = asyncHandler(async (req, res) => {
   return ApiResponse.created(res, { substitution }, 'Substitution mapped successfully');
 });
 
+/**
+ * @desc    Delete exercise (Admin/Super Admin only)
+ * @route   DELETE /api/v1/exercises/:id
+ * @access  Private (Admin)
+ */
+const deleteExercise = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  await exerciseService.deleteExercise(id);
+  return ApiResponse.success(res, null, 'Exercise deleted successfully');
+});
+
+/**
+ * @desc    Bulk import exercises from Excel / JSON (Admin/Super Admin only)
+ * @route   POST /api/v1/exercises/bulk
+ * @access  Private (Admin)
+ */
+const bulkImportExercises = asyncHandler(async (req, res) => {
+  const { exercises } = req.body;
+  const result = await exerciseService.bulkImportExercises(exercises);
+  return ApiResponse.success(res, result, 'Exercises bulk import completed');
+});
+
 module.exports = {
   listExercises,
   getExerciseById,
   createExercise,
   updateExercise,
+  deleteExercise,
+  bulkImportExercises,
   addSubstitution,
 };

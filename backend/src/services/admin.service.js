@@ -356,9 +356,85 @@ async function getSystemStatus() {
   };
 }
 
+/**
+ * Admin: Get detailed dossier for an athlete including performance stats.
+ */
+async function getUserDetails(targetUserId) {
+  const mongoose = require('mongoose');
+  const [user, profile, workoutStats, prCount] = await Promise.all([
+    UserModel.findById(targetUserId).lean(),
+    ProfileModel.findOne({ userId: targetUserId }).lean(),
+    WorkoutSessionModel.aggregate([
+      { $match: { userId: new mongoose.Types.ObjectId(targetUserId), status: 'COMPLETED' } },
+      { $group: { _id: null, count: { $sum: 1 }, totalTonnage: { $sum: '$totalVolumeKg' }, lastSession: { $max: '$completedAt' } } },
+    ]),
+    PersonalRecordModel.countDocuments({ userId: targetUserId }),
+  ]);
+
+  if (!user) throw ApiError.notFound('User not found');
+
+  return {
+    user,
+    profile,
+    performance: {
+      completedWorkouts: workoutStats[0]?.count || 0,
+      totalTonnageKg: workoutStats[0]?.totalTonnage || 0,
+      lastSessionAt: workoutStats[0]?.lastSession || null,
+      personalRecordsCount: prCount,
+    },
+  };
+}
+
+/**
+ * Admin: Provision / register a new member or staff directly.
+ */
+async function createMember(adminUserId, data, ipAddress) {
+  const { email, firstName, lastName, role = 'ATHLETE' } = data;
+  if (!email) throw ApiError.badRequest('Email is required');
+
+  const normalizedEmail = email.toLowerCase().trim();
+  const existing = await UserModel.findOne({ email: normalizedEmail });
+  if (existing) throw ApiError.conflict('An account with this email already exists');
+
+  const syntheticClerkId = `user_staff_created_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+
+  const user = await UserModel.create({
+    clerkId: syntheticClerkId,
+    email: normalizedEmail,
+    firstName: firstName?.trim() || '',
+    lastName: lastName?.trim() || '',
+    role,
+    status: 'ACTIVE',
+  });
+
+  const displayName = `${firstName || ''} ${lastName || ''}`.trim() || normalizedEmail.split('@')[0];
+  const profile = await ProfileModel.create({
+    userId: user._id,
+    clerkId: syntheticClerkId,
+    displayName,
+    reaperRank: 'TRAINEE',
+    currentLevel: 1,
+    totalXp: 0,
+  });
+
+  await AuditLogModel.create({
+    actorId: adminUserId,
+    action: 'MEMBER_MANUAL_REGISTRATION',
+    targetType: 'USER',
+    targetId: user._id,
+    reason: `Manually enrolled member by Admin`,
+    afterState: { email: user.email, role: user.role },
+    ipAddress,
+  });
+
+  return { user, profile };
+}
+
 module.exports = {
   getPlatformStats,
   listUsers,
+  getUserDetails,
+  createMember,
   updateUserRole,
   updateUserStatus,
   adjustUserXp,

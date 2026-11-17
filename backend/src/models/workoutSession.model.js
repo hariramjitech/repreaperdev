@@ -133,6 +133,10 @@ const WorkoutSessionSchema = new mongoose.Schema(
       type: Number,
       default: 1,
     },
+    completionResult: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
     notes: {
       type: String,
       maxlength: 1000,

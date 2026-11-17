@@ -4,8 +4,8 @@ import { routineService, workoutService, exerciseService } from '../../../servic
 import { useAuthContext } from '../../auth/context/AuthContext';
 import { EQUIPMENT_FILTERS } from '../../../constants/equipmentFilters';
 import { formatKg, formatDate, formatNumber } from '../../../utils/formatters';
+import { matchesExerciseSearch } from '../../../utils/exerciseSearch';
 import {
-  Flame,
   Plus,
   Play,
   RotateCcw,
@@ -156,7 +156,8 @@ export const RoutinesPage = () => {
     setExercisesList([]);
     try {
       const res = await exerciseService.list({ limit: 500 });
-      const exList = res?.data?.exercises || res?.exercises || res?.data;
+      const payload = res?.data || res;
+      const exList = payload?.exercises;
       if (!Array.isArray(exList)) {
         throw new Error('The server returned an invalid exercise catalogue.');
       }
@@ -170,9 +171,7 @@ export const RoutinesPage = () => {
 
   const filteredExercisesList = useMemo(() => {
     return exercisesList.filter((ex) => {
-      const name = (ex.canonicalName || ex.name || '').toLowerCase();
-      const muscle = (ex.primaryMuscle || '').toLowerCase();
-      const searchMatch = !exerciseSearch || name.includes(exerciseSearch.toLowerCase()) || muscle.includes(exerciseSearch.toLowerCase());
+      const searchMatch = matchesExerciseSearch(ex, exerciseSearch);
       
       const equip = (ex.equipmentRequired || ex.equipment || '').toUpperCase();
       const equipMatch = equipmentFilter === 'ALL' || equip.includes(equipmentFilter);

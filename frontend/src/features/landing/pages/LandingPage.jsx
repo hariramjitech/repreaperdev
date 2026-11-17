@@ -95,7 +95,7 @@ export const LandingPage = () => {
       color: '#FFFFFF',
       phase: 'Stage 01: Foundations',
       description: 'Master compound barbell mechanics and establish baseline movement patterns. Zero punishment for rest days.',
-      perks: ['Access to 150+ reviewed Codex movements', 'Offline Dexie sync logging', 'Daily quest rewards']
+      perks: ['Access to the reviewed Exercise Codex', 'Offline Dexie sync logging', 'Daily quest rewards']
     },
     {
       name: 'Bronze',

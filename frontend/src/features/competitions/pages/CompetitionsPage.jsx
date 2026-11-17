@@ -7,7 +7,7 @@ import {
   ArrowRight,
   AlertCircle,
   Lock,
-  X
+  X,
 } from 'lucide-react';
 
 export const CompetitionsPage = () => {
@@ -62,7 +62,7 @@ export const CompetitionsPage = () => {
         setSelectedComp(null);
         setPasscode('');
         navigate(`/competitions/${selectedComp._id}`);
-      }, 1200);
+      }, 1000);
     } catch (err) {
       setError(err?.message || 'Unable to join this tournament.');
     } finally {
@@ -71,21 +71,22 @@ export const CompetitionsPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white py-6 sm:py-8 px-3.5 sm:px-6 lg:px-8 pb-32">
+    <div className="min-h-screen bg-[#0B0B0B] text-white py-6 sm:py-8 px-3.5 sm:px-6 lg:px-8 pb-36 font-sans">
       <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8">
+        
         {/* Header Hero */}
-        <div className="border-b border-[#333333] pb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="border-b border-white/[0.08] pb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 mb-2">
+            <div className="flex items-center gap-2 mb-1.5">
               <Trophy className="w-5 h-5 text-[#E10600]" />
-              <span className="text-xs uppercase font-mono tracking-widest text-[#E10600]">
+              <span className="text-[11px] uppercase font-mono tracking-widest text-[#E10600] font-bold">
                 Arena Tournaments & Competitive Leagues
               </span>
             </div>
-            <h1 className="text-2xl sm:text-4xl font-brand font-black text-white">
+            <h1 className="text-2xl sm:text-4xl font-brand font-black text-white tracking-tight">
               BATTLE ARENA
             </h1>
-            <p className="text-xs sm:text-sm text-[#A3A3A3] mt-1 max-w-xl">
+            <p className="text-xs sm:text-sm text-neutral-400 mt-1 max-w-xl leading-relaxed">
               Pledge your iron in verified strength tournaments. Compete on relative DOTS scoring or gross volume, climb tournament podiums, and reap massive XP bounties.
             </p>
           </div>
@@ -93,24 +94,24 @@ export const CompetitionsPage = () => {
           <div className="flex items-center gap-3">
             <button
               onClick={() => navigate('/leaderboards')}
-              className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#1F1F1F] hover:bg-[#2A2A2A] text-white border border-[#333333] rounded-xl text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors"
+              className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#141414] hover:bg-[#1E1E1E] text-white border border-white/10 rounded-xl text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95"
             >
               <Shield className="w-4 h-4 text-[#E10600]" />
-              Global Standings
+              <span>Global Standings</span>
             </button>
           </div>
         </div>
 
         {/* Status Filter Tabs */}
-        <div className="flex gap-2 sm:gap-3 border-b border-[#333333] overflow-x-auto scrollbar-none pb-0.5">
+        <div className="flex gap-2 sm:gap-3 border-b border-white/[0.08] overflow-x-auto scrollbar-none pb-0.5">
           {['ACTIVE', 'ALL', 'UPCOMING', 'COMPLETED'].map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`min-h-[44px] px-3.5 sm:px-4 py-2 text-xs font-bold uppercase tracking-wider border-b-2 transition-colors shrink-0 ${
+              className={`min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border-b-2 transition-all shrink-0 cursor-pointer ${
                 activeTab === tab
                   ? 'border-[#E10600] text-white'
-                  : 'border-transparent text-[#A3A3A3] hover:text-white'
+                  : 'border-transparent text-neutral-400 hover:text-white'
               }`}
             >
               {tab === 'ACTIVE'
@@ -126,8 +127,8 @@ export const CompetitionsPage = () => {
 
         {/* Error Alert */}
         {error && (
-          <div className="p-4 rounded-xl bg-red-950/30 border border-[#E10600]/40 flex items-center justify-between text-sm">
-            <div className="flex items-center gap-2 text-red-200">
+          <div className="p-4 rounded-xl bg-red-950/40 border border-red-500/40 flex items-center justify-between text-xs sm:text-sm text-red-200">
+            <div className="flex items-center gap-2">
               <AlertCircle className="w-5 h-5 text-[#E10600] shrink-0" />
               <span>{error}</span>
             </div>
@@ -140,30 +141,32 @@ export const CompetitionsPage = () => {
             {[1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="bg-[#1F1F1F] border border-[#333333] rounded-2xl p-6 space-y-4 animate-pulse"
+                className="bg-[#141414] border border-white/[0.08] rounded-3xl p-6 space-y-4 animate-pulse"
               >
-                <div className="h-6 bg-[#333333] rounded w-2/3" />
-                <div className="h-4 bg-[#2A2A2A] rounded w-full" />
-                <div className="h-10 bg-[#2A2A2A] rounded mt-4" />
+                <div className="h-6 bg-white/10 rounded w-2/3" />
+                <div className="h-4 bg-white/5 rounded w-full" />
+                <div className="h-10 bg-white/5 rounded-xl mt-4" />
               </div>
             ))}
           </div>
         ) : filteredCompetitions.length === 0 ? (
-          <div className="text-center py-16 bg-[#1F1F1F]/40 border border-[#333333] rounded-2xl p-8 max-w-md mx-auto">
-            <Trophy className="w-12 h-12 text-[#A3A3A3] mx-auto mb-3" />
+          <div className="text-center py-16 bg-[#141414] border border-white/[0.08] rounded-3xl p-8 max-w-md mx-auto shadow-xl">
+            <div className="w-16 h-16 rounded-2xl bg-[#1F1F1F] border border-white/10 mx-auto flex items-center justify-center text-neutral-400 mb-4 shadow-lg">
+              <Trophy className="w-8 h-8" />
+            </div>
             <h3 className="text-lg font-bold font-brand text-white">No Tournaments in this Category</h3>
-            <p className="text-xs text-[#A3A3A3] mt-1 mb-4">
+            <p className="text-xs text-neutral-400 mt-1 mb-5 leading-relaxed">
               Switch to Live Tournaments to see active competitions currently accepting submissions.
             </p>
             <button
               onClick={() => setActiveTab('ACTIVE')}
-              className="min-h-[44px] px-4 py-2 bg-[#E10600] hover:bg-[#C00500] text-white text-xs font-bold uppercase rounded-lg"
+              className="min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-bold uppercase rounded-xl transition-all cursor-pointer shadow-lg shadow-red-950/50 active:scale-95"
             >
               Show Live Battles
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
             {filteredCompetitions.map((comp) => {
               const isActive = comp.status === 'ACTIVE';
               const daysLeft = Math.max(
@@ -174,7 +177,7 @@ export const CompetitionsPage = () => {
               return (
                 <div
                   key={comp._id}
-                  className="bg-[#1F1F1F] border border-[#333333] hover:border-[#E10600]/60 rounded-3xl p-6 flex flex-col justify-between transition-all group shadow-xl"
+                  className="bg-[#141414] border border-white/[0.08] hover:border-[#E10600]/50 rounded-3xl p-5 sm:p-6 flex flex-col justify-between transition-all group shadow-xl"
                 >
                   <div>
                     {/* Top Badges */}
@@ -185,44 +188,44 @@ export const CompetitionsPage = () => {
                             ? 'bg-red-950/60 border border-[#E10600] text-[#E10600]'
                             : comp.status === 'UPCOMING'
                             ? 'bg-amber-950/60 border border-amber-500 text-amber-400'
-                            : 'bg-zinc-800 border border-zinc-600 text-zinc-400'
+                            : 'bg-neutral-800 border border-white/10 text-neutral-400'
                         }`}
                       >
                         {isActive ? `• LIVE (${daysLeft}d left)` : comp.status}
                       </span>
 
                       {comp.isPrivate && (
-                        <span className="flex items-center gap-1 text-[10px] font-mono text-[#A3A3A3] bg-[#0B0B0B] border border-[#333333] px-2 py-0.5 rounded">
+                        <span className="flex items-center gap-1 text-[10px] font-mono text-neutral-400 bg-[#0B0B0B] border border-white/10 px-2 py-0.5 rounded-lg">
                           <Lock className="w-3 h-3 text-amber-400" />
-                          Private Passcode
+                          <span>Private</span>
                         </span>
                       )}
                     </div>
 
                     {/* Title */}
-                    <h3 className="text-xl font-bold font-brand text-white group-hover:text-[#E10600] transition-colors leading-snug mb-2">
+                    <h3 className="text-lg sm:text-xl font-bold font-brand text-white group-hover:text-[#E10600] transition-colors leading-snug mb-2">
                       {comp.name}
                     </h3>
 
                     {/* Description */}
-                    <p className="text-xs text-[#A3A3A3] line-clamp-2 mb-4">
+                    <p className="text-xs text-neutral-400 line-clamp-2 mb-4 leading-relaxed">
                       {comp.description}
                     </p>
 
                     {/* Metrics Meta */}
-                    <div className="space-y-2 bg-[#0B0B0B] border border-[#2A2A2A] rounded-xl p-3 mb-6 text-xs font-mono">
+                    <div className="space-y-2 bg-[#0B0B0B] border border-white/10 rounded-2xl p-3.5 mb-5 text-xs font-mono">
                       <div className="flex justify-between items-center">
-                        <span className="text-[#A3A3A3]">Scoring Metric:</span>
+                        <span className="text-neutral-400">Scoring:</span>
                         <span className="text-white font-bold">{comp.scoringType}</span>
                       </div>
                       <div className="flex justify-between items-center">
-                        <span className="text-[#A3A3A3]">Combatants:</span>
+                        <span className="text-neutral-400">Combatants:</span>
                         <span className="text-white font-bold">{comp.participantCount || 0} Lifters</span>
                       </div>
                       <div className="flex justify-between items-center text-[#E10600]">
-                        <span className="text-[#A3A3A3]">Prize Pool:</span>
+                        <span className="text-neutral-400">Prize Bounty:</span>
                         <span className="font-bold truncate max-w-[170px] text-right">
-                          {comp.prizeDescription || 'No prize details provided.'}
+                          {comp.prizeDescription || 'Glory & XP Bounties'}
                         </span>
                       </div>
                     </div>
@@ -232,16 +235,16 @@ export const CompetitionsPage = () => {
                   <div className="flex items-center gap-2 pt-2">
                     <button
                       onClick={() => navigate(`/competitions/${comp._id}`)}
-                      className="flex-1 min-h-[44px] px-3 py-2 bg-[#0B0B0B] hover:bg-[#2A2A2A] border border-[#333333] rounded-xl text-xs font-semibold uppercase text-white transition-colors text-center"
+                      className="flex-1 min-h-[44px] px-3 py-2 bg-[#0B0B0B] hover:bg-[#1E1E1E] border border-white/10 rounded-xl text-xs font-semibold uppercase text-white transition-colors text-center cursor-pointer active:scale-95"
                     >
                       Podium & Rules
                     </button>
                     {isActive && (
                       <button
                         onClick={() => setSelectedComp(comp)}
-                        className="flex-1 min-h-[44px] px-4 py-2 bg-[#E10600] hover:bg-[#C00500] text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-md shadow-red-950/40 flex items-center justify-center gap-1.5 transition-transform active:scale-95"
+                        className="flex-1 min-h-[44px] px-4 py-2 bg-[#E10600] hover:bg-[#C40500] text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg shadow-red-950/50 flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 border border-red-500/30"
                       >
-                        Enter Arena
+                        <span>Enter Arena</span>
                         <ArrowRight className="w-4 h-4" />
                       </button>
                     )}
@@ -255,28 +258,29 @@ export const CompetitionsPage = () => {
 
       {/* Join Passcode Modal */}
       {selectedComp && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#1F1F1F] border border-[#333333] rounded-2xl w-full max-w-md p-6 space-y-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#333333] pb-4">
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6 animate-in fade-in duration-200">
+          <div className="bg-[#141414] border border-white/[0.08] rounded-3xl w-full max-w-md p-6 space-y-5 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-white/[0.08] pb-3.5">
               <div className="flex items-center gap-2">
                 <Shield className="w-5 h-5 text-[#E10600]" />
                 <h3 className="text-base font-bold text-white font-brand">Enroll in Arena</h3>
               </div>
               <button
                 onClick={() => setSelectedComp(null)}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#A3A3A3] hover:text-white"
+                aria-label="Close modal"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-neutral-400 hover:text-white rounded-lg transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <div className="space-y-3">
-              <h4 className="text-lg font-bold text-white font-brand">{selectedComp.name}</h4>
-              <p className="text-xs text-[#A3A3A3]">{selectedComp.description}</p>
+              <h4 className="text-base sm:text-lg font-bold text-white font-brand">{selectedComp.name}</h4>
+              <p className="text-xs text-neutral-400 leading-relaxed">{selectedComp.description}</p>
 
               {selectedComp.isPrivate && (
-                <div className="space-y-2 pt-2">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-[#A3A3A3] block">
+                <div className="space-y-1.5 pt-2">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block">
                     Tournament Passcode *
                   </label>
                   <input
@@ -284,7 +288,7 @@ export const CompetitionsPage = () => {
                     placeholder="Enter private gym passcode..."
                     value={passcode}
                     onChange={(e) => setPasscode(e.target.value)}
-                    className="w-full min-h-[44px] bg-[#0B0B0B] border border-[#333333] rounded-lg px-4 text-sm text-white focus:outline-none focus:border-[#E10600]"
+                    className="w-full min-h-[44px] bg-[#0B0B0B] border border-white/10 rounded-xl px-4 text-xs sm:text-sm text-white focus:outline-none focus:border-[#E10600]"
                   />
                 </div>
               )}
@@ -296,11 +300,11 @@ export const CompetitionsPage = () => {
               )}
             </div>
 
-            <div className="flex gap-3 pt-2 border-t border-[#333333]">
+            <div className="flex gap-3 pt-2 border-t border-white/[0.08]">
               <button
                 type="button"
                 onClick={() => setSelectedComp(null)}
-                className="flex-1 min-h-[44px] bg-[#0B0B0B] hover:bg-[#2A2A2A] border border-[#333333] rounded-xl text-xs font-semibold uppercase text-white"
+                className="flex-1 min-h-[44px] bg-[#0B0B0B] hover:bg-[#1E1E1E] border border-white/10 rounded-xl text-xs font-semibold uppercase text-white cursor-pointer"
               >
                 Cancel
               </button>
@@ -308,7 +312,7 @@ export const CompetitionsPage = () => {
                 type="button"
                 onClick={handleJoinCompetition}
                 disabled={joining}
-                className="flex-1 min-h-[44px] bg-[#E10600] hover:bg-[#C00500] disabled:opacity-50 text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg shadow-red-950/40"
+                className="flex-1 min-h-[44px] bg-[#E10600] hover:bg-[#C40500] disabled:opacity-50 text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg shadow-red-950/50 cursor-pointer active:scale-95"
               >
                 {joining ? 'Signing Roster...' : 'Confirm Entry'}
               </button>

@@ -109,6 +109,25 @@ function validateSetCountLimits(sets) {
   }
 }
 
+function getCompletionTiming(workout, requestedEndedAt, now = new Date()) {
+  const startedAt = new Date(workout.startedAt);
+  const endedAt = requestedEndedAt ? new Date(requestedEndedAt) : now;
+
+  if (
+    Number.isNaN(startedAt.getTime()) ||
+    Number.isNaN(endedAt.getTime()) ||
+    endedAt < startedAt ||
+    endedAt > now
+  ) {
+    throw ApiError.badRequest('Workout end time must be between its start time and the current time.');
+  }
+
+  return {
+    endedAt,
+    durationSeconds: Math.floor((endedAt.getTime() - startedAt.getTime()) / 1000),
+  };
+}
+
 /**
  * Starts a new workout session or returns existing if idempotency key matches.
  */
@@ -246,9 +265,10 @@ async function completeWorkout(workoutId, userId, data) {
   // Idempotency: if already completed, return safely
   if (workout.status === 'COMPLETED') {
     return {
+      ...(workout.completionResult || {}),
       workout: formatSession(workout),
       isAlreadyCompleted: true,
-      message: 'Workout already finalized.',
+      message: workout.completionResult?.message || 'Workout already finalized.',
     };
   }
   if (workout.status !== 'IN_PROGRESS') {
@@ -261,11 +281,7 @@ async function completeWorkout(workoutId, userId, data) {
   }
   validateSetCountLimits(workout.sets);
 
-  const endedAt = data.endedAt ? new Date(data.endedAt) : new Date();
-  const durationSeconds =
-    data.durationSeconds !== undefined
-      ? data.durationSeconds
-      : Math.max(0, Math.floor((endedAt.getTime() - new Date(workout.startedAt).getTime()) / 1000));
+  const { endedAt, durationSeconds } = getCompletionTiming(workout, data.endedAt);
 
   // Count valid working sets
   let totalVolume = 0;
@@ -334,11 +350,7 @@ async function completeWorkout(workoutId, userId, data) {
   });
   workout.status = 'COMPLETED';
   workout.xpAwarded = progressionResult.xpGranted;
-  await workout.save();
-
-  return {
-    workout: formatSession(workout),
-    isAlreadyCompleted: false,
+  workout.completionResult = {
     newPersonalRecords: newPrs,
     progression: progressionResult,
     xpAwarded: progressionResult.xpGranted,
@@ -352,6 +364,13 @@ async function completeWorkout(workoutId, userId, data) {
     isXpMaxed: progressionResult.isXpMaxed,
     prCount: newPrs.length,
     message: 'Workout completed, PRs checked, and XP awarded successfully.',
+  };
+  await workout.save();
+
+  return {
+    workout: formatSession(workout),
+    isAlreadyCompleted: false,
+    ...workout.completionResult,
   };
 }
 
@@ -673,6 +692,7 @@ async function deleteWorkout(workoutId, userId) {
 module.exports = {
   formatSession,
   validateSetCountLimits,
+  getCompletionTiming,
   getRoutineExercisesForToday,
   createInitialWorkoutSets,
   startWorkout,

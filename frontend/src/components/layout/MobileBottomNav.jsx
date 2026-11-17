@@ -6,7 +6,7 @@ import {
   Flame,
   Dumbbell,
   Trophy,
-  Shield,
+  Utensils,
   Skull
 } from 'lucide-react';
 
@@ -32,7 +32,7 @@ export const MobileBottomNav = () => {
     { label: 'Home', path: '/dashboard', icon: Flame },
     { label: 'Workouts', path: '/workouts', icon: Dumbbell },
     { label: 'Coach', action: openAiCoach, isAction: true },
-    { label: 'Arena', path: '/competitions', icon: Shield },
+    { label: 'Nutrition', path: '/nutrition', icon: Utensils },
     { label: 'Ranks', path: '/leaderboards', icon: Trophy },
   ];
 

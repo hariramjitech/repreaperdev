@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { exerciseService } from '../../../services/api';
+import { matchesExerciseSearch } from '../../../utils/exerciseSearch';
 import {
   Search,
   Dumbbell,
@@ -9,12 +10,11 @@ import {
   X,
   Sparkles,
   Info,
-  Shield,
-  Layers,
 } from 'lucide-react';
 
 export const ExerciseCatalogPage = () => {
   const [exercises, setExercises] = useState([]);
+  const [catalogTotal, setCatalogTotal] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -23,21 +23,39 @@ export const ExerciseCatalogPage = () => {
   const [selectedMuscle, setSelectedMuscle] = useState('ALL');
   const [selectedEquipment, setSelectedEquipment] = useState('ALL');
   const [selectedMovement, setSelectedMovement] = useState('ALL');
+  const [selectedSkillLevel, setSelectedSkillLevel] = useState('ALL');
 
   // Selected exercise for detail/substitution modal
   const [activeExercise, setActiveExercise] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState(null);
+  const detailRequestRef = useRef(0);
 
   useEffect(() => {
     async function fetchExercises() {
       try {
         setLoading(true);
         setError(null);
-        const res = await exerciseService.list({ limit: 500 });
-        const exList = res?.data?.exercises || res?.exercises || res?.data;
-        if (!Array.isArray(exList)) {
-          throw new Error('The server returned an invalid exercise catalogue.');
+        const allExercises = [];
+        let page = 1;
+        let total = 0;
+        let hasMore = true;
+        while (hasMore) {
+          const res = await exerciseService.list({ limit: 500, page });
+          const payload = res?.data || res;
+          if (!Array.isArray(payload?.exercises)) {
+            throw new Error('The server returned an invalid exercise catalogue.');
+          }
+          allExercises.push(...payload.exercises);
+          total = payload.pagination?.total ?? allExercises.length;
+          hasMore = Boolean(payload.pagination?.hasMore);
+          if (hasMore && payload.exercises.length === 0) {
+            throw new Error('The server returned an incomplete exercise catalogue page.');
+          }
+          page += 1;
         }
-        setExercises(exList.map((exercise) => {
+        setCatalogTotal(total);
+        setExercises(allExercises.map((exercise) => {
           const muscleGroups = [
             exercise.primaryMuscle,
             ...(exercise.secondaryMuscles || []),
@@ -77,25 +95,32 @@ export const ExerciseCatalogPage = () => {
   }, []);
 
   const openExerciseDetails = async (exercise) => {
+    const requestId = ++detailRequestRef.current;
     setActiveExercise(exercise);
+    setDetailLoading(true);
+    setDetailError(null);
     try {
       const response = await exerciseService.getById(exercise._id);
       const detail = response?.data?.exercise || response?.exercise;
-      if (detail) {
+      if (!detail) throw new Error('The server returned no details for this exercise.');
+      if (requestId === detailRequestRef.current) {
         setActiveExercise({
           ...exercise,
           ...detail,
           name: detail.canonicalName || detail.name || exercise.name,
           equipment: detail.equipmentRequired || detail.equipment || exercise.equipment,
-          targetMuscleGroups: [
-            detail.primaryMuscle,
-            ...(detail.secondaryMuscles || []),
-          ].filter(Boolean),
+          targetMuscleGroups: detail.targetMuscleGroups?.length
+            ? detail.targetMuscleGroups
+            : [detail.primaryMuscle, ...(detail.secondaryMuscles || [])].filter(Boolean),
           substitutions: (detail.substitutions || []).filter((item) => item.targetExercise),
         });
       }
     } catch (err) {
-      setError(err?.message || 'Could not load exercise details.');
+      if (requestId === detailRequestRef.current) {
+        setDetailError(err?.message || 'Could not load exercise details.');
+      }
+    } finally {
+      if (requestId === detailRequestRef.current) setDetailLoading(false);
     }
   };
 
@@ -103,14 +128,7 @@ export const ExerciseCatalogPage = () => {
   const filteredExercises = useMemo(() => {
     return exercises.filter((ex) => {
       // Query filter
-      if (
-        searchQuery.trim() &&
-        !(ex.canonicalName || ex.name || '').toLowerCase().includes(searchQuery.toLowerCase()) &&
-        !ex.movementPattern?.toLowerCase().includes(searchQuery.toLowerCase()) &&
-        !ex.targetMuscleGroups?.some((m) => m.toLowerCase().includes(searchQuery.toLowerCase()))
-      ) {
-        return false;
-      }
+      if (!matchesExerciseSearch(ex, searchQuery)) return false;
       // Muscle filter
       if (selectedMuscle !== 'ALL') {
         const cat = ex.category?.toUpperCase();
@@ -130,13 +148,15 @@ export const ExerciseCatalogPage = () => {
         const mov = (ex.movementPattern || '').toUpperCase();
         if (mov !== selectedMovement) return false;
       }
+      if (selectedSkillLevel !== 'ALL' && ex.skillLevel !== selectedSkillLevel) return false;
       return true;
     });
-  }, [exercises, searchQuery, selectedMuscle, selectedEquipment, selectedMovement]);
+  }, [exercises, searchQuery, selectedMuscle, selectedEquipment, selectedMovement, selectedSkillLevel]);
 
-  const muscleCategories = ['ALL', 'CHEST', 'BACK', 'LEGS', 'SHOULDERS', 'ARMS', 'CORE'];
-  const equipmentTypes = ['ALL', 'BARBELL', 'DUMBBELLS', 'CABLES', 'MACHINES', 'BODYWEIGHT', 'KETTLEBELL', 'PULL_UP_BAR'];
+  const muscleCategories = ['ALL', 'CHEST', 'BACK', 'LEGS', 'SHOULDERS', 'ARMS', 'CORE', 'OTHER'];
+  const equipmentTypes = ['ALL', 'BARBELL', 'DUMBBELLS', 'CABLES', 'MACHINES', 'BODYWEIGHT', 'KETTLEBELL', 'PULL_UP_BAR', 'RESISTANCE_BANDS', 'FULL_GYM'];
   const movementPatterns = ['ALL', 'SQUAT', 'HINGE', 'PUSH_HORIZONTAL', 'PUSH_VERTICAL', 'PULL_HORIZONTAL', 'PULL_VERTICAL', 'CARRY', 'CORE', 'ISOLATION'];
+  const skillLevels = ['ALL', 'BEGINNER', 'INTERMEDIATE', 'ADVANCED'];
 
   return (
     <div className="min-h-screen bg-[#0B0B0B] text-white py-6 sm:py-8 px-3.5 sm:px-6 lg:px-8 pb-36 font-sans">
@@ -147,14 +167,14 @@ export const ExerciseCatalogPage = () => {
           <div className="flex items-center gap-2 mb-1.5">
             <span className="w-2 h-2 rounded-full bg-[#E10600] animate-pulse" />
             <span className="text-[11px] uppercase font-mono tracking-widest text-[#E10600] font-bold">
-              Anatomical Codex & Biomechanics
+              Exercise Catalogue
             </span>
           </div>
           <h1 className="text-2xl sm:text-4xl font-brand font-black text-white tracking-tight">
             EXERCISE CODEX
           </h1>
           <p className="text-xs sm:text-sm text-neutral-400 mt-1 max-w-2xl leading-relaxed">
-            Explore 150+ battle movements calibrated for progressive overload, including primary muscle activations, biomechanical execution cues, and 1-to-1 equipment substitutions.
+            Browse the exercise catalogue, including target muscles, available instructions, coaching cues, and registered substitutions.
           </p>
         </div>
 
@@ -165,7 +185,7 @@ export const ExerciseCatalogPage = () => {
             <Search className="w-4 h-4 text-neutral-400 absolute left-4 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Search exercise name, target muscle (e.g. Lats, Hamstrings), or cues..."
+              placeholder="Search names, aliases, target muscles, instructions, or coaching cues..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full min-h-[48px] bg-[#0B0B0B] border border-white/10 rounded-2xl pl-11 pr-12 text-xs sm:text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-[#E10600] transition-colors"
@@ -241,6 +261,25 @@ export const ExerciseCatalogPage = () => {
                   </button>
                 ))}
               </div>
+
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+                <span className="text-[10px] font-mono uppercase text-neutral-400 shrink-0 min-w-[50px]">Skill:</span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {skillLevels.map((level) => (
+                    <button
+                      key={level}
+                      onClick={() => setSelectedSkillLevel(level)}
+                      className={`min-h-[32px] px-3 rounded-lg text-[10px] font-mono font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                        selectedSkillLevel === level
+                          ? 'bg-[#E10600] text-white shadow-md shadow-red-950/60'
+                          : 'bg-[#0B0B0B] border border-white/10 text-neutral-400 hover:text-white'
+                      }`}
+                    >
+                      {level}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -256,6 +295,11 @@ export const ExerciseCatalogPage = () => {
         )}
 
         {/* Exercises Grid */}
+        {!loading && (
+          <p className="text-xs text-neutral-400" aria-live="polite">
+            {filteredExercises.length} matching exercises · {catalogTotal ?? exercises.length} in the catalogue
+          </p>
+        )}
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {[1, 2, 3, 4, 5, 6].map((i) => (
@@ -284,6 +328,7 @@ export const ExerciseCatalogPage = () => {
                 setSelectedMuscle('ALL');
                 setSelectedEquipment('ALL');
                 setSelectedMovement('ALL');
+                setSelectedSkillLevel('ALL');
               }}
               className="min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-bold uppercase rounded-xl transition-all cursor-pointer shadow-lg shadow-red-950/50 active:scale-95"
             >
@@ -293,10 +338,12 @@ export const ExerciseCatalogPage = () => {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
             {filteredExercises.map((ex) => (
-              <div
+              <button
+                type="button"
                 key={ex._id}
                 onClick={() => openExerciseDetails(ex)}
-                className="bg-[#141414] border border-white/[0.08] hover:border-[#E10600]/50 rounded-2xl p-5 flex flex-col justify-between cursor-pointer transition-all hover:scale-[1.01] group shadow-xl active:scale-[0.99]"
+                aria-label={`View details for ${ex.canonicalName || ex.name}`}
+                className="text-left w-full bg-[#141414] border border-white/[0.08] hover:border-[#E10600]/50 rounded-2xl p-5 flex flex-col justify-between cursor-pointer transition-all hover:scale-[1.01] group shadow-xl active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E10600]"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2 mb-2">
@@ -316,6 +363,9 @@ export const ExerciseCatalogPage = () => {
                     <span className="text-[11px] text-neutral-400 font-mono">
                       {ex.category}
                     </span>
+                    <span className="text-[11px] text-neutral-400 font-mono">
+                      {ex.skillLevel || 'Skill level not specified'}
+                    </span>
                   </div>
 
                   {/* Muscle tags */}
@@ -328,6 +378,11 @@ export const ExerciseCatalogPage = () => {
                         {m}
                       </span>
                     ))}
+                    {(ex.targetMuscleGroups?.length || 0) > 3 && (
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#0B0B0B] border border-white/5 text-neutral-400">
+                        +{ex.targetMuscleGroups.length - 3}
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -335,7 +390,7 @@ export const ExerciseCatalogPage = () => {
                   <span>View Cues & Subs</span>
                   <ArrowRight className="w-4 h-4 text-[#E10600]" />
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         )}
@@ -349,14 +404,18 @@ export const ExerciseCatalogPage = () => {
             <div className="p-5 border-b border-white/[0.08] flex items-center justify-between">
               <div>
                 <span className="text-[10px] font-mono uppercase tracking-widest text-[#E10600] font-bold">
-                  {activeExercise.equipmentRequired || activeExercise.equipment} • {(activeExercise.movementPattern || 'STRENGTH').replace('_', ' ')}
+                  {activeExercise.equipmentRequired || activeExercise.equipment} • {activeExercise.skillLevel || 'Skill level not specified'} • {(activeExercise.movementPattern || 'STRENGTH').replace('_', ' ')}
                 </span>
                 <h2 className="text-lg sm:text-xl font-bold font-brand text-white mt-0.5">
                   {activeExercise.canonicalName || activeExercise.name}
                 </h2>
               </div>
               <button
-                onClick={() => setActiveExercise(null)}
+                onClick={() => {
+                  detailRequestRef.current += 1;
+                  setActiveExercise(null);
+                  setDetailError(null);
+                }}
                 aria-label="Close modal"
                 className="min-h-[40px] min-w-[40px] flex items-center justify-center text-neutral-400 hover:text-white rounded-lg transition-colors cursor-pointer"
               >
@@ -366,11 +425,26 @@ export const ExerciseCatalogPage = () => {
 
             {/* Modal Body */}
             <div className="p-5 sm:p-6 overflow-y-auto space-y-5 flex-1 text-xs">
+              {detailLoading ? (
+                <p className="text-neutral-300" role="status">Loading exercise details…</p>
+              ) : detailError ? (
+                <div className="space-y-3" role="alert">
+                  <p className="text-red-300">{detailError}</p>
+                  <button
+                    type="button"
+                    onClick={() => openExerciseDetails(activeExercise)}
+                    className="min-h-[40px] px-4 rounded-lg bg-white/10 text-white font-semibold"
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : (
+                <>
               {/* Muscle Anatomy Targets */}
               <div>
                 <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-2 flex items-center gap-1.5">
                   <Flame className="w-4 h-4 text-[#E10600]" />
-                  <span>Anatomical Target Roles</span>
+                  <span>Target Muscles (roles not specified)</span>
                 </h4>
                 <div className="flex flex-wrap gap-1.5">
                   {activeExercise.targetMuscleGroups?.map((muscle, idx) => (
@@ -388,7 +462,7 @@ export const ExerciseCatalogPage = () => {
               <div>
                 <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-2 flex items-center gap-1.5">
                   <Info className="w-4 h-4 text-emerald-400" />
-                  <span>Technique & Form Protocol</span>
+                  <span>Coaching Cues</span>
                 </h4>
                 {activeExercise.coachingCues && activeExercise.coachingCues.length > 0 ? (
                   <ul className="space-y-2 bg-[#0B0B0B] border border-white/10 p-4 rounded-2xl">
@@ -401,16 +475,43 @@ export const ExerciseCatalogPage = () => {
                   </ul>
                 ) : (
                   <p className="text-neutral-400 italic bg-[#0B0B0B] border border-white/10 p-3.5 rounded-2xl leading-relaxed">
-                    Maintain neutral spine, controlled 2-second negative eccentric tempo, and explosive concentric drive through full range of motion.
+                    No reviewed cues available for this exercise.
                   </p>
                 )}
               </div>
 
-              {/* Biomechanical Substitutions */}
+              {(activeExercise.instructions?.length > 0 || activeExercise.contraindications?.length > 0 || activeExercise.videoDemoUrl) && (
+                <div className="space-y-3">
+                  {activeExercise.instructions?.length > 0 && (
+                    <section>
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-2">Instructions</h4>
+                      <ol className="list-decimal list-inside space-y-1.5 text-neutral-200">
+                        {activeExercise.instructions.map((instruction, idx) => <li key={idx}>{instruction}</li>)}
+                      </ol>
+                    </section>
+                  )}
+                  {activeExercise.contraindications?.length > 0 && (
+                    <section>
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-amber-300 mb-2">Listed cautions</h4>
+                      <ul className="list-disc list-inside space-y-1.5 text-neutral-300">
+                        {activeExercise.contraindications.map((item, idx) => <li key={idx}>{item}</li>)}
+                      </ul>
+                      <p className="text-[10px] text-neutral-500 mt-2">Informational notes only; not a medical screening or safety guarantee.</p>
+                    </section>
+                  )}
+                  {activeExercise.videoDemoUrl && (
+                    <a href={activeExercise.videoDemoUrl} target="_blank" rel="noreferrer" className="text-neutral-200 underline underline-offset-2">
+                      Watch exercise demonstration
+                    </a>
+                  )}
+                </div>
+              )}
+
+              {/* Registered Substitutions */}
               <div>
                 <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-2 flex items-center gap-1.5">
                   <Sparkles className="w-4 h-4 text-[#E10600]" />
-                  <span>1-to-1 Biomechanical Swaps (Equipment Occupied)</span>
+                  <span>Registered Substitutions</span>
                 </h4>
                 <div className="space-y-2">
                   {activeExercise.substitutions && activeExercise.substitutions.length > 0 ? (
@@ -442,17 +543,37 @@ export const ExerciseCatalogPage = () => {
                     })
                   ) : (
                     <p className="text-neutral-400 italic bg-[#0B0B0B] border border-white/10 p-3.5 rounded-2xl leading-relaxed">
-                      Standard anatomical movement. When equipment is occupied, substitute with a corresponding dumbbell or cable equivalent.
+                      No registered equipment substitution is available for this movement yet.
                     </p>
                   )}
                 </div>
               </div>
+              {activeExercise.source?.url && (
+                <p className="text-[10px] text-neutral-500">
+                  Source: {activeExercise.source.attribution || activeExercise.source.provider} · {activeExercise.source.license}
+                  {' · '}
+                  <a
+                    href={activeExercise.source.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-neutral-300 underline underline-offset-2 hover:text-white"
+                  >
+                    View source record
+                  </a>
+                </p>
+              )}
+                </>
+              )}
             </div>
 
             {/* Modal Footer */}
             <div className="p-4 border-t border-white/[0.08] bg-[#0E0E0E] flex justify-end">
               <button
-                onClick={() => setActiveExercise(null)}
+                onClick={() => {
+                  detailRequestRef.current += 1;
+                  setActiveExercise(null);
+                  setDetailError(null);
+                }}
                 className="min-h-[44px] px-6 py-2 bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-bold uppercase tracking-wider rounded-xl shadow-lg shadow-red-950/50 cursor-pointer active:scale-95"
               >
                 Close Codex

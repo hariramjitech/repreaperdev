@@ -3,8 +3,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { workoutService, exerciseService } from '../../../services/api';
 import { EQUIPMENT_FILTERS } from '../../../constants/equipmentFilters';
 import { formatNumber, formatKg } from '../../../utils/formatters';
+import { matchesExerciseSearch } from '../../../utils/exerciseSearch';
 import {
-  Clock,
   Dumbbell,
   Check,
   Plus,
@@ -18,11 +18,12 @@ import {
   X,
   Search,
   Loader2,
-  CheckCircle2,
   Edit2,
-  Zap,
-  RotateCcw
+  Play,
+  Pause,
+  ChevronDown
 } from 'lucide-react';
+import WorkoutMusicEngine from '../utils/workoutMusicEngine';
 
 function formatWorkoutExercises(session) {
   const groupedExercises = session?.exercises?.length
@@ -76,15 +77,6 @@ function getWorkoutSetPayload(exercises) {
   );
 }
 
-// Quick Staple Movements for 1-Tap Ingestion
-const QUICK_STAPLES = [
-  { name: 'Barbell Bench Press', equipment: 'BARBELL', pattern: 'PUSH_HORIZONTAL' },
-  { name: 'Barbell Back Squat', equipment: 'BARBELL', pattern: 'SQUAT' },
-  { name: 'Conventional Deadlift', equipment: 'BARBELL', pattern: 'HINGE' },
-  { name: 'Standing Overhead Press', equipment: 'BARBELL', pattern: 'PUSH_VERTICAL' },
-  { name: 'Weighted Pull-Up', equipment: 'BODYWEIGHT', pattern: 'PULL_VERTICAL' }
-];
-
 export const ActiveWorkoutPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -110,37 +102,229 @@ export const ActiveWorkoutPage = () => {
   const [restDuration] = useState(90);
   const [restRemaining, setRestRemaining] = useState(0);
   const [isRestActive, setIsRestActive] = useState(false);
+  const formattedSessionDate = useMemo(
+    () => new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }),
+    []
+  );
   const [soundEnabled, setSoundEnabled] = useState(true);
+
+  // Procedural Gym Hype Background Music Engine State
+  const musicEngineRef = useRef(null);
+  const [isMusicPlaying, setIsMusicPlaying] = useState(false);
+  const [musicTrack, setMusicTrack] = useState('overdrive'); // 'overdrive' | 'phonk' | 'doom'
+  const [musicVolume, setMusicVolume] = useState(0.7);
+  const [isVisualizerPulse, setIsVisualizerPulse] = useState(false);
+  const [showMusicSettings, setShowMusicSettings] = useState(false);
 
   // Exercise Picker Modal
   const [isAddExerciseOpen, setIsAddExerciseOpen] = useState(false);
   const [availableExercises, setAvailableExercises] = useState([]);
+  const [catalogLoaded, setCatalogLoaded] = useState(false);
   const [exerciseSearch, setExerciseSearch] = useState('');
   const [equipmentFilter, setEquipmentFilter] = useState('ALL');
 
   // Celebration state
   const [celebration, setCelebration] = useState(null);
 
-  // Audio tone generator (Web Audio API)
-  const playChime = useCallback(() => {
+  useEffect(() => {
+    let cancelled = false;
+    async function loadExerciseCatalog() {
+      try {
+        const res = await exerciseService.list({ limit: 500 });
+        const payload = res?.data || res;
+        if (!Array.isArray(payload?.exercises)) {
+          throw new Error('The server returned an invalid exercise catalogue.');
+        }
+        if (!cancelled) {
+          setAvailableExercises(payload.exercises);
+          setCatalogLoaded(true);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setWorkoutError(err?.message || 'Unable to load the exercise catalogue.');
+          setCatalogLoaded(true);
+        }
+      }
+    }
+
+    loadExerciseCatalog();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Audio engine (Web Audio API with instant synth tones and zero latency)
+  const audioCtxRef = useRef(null);
+
+  const getAudioContext = useCallback(() => {
+    try {
+      if (!audioCtxRef.current) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtxRef.current = new AudioContextClass();
+        }
+      }
+      if (audioCtxRef.current && audioCtxRef.current.state === 'suspended') {
+        audioCtxRef.current.resume();
+      }
+      return audioCtxRef.current;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  // Set Complete Chime (Rewarding double tone)
+  const playSetCompleteSound = useCallback(() => {
     if (!soundEnabled) return;
     try {
-      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(880, audioCtx.currentTime); // A5 note
-      osc.frequency.exponentialRampToValueAtTime(440, audioCtx.currentTime + 0.3);
-      gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + 0.35);
-    } catch {
-      // AudioContext fallback
+      musicEngineRef.current?.duck(0.3, 0.45);
+      if (typeof navigator !== 'undefined' && navigator.vibrate) {
+        navigator.vibrate([40, 20, 40]);
+      }
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+
+      // Note 1: 587.33 Hz (D5)
+      const osc1 = ctx.createOscillator();
+      const gain1 = ctx.createGain();
+      osc1.type = 'triangle';
+      osc1.frequency.setValueAtTime(587.33, now);
+      gain1.gain.setValueAtTime(0.3, now);
+      gain1.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+      osc1.connect(gain1);
+      gain1.connect(ctx.destination);
+      osc1.start(now);
+      osc1.stop(now + 0.12);
+
+      // Note 2: 880 Hz (A5)
+      const osc2 = ctx.createOscillator();
+      const gain2 = ctx.createGain();
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(880, now + 0.08);
+      gain2.gain.setValueAtTime(0.35, now + 0.08);
+      gain2.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+      osc2.connect(gain2);
+      gain2.connect(ctx.destination);
+      osc2.start(now + 0.08);
+      osc2.stop(now + 0.35);
+    } catch (err) {
+      console.warn('Set chime warning:', err);
     }
-  }, [soundEnabled]);
+  }, [soundEnabled, getAudioContext]);
+
+  // Rest Timer Finished Alarm (3 sharp alert beeps)
+  const playRestAlarm = useCallback(() => {
+    if (!soundEnabled) return;
+    try {
+      musicEngineRef.current?.duck(0.25, 0.8);
+      if (typeof navigator !== 'undefined' && navigator.vibrate) {
+        navigator.vibrate([120, 80, 120, 80, 200]);
+      }
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+
+      [0, 0.14, 0.28].forEach((offset, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        const freq = idx === 2 ? 1174.66 : 880;
+        osc.frequency.setValueAtTime(freq, now + offset);
+        gain.gain.setValueAtTime(0.35, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.1);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.1);
+      });
+    } catch (err) {
+      console.warn('Rest alarm warning:', err);
+    }
+  }, [soundEnabled, getAudioContext]);
+
+  // Victory fanfare on session completion
+  const playVictoryFanfare = useCallback(() => {
+    try {
+      musicEngineRef.current?.stop();
+      setIsMusicPlaying(false);
+      if (!soundEnabled) return;
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const start = now + idx * 0.12;
+        const dur = idx === notes.length - 1 ? 0.6 : 0.18;
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.3, start);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + dur);
+      });
+    } catch (err) {
+      console.warn('Fanfare warning:', err);
+    }
+  }, [soundEnabled, getAudioContext]);
+
+  // Music Engine Lifecycle & Handlers
+  useEffect(() => {
+    const engine = new WorkoutMusicEngine(getAudioContext);
+    engine.setBeatCallback(() => {
+      setIsVisualizerPulse((prev) => !prev);
+    });
+    musicEngineRef.current = engine;
+
+    return () => {
+      engine.destroy();
+    };
+  }, [getAudioContext]);
+
+  const toggleMusic = () => {
+    if (!musicEngineRef.current) {
+      musicEngineRef.current = new WorkoutMusicEngine(getAudioContext);
+      musicEngineRef.current.setBeatCallback(() => setIsVisualizerPulse((prev) => !prev));
+    }
+    const engine = musicEngineRef.current;
+    if (isMusicPlaying) {
+      engine.stop();
+      setIsMusicPlaying(false);
+    } else {
+      const ok = engine.start();
+      if (ok) {
+        setIsMusicPlaying(true);
+        setShowMusicSettings(true);
+      }
+    }
+  };
+
+  const handleTrackChange = (trackKey) => {
+    setMusicTrack(trackKey);
+    if (musicEngineRef.current) {
+      musicEngineRef.current.setTrack(trackKey);
+      if (!isMusicPlaying) {
+        const ok = musicEngineRef.current.start();
+        if (ok) setIsMusicPlaying(true);
+      }
+    }
+  };
+
+  const handleVolumeChange = (vol) => {
+    setMusicVolume(vol);
+    if (musicEngineRef.current) {
+      musicEngineRef.current.setVolume(vol);
+    }
+  };
+
+  const handleToggleSound = () => {
+    setSoundEnabled((prev) => !prev);
+  };
 
   // Session elapsed timer
   useEffect(() => {
@@ -159,7 +343,7 @@ export const ActiveWorkoutPage = () => {
           if (prev <= 1) {
             clearInterval(restTimer);
             setIsRestActive(false);
-            playChime();
+            playRestAlarm();
             return 0;
           }
           return prev - 1;
@@ -169,7 +353,7 @@ export const ActiveWorkoutPage = () => {
     return () => {
       if (restTimer) clearInterval(restTimer);
     };
-  }, [isRestActive, restRemaining, playChime]);
+  }, [isRestActive, restRemaining, playRestAlarm]);
 
   // Load the selected session, or resume/create one when the route has no valid ID.
   useEffect(() => {
@@ -248,6 +432,8 @@ export const ActiveWorkoutPage = () => {
       return;
     }
     try {
+      musicEngineRef.current?.stop();
+      setIsMusicPlaying(false);
       if (/^[a-f\d]{24}$/i.test(workoutId)) {
         await workoutService.delete(workoutId);
       }
@@ -305,6 +491,7 @@ export const ActiveWorkoutPage = () => {
     const willComplete = !exercises[exIndex].sets[setIndex].isCompleted;
     updateSet(exIndex, setIndex, { isCompleted: willComplete });
     if (willComplete) {
+      playSetCompleteSound();
       setRestRemaining(restDuration);
       setIsRestActive(true);
     }
@@ -347,24 +534,24 @@ export const ActiveWorkoutPage = () => {
   // Add exercise from catalog modal
   const handleOpenAddExercise = async () => {
     setIsAddExerciseOpen(true);
-    setAvailableExercises([]);
+    if (catalogLoaded) return;
     try {
       const res = await exerciseService.list({ limit: 500 });
-      const exList = res?.data?.exercises || res?.exercises || res?.data;
-      if (!Array.isArray(exList)) {
+      const payload = res?.data || res;
+      if (!Array.isArray(payload?.exercises)) {
         throw new Error('The server returned an invalid exercise catalogue.');
       }
-      setAvailableExercises(exList);
+      setAvailableExercises(payload.exercises);
+      setCatalogLoaded(true);
     } catch (err) {
       setWorkoutError(err?.message || 'Unable to load the exercise catalogue.');
+      setCatalogLoaded(true);
     }
   };
 
   const filteredAvailableExercises = useMemo(() => {
     return availableExercises.filter((ex) => {
-      const name = (ex.canonicalName || ex.name || '').toLowerCase();
-      const muscle = (ex.primaryMuscle || '').toLowerCase();
-      const searchMatch = !exerciseSearch || name.includes(exerciseSearch.toLowerCase()) || muscle.includes(exerciseSearch.toLowerCase());
+      const searchMatch = matchesExerciseSearch(ex, exerciseSearch);
       
       const equip = (ex.equipmentRequired || ex.equipment || '').toUpperCase();
       const filter = equipmentFilter.toUpperCase();
@@ -376,8 +563,19 @@ export const ActiveWorkoutPage = () => {
     });
   }, [availableExercises, exerciseSearch, equipmentFilter]);
 
+  const quickStartExercises = useMemo(() => {
+    const preferredPatterns = ['SQUAT', 'HINGE', 'PUSH_HORIZONTAL', 'PUSH_VERTICAL', 'PULL_VERTICAL'];
+    return preferredPatterns
+      .map((pattern) => availableExercises.find((exercise) => exercise.movementPattern === pattern))
+      .filter(Boolean);
+  }, [availableExercises]);
+
   const handleSelectNewExercise = (ex) => {
-    const exId = ex._id || `ex-${Date.now()}`;
+    if (!ex._id) {
+      setWorkoutError('This exercise is missing its database ID. Reload the exercise catalogue and try again.');
+      return;
+    }
+    const exId = ex._id;
     const exName = ex.canonicalName || ex.name || 'New Exercise';
     const exEquip = ex.equipmentRequired || ex.equipment || 'BARBELL';
     const exPattern = ex.movementPattern || 'COMPOUND';
@@ -421,6 +619,7 @@ export const ActiveWorkoutPage = () => {
         throw new Error('The server did not confirm the completed workout.');
       }
 
+      playVictoryFanfare();
       setCelebration({
         xpEarned: backendResult.xpAwarded ?? 0,
         bloodEarned: backendResult?.bloodAwarded ?? 0,
@@ -561,9 +760,9 @@ export const ActiveWorkoutPage = () => {
       {/* ── WORKSPACE CONTENT ── */}
       <main className="max-w-4xl mx-auto px-3.5 sm:px-6 pt-5 space-y-6">
         
-        {/* Workout Header Info */}
-        <div className="bg-[#141414] border border-white/[0.08] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
-          <div className="space-y-1 flex-1">
+        {/* Workout Header & Minimalist Crucible Audio Bar */}
+        <div className="bg-[#141414] border border-white/[0.08] hover:border-white/[0.12] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xl transition-all">
+          <div className="space-y-1 flex-1 min-w-0">
             <div className="flex items-center gap-2">
               {isEditingTitle ? (
                 <input
@@ -576,16 +775,16 @@ export const ActiveWorkoutPage = () => {
                   className="bg-[#0B0B0B] border border-[#E10600] rounded-lg px-2.5 py-1 text-base sm:text-lg font-bold font-brand text-white focus:outline-none w-full max-w-sm"
                 />
               ) : (
-                <div className="flex items-center gap-2 group cursor-pointer" onClick={() => setIsEditingTitle(true)}>
-                  <h1 className="text-base sm:text-xl font-bold font-brand tracking-wide text-white group-hover:text-red-400 transition-colors">
+                <div className="flex items-center gap-2 group cursor-pointer max-w-full" onClick={() => setIsEditingTitle(true)}>
+                  <h1 className="text-base sm:text-xl font-bold font-brand tracking-wide text-white group-hover:text-red-400 transition-colors truncate">
                     {workoutTitle}
                   </h1>
-                  <Edit2 className="w-3.5 h-3.5 text-neutral-500 group-hover:text-white transition-colors" />
+                  <Edit2 className="w-3.5 h-3.5 text-neutral-500 group-hover:text-white transition-colors shrink-0" />
                 </div>
               )}
             </div>
-            <div className="flex items-center gap-2 text-xs font-mono text-neutral-400">
-              <span>{new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</span>
+            <div className="flex items-center gap-2 text-xs font-mono text-neutral-400 flex-wrap">
+              <span>{formattedSessionDate}</span>
               <span>•</span>
               <span className="flex items-center gap-1.5">
                 <span className={`w-1.5 h-1.5 rounded-full ${saveStatus === 'saved' ? 'bg-emerald-400' : saveStatus === 'saving' ? 'bg-amber-400 animate-ping' : 'bg-red-400'}`} />
@@ -596,15 +795,154 @@ export const ActiveWorkoutPage = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-            <button
-              onClick={() => setSoundEnabled(!soundEnabled)}
-              title={soundEnabled ? 'Audio Chimes Enabled' : 'Audio Chimes Muted'}
-              className="min-h-[38px] px-3 rounded-xl bg-[#0B0B0B] border border-white/10 hover:border-white/30 text-xs font-mono text-neutral-300 flex items-center gap-1.5 transition-colors cursor-pointer"
+          {/* Minimalist 1-Button Crucible Audio Suite */}
+          <div className="relative shrink-0 self-start sm:self-center">
+            <div
+              className={`flex items-center rounded-xl border text-xs font-mono transition-all shadow-md ${
+                isMusicPlaying
+                  ? 'bg-gradient-to-r from-red-950/90 via-[#1C0808] to-red-950/90 border-[#E10600] text-white shadow-red-950/70'
+                  : 'bg-[#0F0F0F] hover:bg-[#181818] border-white/10 hover:border-red-500/40 text-neutral-300'
+              }`}
             >
-              {soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-emerald-400" /> : <VolumeX className="w-3.5 h-3.5 text-neutral-500" />}
-              <span className="text-[11px]">{soundEnabled ? 'Audio On' : 'Muted'}</span>
-            </button>
+              {/* Main 1-Click Action: Play / Pause */}
+              <button
+                type="button"
+                onClick={toggleMusic}
+                title={isMusicPlaying ? 'Pause Crucible Hype Music' : 'Start Crucible Hype Music'}
+                className="min-h-[38px] px-3.5 py-1.5 flex items-center gap-2 cursor-pointer active:scale-95"
+              >
+                <Flame className={`w-3.5 h-3.5 ${isMusicPlaying ? 'text-[#E10600] animate-bounce' : 'text-neutral-500'}`} />
+                <span className={`text-[11px] font-bold uppercase tracking-wider ${isMusicPlaying ? 'text-red-200 font-brand' : 'text-neutral-200'}`}>
+                  {isMusicPlaying
+                    ? (musicTrack === 'overdrive' ? 'Overdrive' : musicTrack === 'phonk' ? 'Phonk' : 'Berserker')
+                    : 'Hype Beat'}
+                </span>
+
+                {isMusicPlaying ? (
+                  <>
+                    {/* Animated 3-Bar Equalizer */}
+                    <span className="flex items-end gap-0.5 h-3 mx-0.5" aria-hidden="true">
+                      <span className={`w-0.5 rounded-full bg-red-400 transition-all duration-150 ${isVisualizerPulse ? 'h-3' : 'h-1'}`} />
+                      <span className={`w-0.5 rounded-full bg-red-300 transition-all duration-150 ${isVisualizerPulse ? 'h-1.5' : 'h-3'}`} />
+                      <span className={`w-0.5 rounded-full bg-red-500 transition-all duration-150 ${isVisualizerPulse ? 'h-3' : 'h-1.5'}`} />
+                    </span>
+                    <Pause className="w-3 h-3 text-red-300 fill-red-300 shrink-0 ml-0.5" />
+                  </>
+                ) : (
+                  <Play className="w-3 h-3 text-red-500 fill-red-500 shrink-0 ml-0.5" />
+                )}
+              </button>
+
+              {/* Integrated Dropdown Chevron for Stations & Settings */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowMusicSettings((prev) => !prev);
+                }}
+                title="Crucible Stations & Audio Settings"
+                aria-label="Open Audio Stations and Settings"
+                className={`min-h-[38px] px-2 flex items-center justify-center border-l transition-colors cursor-pointer ${
+                  isMusicPlaying
+                    ? 'border-red-500/30 text-red-300 hover:text-white hover:bg-red-900/30'
+                    : 'border-white/10 text-neutral-400 hover:text-white hover:bg-white/5'
+                }`}
+              >
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${showMusicSettings ? 'rotate-180' : ''}`} />
+              </button>
+            </div>
+
+            {/* Floating Minimalist Audio Popover (Floats over content, ZERO layout shifting) */}
+            {showMusicSettings && (
+              <>
+                {/* Backdrop click to dismiss */}
+                <div
+                  className="fixed inset-0 z-40"
+                  onClick={() => setShowMusicSettings(false)}
+                />
+
+                <div className="absolute right-0 top-full mt-2 z-50 w-72 rounded-2xl bg-[#141414]/98 border border-white/[0.12] p-3.5 shadow-2xl backdrop-blur-2xl space-y-3 animate-in fade-in zoom-in-95 duration-150 select-none">
+                  <div className="flex items-center justify-between border-b border-white/[0.08] pb-2">
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 font-bold flex items-center gap-1.5">
+                      <Flame className="w-3 h-3 text-[#E10600]" />
+                      <span>Crucible Audio</span>
+                    </span>
+                    <span className="text-[10px] font-mono text-neutral-500">
+                      {isMusicPlaying ? 'Playing' : 'Paused'}
+                    </span>
+                  </div>
+
+                  {/* Stations */}
+                  <div className="space-y-1">
+                    <div className="text-[10px] font-mono uppercase text-neutral-400 tracking-wider">Station</div>
+                    <div className="grid grid-cols-1 gap-1">
+                      {[
+                        { id: 'overdrive', icon: '⚡', name: 'Cyber Overdrive', bpm: '128 BPM' },
+                        { id: 'phonk', icon: '💀', name: 'Reaper Phonk', bpm: '138 BPM' },
+                        { id: 'doom', icon: '⚔', name: 'Berserker Doom', bpm: '126 BPM' },
+                      ].map((station) => (
+                        <button
+                          key={station.id}
+                          type="button"
+                          onClick={() => {
+                            handleTrackChange(station.id);
+                            setShowMusicSettings(false);
+                          }}
+                          className={`w-full px-2.5 py-1.5 rounded-xl border text-left flex items-center justify-between text-xs font-mono transition-all cursor-pointer ${
+                            musicTrack === station.id
+                              ? 'bg-red-950/70 border-[#E10600] text-white font-bold'
+                              : 'bg-[#0B0B0B] border-white/5 hover:border-white/20 text-neutral-300 hover:text-white'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2">
+                            <span>{station.icon}</span>
+                            <span className="text-[11px]">{station.name}</span>
+                          </span>
+                          <span className="text-[10px] text-neutral-500 font-mono">{station.bpm}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Volume Slider */}
+                  <div className="space-y-1.5 pt-1 border-t border-white/[0.06]">
+                    <div className="flex items-center justify-between text-[10px] font-mono uppercase text-neutral-400">
+                      <span>Volume</span>
+                      <span className="text-white font-bold">{Math.round(musicVolume * 100)}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0.1"
+                      max="1.0"
+                      step="0.05"
+                      value={musicVolume}
+                      onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
+                      aria-label="Crucible Music Volume"
+                      className="w-full accent-[#E10600] cursor-pointer h-1.5 bg-neutral-800 rounded-lg"
+                    />
+                  </div>
+
+                  {/* SFX Chime Toggle */}
+                  <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between">
+                    <span className="text-[11px] font-mono text-neutral-300 flex items-center gap-1.5">
+                      {soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-emerald-400" /> : <VolumeX className="w-3.5 h-3.5 text-neutral-500" />}
+                      <span>Set & Rest SFX</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleToggleSound}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold uppercase transition-all cursor-pointer ${
+                        soundEnabled
+                          ? 'bg-emerald-950/80 border border-emerald-500/50 text-emerald-300'
+                          : 'bg-neutral-900 border border-white/10 text-neutral-500'
+                      }`}
+                    >
+                      {soundEnabled ? 'Enabled' : 'Muted'}
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
 
@@ -622,7 +960,7 @@ export const ActiveWorkoutPage = () => {
               The Crucible Awaits
             </h2>
             <p className="text-xs sm:text-sm text-neutral-400 max-w-md mx-auto mt-2 leading-relaxed">
-              No movements loaded yet. Select exercises from the 150+ Codex or tap a staple below to start harvesting iron volume.
+              No movements loaded yet. Search the Exercise Codex or choose a movement below to start your session.
             </p>
 
             <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
@@ -638,17 +976,17 @@ export const ActiveWorkoutPage = () => {
             {/* Quick Staples 1-Tap Ingestion */}
             <div className="mt-8 pt-6 border-t border-white/[0.08]">
               <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 mb-3">
-                Quick-Start Staple Movements
+                Quick-Start Movements
               </div>
               <div className="flex flex-wrap items-center justify-center gap-2">
-                {QUICK_STAPLES.map((staple) => (
+                {quickStartExercises.map((exercise) => (
                   <button
-                    key={staple.name}
-                    onClick={() => handleSelectNewExercise({ canonicalName: staple.name, equipmentRequired: staple.equipment, movementPattern: staple.pattern, _id: `quick-${staple.name.replace(/\s+/g, '-').toLowerCase()}` })}
+                    key={exercise._id}
+                    onClick={() => handleSelectNewExercise(exercise)}
                     className="px-3 py-1.5 rounded-lg bg-[#1F1F1F] hover:bg-[#2A2A2A] border border-white/10 hover:border-red-500/50 text-xs font-medium text-neutral-300 hover:text-white transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
                   >
                     <Plus className="w-3 h-3 text-[#E10600]" />
-                    <span>{staple.name}</span>
+                    <span>{exercise.canonicalName || exercise.name}</span>
                   </button>
                 ))}
               </div>

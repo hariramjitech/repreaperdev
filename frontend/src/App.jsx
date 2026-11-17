@@ -14,6 +14,7 @@ import RoutinesPage from './features/workouts/pages/RoutinesPage';
 import ActiveWorkoutPage from './features/workouts/pages/ActiveWorkoutPage';
 import WorkoutSummaryPage from './features/workouts/pages/WorkoutSummaryPage';
 import ExerciseCatalogPage from './features/exercises/pages/ExerciseCatalogPage';
+import NutritionPage from './features/nutrition/pages/NutritionPage';
 import CompetitionsPage from './features/competitions/pages/CompetitionsPage';
 import CompetitionDetailsPage from './features/competitions/pages/CompetitionDetailsPage';
 import LeaderboardPage from './features/leaderboard/pages/LeaderboardPage';
@@ -116,6 +117,16 @@ export function App() {
             element={
               <ProtectedRoute>
                 <ExerciseCatalogPage />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Protected Nutrition Page */}
+          <Route
+            path="/nutrition"
+            element={
+              <ProtectedRoute>
+                <NutritionPage />
               </ProtectedRoute>
             }
           />

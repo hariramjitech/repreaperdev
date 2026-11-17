@@ -112,6 +112,34 @@ async function evaluateSessionPersonalRecords(userId, workoutSessionId, sets) {
         });
       }
     }
+
+    if (data.totalVolume > 0) {
+      const existingMaxVolume = await PersonalRecordModel.findOne({
+        userId,
+        exerciseId: data.exerciseId,
+        recordType: 'MAX_VOLUME',
+      });
+
+      if (!existingMaxVolume || data.totalVolume > existingMaxVolume.value) {
+        await PersonalRecordModel.findOneAndUpdate(
+          { userId, exerciseId: data.exerciseId, recordType: 'MAX_VOLUME' },
+          {
+            exerciseName: data.exerciseName,
+            value: data.totalVolume,
+            achievedInSessionId: workoutSessionId,
+            achievedAt: new Date(),
+          },
+          { upsert: true, new: true, setDefaultsOnInsert: true }
+        );
+
+        newPrsAchieved.push({
+          type: 'MAX_VOLUME',
+          exerciseName: data.exerciseName,
+          value: data.totalVolume,
+          previousValue: existingMaxVolume ? existingMaxVolume.value : null,
+        });
+      }
+    }
   }
 
   return newPrsAchieved;

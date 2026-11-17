@@ -1,67 +1,61 @@
-import React, { useState, useEffect } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import React, { useState } from 'react';
+import { NavLink, Outlet } from 'react-router-dom';
 import {
   LayoutDashboard,
   Users,
   ShieldAlert,
   FileText,
-  Activity,
   Dumbbell,
-  Sparkles,
+  Swords,
   LogOut,
-  ChevronRight,
   ExternalLink,
   Menu,
   X,
   Server,
   Zap,
+  Building2,
+  ChevronDown,
+  Sparkles,
 } from 'lucide-react';
 import { useAdminAuth } from '../../context/AdminAuthContext';
 import { RoleBadge } from '../ui/Badge';
-import { adminApi } from '../../services/api';
 
 const navItems = [
-  { path: '/', label: 'Command Overview', icon: LayoutDashboard },
-  { path: '/users', label: 'User Directory', icon: Users },
+  { path: '/', label: 'Executive Pulse', icon: LayoutDashboard },
+  { path: '/arena', label: 'Battle Arena & Ops', icon: Swords },
+  { path: '/users', label: 'Member Roster', icon: Users },
   { path: '/xp-control', label: 'XP & Progression', icon: Zap },
+  { path: '/exercises', label: 'Movement Arsenal', icon: Dumbbell },
   { path: '/moderation', label: 'Safety Moderation', icon: ShieldAlert },
-  { path: '/audit-trail', label: 'Audit Trail Logs', icon: FileText },
-  { path: '/system', label: 'System Diagnostics', icon: Server },
-  { path: '/exercises', label: 'Exercise Database', icon: Dumbbell },
+  { path: '/audit-trail', label: 'Statutory Ledger', icon: FileText },
+  { path: '/system', label: 'Cluster Diagnostics', icon: Server },
+];
+
+const GYM_BRANCHES = [
+  'SLAM Flagship — Main Floor (All)',
+  'SLAM Performance Lab — OMR',
+  'SLAM Conditioning — Indiranagar',
+  'SLAM Powerhouse — Koramangala',
 ];
 
 export const AdminLayout = () => {
-  const { dbUser, role, isSuperAdmin, signOut } = useAdminAuth();
+  const { dbUser, clerkUser, role, signOut } = useAdminAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [sysHealth, setSysHealth] = useState({ status: 'CHECKING', uptime: 0 });
-  const location = useLocation();
+  const [selectedBranch, setSelectedBranch] = useState(GYM_BRANCHES[0]);
+  const [branchDropdown, setBranchDropdown] = useState(false);
 
-  useEffect(() => {
-    let mounted = true;
-    async function checkHealth() {
-      try {
-        const res = await adminApi.getHealth();
-        if (mounted && res) {
-          setSysHealth(res);
-        }
-      } catch (err) {
-        if (mounted) {
-          setSysHealth({ status: 'OFFLINE' });
-        }
-      }
-    }
-    checkHealth();
-    const interval = setInterval(checkHealth, 30000);
-    return () => {
-      mounted = false;
-      clearInterval(interval);
-    };
-  }, []);
+  const displayName = dbUser?.firstName
+    ? `${dbUser.firstName} ${dbUser.lastName || ''}`.trim()
+    : clerkUser?.firstName
+    ? `${clerkUser.firstName} ${clerkUser.lastName || ''}`.trim()
+    : 'Admin';
+
+  const userEmail = dbUser?.email || clerkUser?.primaryEmailAddress?.emailAddress || '';
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#08090a] text-zinc-100 font-sans selection:bg-red-600/30">
-      {/* Top Universal URL & Command Bar */}
-      <header className="sticky top-0 z-40 bg-[#0e1115]/95 backdrop-blur-md border-b border-zinc-800/80 px-4 lg:px-8 py-3 flex items-center justify-between">
+    <div className="min-h-screen flex flex-col bg-[#07080a] text-zinc-100 font-sans selection:bg-red-600/30">
+      {/* Top Enterprise Command Bar */}
+      <header className="sticky top-0 z-40 bg-[#0c0e12]/95 backdrop-blur-md border-b border-zinc-800/80 px-4 lg:px-8 py-3 flex items-center justify-between">
         <div className="flex items-center gap-4">
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -70,74 +64,88 @@ export const AdminLayout = () => {
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
 
+          {/* Brand Logo */}
           <div className="flex items-center gap-3">
-            <div className="relative flex items-center justify-center w-9 h-9 rounded-lg bg-gradient-to-br from-red-600 to-rose-900 shadow-lg shadow-red-600/20 border border-red-500/40">
-              <span className="font-brand font-black text-white text-base tracking-tighter">RR</span>
+            <div className="relative flex items-center justify-center w-8 h-8 rounded-lg bg-gradient-to-br from-red-600 to-rose-950 shadow-md shadow-red-600/25 border border-red-500/40">
+              <span className="font-brand font-black text-white text-sm tracking-tighter">RR</span>
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-brand font-extrabold text-white tracking-wider text-sm lg:text-base">
-                  REPREAPER
-                </span>
-                <span className="px-1.5 py-0.5 rounded bg-red-500/20 text-red-400 text-[10px] font-mono font-bold tracking-widest uppercase border border-red-500/30">
-                  CORE
-                </span>
-              </div>
-              <p className="text-[11px] text-zinc-400 font-mono hidden sm:block">
-                Autonomous Admin & Platform Infrastructure
-              </p>
+            <div className="flex items-center gap-2">
+              <span className="font-brand font-black text-white tracking-wider text-sm lg:text-base">
+                REPREAPER
+              </span>
+              <span className="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 text-[10px] font-mono font-bold uppercase border border-zinc-700 tracking-wider">
+                CORE
+              </span>
             </div>
           </div>
-        </div>
 
-        {/* Dynamic Route Pill (Accessible via URL) */}
-        <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-zinc-900/90 border border-zinc-800 text-xs font-mono text-zinc-400">
-          <span className="text-red-500 font-bold">URI:</span>
-          <span className="text-zinc-200">{location.pathname}</span>
-        </div>
-
-        {/* Right Admin Status & User */}
-        <div className="flex items-center gap-3 sm:gap-4">
-          {/* Health Pill */}
-          <div className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-xs">
-            <span
-              className={`w-2 h-2 rounded-full ${
-                sysHealth.status === 'ONLINE' ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
-              }`}
-            />
-            <span className="text-zinc-300 font-mono text-[11px] hidden sm:inline">
-              API {sysHealth.status === 'ONLINE' ? 'LIVE' : 'SYNCING'}
-            </span>
-          </div>
-
-          {/* User Profile Info */}
-          <div className="flex items-center gap-3 pl-2 border-l border-zinc-800">
-            <div className="hidden sm:block text-right">
-              <div className="text-xs font-semibold text-zinc-200">
-                {dbUser?.firstName || 'Master Admin'} {dbUser?.lastName || ''}
-              </div>
-              <div className="flex justify-end mt-0.5">
-                <RoleBadge role={role} />
-              </div>
-            </div>
-
+          {/* Facility / Branch Selector for SLAM Gyms */}
+          <div className="relative hidden md:block pl-3 border-l border-zinc-800">
             <button
-              onClick={signOut}
-              title="Sign Out of Admin Console"
-              className="p-2 text-zinc-400 hover:text-red-400 hover:bg-zinc-800/80 rounded-lg transition-colors"
+              onClick={() => setBranchDropdown(!branchDropdown)}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-zinc-900/80 hover:bg-zinc-850 border border-zinc-800 text-xs text-zinc-300 font-medium transition-colors cursor-pointer"
             >
-              <LogOut className="w-4 h-4" />
+              <Building2 className="w-3.5 h-3.5 text-red-500" />
+              <span>{selectedBranch}</span>
+              <ChevronDown className="w-3.5 h-3.5 text-zinc-500" />
             </button>
+
+            {branchDropdown && (
+              <div className="absolute top-full left-3 mt-1 w-64 rounded-xl bg-[#12151c] border border-zinc-800 shadow-2xl p-1.5 z-50">
+                {GYM_BRANCHES.map((b) => (
+                  <button
+                    key={b}
+                    onClick={() => {
+                      setSelectedBranch(b);
+                      setBranchDropdown(false);
+                    }}
+                    className={`w-full text-left px-3 py-2 rounded-lg text-xs transition-colors flex items-center justify-between ${
+                      selectedBranch === b
+                        ? 'bg-red-600/15 text-red-400 font-semibold'
+                        : 'text-zinc-300 hover:bg-zinc-800'
+                    }`}
+                  >
+                    <span>{b}</span>
+                    {selectedBranch === b && <span className="w-1.5 h-1.5 rounded-full bg-red-500" />}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
+        </div>
+
+        {/* Right Admin Profile */}
+        <div className="flex items-center gap-3">
+          <div className="hidden sm:block text-right">
+            <div className="text-xs font-semibold text-zinc-100 flex items-center gap-1.5 justify-end">
+              <span>{displayName}</span>
+            </div>
+            {userEmail && (
+              <div className="text-[11px] text-zinc-500 font-mono">
+                {userEmail}
+              </div>
+            )}
+          </div>
+
+          <RoleBadge role={role} />
+
+          <button
+            onClick={signOut}
+            title="Sign Out of Console"
+            className="p-2 text-zinc-400 hover:text-red-400 hover:bg-zinc-800/80 rounded-lg transition-colors cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
         </div>
       </header>
 
       {/* Main Content Area with Fixed Sidebar */}
       <div className="flex-1 flex overflow-hidden">
         {/* Desktop Sidebar */}
-        <aside className="hidden lg:flex flex-col w-64 bg-[#0c0e12] border-r border-zinc-800/80 p-4 shrink-0">
-          <div className="text-[10px] font-mono uppercase tracking-widest text-zinc-500 font-bold px-3 mb-2">
-            Navigation Modules
+        <aside className="hidden lg:flex flex-col w-64 bg-[#0a0c10] border-r border-zinc-800/80 p-4 shrink-0">
+          <div className="text-[10px] font-mono uppercase tracking-widest text-zinc-500 font-bold px-3 mb-2 flex items-center justify-between">
+            <span>Franchise Ops</span>
+            <span className="text-[9px] text-red-500 font-bold">ENTERPRISE</span>
           </div>
 
           <nav className="space-y-1">
@@ -149,7 +157,7 @@ export const AdminLayout = () => {
                   to={item.path}
                   end={item.path === '/'}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all ${
+                    `flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-xs font-medium transition-all ${
                       isActive
                         ? 'bg-red-600/15 text-red-400 border border-red-500/30 font-semibold shadow-sm shadow-red-600/10'
                         : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 border border-transparent'
@@ -177,13 +185,13 @@ export const AdminLayout = () => {
               <span className="font-mono text-[10px] text-zinc-500">:5173</span>
             </a>
 
-            <div className="p-3 rounded-lg bg-gradient-to-b from-zinc-900/80 to-zinc-950 border border-zinc-800/60 text-[11px] text-zinc-400 space-y-1">
-              <div className="flex items-center justify-between text-zinc-300 font-medium">
-                <span>Security Level</span>
-                <span className="text-red-400 font-mono font-bold">L-4 CLASSIFIED</span>
+            <div className="p-3 rounded-lg bg-zinc-900/70 border border-zinc-800/70 text-[11px] text-zinc-400 space-y-1">
+              <div className="flex items-center justify-between text-zinc-300 font-semibold text-xs">
+                <span>SLAM Fitness Platform</span>
+                <span className="text-emerald-400 font-mono text-[10px]">v2.6 PRO</span>
               </div>
               <p className="text-[10px] text-zinc-500 leading-tight">
-                All administrative mutations are written to the immutable Mongo audit ledger.
+                Production-grade franchise governance, training telemetry, and athletic progression.
               </p>
             </div>
           </div>
@@ -217,7 +225,7 @@ export const AdminLayout = () => {
                       end={item.path === '/'}
                       onClick={() => setMobileMenuOpen(false)}
                       className={({ isActive }) =>
-                        `flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all ${
+                        `flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-xs font-medium transition-all ${
                           isActive
                             ? 'bg-red-600/15 text-red-400 border border-red-500/30 font-semibold'
                             : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 border border-transparent'
@@ -247,7 +255,7 @@ export const AdminLayout = () => {
         )}
 
         {/* Main Content Workspace */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-[#090b0e]">
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-[#07080a]">
           <div className="max-w-7xl mx-auto space-y-6">
             <Outlet />
           </div>
