@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { aiService } from '../../../services/api';
 import { useAuthContext } from '../../auth/context/AuthContext';
+import { formatNumber } from '../../../utils/formatters';
 import {
   Skull,
   Send,
@@ -92,13 +93,13 @@ export const ReaperAiCoachModal = ({ isOpen, onClose }) => {
                 </span>
               </div>
               <p className="text-[11px] text-[#A3A3A3] font-mono">
-                Level {level} {rank} • {profile?.isXpMaxed ? 'Blood Ascendant' : `${xp} / 7,440 XP`}
+                Level {level || 1} {rank || 'Trainee'} • {profile?.isXpMaxed ? 'Blood Ascendant' : `${formatNumber(xp)} / 7,440 XP`}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="w-9 h-9 rounded-xl bg-[#1F1F1F] hover:bg-[#2E2E2E] border border-[#333333] text-[#A3A3A3] hover:text-white flex items-center justify-center transition-colors"
+            className="min-h-[44px] min-w-[44px] rounded-xl bg-[#1F1F1F] hover:bg-[#2E2E2E] border border-[#333333] text-[#A3A3A3] hover:text-white flex items-center justify-center transition-colors"
           >
             <X className="w-5 h-5" />
           </button>

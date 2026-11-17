@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { exerciseService } from '../../../services/api';
-import { DEFAULT_EXERCISES } from '../../../constants/defaultExercises';
 import {
   Search,
   Dumbbell,
@@ -9,7 +8,9 @@ import {
   AlertCircle,
   X,
   Sparkles,
-  Info
+  Info,
+  Shield,
+  Layers,
 } from 'lucide-react';
 
 export const ExerciseCatalogPage = () => {
@@ -33,8 +34,10 @@ export const ExerciseCatalogPage = () => {
         setError(null);
         const res = await exerciseService.list({ limit: 500 });
         const exList = res?.data?.exercises || res?.exercises || res?.data;
-        const sourceList = Array.isArray(exList) && exList.length > 0 ? exList : DEFAULT_EXERCISES;
-        setExercises(sourceList.map((exercise) => {
+        if (!Array.isArray(exList)) {
+          throw new Error('The server returned an invalid exercise catalogue.');
+        }
+        setExercises(exList.map((exercise) => {
           const muscleGroups = [
             exercise.primaryMuscle,
             ...(exercise.secondaryMuscles || []),
@@ -64,12 +67,8 @@ export const ExerciseCatalogPage = () => {
           };
         }));
       } catch (err) {
-        setExercises(DEFAULT_EXERCISES.map((exercise) => ({
-          ...exercise,
-          name: exercise.canonicalName || exercise.name || 'Exercise',
-          equipment: exercise.equipmentRequired || exercise.equipment || '—',
-        })));
-        setError(err?.response?.data?.message || 'Failed to load exercises.');
+        setExercises([]);
+        setError(err?.response?.data?.message || err?.message || 'Failed to load exercises.');
       } finally {
         setLoading(false);
       }
@@ -140,40 +139,42 @@ export const ExerciseCatalogPage = () => {
   const movementPatterns = ['ALL', 'SQUAT', 'HINGE', 'PUSH_HORIZONTAL', 'PUSH_VERTICAL', 'PULL_HORIZONTAL', 'PULL_VERTICAL', 'CARRY', 'CORE', 'ISOLATION'];
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto space-y-8">
+    <div className="min-h-screen bg-[#0B0B0B] text-white py-6 sm:py-8 px-3.5 sm:px-6 lg:px-8 pb-36 font-sans">
+      <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8">
+        
         {/* Header Hero */}
-        <div className="border-b border-[#333333] pb-6">
-          <div className="flex items-center gap-2 mb-2">
-            <Flame className="w-5 h-5 text-[#E10600]" />
-            <span className="text-xs uppercase font-mono tracking-widest text-[#E10600]">
+        <div className="border-b border-white/[0.08] pb-6">
+          <div className="flex items-center gap-2 mb-1.5">
+            <span className="w-2 h-2 rounded-full bg-[#E10600] animate-pulse" />
+            <span className="text-[11px] uppercase font-mono tracking-widest text-[#E10600] font-bold">
               Anatomical Codex & Biomechanics
             </span>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-brand font-black text-white">
+          <h1 className="text-2xl sm:text-4xl font-brand font-black text-white tracking-tight">
             EXERCISE CODEX
           </h1>
-          <p className="text-sm text-[#A3A3A3] mt-1 max-w-2xl">
-            Explore 130+ standardized movements across all major patterns with anatomical targets, strict form cues, and instant 1-to-1 biomechanical substitutions when gym equipment is taken.
+          <p className="text-xs sm:text-sm text-neutral-400 mt-1 max-w-2xl leading-relaxed">
+            Explore 150+ battle movements calibrated for progressive overload, including primary muscle activations, biomechanical execution cues, and 1-to-1 equipment substitutions.
           </p>
         </div>
 
         {/* Search & Filters Section */}
-        <div className="bg-[#1F1F1F] border border-[#333333] rounded-2xl p-5 space-y-4">
+        <div className="bg-[#141414] border border-white/[0.08] rounded-3xl p-4 sm:p-5 space-y-4 shadow-xl">
           {/* Search bar */}
           <div className="relative">
-            <Search className="w-5 h-5 text-[#A3A3A3] absolute left-4 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-neutral-400 absolute left-4 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               placeholder="Search exercise name, target muscle (e.g. Lats, Hamstrings), or cues..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full min-h-[48px] bg-[#0B0B0B] border border-[#333333] rounded-xl pl-12 pr-4 text-sm text-white placeholder-[#6B6B6B] focus:outline-none focus:border-[#E10600]"
+              className="w-full min-h-[48px] bg-[#0B0B0B] border border-white/10 rounded-2xl pl-11 pr-12 text-xs sm:text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-[#E10600] transition-colors"
             />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-[#A3A3A3] hover:text-white"
+                aria-label="Clear search"
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-white p-1 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -181,67 +182,73 @@ export const ExerciseCatalogPage = () => {
           </div>
 
           {/* Filter Pills */}
-          <div className="space-y-3 pt-2">
+          <div className="space-y-2.5 pt-1">
             {/* Muscle Group Filter */}
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-mono uppercase text-[#A3A3A3] mr-2">Region:</span>
-              {muscleCategories.map((cat) => (
-                <button
-                  key={cat}
-                  onClick={() => setSelectedMuscle(cat)}
-                  className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-mono uppercase transition-colors ${
-                    selectedMuscle === cat
-                      ? 'bg-[#E10600] text-white font-bold'
-                      : 'bg-[#0B0B0B] border border-[#333333] text-[#A3A3A3] hover:text-white'
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+              <span className="text-[10px] font-mono uppercase text-neutral-400 shrink-0 min-w-[50px]">Region:</span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {muscleCategories.map((cat) => (
+                  <button
+                    key={cat}
+                    onClick={() => setSelectedMuscle(cat)}
+                    className={`min-h-[32px] px-3 rounded-lg text-[10px] font-mono font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                      selectedMuscle === cat
+                        ? 'bg-[#E10600] text-white shadow-md shadow-red-950/60'
+                        : 'bg-[#0B0B0B] border border-white/10 text-neutral-400 hover:text-white'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* Equipment Filter */}
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-mono uppercase text-[#A3A3A3] mr-2">Gear:</span>
-              {equipmentTypes.map((eq) => (
-                <button
-                  key={eq}
-                  onClick={() => setSelectedEquipment(eq)}
-                  className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-mono uppercase transition-colors ${
-                    selectedEquipment === eq
-                      ? 'bg-[#E10600] text-white font-bold'
-                      : 'bg-[#0B0B0B] border border-[#333333] text-[#A3A3A3] hover:text-white'
-                  }`}
-                >
-                  {eq}
-                </button>
-              ))}
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+              <span className="text-[10px] font-mono uppercase text-neutral-400 shrink-0 min-w-[50px]">Gear:</span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {equipmentTypes.map((eq) => (
+                  <button
+                    key={eq}
+                    onClick={() => setSelectedEquipment(eq)}
+                    className={`min-h-[32px] px-3 rounded-lg text-[10px] font-mono font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                      selectedEquipment === eq
+                        ? 'bg-[#E10600] text-white shadow-md shadow-red-950/60'
+                        : 'bg-[#0B0B0B] border border-white/10 text-neutral-400 hover:text-white'
+                    }`}
+                  >
+                    {eq}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* Movement Pattern Filter */}
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-mono uppercase text-[#A3A3A3] mr-2">Pattern:</span>
-              {movementPatterns.map((pat) => (
-                <button
-                  key={pat}
-                  onClick={() => setSelectedMovement(pat)}
-                  className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-mono uppercase transition-colors ${
-                    selectedMovement === pat
-                      ? 'bg-[#E10600] text-white font-bold'
-                      : 'bg-[#0B0B0B] border border-[#333333] text-[#A3A3A3] hover:text-white'
-                  }`}
-                >
-                  {pat}
-                </button>
-              ))}
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+              <span className="text-[10px] font-mono uppercase text-neutral-400 shrink-0 min-w-[50px]">Pattern:</span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {movementPatterns.map((pat) => (
+                  <button
+                    key={pat}
+                    onClick={() => setSelectedMovement(pat)}
+                    className={`min-h-[32px] px-3 rounded-lg text-[10px] font-mono font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                      selectedMovement === pat
+                        ? 'bg-[#E10600] text-white shadow-md shadow-red-950/60'
+                        : 'bg-[#0B0B0B] border border-white/10 text-neutral-400 hover:text-white'
+                    }`}
+                  >
+                    {pat.replace('_', ' ')}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </div>
 
         {/* Error Alert */}
         {error && (
-          <div className="p-4 rounded-xl bg-red-950/30 border border-[#E10600]/40 flex items-center justify-between text-sm">
-            <div className="flex items-center gap-2 text-red-200">
+          <div className="p-4 rounded-xl bg-red-950/40 border border-red-500/40 flex items-center justify-between text-xs sm:text-sm text-red-200">
+            <div className="flex items-center gap-2">
               <AlertCircle className="w-5 h-5 text-[#E10600] shrink-0" />
               <span>{error}</span>
             </div>
@@ -250,24 +257,26 @@ export const ExerciseCatalogPage = () => {
 
         {/* Exercises Grid */}
         {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {[1, 2, 3, 4, 5, 6].map((i) => (
               <div
                 key={i}
-                className="bg-[#1F1F1F] border border-[#333333] rounded-2xl p-6 space-y-4 animate-pulse"
+                className="bg-[#141414] border border-white/[0.08] rounded-2xl p-5 space-y-3 animate-pulse"
               >
-                <div className="h-5 bg-[#333333] rounded w-3/4" />
-                <div className="h-4 bg-[#2A2A2A] rounded w-1/2" />
-                <div className="h-8 bg-[#2A2A2A] rounded mt-4" />
+                <div className="h-5 bg-white/10 rounded w-3/4" />
+                <div className="h-4 bg-white/5 rounded w-1/2" />
+                <div className="h-8 bg-white/5 rounded-xl mt-4" />
               </div>
             ))}
           </div>
         ) : filteredExercises.length === 0 ? (
-          <div className="text-center py-16 bg-[#1F1F1F]/40 border border-[#333333] rounded-2xl p-8 max-w-md mx-auto">
-            <Dumbbell className="w-12 h-12 text-[#A3A3A3] mx-auto mb-3" />
+          <div className="text-center py-16 bg-[#141414] border border-white/[0.08] rounded-3xl p-8 max-w-md mx-auto shadow-xl">
+            <div className="w-16 h-16 rounded-2xl bg-[#1F1F1F] border border-white/10 mx-auto flex items-center justify-center text-neutral-400 mb-4 shadow-lg">
+              <Dumbbell className="w-8 h-8" />
+            </div>
             <h3 className="text-lg font-bold font-brand text-white">No Movements Found</h3>
-            <p className="text-xs text-[#A3A3A3] mt-1 mb-4">
-              No exercises match your current filter combination. Try clearing your search or filter tags.
+            <p className="text-xs text-neutral-400 mt-1 mb-5 leading-relaxed">
+              No exercises match your current filter combination. Try clearing your search query or reset filter tags.
             </p>
             <button
               onClick={() => {
@@ -276,35 +285,35 @@ export const ExerciseCatalogPage = () => {
                 setSelectedEquipment('ALL');
                 setSelectedMovement('ALL');
               }}
-              className="min-h-[44px] px-4 py-2 bg-[#E10600] hover:bg-[#C00500] text-white text-xs font-bold uppercase rounded-lg"
+              className="min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-bold uppercase rounded-xl transition-all cursor-pointer shadow-lg shadow-red-950/50 active:scale-95"
             >
               Reset Filters
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
             {filteredExercises.map((ex) => (
               <div
                 key={ex._id}
                 onClick={() => openExerciseDetails(ex)}
-                className="bg-[#1F1F1F] border border-[#333333] hover:border-[#E10600]/60 rounded-2xl p-5 flex flex-col justify-between cursor-pointer transition-all hover:scale-[1.01] group shadow-lg"
+                className="bg-[#141414] border border-white/[0.08] hover:border-[#E10600]/50 rounded-2xl p-5 flex flex-col justify-between cursor-pointer transition-all hover:scale-[1.01] group shadow-xl active:scale-[0.99]"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2 mb-2">
-                    <h3 className="text-base font-bold text-white group-hover:text-[#E10600] transition-colors">
+                    <h3 className="text-sm sm:text-base font-bold text-white group-hover:text-[#E10600] transition-colors leading-snug">
                       {ex.canonicalName || ex.name}
                     </h3>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#0B0B0B] border border-[#333333] text-[#A3A3A3] uppercase shrink-0">
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#0B0B0B] border border-white/10 text-neutral-400 uppercase shrink-0">
                       {ex.equipmentRequired || ex.equipment}
                     </span>
                   </div>
 
                   <div className="flex items-center gap-2 mb-3">
                     <span className="text-[11px] font-mono text-[#E10600] font-semibold uppercase">
-                      {ex.movementPattern || 'COMPOUND'}
+                      {(ex.movementPattern || 'COMPOUND').replace('_', ' ')}
                     </span>
-                    <span className="text-[#333333]">•</span>
-                    <span className="text-[11px] text-[#A3A3A3] font-mono">
+                    <span className="text-neutral-600">•</span>
+                    <span className="text-[11px] text-neutral-400 font-mono">
                       {ex.category}
                     </span>
                   </div>
@@ -314,7 +323,7 @@ export const ExerciseCatalogPage = () => {
                     {ex.targetMuscleGroups?.slice(0, 3).map((m, idx) => (
                       <span
                         key={idx}
-                        className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#0B0B0B] border border-[#2A2A2A] text-[#A3A3A3]"
+                        className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#0B0B0B] border border-white/5 text-neutral-400"
                       >
                         {m}
                       </span>
@@ -322,7 +331,7 @@ export const ExerciseCatalogPage = () => {
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-[#2A2A2A] flex items-center justify-between text-xs font-semibold text-[#A3A3A3] group-hover:text-white">
+                <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between text-xs font-semibold text-neutral-400 group-hover:text-white transition-colors">
                   <span>View Cues & Subs</span>
                   <ArrowRight className="w-4 h-4 text-[#E10600]" />
                 </div>
@@ -334,39 +343,40 @@ export const ExerciseCatalogPage = () => {
 
       {/* Exercise Detail & Biomechanical Substitution Modal */}
       {activeExercise && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#1F1F1F] border border-[#333333] rounded-3xl w-full max-w-xl max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6 animate-in fade-in duration-200">
+          <div className="bg-[#141414] border border-white/[0.08] rounded-3xl w-full max-w-xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
             {/* Modal Header */}
-            <div className="p-6 border-b border-[#333333] flex items-center justify-between">
+            <div className="p-5 border-b border-white/[0.08] flex items-center justify-between">
               <div>
-                <span className="text-[11px] font-mono uppercase tracking-widest text-[#E10600] font-bold">
-                  {activeExercise.equipmentRequired || activeExercise.equipment} • {activeExercise.movementPattern}
+                <span className="text-[10px] font-mono uppercase tracking-widest text-[#E10600] font-bold">
+                  {activeExercise.equipmentRequired || activeExercise.equipment} • {(activeExercise.movementPattern || 'STRENGTH').replace('_', ' ')}
                 </span>
-                <h2 className="text-xl font-bold font-brand text-white mt-0.5">
+                <h2 className="text-lg sm:text-xl font-bold font-brand text-white mt-0.5">
                   {activeExercise.canonicalName || activeExercise.name}
                 </h2>
               </div>
               <button
                 onClick={() => setActiveExercise(null)}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#A3A3A3] hover:text-white"
+                aria-label="Close modal"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-neutral-400 hover:text-white rounded-lg transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Modal Body */}
-            <div className="p-6 overflow-y-auto space-y-6 flex-1 text-xs">
+            <div className="p-5 sm:p-6 overflow-y-auto space-y-5 flex-1 text-xs">
               {/* Muscle Anatomy Targets */}
               <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[#A3A3A3] mb-2 flex items-center gap-1.5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-2 flex items-center gap-1.5">
                   <Flame className="w-4 h-4 text-[#E10600]" />
-                  Anatomical Target Roles
+                  <span>Anatomical Target Roles</span>
                 </h4>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-1.5">
                   {activeExercise.targetMuscleGroups?.map((muscle, idx) => (
                     <span
                       key={idx}
-                      className="px-3 py-1 rounded-lg bg-[#0B0B0B] border border-[#333333] text-white font-mono"
+                      className="px-2.5 py-1 rounded-lg bg-[#0B0B0B] border border-white/10 text-white font-mono text-[11px]"
                     >
                       {muscle}
                     </span>
@@ -376,31 +386,31 @@ export const ExerciseCatalogPage = () => {
 
               {/* Coaching Cues */}
               <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[#A3A3A3] mb-2 flex items-center gap-1.5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-2 flex items-center gap-1.5">
                   <Info className="w-4 h-4 text-emerald-400" />
-                  Technique & Form Protocol
+                  <span>Technique & Form Protocol</span>
                 </h4>
                 {activeExercise.coachingCues && activeExercise.coachingCues.length > 0 ? (
-                  <ul className="space-y-2 bg-[#0B0B0B] border border-[#333333] p-4 rounded-xl">
+                  <ul className="space-y-2 bg-[#0B0B0B] border border-white/10 p-4 rounded-2xl">
                     {activeExercise.coachingCues.map((cue, idx) => (
-                      <li key={idx} className="flex items-start gap-2 text-white">
+                      <li key={idx} className="flex items-start gap-2 text-neutral-200">
                         <span className="text-[#E10600] font-bold font-mono">0{idx + 1}.</span>
-                        <span>{cue}</span>
+                        <span className="leading-relaxed">{cue}</span>
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-[#A3A3A3] italic bg-[#0B0B0B] border border-[#333333] p-3 rounded-xl">
-                    Maintain neutral spine, controlled 2-second negative, and explosive concentric drive.
+                  <p className="text-neutral-400 italic bg-[#0B0B0B] border border-white/10 p-3.5 rounded-2xl leading-relaxed">
+                    Maintain neutral spine, controlled 2-second negative eccentric tempo, and explosive concentric drive through full range of motion.
                   </p>
                 )}
               </div>
 
               {/* Biomechanical Substitutions */}
               <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[#A3A3A3] mb-2 flex items-center gap-1.5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-2 flex items-center gap-1.5">
                   <Sparkles className="w-4 h-4 text-[#E10600]" />
-                  1-to-1 Biomechanical Swaps (Equipment Occupied)
+                  <span>1-to-1 Biomechanical Swaps (Equipment Occupied)</span>
                 </h4>
                 <div className="space-y-2">
                   {activeExercise.substitutions && activeExercise.substitutions.length > 0 ? (
@@ -416,23 +426,23 @@ export const ExerciseCatalogPage = () => {
                       return (
                         <div
                           key={idx}
-                          className="p-3 bg-[#0B0B0B] border border-[#333333] hover:border-[#E10600]/50 rounded-xl flex flex-col gap-1 text-white font-semibold"
+                          className="p-3 bg-[#0B0B0B] border border-white/10 hover:border-[#E10600]/50 rounded-xl flex flex-col gap-1 text-white font-semibold"
                         >
                           <div className="flex items-center justify-between">
-                            <span>{name}</span>
-                            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#1F1F1F] text-[#E10600] uppercase font-bold">
+                            <span className="text-xs">{name}</span>
+                            <span className="text-[9px] font-mono px-2 py-0.5 rounded bg-[#1F1F1F] text-[#E10600] uppercase font-bold">
                               {type}
                             </span>
                           </div>
                           {rationale && (
-                            <p className="text-[11px] text-[#A3A3A3] font-normal">{rationale}</p>
+                            <p className="text-[11px] text-neutral-400 font-normal leading-relaxed">{rationale}</p>
                           )}
                         </div>
                       );
                     })
                   ) : (
-                    <p className="text-[#A3A3A3] italic bg-[#0B0B0B] border border-[#333333] p-3 rounded-xl">
-                      Standard anatomical movement. When equipment is occupied, substitute with a corresponding dumbbell or bodyweight equivalent.
+                    <p className="text-neutral-400 italic bg-[#0B0B0B] border border-white/10 p-3.5 rounded-2xl leading-relaxed">
+                      Standard anatomical movement. When equipment is occupied, substitute with a corresponding dumbbell or cable equivalent.
                     </p>
                   )}
                 </div>
@@ -440,10 +450,10 @@ export const ExerciseCatalogPage = () => {
             </div>
 
             {/* Modal Footer */}
-            <div className="p-4 border-t border-[#333333] bg-[#161616] flex justify-end">
+            <div className="p-4 border-t border-white/[0.08] bg-[#0E0E0E] flex justify-end">
               <button
                 onClick={() => setActiveExercise(null)}
-                className="min-h-[44px] px-6 py-2 bg-[#E10600] hover:bg-[#C00500] text-white text-xs font-bold uppercase tracking-wider rounded-xl shadow-md shadow-red-950/40"
+                className="min-h-[44px] px-6 py-2 bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-bold uppercase tracking-wider rounded-xl shadow-lg shadow-red-950/50 cursor-pointer active:scale-95"
               >
                 Close Codex
               </button>

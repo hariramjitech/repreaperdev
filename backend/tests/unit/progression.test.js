@@ -13,6 +13,9 @@ const {
 } = require('../../src/constants/ranks.constants');
 const { calculateEstimated1RM } = require('../../src/services/personalRecord.service');
 const { calculateSubmissionScore, calculateDotsCoefficient } = require('../../src/services/scoring.service');
+const { awardProgressionXp } = require('../../src/services/progression.service');
+const { ProgressionLedgerModel } = require('../../src/models/progressionLedger.model');
+const { ProfileModel } = require('../../src/models/profile.model');
 
 describe('7-Level XP Progression Engine', () => {
   test('Exact 7 canonical level boundaries (990 step, 1500 final)', () => {
@@ -123,4 +126,43 @@ describe('Sports Science Calculations', () => {
     });
     assert.equal(reps, 10);
   });
+});
+
+test('duplicate progression awards return the original ledger grant', async () => {
+  const originalLedgerFindOne = ProgressionLedgerModel.findOne;
+  const originalProfileFindOne = ProfileModel.findOne;
+  const profile = {
+    totalXp: 480,
+    blood: 0,
+    currentLevel: 1,
+    reaperRank: 'TRAINEE',
+    bloodLevel: 1,
+    bloodRank: 'SANGUINE_INITIATE',
+    isXpMaxed: false,
+  };
+  ProgressionLedgerModel.findOne = async () => ({
+    xpDelta: 8,
+    bloodDelta: 0,
+    balanceSnapshot: 480,
+    bloodSnapshot: 0,
+  });
+  ProfileModel.findOne = () => ({ lean: async () => profile });
+
+  try {
+    const result = await awardProgressionXp({
+      userId: 'user-id',
+      sourceType: 'WORKOUT_COMPLETE',
+      sourceId: 'workout-id',
+      xpDelta: 8,
+    });
+
+    assert.equal(result.isDuplicate, true);
+    assert.equal(result.xpGranted, 8);
+    assert.equal(result.newTotalXp, 480);
+    assert.equal(result.newLevel, 1);
+    assert.equal(result.newRank, 'TRAINEE');
+  } finally {
+    ProgressionLedgerModel.findOne = originalLedgerFindOne;
+    ProfileModel.findOne = originalProfileFindOne;
+  }
 });

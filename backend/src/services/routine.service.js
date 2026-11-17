@@ -1,6 +1,8 @@
+const mongoose = require('mongoose');
 const { WorkoutRoutineModel } = require('../models/workoutRoutine.model');
 const { ExerciseModel } = require('../models/exercise.model');
 const { ProfileModel } = require('../models/profile.model');
+const { ensureExercisesSeeded } = require('./exercise.service');
 const ApiError = require('../utils/ApiError');
 
 function formatRoutine(routine) {
@@ -15,21 +17,77 @@ function formatRoutine(routine) {
 const routinesSeedData = require('../seeds/routines.seed.data');
 
 async function ensureRoutinesSeeded() {
-  try {
-    if (mongoose.connection.readyState !== 1) return;
-    const templateCount = await WorkoutRoutineModel.countDocuments({ isTemplate: true, isArchived: false });
-    if (templateCount === 0 && Array.isArray(routinesSeedData) && routinesSeedData.length > 0) {
-      console.log('🌱 [Routine Service] Seeding global routine templates on first run...');
-      for (const r of routinesSeedData) {
-        await WorkoutRoutineModel.findOneAndUpdate(
-          { name: r.name, isTemplate: true },
-          { $set: { ...r, isArchived: false } },
-          { upsert: true, new: true, setDefaultsOnInsert: true }
-        );
-      }
+  if (mongoose.connection.readyState !== 1) {
+    throw ApiError.serviceUnavailable('Workout routines are unavailable while the database is disconnected.');
+  }
+
+  const existingTemplates = await WorkoutRoutineModel.find({
+    isTemplate: true,
+    isArchived: false,
+  }).select('name schedule').lean();
+  if (!Array.isArray(routinesSeedData) || routinesSeedData.length === 0) {
+    return;
+  }
+
+  const exerciseNames = [
+    ...new Set(
+      routinesSeedData.flatMap((routine) =>
+        (routine.schedule || []).flatMap((day) =>
+          (day.exercises || []).map((exercise) => exercise.exerciseName)
+        )
+      )
+    ),
+  ];
+  await ensureExercisesSeeded(exerciseNames);
+  const exercises = await ExerciseModel.find({ canonicalName: { $in: exerciseNames } })
+    .select('canonicalName')
+    .lean();
+  const exerciseIdsByName = new Map(
+    exercises.map((exercise) => [exercise.canonicalName, exercise._id])
+  );
+
+  const existingTemplatesByName = new Map(
+    existingTemplates.map((routine) => [routine.name, routine])
+  );
+  const routinesToSeed = [];
+  for (const routine of routinesSeedData) {
+    const schedule = (routine.schedule || []).map((day) => ({
+      ...day,
+      exercises: (day.exercises || []).map((exercise) => {
+        const exerciseId = exerciseIdsByName.get(exercise.exerciseName);
+        if (!exerciseId) {
+          throw ApiError.internal(
+            `Cannot seed routine "${routine.name}": exercise "${exercise.exerciseName}" is missing from the exercise catalogue.`
+          );
+        }
+        return { ...exercise, exerciseId };
+      }),
+    }));
+    const existing = existingTemplatesByName.get(routine.name);
+    const referencesAreCurrent = existing && schedule.every((day) => {
+      const existingDay = existing.schedule?.find((item) => item.dayNumber === day.dayNumber);
+      return day.exercises.every((exercise) =>
+        existingDay?.exercises?.some(
+          (stored) =>
+            stored.exerciseName === exercise.exerciseName &&
+            stored.exerciseId?.toString() === exercise.exerciseId.toString()
+        )
+      );
+    });
+    if (!referencesAreCurrent) {
+      routinesToSeed.push({ ...routine, schedule });
     }
-  } catch (err) {
-    console.warn('[Routine Service] Auto-seed note:', err.message);
+  }
+
+  if (routinesToSeed.length === 0) return;
+
+  console.log('🌱 [Routine Service] Ensuring global routine templates are persisted...');
+  for (const routine of routinesToSeed) {
+    await WorkoutRoutineModel.findOneAndUpdate(
+      { name: routine.name, isTemplate: true },
+      { $set: { ...routine, isArchived: false } },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
   }
 }
 
@@ -39,16 +97,12 @@ async function ensureRoutinesSeeded() {
 async function getUserRoutines(userId) {
   await ensureRoutinesSeeded();
 
-  let routines = await WorkoutRoutineModel.find({
+  const routines = await WorkoutRoutineModel.find({
     $or: [{ userId }, { isTemplate: true }],
     isArchived: false,
   })
     .sort({ isTemplate: -1, updatedAt: -1 })
     .lean();
-
-  if ((!routines || routines.length === 0) && Array.isArray(routinesSeedData)) {
-    routines = routinesSeedData;
-  }
 
   return routines.map(formatRoutine);
 }

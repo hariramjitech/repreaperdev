@@ -1,0 +1,22 @@
+{
+  "$schema": "https://agenticresourcediscovery.org/spec/v1/schema.json",
+  "name": "RepReaper",
+  "description": "Dark-fantasy barbell fitness RPG, tournament arena, and exercise codex.",
+  "version": "1.0.0",
+  "url": "https://repreaper.app",
+  "capabilities": [
+    "workout-tracking",
+    "exercise-codex",
+    "tournament-leaderboard",
+    "progression-system"
+  ],
+  "endpoints": {
+    "home": "/",
+    "dashboard": "/dashboard",
+    "workouts": "/workouts",
+    "exercises": "/exercises",
+    "competitions": "/competitions",
+    "leaderboards": "/leaderboards",
+    "feed": "/feed"
+  }
+}

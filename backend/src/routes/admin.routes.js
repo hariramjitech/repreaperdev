@@ -60,12 +60,16 @@ router.post(
 router.get('/audit-logs', adminController.getAuditLogs);
 
 // Moderation reports
+router.get('/reports', adminController.listReports);
 router.patch(
   '/reports/:id/resolve',
   validate(reportIdParamSchema),
   validate(actionReportSchema),
   adminController.resolveReport
 );
+
+// System health & telemetry
+router.get('/system', adminController.getSystemStatus);
 
 // India DPDP data export
 router.get(

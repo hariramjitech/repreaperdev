@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { useAuthContext } from '../../auth/context/AuthContext';
 import { socialService } from '../../../services/api';
+import { formatKg, formatDate } from '../../../utils/formatters';
 import {
   Flame,
   ShieldAlert,
@@ -10,8 +10,23 @@ import {
   X
 } from 'lucide-react';
 
+const normalizeFeedPosts = (response) => {
+  const feedPosts = response?.data?.posts || response?.posts || response?.data;
+  if (!Array.isArray(feedPosts)) {
+    throw new Error('Community feed data was not returned in the expected format.');
+  }
+
+  return feedPosts.map((post) => ({
+    ...post,
+    authorHandle: post.author?.displayName || 'Athlete',
+    authorRank: post.author?.reaperRank || 'TRAINEE',
+    volumeKg: post.workout?.totalVolumeKg ?? 0,
+    kudosCount: post.kudosCount ?? 0,
+    hasKudos: Boolean(post.hasKudosByMe),
+  }));
+};
+
 export const SocialFeedPage = () => {
-  const { user, rank } = useAuthContext();
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -19,8 +34,6 @@ export const SocialFeedPage = () => {
   // New Post Modal
   const [isPostOpen, setIsPostOpen] = useState(false);
   const [postCaption, setPostCaption] = useState('');
-  const [postTitle, setPostTitle] = useState('');
-  const [postVolume, setPostVolume] = useState('');
   const [posting, setPosting] = useState(false);
 
   // Safety Report Modal
@@ -36,52 +49,10 @@ export const SocialFeedPage = () => {
         setLoading(true);
         setError(null);
         const res = await socialService.getFeed();
-        const feedPosts = res?.data?.posts || res?.posts || res?.data;
-        if (Array.isArray(feedPosts) && feedPosts.length > 0) {
-          setPosts(feedPosts);
-        } else {
-          // Robust fallback feed matching dark fantasy theme
-          setPosts([
-            {
-              _id: 'post-1',
-              authorHandle: 'ValkyriePrime',
-              authorRank: 'Diamond Reaper',
-              title: 'Heavy Bench Double PR Shattered',
-              caption: 'Hit 145kg for two smooth reps on pause bench. Scapular retract cues clicked today.',
-              volumeKg: 16400,
-              setsCount: 18,
-              kudosCount: 42,
-              hasKudos: false,
-              createdAt: new Date(Date.now() - 3600000 * 2).toISOString()
-            },
-            {
-              _id: 'post-2',
-              authorHandle: 'Ares_Ascendant',
-              authorRank: 'Grim Reaper',
-              title: '3-Year Ascension: Grim Reaper Reached',
-              caption: '200,000 XP milestone conquered. Over 1,200 training sessions logged. The iron never lies.',
-              volumeKg: 28500,
-              setsCount: 24,
-              kudosCount: 118,
-              hasKudos: true,
-              createdAt: new Date(Date.now() - 3600000 * 5).toISOString()
-            },
-            {
-              _id: 'post-3',
-              authorHandle: 'TitanForge',
-              authorRank: 'Platinum Reaper',
-              title: 'Squat Gauntlet: 5x5 at 180kg',
-              caption: 'Deep in the hole on set 5. Sanctuary of rest claimed right after.',
-              volumeKg: 19800,
-              setsCount: 15,
-              kudosCount: 37,
-              hasKudos: false,
-              createdAt: new Date(Date.now() - 3600000 * 12).toISOString()
-            }
-          ]);
-        }
+        setPosts(normalizeFeedPosts(res));
       } catch (err) {
-        setError(err?.response?.data?.message || 'Could not load community feed.');
+        setPosts([]);
+        setError(err?.message || 'Could not load community feed.');
       } finally {
         setLoading(false);
       }
@@ -90,6 +61,7 @@ export const SocialFeedPage = () => {
   }, []);
 
   const handleToggleKudos = async (postId) => {
+    const previousPost = posts.find((post) => post._id === postId);
     // Optimistic UI update
     setPosts((prev) =>
       prev.map((p) => {
@@ -107,8 +79,21 @@ export const SocialFeedPage = () => {
 
     try {
       await socialService.toggleKudos(postId);
-    } catch {
-      // Rollback on fail
+    } catch (err) {
+      if (previousPost) {
+        setPosts((prev) =>
+          prev.map((post) =>
+            post._id === postId
+              ? {
+                  ...post,
+                  hasKudos: previousPost.hasKudos,
+                  kudosCount: previousPost.kudosCount,
+                }
+              : post
+          )
+        );
+      }
+      setError(err?.message || 'Unable to update kudos.');
     }
   };
 
@@ -118,49 +103,17 @@ export const SocialFeedPage = () => {
 
     try {
       setPosting(true);
-      const newPostPayload = {
-        title: postTitle || 'Iron Battle Log',
-        content: postCaption,
-        totalVolumeKg: Number(postVolume) || 0
-      };
-
-      const res = await socialService.createPost(newPostPayload);
-      const saved = res?.data?.post || res?.post || res?.data || {
-        _id: `p-${Date.now()}`,
-        authorHandle: user?.username || 'You',
-        authorRank: rank,
-        title: newPostPayload.title,
-        caption: newPostPayload.content,
-        volumeKg: newPostPayload.totalVolumeKg,
-        setsCount: 12,
-        kudosCount: 0,
-        hasKudos: false,
-        createdAt: new Date().toISOString()
-      };
-
-      setPosts([saved, ...posts]);
+      await socialService.createPost({ caption: postCaption });
       setIsPostOpen(false);
-      setPostTitle('');
       setPostCaption('');
-      setPostVolume('');
-    } catch {
-      // Local fallback
-      setPosts([
-        {
-          _id: `p-${Date.now()}`,
-          authorHandle: user?.username || 'You',
-          authorRank: rank,
-          title: postTitle || 'Battle Completed',
-          caption: postCaption,
-          volumeKg: Number(postVolume) || 12000,
-          setsCount: 12,
-          kudosCount: 1,
-          hasKudos: true,
-          createdAt: new Date().toISOString()
-        },
-        ...posts
-      ]);
-      setIsPostOpen(false);
+      try {
+        const feedResponse = await socialService.getFeed();
+        setPosts(normalizeFeedPosts(feedResponse));
+      } catch (err) {
+        setError(`Post published, but the feed could not be refreshed: ${err?.message || 'Unknown error'}`);
+      }
+    } catch (err) {
+      setError(err?.message || 'Unable to publish this post.');
     } finally {
       setPosting(false);
     }
@@ -184,19 +137,15 @@ export const SocialFeedPage = () => {
         setReportPostId(null);
         setReportDetails('');
       }, 1500);
-    } catch {
-      setReportNotice('Report submitted.');
-      setTimeout(() => {
-        setReportNotice(null);
-        setReportPostId(null);
-      }, 1000);
+    } catch (err) {
+      setError(err?.message || 'Unable to submit this report.');
     } finally {
       setReporting(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white py-8 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-[#0B0B0B] text-white py-6 sm:py-8 px-3.5 sm:px-6 lg:px-8 pb-32">
       <div className="max-w-3xl mx-auto space-y-8">
         {/* Header Hero */}
         <div className="border-b border-[#333333] pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -250,7 +199,11 @@ export const SocialFeedPage = () => {
           </div>
         ) : (
           <div className="space-y-6">
-            {posts.map((post) => (
+            {posts.length === 0 ? (
+              <div className="p-8 text-center text-sm text-[#A3A3A3] bg-[#1F1F1F] border border-[#333333] rounded-3xl">
+                No community posts yet.
+              </div>
+            ) : posts.map((post) => (
               <div
                 key={post._id}
                 className="bg-[#1F1F1F] border border-[#333333] rounded-3xl p-6 space-y-4 shadow-xl transition-all"
@@ -269,7 +222,7 @@ export const SocialFeedPage = () => {
                         </span>
                       </div>
                       <div className="text-[11px] font-mono text-[#A3A3A3]">
-                        {new Date(post.createdAt).toLocaleDateString(undefined, {
+                        {formatDate(post.createdAt, {
                           month: 'short',
                           day: 'numeric',
                           hour: '2-digit',
@@ -291,20 +244,20 @@ export const SocialFeedPage = () => {
                 {/* Content */}
                 <div>
                   {post.title && (
-                    <h3 className="text-lg font-bold font-brand text-white mb-1">
+                    <h3 className="text-base sm:text-lg font-bold font-brand text-white mb-1">
                       {post.title}
                     </h3>
                   )}
-                  <p className="text-sm text-[#A3A3A3] leading-relaxed">
+                  <p className="text-xs sm:text-sm text-[#A3A3A3] leading-relaxed">
                     {post.caption || post.content}
                   </p>
                 </div>
 
                 {/* Workout Metrics Tag */}
-                {post.volumeKg > 0 && (
+                {Number(post.volumeKg || 0) > 0 && (
                   <div className="bg-[#0B0B0B] border border-[#2A2A2A] rounded-xl p-3 flex items-center justify-between text-xs font-mono">
                     <span className="text-[#A3A3A3]">Accumulated Volume:</span>
-                    <span className="text-white font-bold">{Number(post.volumeKg).toLocaleString()} kg</span>
+                    <span className="text-white font-bold">{formatKg(post.volumeKg)}</span>
                   </div>
                 )}
 
@@ -324,7 +277,7 @@ export const SocialFeedPage = () => {
 
                   <div className="flex items-center gap-2 text-xs text-[#A3A3A3]">
                     <Sparkles className="w-4 h-4 text-emerald-400" />
-                    <span>Verified Session</span>
+                    <span>{post.workout ? 'Verified Session' : 'Community Post'}</span>
                   </div>
                 </div>
               </div>
@@ -353,19 +306,6 @@ export const SocialFeedPage = () => {
             <form onSubmit={handleCreatePost} className="space-y-4">
               <div>
                 <label className="text-xs font-semibold uppercase tracking-wider text-[#A3A3A3] block mb-1">
-                  Title / Headline
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g., Heavy Leg Day PR"
-                  value={postTitle}
-                  onChange={(e) => setPostTitle(e.target.value)}
-                  className="w-full min-h-[44px] bg-[#0B0B0B] border border-[#333333] rounded-xl px-4 text-xs text-white focus:outline-none focus:border-[#E10600]"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold uppercase tracking-wider text-[#A3A3A3] block mb-1">
                   Workout Reflection / Notes *
                 </label>
                 <textarea
@@ -375,19 +315,6 @@ export const SocialFeedPage = () => {
                   value={postCaption}
                   onChange={(e) => setPostCaption(e.target.value)}
                   className="w-full bg-[#0B0B0B] border border-[#333333] rounded-xl p-3 text-xs text-white focus:outline-none focus:border-[#E10600]"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold uppercase tracking-wider text-[#A3A3A3] block mb-1">
-                  Net Volume Lifted (kg)
-                </label>
-                <input
-                  type="number"
-                  placeholder="e.g., 14500"
-                  value={postVolume}
-                  onChange={(e) => setPostVolume(e.target.value)}
-                  className="w-full min-h-[44px] bg-[#0B0B0B] border border-[#333333] rounded-xl px-4 text-sm font-mono text-white focus:outline-none focus:border-[#E10600]"
                 />
               </div>
 

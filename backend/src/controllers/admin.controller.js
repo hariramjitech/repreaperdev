@@ -85,6 +85,26 @@ const resolveReport = asyncHandler(async (req, res) => {
 });
 
 /**
+ * @desc    List moderation / safety reports
+ * @route   GET /api/v1/admin/reports
+ * @access  Private (Admin / Super Admin)
+ */
+const listReports = asyncHandler(async (req, res) => {
+  const result = await adminService.listReports(req.query);
+  return ApiResponse.success(res, result, 'Moderation reports retrieved');
+});
+
+/**
+ * @desc    Get runtime system status and diagnostic telemetry
+ * @route   GET /api/v1/admin/system
+ * @access  Private (Admin / Super Admin)
+ */
+const getSystemStatus = asyncHandler(async (req, res) => {
+  const status = await adminService.getSystemStatus();
+  return ApiResponse.success(res, { status }, 'System status retrieved');
+});
+
+/**
  * @desc    Export user data for India DPDP Act compliance
  * @route   GET /api/v1/admin/users/:userId/dpdp-export
  * @access  Private (Admin / Super Admin)
@@ -103,5 +123,7 @@ module.exports = {
   adjustUserXp,
   getAuditLogs,
   resolveReport,
+  listReports,
+  getSystemStatus,
   exportUserDataDpdp,
 };

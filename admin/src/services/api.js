@@ -1,0 +1,73 @@
+import axios from 'axios';
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/v1';
+
+export const apiClient = axios.create({
+  baseURL: API_BASE_URL,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+  withCredentials: true,
+  timeout: 15000,
+});
+
+let tokenGetter = null;
+
+export const setAuthTokenGetter = (fn) => {
+  tokenGetter = fn;
+};
+
+// Request interceptor to attach Bearer token
+apiClient.interceptors.request.use(
+  async (config) => {
+    if (tokenGetter) {
+      try {
+        const token = await tokenGetter();
+        if (token) {
+          config.headers.Authorization = `Bearer ${token}`;
+        }
+      } catch (err) {
+        console.warn('[Admin API] Failed to fetch session token:', err);
+      }
+    }
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
+
+// Response interceptor
+apiClient.interceptors.response.use(
+  (response) => response.data,
+  (error) => {
+    const errorPayload = error.response?.data || {
+      message: error.message || 'An unknown network error occurred',
+    };
+    return Promise.reject(errorPayload);
+  }
+);
+
+export const adminApi = {
+  // Stats & System
+  getStats: () => apiClient.get('/admin/stats'),
+  getSystemStatus: () => apiClient.get('/admin/system'),
+  getHealth: () => apiClient.get('/health', { baseURL: API_BASE_URL.replace('/api/v1', '/api/v1') }),
+
+  // User Management
+  getUsers: (params = {}) => apiClient.get('/admin/users', { params }),
+  updateUserRole: (userId, data) => apiClient.patch(`/admin/users/${userId}/role`, data),
+  updateUserStatus: (userId, data) => apiClient.patch(`/admin/users/${userId}/status`, data),
+  adjustUserXp: (userId, data) => apiClient.post(`/admin/users/${userId}/adjust-xp`, data),
+  exportUserDataDpdp: (userId) => apiClient.get(`/admin/users/${userId}/dpdp-export`),
+
+  // Moderation
+  getReports: (params = {}) => apiClient.get('/admin/reports', { params }),
+  resolveReport: (reportId, data) => apiClient.patch(`/admin/reports/${reportId}/resolve`, data),
+
+  // Audit Logs
+  getAuditLogs: (params = {}) => apiClient.get('/admin/audit-logs', { params }),
+
+  // Exercises
+  getExercises: (params = {}) => apiClient.get('/exercises', { params }),
+};
+
+export default adminApi;

@@ -1,0 +1,10 @@
+export const EQUIPMENT_FILTERS = [
+  'ALL',
+  'BARBELL',
+  'DUMBBELLS',
+  'CABLES',
+  'MACHINES',
+  'BODYWEIGHT',
+  'KETTLEBELL',
+  'PULL_UP_BAR',
+];

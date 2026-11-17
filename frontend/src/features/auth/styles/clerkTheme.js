@@ -43,9 +43,11 @@ export const clerkAppearance = {
     card: {
       backgroundColor: '#1F1F1F',
       border: '1px solid #2E2E2E',
-      borderRadius: '0.5rem',
+      borderRadius: '0.75rem',
       boxShadow: '0 20px 40px -15px rgba(0, 0, 0, 0.85)',
-      padding: '2rem',
+      padding: '1.5rem',
+      maxWidth: '100%',
+      width: '100%',
     },
     headerTitle: {
       fontFamily: "'Orbitron', sans-serif",

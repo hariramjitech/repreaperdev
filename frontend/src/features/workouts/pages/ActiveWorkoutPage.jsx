@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { workoutService, exerciseService } from '../../../services/api';
-import { DEFAULT_EXERCISES, EQUIPMENT_FILTERS } from '../../../constants/defaultExercises';
+import { EQUIPMENT_FILTERS } from '../../../constants/equipmentFilters';
+import { formatNumber, formatKg } from '../../../utils/formatters';
 import {
   Clock,
   Dumbbell,
@@ -16,7 +17,11 @@ import {
   VolumeX,
   X,
   Search,
-  Loader2
+  Loader2,
+  CheckCircle2,
+  Edit2,
+  Zap,
+  RotateCcw
 } from 'lucide-react';
 
 function formatWorkoutExercises(session) {
@@ -40,13 +45,13 @@ function formatWorkoutExercises(session) {
   return groupedExercises.map((exercise) => ({
     id: String(exercise.exerciseId || exercise.id),
     name: exercise.exerciseName || exercise.name || 'Exercise',
-    equipment: exercise.equipmentRequired || exercise.equipment || '—',
-    movementPattern: exercise.movementPattern || '—',
+    equipment: exercise.equipmentRequired || exercise.equipment || 'BARBELL',
+    movementPattern: exercise.movementPattern || 'COMPOUND',
     sets: (exercise.sets || []).map((set, index) => ({
       id: set.setId || set._id || `set-${index}-${Date.now()}`,
       setNumber: set.setNumber || index + 1,
       type: set.setType || 'WORKING',
-      prev: '—',
+      prev: set.prev || '—',
       weightKg: Number(set.weightKg) || 0,
       reps: Number(set.repsCompleted ?? set.reps) || 0,
       rpe: Number(set.rpe) || 8,
@@ -71,17 +76,27 @@ function getWorkoutSetPayload(exercises) {
   );
 }
 
+// Quick Staple Movements for 1-Tap Ingestion
+const QUICK_STAPLES = [
+  { name: 'Barbell Bench Press', equipment: 'BARBELL', pattern: 'PUSH_HORIZONTAL' },
+  { name: 'Barbell Back Squat', equipment: 'BARBELL', pattern: 'SQUAT' },
+  { name: 'Conventional Deadlift', equipment: 'BARBELL', pattern: 'HINGE' },
+  { name: 'Standing Overhead Press', equipment: 'BARBELL', pattern: 'PUSH_VERTICAL' },
+  { name: 'Weighted Pull-Up', equipment: 'BODYWEIGHT', pattern: 'PULL_VERTICAL' }
+];
+
 export const ActiveWorkoutPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const workoutId = searchParams.get('id') || 'active-session';
 
   // Workout state
-  const [workoutTitle, setWorkoutTitle] = useState('Training Session');
+  const [workoutTitle, setWorkoutTitle] = useState('Crucible Session');
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [exercises, setExercises] = useState([]);
   const [workoutLoaded, setWorkoutLoaded] = useState(false);
   const [workoutError, setWorkoutError] = useState('');
-  const [saveStatus, setSaveStatus] = useState('saved');
+  const [saveStatus, setSaveStatus] = useState('saved'); // 'saved' | 'saving' | 'error'
   const [isCompleting, setIsCompleting] = useState(false);
   const saveTimerRef = useRef(null);
 
@@ -99,12 +114,12 @@ export const ActiveWorkoutPage = () => {
 
   // Exercise Picker Modal
   const [isAddExerciseOpen, setIsAddExerciseOpen] = useState(false);
-  const [availableExercises, setAvailableExercises] = useState(DEFAULT_EXERCISES);
+  const [availableExercises, setAvailableExercises] = useState([]);
   const [exerciseSearch, setExerciseSearch] = useState('');
   const [equipmentFilter, setEquipmentFilter] = useState('ALL');
 
   // Celebration state
-  const [celebration, setCelebration] = useState(null); // { xpEarned, level, rank, prCount }
+  const [celebration, setCelebration] = useState(null);
 
   // Audio tone generator (Web Audio API)
   const playChime = useCallback(() => {
@@ -169,7 +184,7 @@ export const ActiveWorkoutPage = () => {
           response = await workoutService.getActive();
           let session = response?.data?.workout || response?.workout;
           if (!session) {
-            response = await workoutService.start({ title: 'Free Training Session' });
+            response = await workoutService.start({ title: 'Crucible Session' });
             session = response?.data?.workout || response?.workout;
           }
           if (session?._id) {
@@ -182,7 +197,7 @@ export const ActiveWorkoutPage = () => {
         if (!session) throw new Error('The active workout could not be loaded.');
         if (cancelled) return;
 
-        setWorkoutTitle(session.title || 'Training Session');
+        setWorkoutTitle(session.title || 'Crucible Session');
         setWorkoutNotes(session.notes || '');
         setExercises(formatWorkoutExercises(session));
         if (session.startedAt) {
@@ -202,6 +217,7 @@ export const ActiveWorkoutPage = () => {
     };
   }, [workoutId, navigate]);
 
+  // Autosave sets
   useEffect(() => {
     if (!workoutLoaded || !/^[a-f\d]{24}$/i.test(workoutId) || isCompleting) return undefined;
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
@@ -213,16 +229,35 @@ export const ActiveWorkoutPage = () => {
         setWorkoutError('');
       } catch (err) {
         setSaveStatus('error');
-        setWorkoutError(`Autosave failed: ${err?.message || 'Please retry before ending the workout.'}`);
+        setWorkoutError(`Autosave: ${err?.message || 'Changes waiting to sync.'}`);
       }
-    }, 500);
+    }, 600);
 
     return () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
   }, [workoutId, workoutLoaded, exercises, isCompleting]);
 
-  // Calculate Net Volume
+  // Discard / Delete Session Handler
+  const handleDiscardActiveWorkout = async () => {
+    if (
+      !window.confirm(
+        `Discard this active session "${workoutTitle}"? All recorded sets will be permanently deleted.`
+      )
+    ) {
+      return;
+    }
+    try {
+      if (/^[a-f\d]{24}$/i.test(workoutId)) {
+        await workoutService.delete(workoutId);
+      }
+      navigate('/workouts', { replace: true });
+    } catch (err) {
+      setWorkoutError(err?.message || 'Could not discard workout.');
+    }
+  };
+
+  // Calculate Net Volume & Completed Sets
   const totalVolumeKg = exercises.reduce((acc, ex) => {
     return (
       acc +
@@ -235,6 +270,8 @@ export const ActiveWorkoutPage = () => {
   const completedSetsCount = exercises.reduce((acc, ex) => {
     return acc + ex.sets.filter((s) => s.isCompleted).length;
   }, 0);
+
+  const totalSetsCount = exercises.reduce((acc, ex) => acc + ex.sets.length, 0);
 
   const updateSet = (exIndex, setIndex, updates) => {
     setExercises((previous) =>
@@ -251,7 +288,7 @@ export const ActiveWorkoutPage = () => {
     );
   };
 
-  // Steppers handlers
+  // Stepper handlers
   const handleWeightDelta = (exIndex, setIndex, delta) => {
     const targetSet = exercises[exIndex].sets[setIndex];
     const newWeight = Math.max(0, Math.min(500, (Number(targetSet.weightKg) || 0) + delta));
@@ -303,19 +340,23 @@ export const ActiveWorkoutPage = () => {
     );
   };
 
+  const handleDeleteExercise = (exIndex) => {
+    setExercises((previous) => previous.filter((_, idx) => idx !== exIndex));
+  };
+
   // Add exercise from catalog modal
   const handleOpenAddExercise = async () => {
     setIsAddExerciseOpen(true);
+    setAvailableExercises([]);
     try {
       const res = await exerciseService.list({ limit: 500 });
       const exList = res?.data?.exercises || res?.exercises || res?.data;
-      if (Array.isArray(exList) && exList.length > 0) {
-        setAvailableExercises(exList);
-      } else {
-        setAvailableExercises(DEFAULT_EXERCISES);
+      if (!Array.isArray(exList)) {
+        throw new Error('The server returned an invalid exercise catalogue.');
       }
-    } catch {
-      setAvailableExercises(DEFAULT_EXERCISES);
+      setAvailableExercises(exList);
+    } catch (err) {
+      setWorkoutError(err?.message || 'Unable to load the exercise catalogue.');
     }
   };
 
@@ -336,17 +377,14 @@ export const ActiveWorkoutPage = () => {
   }, [availableExercises, exerciseSearch, equipmentFilter]);
 
   const handleSelectNewExercise = (ex) => {
-    if (!ex._id) {
-      setWorkoutError('This exercise is missing its database ID. Reload the exercise catalog and try again.');
-      return;
-    }
+    const exId = ex._id || `ex-${Date.now()}`;
     const exName = ex.canonicalName || ex.name || 'New Exercise';
     const exEquip = ex.equipmentRequired || ex.equipment || 'BARBELL';
     const exPattern = ex.movementPattern || 'COMPOUND';
     setExercises((prev) => [
       ...prev,
       {
-        id: ex._id,
+        id: exId,
         name: exName,
         equipment: exEquip,
         movementPattern: exPattern,
@@ -420,7 +458,7 @@ export const ActiveWorkoutPage = () => {
               <p className="text-sm text-red-200" role="alert">{workoutError}</p>
               <button
                 onClick={() => navigate('/workouts')}
-                className="min-h-[44px] px-5 rounded-xl bg-[#E10600] text-xs font-bold uppercase"
+                className="min-h-[44px] px-5 rounded-xl bg-[#E10600] text-xs font-bold uppercase cursor-pointer"
               >
                 Back to Workouts
               </button>
@@ -428,7 +466,7 @@ export const ActiveWorkoutPage = () => {
           ) : (
             <>
               <Loader2 className="w-8 h-8 animate-spin text-[#E10600] mx-auto" />
-              <p className="text-sm text-[#A3A3A3]">Loading your saved workout...</p>
+              <p className="text-sm text-neutral-400 font-mono">Igniting Crucible Session...</p>
             </>
           )}
         </div>
@@ -437,305 +475,419 @@ export const ActiveWorkoutPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white pb-32">
-      {/* Sticky Top Timer Bar (Gym Floor Ergonomics) */}
-      <div className="sticky top-16 z-40 bg-[#0B0B0B]/95 backdrop-blur-md border-b border-[#333333] px-4 py-3 shadow-xl">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
-          <div className="flex items-center gap-6">
-            {/* Elapsed Time */}
+    <div className="min-h-screen bg-[#0B0B0B] text-white pb-36 font-sans select-none">
+      
+      {/* ── STICKY GYM FLOOR HUD (Tactile, High-Utility Top Bar) ── */}
+      <header className="sticky top-16 z-30 bg-[#0B0B0B]/95 backdrop-blur-xl border-b border-white/[0.08] px-3.5 sm:px-6 py-2.5 shadow-2xl">
+        <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
+          
+          {/* Left: Telemetry Meters (Duration, Volume, Sets) */}
+          <div className="flex items-center gap-3 sm:gap-6">
+            {/* Live Clock Timer */}
             <div className="flex items-center gap-2">
-              <Clock className="w-5 h-5 text-[#E10600] animate-pulse" />
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#E10600] opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#E10600]" />
+              </span>
               <div>
-                <div className="text-[10px] uppercase font-mono tracking-wider text-[#A3A3A3]">
+                <div className="text-[9px] uppercase font-mono tracking-wider text-neutral-400">
                   Duration
                 </div>
-                <div className="text-xl font-bold font-mono tracking-wider text-white tabular-nums">
+                <div className="text-sm sm:text-base font-bold font-mono text-white tabular-nums">
                   {formatTimer(elapsedSeconds)}
                 </div>
               </div>
             </div>
 
             {/* Total Volume */}
-            <div className="hidden sm:flex items-center gap-2 border-l border-[#333333] pl-6">
-              <Dumbbell className="w-5 h-5 text-white/70" />
+            <div className="flex items-center gap-2 border-l border-white/[0.08] pl-3 sm:pl-6">
+              <Dumbbell className="w-4 h-4 text-neutral-400 shrink-0" />
               <div>
-                <div className="text-[10px] uppercase font-mono tracking-wider text-[#A3A3A3]">
+                <div className="text-[9px] uppercase font-mono tracking-wider text-neutral-400">
                   Volume
                 </div>
-                <div className="text-xl font-bold font-mono text-white tabular-nums">
-                  {totalVolumeKg.toLocaleString()} <span className="text-xs text-[#A3A3A3]">kg</span>
+                <div className="text-sm sm:text-base font-bold font-mono text-white tabular-nums">
+                  {formatNumber(totalVolumeKg)} <span className="text-[10px] text-neutral-400">kg</span>
                 </div>
               </div>
             </div>
 
-            {/* Sets Count */}
-            <div className="hidden md:flex items-center gap-2 border-l border-[#333333] pl-6">
-              <Check className="w-5 h-5 text-emerald-400" />
+            {/* Sets Progress */}
+            <div className="hidden xs:flex items-center gap-2 border-l border-white/[0.08] pl-3 sm:pl-6">
+              <Check className="w-4 h-4 text-emerald-400 shrink-0" />
               <div>
-                <div className="text-[10px] uppercase font-mono tracking-wider text-[#A3A3A3]">
+                <div className="text-[9px] uppercase font-mono tracking-wider text-neutral-400">
                   Sets Done
                 </div>
-                <div className="text-xl font-bold font-mono text-white tabular-nums">
-                  {completedSetsCount}
+                <div className="text-sm sm:text-base font-bold font-mono text-white tabular-nums">
+                  {completedSetsCount} / {totalSetsCount}
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Finish Workout Action */}
-          <div className="flex items-center gap-3">
+          {/* Right: Quick Finish & Discard */}
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleDiscardActiveWorkout}
+              title="Discard Workout"
+              aria-label="Discard Workout Session"
+              className="min-h-[40px] min-w-[40px] px-2.5 rounded-xl bg-[#141414] hover:bg-red-950/40 border border-white/10 hover:border-red-500/40 text-neutral-400 hover:text-red-400 transition-all flex items-center justify-center cursor-pointer active:scale-95"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+
             <button
               onClick={() => setIsFinishing(true)}
-              className="min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-[#C00500] text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg shadow-red-950/40 transition-transform active:scale-95 flex items-center gap-2"
+              className="min-h-[40px] px-4 sm:px-5 rounded-xl bg-gradient-to-r from-[#E10600] to-[#B80500] hover:from-[#F00E07] hover:to-[#D00500] text-white text-xs font-bold uppercase tracking-wider shadow-lg shadow-red-950/60 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer border border-red-500/30"
             >
-              <Trophy className="w-4 h-4 fill-white" />
-              Finish Workout
+              <Trophy className="w-3.5 h-3.5 fill-white" />
+              <span>Finish</span>
             </button>
           </div>
         </div>
-      </div>
+      </header>
 
+      {/* Error Banner */}
       {workoutError && (
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-4 w-full">
-          <div className="rounded-xl border border-red-500/40 bg-red-950/30 p-3 text-sm text-red-200" role="alert">
-            {workoutError}
+        <div className="max-w-4xl mx-auto px-3.5 sm:px-6 pt-3 w-full">
+          <div className="rounded-xl border border-red-500/40 bg-red-950/40 p-3 text-xs sm:text-sm text-red-200 flex items-center justify-between" role="alert">
+            <span>{workoutError}</span>
+            <button onClick={() => setWorkoutError('')} className="text-xs uppercase font-bold text-red-300 ml-2">Dismiss</button>
           </div>
         </div>
       )}
 
-      {/* Main Logger Workspace */}
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
-        {/* Title & Routine Info */}
-        <div className="flex items-center justify-between border-b border-[#333333] pb-4">
-          <input
-            type="text"
-            value={workoutTitle}
-            onChange={(e) => setWorkoutTitle(e.target.value)}
-            className="text-2xl font-bold font-brand tracking-tight bg-transparent text-white border-none focus:outline-none focus:ring-1 focus:ring-[#E10600] rounded px-1"
-          />
-          <span className="text-[11px] font-mono text-[#A3A3A3]" aria-live="polite">
-            {!workoutLoaded ? 'Loading session…' : saveStatus === 'saving' ? 'Saving…' : saveStatus === 'error' ? 'Save failed' : 'Saved'}
-          </span>
-          <button
-            onClick={() => setSoundEnabled(!soundEnabled)}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#A3A3A3] hover:text-white"
-            title={soundEnabled ? 'Disable Audio Chimes' : 'Enable Audio Chimes'}
-          >
-            {soundEnabled ? <Volume2 className="w-5 h-5 text-emerald-400" /> : <VolumeX className="w-5 h-5 text-[#A3A3A3]" />}
-          </button>
+      {/* ── WORKSPACE CONTENT ── */}
+      <main className="max-w-4xl mx-auto px-3.5 sm:px-6 pt-5 space-y-6">
+        
+        {/* Workout Header Info */}
+        <div className="bg-[#141414] border border-white/[0.08] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
+          <div className="space-y-1 flex-1">
+            <div className="flex items-center gap-2">
+              {isEditingTitle ? (
+                <input
+                  type="text"
+                  autoFocus
+                  value={workoutTitle}
+                  onChange={(e) => setWorkoutTitle(e.target.value)}
+                  onBlur={() => setIsEditingTitle(false)}
+                  onKeyDown={(e) => e.key === 'Enter' && setIsEditingTitle(false)}
+                  className="bg-[#0B0B0B] border border-[#E10600] rounded-lg px-2.5 py-1 text-base sm:text-lg font-bold font-brand text-white focus:outline-none w-full max-w-sm"
+                />
+              ) : (
+                <div className="flex items-center gap-2 group cursor-pointer" onClick={() => setIsEditingTitle(true)}>
+                  <h1 className="text-base sm:text-xl font-bold font-brand tracking-wide text-white group-hover:text-red-400 transition-colors">
+                    {workoutTitle}
+                  </h1>
+                  <Edit2 className="w-3.5 h-3.5 text-neutral-500 group-hover:text-white transition-colors" />
+                </div>
+              )}
+            </div>
+            <div className="flex items-center gap-2 text-xs font-mono text-neutral-400">
+              <span>{new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</span>
+              <span>•</span>
+              <span className="flex items-center gap-1.5">
+                <span className={`w-1.5 h-1.5 rounded-full ${saveStatus === 'saved' ? 'bg-emerald-400' : saveStatus === 'saving' ? 'bg-amber-400 animate-ping' : 'bg-red-400'}`} />
+                <span className="text-[11px]">
+                  {saveStatus === 'saving' ? 'Syncing...' : saveStatus === 'error' ? 'Sync Failed' : 'Saved to Ledger'}
+                </span>
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+            <button
+              onClick={() => setSoundEnabled(!soundEnabled)}
+              title={soundEnabled ? 'Audio Chimes Enabled' : 'Audio Chimes Muted'}
+              className="min-h-[38px] px-3 rounded-xl bg-[#0B0B0B] border border-white/10 hover:border-white/30 text-xs font-mono text-neutral-300 flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              {soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-emerald-400" /> : <VolumeX className="w-3.5 h-3.5 text-neutral-500" />}
+              <span className="text-[11px]">{soundEnabled ? 'Audio On' : 'Muted'}</span>
+            </button>
+          </div>
         </div>
 
+        {/* ── EMPTY STATE: INSPIRING CRUCIBLE HERO ── */}
         {exercises.length === 0 && (
-          <div className="rounded-2xl border border-[#333333] bg-[#1F1F1F] p-6 text-center">
-            <p className="text-sm text-[#A3A3A3]">
-              This workout has no exercises yet. Add movements from the exercise library to start logging sets.
+          <div className="rounded-3xl border border-white/[0.08] bg-[#141414] p-8 sm:p-12 text-center relative overflow-hidden shadow-2xl">
+            {/* Background Ambient Glow */}
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-72 h-72 bg-[#E10600]/10 rounded-full blur-[100px] pointer-events-none" />
+
+            <div className="w-16 h-16 rounded-2xl bg-[#1F1F1F] border border-white/10 mx-auto flex items-center justify-center text-[#E10600] mb-4 shadow-lg shadow-red-950/40">
+              <Dumbbell className="w-8 h-8" />
+            </div>
+
+            <h2 className="font-brand text-xl sm:text-2xl font-bold text-white tracking-wide">
+              The Crucible Awaits
+            </h2>
+            <p className="text-xs sm:text-sm text-neutral-400 max-w-md mx-auto mt-2 leading-relaxed">
+              No movements loaded yet. Select exercises from the 150+ Codex or tap a staple below to start harvesting iron volume.
             </p>
+
+            <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
+              <button
+                onClick={handleOpenAddExercise}
+                className="w-full sm:w-auto min-h-[48px] px-6 py-3 bg-[#E10600] hover:bg-[#C40500] text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg shadow-red-950/60 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add First Movement</span>
+              </button>
+            </div>
+
+            {/* Quick Staples 1-Tap Ingestion */}
+            <div className="mt-8 pt-6 border-t border-white/[0.08]">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 mb-3">
+                Quick-Start Staple Movements
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {QUICK_STAPLES.map((staple) => (
+                  <button
+                    key={staple.name}
+                    onClick={() => handleSelectNewExercise({ canonicalName: staple.name, equipmentRequired: staple.equipment, movementPattern: staple.pattern, _id: `quick-${staple.name.replace(/\s+/g, '-').toLowerCase()}` })}
+                    className="px-3 py-1.5 rounded-lg bg-[#1F1F1F] hover:bg-[#2A2A2A] border border-white/10 hover:border-red-500/50 text-xs font-medium text-neutral-300 hover:text-white transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+                  >
+                    <Plus className="w-3 h-3 text-[#E10600]" />
+                    <span>{staple.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         )}
 
-        {/* Exercises List */}
-        {exercises.map((ex, exIndex) => (
-          <div
-            key={ex.id || exIndex}
-            className="bg-[#1F1F1F] border border-[#333333] rounded-2xl p-5 shadow-lg space-y-4"
-          >
-            {/* Exercise Header */}
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                  <span>{ex.name}</span>
-                </h3>
-                <div className="flex items-center gap-2 text-[11px] font-mono text-[#A3A3A3] uppercase mt-1">
-                  <span className="px-2 py-0.5 rounded bg-[#0B0B0B] border border-[#333333]">
-                    {ex.equipment}
-                  </span>
-                  <span className="px-2 py-0.5 rounded bg-[#0B0B0B] border border-[#333333]">
-                    {ex.movementPattern}
-                  </span>
+        {/* ── EXERCISE CARDS & SET LOGGING TABLES ── */}
+        <div className="space-y-5">
+          {exercises.map((ex, exIndex) => (
+            <div
+              key={ex.id || exIndex}
+              className="bg-[#141414] border border-white/[0.08] rounded-2xl p-4 sm:p-5 shadow-xl space-y-4"
+            >
+              {/* Exercise Card Header */}
+              <div className="flex items-start justify-between gap-3 border-b border-white/[0.06] pb-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-[#E10600]" />
+                    <h3 className="text-base sm:text-lg font-bold text-white tracking-wide">
+                      {ex.name}
+                    </h3>
+                  </div>
+                  <div className="flex items-center gap-2 text-[10px] font-mono text-neutral-400 uppercase mt-1">
+                    <span className="px-2 py-0.5 rounded bg-[#0B0B0B] border border-white/10">
+                      {ex.equipment}
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-[#0B0B0B] border border-white/10">
+                      {ex.movementPattern}
+                    </span>
+                  </div>
                 </div>
+
+                <button
+                  onClick={() => handleDeleteExercise(exIndex)}
+                  title="Remove Movement"
+                  className="min-h-[36px] min-w-[36px] flex items-center justify-center text-neutral-500 hover:text-red-400 hover:bg-[#1F1F1F] rounded-lg transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
               </div>
-            </div>
 
-            {/* Set Table (Gym-Floor Ergonomics) */}
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-[#333333] text-[#A3A3A3] font-mono uppercase text-[11px]">
-                    <th className="py-2 px-2 text-center w-12">SET</th>
-                    <th className="py-2 px-3 text-left">PREV</th>
-                    <th className="py-2 px-2 text-center w-36">KG</th>
-                    <th className="py-2 px-2 text-center w-36">REPS</th>
-                    <th className="py-2 px-2 text-center w-20">RPE</th>
-                    <th className="py-2 px-2 text-center w-16">DONE</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#2A2A2A]">
-                  {ex.sets.map((set, setIndex) => (
-                    <tr
-                      key={set.id || setIndex}
-                      className={`transition-colors ${
-                        set.isCompleted ? 'bg-emerald-950/20 text-emerald-200' : 'hover:bg-[#252525]'
-                      }`}
-                    >
-                      {/* Set Number */}
-                      <td className="py-3 px-2 text-center font-mono font-bold">
-                        <span className="w-7 h-7 rounded-full bg-[#0B0B0B] border border-[#333333] inline-flex items-center justify-center text-xs text-white">
-                          {set.setNumber}
-                        </span>
-                      </td>
-
-                      {/* Prev Record */}
-                      <td className="py-3 px-3 text-left font-mono text-[#A3A3A3] text-xs">
-                        {set.prev || '—'}
-                      </td>
-
-                      {/* Weight Stepper (-2.5 / +2.5 kg) */}
-                      <td className="py-3 px-2">
-                        <div className="flex items-center justify-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleWeightDelta(exIndex, setIndex, -2.5)}
-                            className="min-h-[44px] min-w-[44px] rounded-lg bg-[#0B0B0B] hover:bg-[#2A2A2A] border border-[#333333] font-bold text-white flex items-center justify-center transition-colors"
-                          >
-                            -
-                          </button>
-                          <input
-                            type="number"
-                            step="0.5"
-                            value={set.weightKg}
-                            onChange={(e) => updateSet(exIndex, setIndex, {
-                              weightKg: Math.min(500, Math.max(0, parseFloat(e.target.value) || 0)),
-                            })}
-                            className="w-16 min-h-[44px] bg-[#0B0B0B] border border-[#333333] rounded-lg text-center font-mono text-base font-bold text-white focus:outline-none focus:border-[#E10600] tabular-nums"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => handleWeightDelta(exIndex, setIndex, 2.5)}
-                            className="min-h-[44px] min-w-[44px] rounded-lg bg-[#0B0B0B] hover:bg-[#2A2A2A] border border-[#333333] font-bold text-white flex items-center justify-center transition-colors"
-                          >
-                            +
-                          </button>
-                        </div>
-                      </td>
-
-                      {/* Reps Stepper (-1 / +1 rep) */}
-                      <td className="py-3 px-2">
-                        <div className="flex items-center justify-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleRepsDelta(exIndex, setIndex, -1)}
-                            className="min-h-[44px] min-w-[44px] rounded-lg bg-[#0B0B0B] hover:bg-[#2A2A2A] border border-[#333333] font-bold text-white flex items-center justify-center transition-colors"
-                          >
-                            -
-                          </button>
-                          <input
-                            type="number"
-                            value={set.reps}
-                            onChange={(e) => updateSet(exIndex, setIndex, {
-                              reps: Math.min(100, Math.max(1, parseInt(e.target.value, 10) || 1)),
-                            })}
-                            className="w-16 min-h-[44px] bg-[#0B0B0B] border border-[#333333] rounded-lg text-center font-mono text-base font-bold text-white focus:outline-none focus:border-[#E10600] tabular-nums"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => handleRepsDelta(exIndex, setIndex, 1)}
-                            className="min-h-[44px] min-w-[44px] rounded-lg bg-[#0B0B0B] hover:bg-[#2A2A2A] border border-[#333333] font-bold text-white flex items-center justify-center transition-colors"
-                          >
-                            +
-                          </button>
-                        </div>
-                      </td>
-
-                      {/* RPE Selector */}
-                      <td className="py-3 px-2 text-center">
-                        <select
-                          value={set.rpe || 8}
-                          onChange={(e) => updateSet(exIndex, setIndex, {
-                            rpe: parseFloat(e.target.value),
-                          })}
-                          className="min-h-[44px] bg-[#0B0B0B] border border-[#333333] rounded-lg px-2 text-xs font-mono text-white text-center focus:outline-none focus:border-[#E10600]"
-                        >
-                          <option value="6">6</option>
-                          <option value="7">7</option>
-                          <option value="7.5">7.5</option>
-                          <option value="8">8</option>
-                          <option value="8.5">8.5</option>
-                          <option value="9">9</option>
-                          <option value="9.5">9.5</option>
-                          <option value="10">10</option>
-                        </select>
-                      </td>
-
-                      {/* 48x48 Checkmark Button */}
-                      <td className="py-3 px-2 text-center">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleSetComplete(exIndex, setIndex)}
-                          className={`w-12 h-12 rounded-xl flex items-center justify-center transition-all ${
-                            set.isCompleted
-                              ? 'bg-emerald-500 text-black shadow-lg shadow-emerald-900/50 scale-105'
-                              : 'bg-[#0B0B0B] border border-[#333333] text-[#A3A3A3] hover:text-white hover:border-[#E10600]'
-                          }`}
-                        >
-                          <Check className="w-6 h-6 stroke-[3]" />
-                        </button>
-                      </td>
+              {/* Set Table (Gym Floor Ergonomics) */}
+              <div className="overflow-x-auto -mx-1 sm:mx-0">
+                <table className="w-full text-left text-xs min-w-[420px]">
+                  <thead>
+                    <tr className="border-b border-white/[0.08] text-neutral-400 font-mono uppercase text-[10px]">
+                      <th className="py-2 px-2 text-center w-12">SET</th>
+                      <th className="py-2 px-3 text-left w-24">PREV</th>
+                      <th className="py-2 px-2 text-center">LOAD (KG)</th>
+                      <th className="py-2 px-2 text-center">REPS</th>
+                      <th className="py-2 px-2 text-center w-16">RPE</th>
+                      <th className="py-2 px-2 text-center w-16">LOG</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.04]">
+                    {ex.sets.map((set, setIndex) => (
+                      <tr
+                        key={set.id || setIndex}
+                        className={`transition-colors ${
+                          set.isCompleted ? 'bg-emerald-950/20 text-emerald-200' : 'hover:bg-[#1A1A1A]'
+                        }`}
+                      >
+                        {/* Set Number */}
+                        <td className="py-3 px-2 text-center font-mono font-bold">
+                          <span
+                            className={`w-7 h-7 rounded-full inline-flex items-center justify-center text-xs ${
+                              set.isCompleted
+                                ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
+                                : 'bg-[#0B0B0B] border border-white/10 text-white'
+                            }`}
+                          >
+                            {set.setNumber}
+                          </span>
+                        </td>
 
-            {/* Exercise Footer: Add Set Button */}
-            <div className="flex items-center justify-between pt-2">
-              <button
-                type="button"
-                onClick={() => handleAddSet(exIndex)}
-                className="min-h-[44px] px-4 py-2 bg-[#0B0B0B] hover:bg-[#2A2A2A] border border-[#333333] rounded-xl text-xs font-semibold uppercase tracking-wider text-white flex items-center gap-2 transition-colors"
-              >
-                <Plus className="w-4 h-4 text-[#E10600]" />
-                Add Set
-              </button>
-              {ex.sets.length > 1 && (
+                        {/* Prev Record */}
+                        <td className="py-3 px-3 text-left font-mono text-neutral-400 text-xs truncate max-w-[100px]">
+                          {set.prev || '—'}
+                        </td>
+
+                        {/* Weight Stepper */}
+                        <td className="py-3 px-2">
+                          <div className="flex items-center justify-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleWeightDelta(exIndex, setIndex, -2.5)}
+                              className="w-8 h-9 rounded-lg bg-[#0B0B0B] hover:bg-[#222222] border border-white/10 font-bold text-white flex items-center justify-center transition-colors cursor-pointer active:scale-90"
+                            >
+                              -
+                            </button>
+                            <input
+                              type="number"
+                              step="0.5"
+                              value={set.weightKg}
+                              onChange={(e) =>
+                                updateSet(exIndex, setIndex, {
+                                  weightKg: Math.min(500, Math.max(0, parseFloat(e.target.value) || 0)),
+                                })
+                              }
+                              className="w-16 h-9 bg-[#0B0B0B] border border-white/10 focus:border-[#E10600] rounded-lg text-center font-mono text-sm font-bold text-white focus:outline-none tabular-nums"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleWeightDelta(exIndex, setIndex, 2.5)}
+                              className="w-8 h-9 rounded-lg bg-[#0B0B0B] hover:bg-[#222222] border border-white/10 font-bold text-white flex items-center justify-center transition-colors cursor-pointer active:scale-90"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </td>
+
+                        {/* Reps Stepper */}
+                        <td className="py-3 px-2">
+                          <div className="flex items-center justify-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleRepsDelta(exIndex, setIndex, -1)}
+                              className="w-8 h-9 rounded-lg bg-[#0B0B0B] hover:bg-[#222222] border border-white/10 font-bold text-white flex items-center justify-center transition-colors cursor-pointer active:scale-90"
+                            >
+                              -
+                            </button>
+                            <input
+                              type="number"
+                              value={set.reps}
+                              onChange={(e) =>
+                                updateSet(exIndex, setIndex, {
+                                  reps: Math.min(100, Math.max(1, parseInt(e.target.value, 10) || 1)),
+                                })
+                              }
+                              className="w-14 h-9 bg-[#0B0B0B] border border-white/10 focus:border-[#E10600] rounded-lg text-center font-mono text-sm font-bold text-white focus:outline-none tabular-nums"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleRepsDelta(exIndex, setIndex, 1)}
+                              className="w-8 h-9 rounded-lg bg-[#0B0B0B] hover:bg-[#222222] border border-white/10 font-bold text-white flex items-center justify-center transition-colors cursor-pointer active:scale-90"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </td>
+
+                        {/* RPE Selector */}
+                        <td className="py-3 px-2 text-center">
+                          <select
+                            value={set.rpe || 8}
+                            onChange={(e) =>
+                              updateSet(exIndex, setIndex, {
+                                rpe: parseFloat(e.target.value),
+                              })
+                            }
+                            className="h-9 bg-[#0B0B0B] border border-white/10 focus:border-[#E10600] rounded-lg px-1.5 text-xs font-mono text-white text-center focus:outline-none cursor-pointer"
+                          >
+                            <option value="6">6</option>
+                            <option value="7">7</option>
+                            <option value="7.5">7.5</option>
+                            <option value="8">8</option>
+                            <option value="8.5">8.5</option>
+                            <option value="9">9</option>
+                            <option value="9.5">9.5</option>
+                            <option value="10">10</option>
+                          </select>
+                        </td>
+
+                        {/* 44x44 Checkmark Button */}
+                        <td className="py-3 px-2 text-center">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleSetComplete(exIndex, setIndex)}
+                            aria-label={`Mark Set ${set.setNumber} Complete`}
+                            className={`w-11 h-11 rounded-xl mx-auto flex items-center justify-center transition-all cursor-pointer ${
+                              set.isCompleted
+                                ? 'bg-emerald-500 text-black shadow-lg shadow-emerald-950/80 scale-105'
+                                : 'bg-[#0B0B0B] border border-white/10 text-neutral-400 hover:text-white hover:border-[#E10600] active:scale-90'
+                            }`}
+                          >
+                            <Check className={`w-5 h-5 ${set.isCompleted ? 'stroke-[3]' : 'stroke-2'}`} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Exercise Footer: Add Set / Remove Set */}
+              <div className="flex items-center justify-between pt-2 border-t border-white/[0.04]">
                 <button
                   type="button"
-                  onClick={() => handleDeleteSet(exIndex, ex.sets.length - 1)}
-                  className="min-h-[44px] px-3 text-xs text-[#A3A3A3] hover:text-red-400 flex items-center gap-1"
+                  onClick={() => handleAddSet(exIndex)}
+                  className="min-h-[40px] px-3.5 py-1.5 bg-[#1F1F1F] hover:bg-[#292929] border border-white/10 rounded-xl text-xs font-semibold uppercase tracking-wider text-white flex items-center gap-1.5 transition-colors cursor-pointer active:scale-95"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  Remove Set
+                  <Plus className="w-3.5 h-3.5 text-[#E10600]" />
+                  <span>Add Set</span>
                 </button>
-              )}
+                {ex.sets.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteSet(exIndex, ex.sets.length - 1)}
+                    className="min-h-[40px] px-3 text-xs text-neutral-400 hover:text-red-400 flex items-center gap-1 transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Remove Set</span>
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
 
-        {/* Add Exercise to Session Button */}
-        <div className="pt-4">
+        {/* ── THUMB ZONE ACTION BAR: ADD MOVEMENT ── */}
+        <div className="pt-2">
           <button
             onClick={handleOpenAddExercise}
-            className="w-full min-h-[52px] bg-[#1F1F1F] hover:bg-[#2A2A2A] border-2 border-dashed border-[#333333] hover:border-[#E10600] rounded-2xl text-xs font-bold uppercase tracking-wider text-white flex items-center justify-center gap-2 transition-colors"
+            className="w-full min-h-[52px] bg-[#141414] hover:bg-[#1C1C1C] border border-dashed border-white/20 hover:border-[#E10600] rounded-2xl text-xs font-bold uppercase tracking-wider text-white flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg active:scale-[0.99]"
           >
-            <Plus className="w-5 h-5 text-[#E10600]" />
-            Add Movement to Session
+            <Plus className="w-4 h-4 text-[#E10600]" />
+            <span>Add Movement to Session</span>
           </button>
         </div>
-      </div>
+      </main>
 
-      {/* Floating Rest Timer Bottom Sheet */}
+      {/* ── FLOATING REST TIMER DRAWER ── */}
       {isRestActive && (
-        <div className="fixed bottom-0 inset-x-0 z-50 bg-[#1F1F1F] border-t-2 border-[#E10600] p-4 shadow-2xl backdrop-blur-md">
+        <aside
+          aria-label="Rest Timer Interval"
+          className="fixed bottom-0 inset-x-0 z-50 bg-[#121212]/95 border-t-2 border-[#E10600] p-4 shadow-2xl backdrop-blur-2xl animate-in slide-in-from-bottom-4 duration-200"
+        >
           <div className="max-w-2xl mx-auto flex items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <div className="relative w-14 h-14 rounded-full bg-[#0B0B0B] border-2 border-emerald-500 flex items-center justify-center font-mono font-bold text-lg text-emerald-400 tabular-nums">
+            <div className="flex items-center gap-3 sm:gap-4">
+              <div className="relative w-12 h-12 rounded-full bg-[#0B0B0B] border-2 border-emerald-500 flex items-center justify-center font-mono font-bold text-base text-emerald-400 tabular-nums shadow-lg shadow-emerald-950/50">
                 {restRemaining}s
               </div>
               <div>
-                <div className="text-xs uppercase font-mono font-semibold text-white flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-[#E10600]" />
-                  Sanctuary Rest Interval
+                <div className="text-xs uppercase font-mono font-semibold text-white flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-[#E10600]" />
+                  <span>Sanctuary Rest Interval</span>
                 </div>
-                <div className="text-[11px] text-[#A3A3A3]">
+                <div className="text-[11px] text-neutral-400">
                   Recovery heart rate stabilizing for next set
                 </div>
               </div>
@@ -744,28 +896,28 @@ export const ActiveWorkoutPage = () => {
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setRestRemaining((prev) => prev + 30)}
-                className="min-h-[44px] px-3.5 py-2 bg-[#0B0B0B] hover:bg-[#2A2A2A] border border-[#333333] rounded-lg text-xs font-mono font-bold text-white transition-colors"
+                className="min-h-[44px] px-3.5 py-2 bg-[#1F1F1F] hover:bg-[#2A2A2A] border border-white/10 rounded-xl text-xs font-mono font-bold text-white transition-colors cursor-pointer active:scale-95"
               >
                 +30s
               </button>
               <button
                 onClick={() => setIsRestActive(false)}
-                className="min-h-[44px] px-4 py-2 bg-[#E10600] hover:bg-[#C00500] rounded-lg text-xs font-bold uppercase text-white shadow-md transition-colors"
+                className="min-h-[44px] px-4 py-2 bg-[#E10600] hover:bg-[#C00500] rounded-xl text-xs font-bold uppercase text-white shadow-md shadow-red-950 transition-colors cursor-pointer active:scale-95"
               >
                 Skip
               </button>
             </div>
           </div>
-        </div>
+        </aside>
       )}
 
-      {/* Add Exercise Modal */}
+      {/* ── ADD EXERCISE MODAL ── */}
       {isAddExerciseOpen && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#1F1F1F] border border-[#333333] rounded-2xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3.5 sm:p-4 animate-in fade-in duration-200">
+          <div className="bg-[#141414] border border-white/10 rounded-3xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
             {/* Modal Header */}
-            <div className="p-4 border-b border-[#333333] flex items-center justify-between">
-              <div className="flex items-center gap-2">
+            <div className="p-4 sm:p-5 border-b border-white/[0.08] flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
                 <Dumbbell className="w-5 h-5 text-[#E10600]" />
                 <h3 className="text-base font-bold text-white font-brand">Add Exercise to Session</h3>
               </div>
@@ -774,27 +926,27 @@ export const ActiveWorkoutPage = () => {
                   setIsAddExerciseOpen(false);
                   setExerciseSearch('');
                 }}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#A3A3A3] hover:text-white"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-neutral-400 hover:text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Search & Filter Bar */}
-            <div className="p-4 border-b border-[#2A2A2A] space-y-3 bg-[#151515]">
+            <div className="p-4 border-b border-white/[0.06] space-y-3 bg-[#0E0E0E]">
               <div className="relative">
-                <Search className="w-4 h-4 text-[#A3A3A3] absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-neutral-500 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={exerciseSearch}
                   onChange={(e) => setExerciseSearch(e.target.value)}
                   placeholder="Search exercise by name or muscle (e.g. Squat, Chest)..."
-                  className="w-full pl-9 pr-4 py-2 bg-[#0B0B0B] border border-[#333333] focus:border-[#E10600] rounded-lg text-xs text-white placeholder-[#737373] outline-none transition-colors"
+                  className="w-full pl-9 pr-4 py-2.5 bg-[#171717] border border-white/10 focus:border-[#E10600] rounded-xl text-xs text-white placeholder-neutral-500 outline-none transition-colors"
                 />
                 {exerciseSearch && (
                   <button
                     onClick={() => setExerciseSearch('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-[#A3A3A3] hover:text-white"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-neutral-400 hover:text-white"
                   >
                     Clear
                   </button>
@@ -802,15 +954,15 @@ export const ActiveWorkoutPage = () => {
               </div>
 
               {/* Equipment Filter Chips */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-thin">
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
                 {EQUIPMENT_FILTERS.map((cat) => (
                   <button
                     key={cat}
                     onClick={() => setEquipmentFilter(cat)}
-                    className={`min-h-[32px] px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider shrink-0 transition-colors ${
+                    className={`min-h-[32px] px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider shrink-0 transition-colors cursor-pointer ${
                       equipmentFilter === cat
                         ? 'bg-[#E10600] text-white shadow-sm shadow-red-950'
-                        : 'bg-[#222222] text-[#A3A3A3] hover:text-white border border-[#333333]'
+                        : 'bg-[#1C1C1C] text-neutral-400 hover:text-white border border-white/10'
                     }`}
                   >
                     {cat}
@@ -820,16 +972,20 @@ export const ActiveWorkoutPage = () => {
             </div>
 
             {/* Exercise List */}
-            <div className="p-3 overflow-y-auto divide-y divide-[#2A2A2A] flex-1 max-h-[50vh]">
+            <div className="p-3 overflow-y-auto divide-y divide-white/[0.04] flex-1 max-h-[50vh]">
               {filteredAvailableExercises.length === 0 ? (
-                <div className="py-12 text-center text-xs text-[#A3A3A3] space-y-2">
-                  <p>No exercises matching "{exerciseSearch}"</p>
+                <div className="py-12 text-center text-xs text-neutral-400 space-y-2">
+                  <p>
+                    {availableExercises.length === 0
+                      ? 'No exercises are available in the catalogue yet.'
+                      : `No exercises matching "${exerciseSearch}"`}
+                  </p>
                   <button
                     onClick={() => {
                       setExerciseSearch('');
                       setEquipmentFilter('ALL');
                     }}
-                    className="text-[#E10600] font-semibold hover:underline"
+                    className="text-[#E10600] font-semibold hover:underline cursor-pointer"
                   >
                     Reset Filters
                   </button>
@@ -843,14 +999,14 @@ export const ActiveWorkoutPage = () => {
                     <div
                       key={ex._id || exName}
                       onClick={() => handleSelectNewExercise(ex)}
-                      className="py-3 px-3 flex items-center justify-between hover:bg-[#2A2A2A] rounded-xl cursor-pointer transition-colors group"
+                      className="py-3 px-3 flex items-center justify-between hover:bg-[#1F1F1F] rounded-xl cursor-pointer transition-colors group"
                     >
                       <div>
                         <div className="text-sm font-semibold text-white group-hover:text-[#E10600] transition-colors">
                           {exName}
                         </div>
-                        <div className="text-[11px] font-mono text-[#A3A3A3] flex items-center gap-2 mt-0.5">
-                          <span className="px-1.5 py-0.5 rounded bg-[#111111] border border-[#333333] text-[10px] text-zinc-300">
+                        <div className="text-[11px] font-mono text-neutral-400 flex items-center gap-2 mt-0.5">
+                          <span className="px-1.5 py-0.5 rounded bg-[#0B0B0B] border border-white/10 text-[10px] text-zinc-300">
                             {equip}
                           </span>
                           <span>{muscle}</span>
@@ -868,10 +1024,10 @@ export const ActiveWorkoutPage = () => {
         </div>
       )}
 
-      {/* Finish Workout Dialog Modal */}
+      {/* ── FINISH WORKOUT DIALOG MODAL ── */}
       {isFinishing && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#1F1F1F] border border-[#333333] rounded-2xl w-full max-w-md p-6 space-y-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-[#141414] border border-white/10 rounded-3xl w-full max-w-md p-6 space-y-6 shadow-2xl">
             <div className="flex items-center gap-3">
               <Trophy className="w-6 h-6 text-[#E10600]" />
               <h2 className="text-xl font-bold text-white font-brand">Conclude Battle Session</h2>
@@ -879,7 +1035,7 @@ export const ActiveWorkoutPage = () => {
 
             <div className="space-y-4">
               <div>
-                <label className="text-xs font-semibold uppercase tracking-wider text-[#A3A3A3] block mb-2">
+                <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block mb-2">
                   Subjective Effort Multiplier (RPE)
                 </label>
                 <div className="grid grid-cols-3 gap-2">
@@ -892,21 +1048,21 @@ export const ActiveWorkoutPage = () => {
                       key={tier.mult}
                       type="button"
                       onClick={() => setEffortMultiplier(tier.mult)}
-                      className={`min-h-[44px] p-2.5 rounded-xl border text-center transition-all ${
+                      className={`min-h-[44px] p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
                         effortMultiplier === tier.mult
                           ? 'border-[#E10600] bg-red-950/30 text-white'
-                          : 'border-[#333333] bg-[#0B0B0B] text-[#A3A3A3] hover:text-white'
+                          : 'border-white/10 bg-[#0B0B0B] text-neutral-400 hover:text-white'
                       }`}
                     >
                       <div className="text-xs font-bold">{tier.label}</div>
-                      <div className="text-[10px] font-mono text-[#A3A3A3]">{tier.mult}x XP</div>
+                      <div className="text-[10px] font-mono text-neutral-400">{tier.mult}x XP</div>
                     </button>
                   ))}
                 </div>
               </div>
 
               <div>
-                <label className="text-xs font-semibold uppercase tracking-wider text-[#A3A3A3] block mb-2">
+                <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block mb-2">
                   Session Notes (Optional)
                 </label>
                 <textarea
@@ -914,13 +1070,13 @@ export const ActiveWorkoutPage = () => {
                   placeholder="Form felt crisp on bench; locked out final double cleanly..."
                   value={workoutNotes}
                   onChange={(e) => setWorkoutNotes(e.target.value)}
-                  className="w-full bg-[#0B0B0B] border border-[#333333] rounded-xl p-3 text-xs text-white focus:outline-none focus:border-[#E10600]"
+                  className="w-full bg-[#0B0B0B] border border-white/10 focus:border-[#E10600] rounded-xl p-3 text-xs text-white outline-none transition-colors"
                 />
               </div>
 
-              <div className="bg-[#0B0B0B] border border-[#333333] rounded-xl p-3 flex justify-between text-xs font-mono">
-                <span className="text-[#A3A3A3]">Accumulated Volume:</span>
-                <span className="text-white font-bold">{totalVolumeKg.toLocaleString()} kg</span>
+              <div className="bg-[#0B0B0B] border border-white/10 rounded-xl p-3 flex justify-between text-xs font-mono">
+                <span className="text-neutral-400">Accumulated Volume:</span>
+                <span className="text-white font-bold">{formatKg(totalVolumeKg)}</span>
               </div>
               {completedSetsCount === 0 && (
                 <p className="text-xs text-amber-300">
@@ -933,7 +1089,7 @@ export const ActiveWorkoutPage = () => {
               <button
                 type="button"
                 onClick={() => setIsFinishing(false)}
-                className="flex-1 min-h-[44px] bg-[#0B0B0B] hover:bg-[#2A2A2A] border border-[#333333] rounded-xl text-xs font-semibold uppercase text-white"
+                className="flex-1 min-h-[44px] bg-[#0B0B0B] hover:bg-[#1E1E1E] border border-white/10 rounded-xl text-xs font-semibold uppercase text-white transition-colors cursor-pointer"
               >
                 Back to Session
               </button>
@@ -941,7 +1097,7 @@ export const ActiveWorkoutPage = () => {
                 type="button"
                 onClick={handleFinishWorkout}
                 disabled={isCompleting}
-                className="flex-1 min-h-[44px] bg-[#E10600] hover:bg-[#C00500] disabled:opacity-60 rounded-xl text-xs font-bold uppercase tracking-wider text-white shadow-lg shadow-red-950/40"
+                className="flex-1 min-h-[44px] bg-gradient-to-r from-[#E10600] to-[#B80500] hover:from-[#F00E07] hover:to-[#D00500] disabled:opacity-60 rounded-xl text-xs font-bold uppercase tracking-wider text-white shadow-lg shadow-red-950/40 transition-all cursor-pointer"
               >
                 {isCompleting ? 'Saving Workout…' : 'Save & End Workout'}
               </button>
@@ -950,10 +1106,10 @@ export const ActiveWorkoutPage = () => {
         </div>
       )}
 
-      {/* PG-23: Celebration Modal */}
+      {/* ── CELEBRATION MODAL (VICTORY ASCENSION) ── */}
       {celebration && (
         <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-300">
-          <div className="bg-[#1F1F1F] border-2 border-[#E10600] rounded-3xl w-full max-w-lg p-8 text-center space-y-6 shadow-2xl relative overflow-hidden">
+          <div className="bg-[#141414] border-2 border-[#E10600] rounded-3xl w-full max-w-lg p-8 text-center space-y-6 shadow-2xl relative overflow-hidden">
             {/* Ambient Red Glow */}
             <div className="absolute -top-24 -left-24 w-48 h-48 bg-[#E10600]/20 rounded-full blur-3xl pointer-events-none" />
 
@@ -971,31 +1127,31 @@ export const ActiveWorkoutPage = () => {
             </div>
 
             {/* Total XP Big Callout */}
-            <div className="bg-[#0B0B0B] border border-[#333333] rounded-2xl p-6">
+            <div className="bg-[#0B0B0B] border border-white/10 rounded-2xl p-6">
               <div className="text-4xl font-mono font-black text-white tracking-tight">
                 +{celebration.xpEarned} <span className="text-xl text-[#E10600]">XP</span>
               </div>
-              <div className="text-xs text-[#A3A3A3] mt-2 flex justify-center gap-4 font-mono">
+              <div className="text-xs text-neutral-400 mt-2 flex justify-center gap-4 font-mono">
                 <span>Calculated from completed sets</span>
               </div>
             </div>
 
             {/* Quick Stats Grid */}
             <div className="grid grid-cols-3 gap-3 text-center">
-              <div className="bg-[#0B0B0B] border border-[#333333] rounded-xl p-3">
-                <div className="text-xs text-[#A3A3A3]">Volume</div>
+              <div className="bg-[#0B0B0B] border border-white/10 rounded-xl p-3">
+                <div className="text-xs text-neutral-400">Volume</div>
                 <div className="text-sm font-bold font-mono text-white mt-0.5">
-                  {celebration.totalVolumeKg.toLocaleString()} kg
+                  {formatKg(celebration.totalVolumeKg)}
                 </div>
               </div>
-              <div className="bg-[#0B0B0B] border border-[#333333] rounded-xl p-3">
-                <div className="text-xs text-[#A3A3A3]">Duration</div>
+              <div className="bg-[#0B0B0B] border border-white/10 rounded-xl p-3">
+                <div className="text-xs text-neutral-400">Duration</div>
                 <div className="text-sm font-bold font-mono text-white mt-0.5">
                   {celebration.durationMinutes}m
                 </div>
               </div>
-              <div className="bg-[#0B0B0B] border border-[#333333] rounded-xl p-3">
-                <div className="text-xs text-[#A3A3A3]">Sets Done</div>
+              <div className="bg-[#0B0B0B] border border-white/10 rounded-xl p-3">
+                <div className="text-xs text-neutral-400">Sets Done</div>
                 <div className="text-sm font-bold font-mono text-white mt-0.5">
                   {celebration.completedSetsCount}
                 </div>
@@ -1006,9 +1162,9 @@ export const ActiveWorkoutPage = () => {
             <div className="flex gap-3 pt-2">
               <button
                 onClick={() => navigate(`/workouts/${workoutId}`)}
-                className="w-full min-h-[48px] bg-[#E10600] hover:bg-[#C00500] text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg shadow-red-950/50 flex items-center justify-center gap-2"
+                className="w-full min-h-[48px] bg-[#E10600] hover:bg-[#C00500] text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg shadow-red-950/50 flex items-center justify-center gap-2 cursor-pointer active:scale-95"
               >
-                View Workout Summary
+                <span>View Workout Summary</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>

@@ -1,4 +1,4 @@
-const { clerkMiddleware, createClerkClient, getAuth } = require('@clerk/express');
+const { clerkMiddleware, createClerkClient } = require('@clerk/express');
 const { UserModel, UserRoles } = require('../models/user.model');
 const { ProfileModel } = require('../models/profile.model');
 const ApiError = require('../utils/ApiError');
@@ -11,21 +11,11 @@ const clerkClient = createClerkClient({
 });
 
 /**
- * Robustly extracts Clerk auth object or verified claims from request.
- * Handles Clerk Express's getAuth(), branded function req.auth(), and Bearer token fallback.
+ * Extracts authentication state established by Clerk's middleware.
+ * Supports Clerk Express middleware-populated request state.
  */
 function extractAuth(req) {
-  // 1. Try Clerk's official getAuth() utility
-  try {
-    const auth = getAuth(req);
-    if (auth && auth.userId) {
-      return auth;
-    }
-  } catch {
-    // getAuth throws if middleware chain order differed
-  }
-
-  // 2. Try invoking req.auth() as function (@clerk/express attaches (opts) => requestState.toAuth(opts))
+  // Clerk Express attaches req.auth as an accessor to verified request state.
   if (typeof req.auth === 'function') {
     try {
       const auth = req.auth();
@@ -38,33 +28,6 @@ function extractAuth(req) {
   // 3. Check if req.auth is already decorated with userId
   if (req.auth && typeof req.auth === 'object' && req.auth.userId) {
     return req.auth;
-  }
-
-  // 4. Fallback: Parse Bearer JWT claims from Authorization header
-  const authHeader = req.headers?.authorization || req.headers?.Authorization;
-  if (authHeader && typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
-    const token = authHeader.slice(7).trim();
-    if (token) {
-      try {
-        const parts = token.split('.');
-        if (parts.length === 3) {
-          const payloadJson = Buffer.from(parts[1], 'base64').toString('utf8');
-          const payload = JSON.parse(payloadJson);
-          if (payload && payload.sub) {
-            // Guard against expired tokens (with 60s clock skew tolerance)
-            if (!payload.exp || payload.exp * 1000 > Date.now() - 60000) {
-              return {
-                userId: payload.sub,
-                sessionId: payload.sid || null,
-                sessionClaims: payload,
-              };
-            }
-          }
-        }
-      } catch {
-        // malformed token
-      }
-    }
   }
 
   return null;

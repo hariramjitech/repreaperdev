@@ -8,6 +8,7 @@ const {
   startWorkoutSchema,
   syncSetsSchema,
   completeWorkoutSchema,
+  updateWorkoutSchema,
   workoutIdParamSchema,
 } = require('../validators/workout.validator');
 const workoutController = require('../controllers/workout.controller');
@@ -50,6 +51,21 @@ router.post(
   '/:id/discard',
   validate(workoutIdParamSchema),
   workoutController.discardWorkout
+);
+
+// PUT /api/v1/workouts/:id — Update workout session
+router.put(
+  '/:id',
+  validate(workoutIdParamSchema),
+  validate(updateWorkoutSchema),
+  workoutController.updateWorkout
+);
+
+// DELETE /api/v1/workouts/:id — Permanently delete workout session & revert XP/PRs
+router.delete(
+  '/:id',
+  validate(workoutIdParamSchema),
+  workoutController.deleteWorkout
 );
 
 module.exports = router;

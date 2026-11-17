@@ -30,67 +30,13 @@ export const CompetitionsPage = () => {
         setError(null);
         const res = await competitionService.list();
         const compList = res?.data?.competitions || res?.competitions || res?.data;
-        if (Array.isArray(compList) && compList.length > 0) {
-          setCompetitions(compList);
-        } else {
-          // Robust seed fallback matching backend seeds & PRD
-          setCompetitions([
-            {
-              _id: 'comp-deadlift-open-2026',
-              name: 'The Iron Reaper Deadlift Championship',
-              description: 'Maximum relative strength deadlift showdown judged via official DOTS powerlifting formula.',
-              scoringType: 'RELATIVE_STRENGTH',
-              startDate: new Date().toISOString(),
-              endDate: new Date(Date.now() + 86400000 * 14).toISOString(),
-              status: 'ACTIVE',
-              isPrivate: false,
-              participantCount: 142,
-              prizeDescription: 'Grim Reaper Commemorative Trophy + 5,000 XP Bounty',
-              targetMovement: 'Conventional or Sumo Barbell Deadlift'
-            },
-            {
-              _id: 'comp-volume-carnage-2026',
-              name: '100-Ton Volume Gauntlet',
-              description: 'Aggregate accumulated tonnage lifted over 30 days across all compound movements.',
-              scoringType: 'VOLUME_LOAD',
-              startDate: new Date().toISOString(),
-              endDate: new Date(Date.now() + 86400000 * 21).toISOString(),
-              status: 'ACTIVE',
-              isPrivate: false,
-              participantCount: 318,
-              prizeDescription: 'Titanium Shroud Cosmetic Badge + 3,500 XP Bounty',
-              targetMovement: 'All Compound Sets (Squat, Bench, Deadlift, OHP)'
-            },
-            {
-              _id: 'comp-bench-press-league',
-              name: 'Private Elite: Bench Press Syndicate',
-              description: 'Exclusive gym battle for verified 120kg+ bench pressers.',
-              scoringType: 'TOTAL_REPS',
-              startDate: new Date(Date.now() + 86400000 * 3).toISOString(),
-              endDate: new Date(Date.now() + 86400000 * 17).toISOString(),
-              status: 'UPCOMING',
-              isPrivate: true,
-              participantCount: 28,
-              prizeDescription: 'Guild Banner & 2,500 XP Bounty',
-              targetMovement: 'Flat Barbell Bench Press (Bodyweight Reps)'
-            },
-            {
-              _id: 'comp-winter-squat-2026',
-              name: 'Reaper Squat Crucible (Completed)',
-              description: 'High bar and low bar squat volume mastery tournament.',
-              scoringType: 'VOLUME_LOAD',
-              startDate: new Date(Date.now() - 86400000 * 30).toISOString(),
-              endDate: new Date(Date.now() - 86400000 * 2).toISOString(),
-              status: 'COMPLETED',
-              isPrivate: false,
-              participantCount: 520,
-              prizeDescription: 'Crown of Skulls Avatar Frame + 5,000 XP',
-              targetMovement: 'Barbell Back Squat'
-            }
-          ]);
+        if (!Array.isArray(compList)) {
+          throw new Error('Tournament data was not returned in the expected format.');
         }
+        setCompetitions(compList);
       } catch (err) {
-        setError(err?.response?.data?.message || 'Failed to load tournament arena.');
+        setCompetitions([]);
+        setError(err?.message || 'Failed to load tournament arena.');
       } finally {
         setLoading(false);
       }
@@ -117,22 +63,16 @@ export const CompetitionsPage = () => {
         setPasscode('');
         navigate(`/competitions/${selectedComp._id}`);
       }, 1200);
-    } catch {
-      // Offline fallback: navigate directly to view details
-      setJoinSuccess('Enrolled in offline battle mode!');
-      setTimeout(() => {
-        setJoinSuccess(null);
-        setSelectedComp(null);
-        navigate(`/competitions/${selectedComp._id}`);
-      }, 1000);
+    } catch (err) {
+      setError(err?.message || 'Unable to join this tournament.');
     } finally {
       setJoining(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto space-y-8">
+    <div className="min-h-screen bg-[#0B0B0B] text-white py-6 sm:py-8 px-3.5 sm:px-6 lg:px-8 pb-32">
+      <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8">
         {/* Header Hero */}
         <div className="border-b border-[#333333] pb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
@@ -142,10 +82,10 @@ export const CompetitionsPage = () => {
                 Arena Tournaments & Competitive Leagues
               </span>
             </div>
-            <h1 className="text-3xl sm:text-4xl font-brand font-black text-white">
+            <h1 className="text-2xl sm:text-4xl font-brand font-black text-white">
               BATTLE ARENA
             </h1>
-            <p className="text-sm text-[#A3A3A3] mt-1 max-w-xl">
+            <p className="text-xs sm:text-sm text-[#A3A3A3] mt-1 max-w-xl">
               Pledge your iron in verified strength tournaments. Compete on relative DOTS scoring or gross volume, climb tournament podiums, and reap massive XP bounties.
             </p>
           </div>
@@ -153,7 +93,7 @@ export const CompetitionsPage = () => {
           <div className="flex items-center gap-3">
             <button
               onClick={() => navigate('/leaderboards')}
-              className="min-h-[44px] px-5 py-2.5 bg-[#1F1F1F] hover:bg-[#2A2A2A] text-white border border-[#333333] rounded-xl text-xs font-semibold uppercase tracking-wider flex items-center gap-2 transition-colors"
+              className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#1F1F1F] hover:bg-[#2A2A2A] text-white border border-[#333333] rounded-xl text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors"
             >
               <Shield className="w-4 h-4 text-[#E10600]" />
               Global Standings
@@ -162,12 +102,12 @@ export const CompetitionsPage = () => {
         </div>
 
         {/* Status Filter Tabs */}
-        <div className="flex gap-3 border-b border-[#333333]">
+        <div className="flex gap-2 sm:gap-3 border-b border-[#333333] overflow-x-auto scrollbar-none pb-0.5">
           {['ACTIVE', 'ALL', 'UPCOMING', 'COMPLETED'].map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border-b-2 transition-colors ${
+              className={`min-h-[44px] px-3.5 sm:px-4 py-2 text-xs font-bold uppercase tracking-wider border-b-2 transition-colors shrink-0 ${
                 activeTab === tab
                   ? 'border-[#E10600] text-white'
                   : 'border-transparent text-[#A3A3A3] hover:text-white'
@@ -178,7 +118,7 @@ export const CompetitionsPage = () => {
                 : tab === 'ALL'
                 ? 'All Arenas'
                 : tab === 'UPCOMING'
-                ? 'Upcoming Registrations'
+                ? 'Upcoming'
                 : 'Concluded'}
             </button>
           ))}
@@ -282,7 +222,7 @@ export const CompetitionsPage = () => {
                       <div className="flex justify-between items-center text-[#E10600]">
                         <span className="text-[#A3A3A3]">Prize Pool:</span>
                         <span className="font-bold truncate max-w-[170px] text-right">
-                          {comp.prizeDescription || '+5,000 XP Bounty'}
+                          {comp.prizeDescription || 'No prize details provided.'}
                         </span>
                       </div>
                     </div>

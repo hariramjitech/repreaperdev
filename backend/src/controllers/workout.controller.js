@@ -79,6 +79,29 @@ const getWorkoutById = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, { workout }, 'Workout details retrieved');
 });
 
+/**
+ * @desc    Update workout session details or logged sets
+ * @route   PUT /api/v1/workouts/:id
+ * @access  Private
+ */
+const updateWorkout = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const data = req.validated?.body || req.body;
+  const workout = await workoutService.updateWorkout(id, req.user._id, data);
+  return ApiResponse.success(res, { workout }, 'Workout session updated');
+});
+
+/**
+ * @desc    Delete workout session and revert all associated progression/PRs
+ * @route   DELETE /api/v1/workouts/:id
+ * @access  Private
+ */
+const deleteWorkout = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const result = await workoutService.deleteWorkout(id, req.user._id);
+  return ApiResponse.success(res, result, result.message);
+});
+
 module.exports = {
   startWorkout,
   getActiveWorkout,
@@ -87,4 +110,6 @@ module.exports = {
   discardWorkout,
   getWorkoutHistory,
   getWorkoutById,
+  updateWorkout,
+  deleteWorkout,
 };

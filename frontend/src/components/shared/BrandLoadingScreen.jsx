@@ -13,6 +13,8 @@ export const BrandLoadingScreen = ({ statusMessage = 'Forging Iron...' }) => {
           <img
             src="/brand/RepReaper_Symbol_Icon_Reaper_Red_256x256.png"
             alt="RepReaper Emblem"
+            width="80"
+            height="80"
             className="w-20 h-20 relative z-10 animate-bounce duration-1000 object-contain drop-shadow-[0_0_20px_rgba(230,57,70,0.5)]"
           />
         </div>

@@ -12,7 +12,6 @@ const config = {
   CLERK_PUBLISHABLE_KEY: process.env.CLERK_PUBLISHABLE_KEY || '',
   CLERK_SECRET_KEY: process.env.CLERK_SECRET_KEY || '',
   GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
-  GEMINI_API_KEY: process.env.GEMINI_API_KEY || 'AQ.Ab8RN6I0LT-hBmsZbn3YaE_dKePZDShK0W8wBlFuCD3MIhD6Ng',
   API_PREFIX: '/api/v1',
 };
 

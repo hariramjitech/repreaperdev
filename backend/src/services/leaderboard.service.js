@@ -2,7 +2,11 @@ const { ProfileModel } = require('../models/profile.model');
 const { UserModel } = require('../models/user.model');
 const { CompetitionParticipantModel } = require('../models/competitionParticipant.model');
 const { ProgressionLedgerModel } = require('../models/progressionLedger.model');
-const { getRankForXp, calculateBloodLevelFromBlood } = require('../constants/ranks.constants');
+const {
+  getRankForXp,
+  calculateBloodLevelFromBlood,
+  MAX_XP,
+} = require('../constants/ranks.constants');
 const ApiError = require('../utils/ApiError');
 
 /**
@@ -36,6 +40,7 @@ async function getGlobalLeaderboard(query = {}) {
     return {
       rankPosition: skip + index + 1,
       userId: isMinor ? null : p.userId?._id,
+      isMinor,
       displayName: isMinor ? 'Reaper Athlete (Minor)' : p.displayName,
       avatarUrl: isMinor ? null : p.avatarUrl || p.userId?.imageUrl,
       totalXp: p.totalXp || 0,
@@ -89,8 +94,6 @@ async function getWeeklyLeaderboard(query = {}) {
         weeklyXp: { $sum: '$xpDelta' },
       },
     },
-    { $sort: { weeklyXp: -1 } },
-    { $limit: take },
     {
       $lookup: {
         from: 'profiles',
@@ -101,6 +104,12 @@ async function getWeeklyLeaderboard(query = {}) {
     },
     { $unwind: '$profile' },
     {
+      $match: {
+        'profile.privacyVisibility': 'PUBLIC',
+        'profile.isOnboardingCompleted': true,
+      },
+    },
+    {
       $lookup: {
         from: 'users',
         localField: '_id',
@@ -109,11 +118,8 @@ async function getWeeklyLeaderboard(query = {}) {
       },
     },
     { $unwind: { path: '$user', preserveNullAndEmptyArrays: true } },
-    {
-      $match: {
-        'profile.privacyVisibility': 'PUBLIC',
-      },
-    },
+    { $sort: { weeklyXp: -1, _id: 1 } },
+    { $limit: take },
   ]);
 
   const rankings = weeklyAgg.map((item, index) => {
@@ -123,6 +129,7 @@ async function getWeeklyLeaderboard(query = {}) {
     return {
       rankPosition: index + 1,
       userId: isMinor ? null : item._id,
+      isMinor,
       displayName: isMinor ? 'Reaper Athlete (Minor)' : item.profile.displayName,
       avatarUrl: isMinor ? null : item.profile.avatarUrl || item.user?.imageUrl,
       weeklyXp: item.weeklyXp,
@@ -209,7 +216,7 @@ async function getCompetitionLeaderboard(competitionId, query = {}) {
 
 /**
  * Blood Ascendance Leaderboard.
- * Ranks athletes who reached Max XP (7,440 XP) by their accumulated Blood.
+ * Ranks public athletes who reached Max XP by their accumulated Blood.
  */
 async function getBloodLeaderboard(query = {}) {
   const { page = 1, limit = 50 } = query;
@@ -217,8 +224,9 @@ async function getBloodLeaderboard(query = {}) {
   const take = Math.min(100, Math.max(1, Number(limit)));
 
   const filter = {
-    privacyVisibility: { $ne: 'PRIVATE' },
+    privacyVisibility: 'PUBLIC',
     isOnboardingCompleted: true,
+    totalXp: { $gte: MAX_XP },
     blood: { $gt: 0 },
   };
 
@@ -239,13 +247,14 @@ async function getBloodLeaderboard(query = {}) {
     return {
       rankPosition: skip + index + 1,
       userId: isMinor ? null : p.userId?._id,
+      isMinor,
       displayName: isMinor ? 'Ascended Athlete (Minor)' : p.displayName,
       avatarUrl: isMinor ? null : p.avatarUrl || p.userId?.imageUrl,
       blood: p.blood || 0,
       bloodLevel: bloodInfo.bloodLevel,
       bloodRank: bloodInfo.bloodRank,
       bloodInfo,
-      totalXp: p.totalXp || 7440,
+      totalXp: p.totalXp ?? 0,
     };
   });
 

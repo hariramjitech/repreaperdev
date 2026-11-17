@@ -1,10 +1,26 @@
 const { WorkoutSessionModel } = require('../models/workoutSession.model');
 const { WorkoutRoutineModel } = require('../models/workoutRoutine.model');
-const { GUARDRAIL_CONSTANTS, calculateSessionXp } = require('../constants/ranks.constants');
-const { evaluateSessionPersonalRecords } = require('./personalRecord.service');
+const { ProfileModel } = require('../models/profile.model');
+const { ProgressionLedgerModel } = require('../models/progressionLedger.model');
+const { PersonalRecordModel } = require('../models/personalRecord.model');
+const { SocialPostModel } = require('../models/socialPost.model');
+const { CompetitionSubmissionModel } = require('../models/competitionSubmission.model');
+const {
+  GUARDRAIL_CONSTANTS,
+  calculateSessionXp,
+  calculateLevelFromXp,
+  getRankForXp,
+  calculateBloodLevelFromBlood,
+  MAX_XP,
+} = require('../constants/ranks.constants');
+const {
+  evaluateSessionPersonalRecords,
+  calculateEstimated1RM,
+} = require('./personalRecord.service');
 const { awardProgressionXp } = require('./progression.service');
 const { evaluateQuestsFromWorkout } = require('./quest.service');
 const ApiError = require('../utils/ApiError');
+const mongoose = require('mongoose');
 
 function formatSession(session) {
   if (!session) return null;
@@ -78,6 +94,21 @@ function normalizeSet(set, idx) {
   };
 }
 
+function validateSetCountLimits(sets) {
+  const setsPerExercise = new Map();
+
+  for (const set of sets) {
+    const exerciseId = String(set.exerciseId);
+    const count = (setsPerExercise.get(exerciseId) || 0) + 1;
+    setsPerExercise.set(exerciseId, count);
+    if (count > GUARDRAIL_CONSTANTS.MAX_SETS_PER_EXERCISE) {
+      throw ApiError.badRequest(
+        `Anti-cheat guardrail: maximum ${GUARDRAIL_CONSTANTS.MAX_SETS_PER_EXERCISE} sets allowed per exercise.`
+      );
+    }
+  }
+}
+
 /**
  * Starts a new workout session or returns existing if idempotency key matches.
  */
@@ -123,19 +154,12 @@ async function startWorkout(userId, data) {
     }
 
     if (!routine) {
-      const routinesSeedData = require('../seeds/routines.seed.data');
-      routine = routinesSeedData.find(
-        (r) =>
-          r._id === data.routineId ||
-          r.name.toLowerCase().includes(data.routineId.toLowerCase())
-      );
+      throw ApiError.notFound('Workout routine not found. Refresh your routine list and try again.');
     }
 
-    if (routine) {
-      initialSets = createInitialWorkoutSets(routine, new Date(), data.routineDayNumber);
-      if (routine._id && mongoose.isValidObjectId(routine._id)) {
-        resolvedRoutineId = routine._id;
-      }
+    initialSets = createInitialWorkoutSets(routine, new Date(), data.routineDayNumber);
+    if (routine._id && mongoose.isValidObjectId(routine._id)) {
+      resolvedRoutineId = routine._id;
     }
   }
 
@@ -183,17 +207,7 @@ async function syncWorkoutSets(workoutId, userId, sets) {
   }
 
   const normalizedSets = (sets || []).map(normalizeSet);
-
-  // Validate per-exercise set limits
-  const setsPerExercise = {};
-  for (const set of normalizedSets) {
-    setsPerExercise[set.exerciseId] = (setsPerExercise[set.exerciseId] || 0) + 1;
-    if (setsPerExercise[set.exerciseId] > GUARDRAIL_CONSTANTS.MAX_SETS_PER_EXERCISE) {
-      throw ApiError.badRequest(
-        `Anti-cheat guardrail: maximum ${GUARDRAIL_CONSTANTS.MAX_SETS_PER_EXERCISE} sets allowed per exercise.`
-      );
-    }
-  }
+  validateSetCountLimits(normalizedSets);
 
   // Calculate live volume and working sets count
   let volume = 0;
@@ -237,11 +251,15 @@ async function completeWorkout(workoutId, userId, data) {
       message: 'Workout already finalized.',
     };
   }
+  if (workout.status !== 'IN_PROGRESS') {
+    throw ApiError.badRequest('Cannot complete a discarded workout session');
+  }
 
   // Apply final sets if provided in completion payload
   if (data.sets && Array.isArray(data.sets)) {
     workout.sets = data.sets.map(normalizeSet);
   }
+  validateSetCountLimits(workout.sets);
 
   const endedAt = data.endedAt ? new Date(data.endedAt) : new Date();
   const durationSeconds =
@@ -275,7 +293,6 @@ async function completeWorkout(workoutId, userId, data) {
     );
   }
 
-  workout.status = 'COMPLETED';
   if (data.title !== undefined) workout.title = data.title;
   workout.endedAt = endedAt;
   workout.durationSeconds = durationSeconds;
@@ -284,8 +301,6 @@ async function completeWorkout(workoutId, userId, data) {
   if (data.perceivedRpe !== undefined) workout.perceivedRpe = data.perceivedRpe;
   if (data.notes !== undefined) workout.notes = data.notes;
   if (data.idempotencyKey) workout.idempotencyKey = data.idempotencyKey;
-
-  await workout.save();
 
   // ── TRIGGER PR DETECTION & PROGRESSION REWARDS ──
   const newPrs = await evaluateSessionPersonalRecords(userId, workout._id, workout.sets);
@@ -317,7 +332,8 @@ async function completeWorkout(workoutId, userId, data) {
       newPrsCount: newPrs.length,
     },
   });
-  workout.xpAwarded = progressionResult.xpAwarded;
+  workout.status = 'COMPLETED';
+  workout.xpAwarded = progressionResult.xpGranted;
   await workout.save();
 
   return {
@@ -325,12 +341,12 @@ async function completeWorkout(workoutId, userId, data) {
     isAlreadyCompleted: false,
     newPersonalRecords: newPrs,
     progression: progressionResult,
-    xpAwarded: progressionResult.xpAwarded,
-    bloodAwarded: progressionResult.bloodAwarded,
-    newXp: progressionResult.newXp,
-    newBlood: progressionResult.newBlood,
-    level: progressionResult.level,
-    rank: progressionResult.rank,
+    xpAwarded: progressionResult.xpGranted,
+    bloodAwarded: progressionResult.bloodGranted,
+    newXp: progressionResult.newTotalXp,
+    newBlood: progressionResult.newTotalBlood,
+    level: progressionResult.newLevel ?? progressionResult.currentLevel,
+    rank: progressionResult.newRank ?? progressionResult.reaperRank,
     bloodLevel: progressionResult.bloodLevel,
     bloodRank: progressionResult.bloodRank,
     isXpMaxed: progressionResult.isXpMaxed,
@@ -350,6 +366,13 @@ async function discardWorkout(workoutId, userId) {
 
   if (!workout) {
     throw ApiError.notFound('Workout session not found');
+  }
+
+  if (workout.status === 'DISCARDED') {
+    return { success: true, message: 'Workout session already discarded.' };
+  }
+  if (workout.status !== 'IN_PROGRESS') {
+    throw ApiError.badRequest('Cannot discard a completed workout session');
   }
 
   workout.status = 'DISCARDED';
@@ -406,8 +429,250 @@ async function getWorkoutById(workoutId, userId) {
   return formatSession(workout);
 }
 
+/**
+ * Updates a workout session (title, notes, perceivedRpe, durationSeconds, sets).
+ * If the workout was already COMPLETED and sets or RPE are updated,
+ * recalculates volume, PRs, and adjusts XP in the ledger and user profile.
+ */
+async function updateWorkout(workoutId, userId, data) {
+  const workout = await WorkoutSessionModel.findOne({
+    _id: workoutId,
+    userId,
+  });
+
+  if (!workout) {
+    throw ApiError.notFound('Workout session not found');
+  }
+
+  if (data.title !== undefined) workout.title = data.title;
+  if (data.notes !== undefined) workout.notes = data.notes;
+  if (data.perceivedRpe !== undefined) workout.perceivedRpe = data.perceivedRpe;
+  if (data.durationSeconds !== undefined) workout.durationSeconds = data.durationSeconds;
+  if (workout.status === 'DISCARDED') {
+    throw ApiError.badRequest('Cannot edit a discarded workout session');
+  }
+
+  let setsChanged = false;
+  if (data.sets && Array.isArray(data.sets)) {
+    setsChanged = true;
+    const normalizedSets = data.sets.map(normalizeSet);
+    validateSetCountLimits(normalizedSets);
+
+    let volume = 0;
+    let workingSets = 0;
+    for (const set of normalizedSets) {
+      if (set.isCompleted) {
+        volume += (set.weightKg || 0) * (set.repsCompleted || 0);
+        if (set.setType !== 'WARMUP') {
+          workingSets++;
+        }
+      }
+    }
+
+    workout.sets = normalizedSets;
+    workout.totalVolumeKg = Math.round(volume);
+    workout.totalSetsCount = workingSets;
+  }
+
+  workout.revision = (workout.revision || 1) + 1;
+
+  // If workout is COMPLETED and sets or perceivedRpe changed, adjust XP & PRs
+  if (workout.status === 'COMPLETED' && (setsChanged || data.perceivedRpe !== undefined)) {
+    const newPrs = await evaluateSessionPersonalRecords(userId, workout._id, workout.sets);
+    const newSessionXp = calculateSessionXp({
+      completedWorkingSets: workout.totalSetsCount,
+      avgRpe: workout.perceivedRpe || 8,
+      newPrCount: newPrs.length,
+    });
+
+    const oldXp = workout.xpAwarded || 0;
+    const xpDifference = newSessionXp - oldXp;
+
+    if (xpDifference !== 0) {
+      const profile = await ProfileModel.findOne({ userId });
+      if (profile) {
+        const newTotalXp = Math.max(0, (profile.totalXp || 0) + xpDifference);
+        const levelData = calculateLevelFromXp(newTotalXp);
+        const rankData = getRankForXp(newTotalXp);
+        profile.totalXp = newTotalXp;
+        profile.currentLevel = levelData.level;
+        profile.reaperRank = rankData.id;
+        profile.isXpMaxed = newTotalXp >= MAX_XP;
+        await profile.save();
+      }
+
+      await ProgressionLedgerModel.findOneAndUpdate(
+        {
+          userId,
+          $or: [
+            { sourceId: workout._id },
+            { eventKey: `evt_WORKOUT_COMPLETE_${workout._id}` },
+          ],
+        },
+        {
+          $set: {
+            xpDelta: newSessionXp,
+            metadata: {
+              workoutTitle: workout.title,
+              totalVolumeKg: workout.totalVolumeKg,
+              totalSetsCount: workout.totalSetsCount,
+              durationSeconds: workout.durationSeconds,
+              perceivedRpe: workout.perceivedRpe,
+              newPrsCount: newPrs.length,
+              editedAt: new Date(),
+            },
+          },
+        }
+      );
+      workout.xpAwarded = newSessionXp;
+    }
+  }
+
+  await workout.save();
+  return formatSession(workout);
+}
+
+/**
+ * Permanently deletes a workout session and reverts all related data:
+ * 1. Progression ledger entries & profile XP/blood awarded by this session.
+ * 2. Personal records achieved in this session (reverts to previous best or removes).
+ * 3. Related social posts.
+ * 4. Related competition submissions.
+ */
+async function deleteWorkout(workoutId, userId) {
+  const workout = await WorkoutSessionModel.findOne({
+    _id: workoutId,
+    userId,
+  });
+
+  if (!workout) {
+    throw ApiError.notFound('Workout session not found');
+  }
+
+  // 1. Revert XP and Blood from Progression Ledger & Profile
+  const ledgerEntries = await ProgressionLedgerModel.find({
+    userId,
+    $or: [
+      { sourceId: workout._id },
+      { eventKey: `evt_WORKOUT_COMPLETE_${workout._id}` },
+    ],
+  });
+
+  let totalXpToRevert = 0;
+  let totalBloodToRevert = 0;
+
+  for (const entry of ledgerEntries) {
+    totalXpToRevert += entry.xpDelta || 0;
+    totalBloodToRevert += entry.bloodDelta || 0;
+  }
+
+  if (totalXpToRevert === 0 && (workout.xpAwarded || 0) > 0) {
+    totalXpToRevert = workout.xpAwarded;
+  }
+
+  const profile = await ProfileModel.findOne({ userId });
+  if (profile && (totalXpToRevert > 0 || totalBloodToRevert > 0)) {
+    const newTotalXp = Math.max(0, (profile.totalXp || 0) - totalXpToRevert);
+    const newBlood = Math.max(0, (profile.blood || 0) - totalBloodToRevert);
+
+    const levelData = calculateLevelFromXp(newTotalXp);
+    const rankData = getRankForXp(newTotalXp);
+    const bloodData = calculateBloodLevelFromBlood(newBlood);
+
+    profile.totalXp = newTotalXp;
+    profile.currentLevel = levelData.level;
+    profile.reaperRank = rankData.id;
+    profile.blood = newBlood;
+    profile.bloodLevel = bloodData.bloodLevel;
+    profile.bloodRank = bloodData.bloodRankId;
+    profile.isXpMaxed = newTotalXp >= MAX_XP;
+    await profile.save();
+  }
+
+  // Delete all progression ledger records for this workout session
+  await ProgressionLedgerModel.deleteMany({
+    userId,
+    $or: [
+      { sourceId: workout._id },
+      { eventKey: `evt_WORKOUT_COMPLETE_${workout._id}` },
+    ],
+  });
+
+  // 2. Revert or remove Personal Records achieved in this session
+  const prsInSession = await PersonalRecordModel.find({
+    userId,
+    achievedInSessionId: workout._id,
+  });
+
+  if (prsInSession.length > 0) {
+    const remainingCompletedSessions = await WorkoutSessionModel.find({
+      userId,
+      _id: { $ne: workout._id },
+      status: 'COMPLETED',
+    }).sort({ startedAt: -1 }).lean();
+
+    for (const pr of prsInSession) {
+      let bestValue = 0;
+      let bestReps = 1;
+      let bestSessionId = null;
+      let bestAchievedAt = null;
+
+      for (const session of remainingCompletedSessions) {
+        for (const set of (session.sets || [])) {
+          if (!set.isCompleted || set.setType === 'WARMUP') continue;
+          if (set.exerciseId && set.exerciseId.toString() === pr.exerciseId.toString()) {
+            const weight = Number(set.weightKg) || 0;
+            const reps = Number(set.repsCompleted ?? set.reps) || 0;
+            let val = 0;
+            if (pr.recordType === 'MAX_WEIGHT') {
+              val = weight;
+            } else if (pr.recordType === 'ESTIMATED_1RM') {
+              val = calculateEstimated1RM(weight, reps);
+            } else if (pr.recordType === 'MAX_VOLUME') {
+              val = weight * reps;
+            }
+
+            if (val > bestValue) {
+              bestValue = val;
+              bestReps = reps;
+              bestSessionId = session._id;
+              bestAchievedAt = session.endedAt || session.startedAt || session.createdAt;
+            }
+          }
+        }
+      }
+
+      if (bestValue > 0 && bestSessionId) {
+        pr.value = bestValue;
+        pr.reps = bestReps;
+        pr.achievedInSessionId = bestSessionId;
+        pr.achievedAt = bestAchievedAt || new Date();
+        await pr.save();
+      } else {
+        await PersonalRecordModel.deleteOne({ _id: pr._id });
+      }
+    }
+  }
+
+  // 3. Delete related social posts and competition submissions
+  await SocialPostModel.deleteMany({ userId, workoutSessionId: workout._id });
+  await CompetitionSubmissionModel.deleteMany({ userId, workoutSessionId: workout._id });
+
+  // 4. Delete the workout session itself
+  await WorkoutSessionModel.deleteOne({ _id: workout._id, userId });
+
+  return {
+    success: true,
+    message: 'Workout session and all associated progression, ledger records, PRs, and data permanently deleted.',
+    deletedWorkoutId: workout._id,
+    revertedXp: totalXpToRevert,
+    revertedBlood: totalBloodToRevert,
+  };
+}
+
 module.exports = {
   formatSession,
+  validateSetCountLimits,
   getRoutineExercisesForToday,
   createInitialWorkoutSets,
   startWorkout,
@@ -417,4 +682,6 @@ module.exports = {
   discardWorkout,
   getWorkoutHistory,
   getWorkoutById,
+  updateWorkout,
+  deleteWorkout,
 };

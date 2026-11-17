@@ -30,6 +30,10 @@ class ApiError extends Error {
     return new ApiError(409, message, code);
   }
 
+  static serviceUnavailable(message = 'Service unavailable', code = 'SERVICE_UNAVAILABLE') {
+    return new ApiError(503, message, code);
+  }
+
   static internal(message = 'Internal server error', code = 'INTERNAL_SERVER_ERROR') {
     return new ApiError(500, message, code);
   }

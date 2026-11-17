@@ -17,12 +17,16 @@ export const AuthLayout = ({
             <img
               src="/brand/RepReaper_Symbol_Icon_Reaper_Red_256x256.png"
               alt="RepReaper Emblem"
+              width="40"
+              height="40"
               className="w-10 h-10 object-contain transition-transform duration-200 group-hover:scale-105"
             />
             <img
               src="/brand/RepReaper_Wordmark_White_600x150.png"
               alt="RepReaper"
-              className="h-7 object-contain"
+              width="168"
+              height="42"
+              className="h-7 w-auto object-contain"
             />
           </Link>
 
@@ -85,7 +89,7 @@ export const AuthLayout = ({
       </div>
 
       {/* Right Column: Auth Content & Form */}
-      <div className="w-full lg:w-1/2 flex flex-col justify-between p-6 sm:p-10 lg:p-12 relative z-10">
+      <div className="w-full lg:w-1/2 flex flex-col justify-between p-3.5 sm:p-8 lg:p-12 relative z-10">
         {/* Top Navigation Bar */}
         <div className="flex items-center justify-between mb-8">
           <Link
@@ -100,13 +104,17 @@ export const AuthLayout = ({
           <div className="lg:hidden flex items-center gap-2.5">
             <img
               src="/brand/RepReaper_Symbol_Icon_Reaper_Red_256x256.png"
-              alt="RepReaper"
+              alt="RepReaper Emblem"
+              width="28"
+              height="28"
               className="w-7 h-7 object-contain"
             />
             <img
               src="/brand/RepReaper_Wordmark_White_600x150.png"
               alt="RepReaper"
-              className="h-5 object-contain"
+              width="120"
+              height="30"
+              className="h-5 w-auto object-contain"
             />
           </div>
         </div>

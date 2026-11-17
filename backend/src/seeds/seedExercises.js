@@ -1,4 +1,3 @@
-const mongoose = require('mongoose');
 const { ExerciseModel } = require('../models/exercise.model');
 const { ExerciseSubstitutionModel } = require('../models/exerciseSubstitution.model');
 const { WorkoutRoutineModel } = require('../models/workoutRoutine.model');
@@ -363,10 +362,15 @@ async function seedExercises() {
   for (const routine of routinesSeedData) {
     const populatedSchedule = (routine.schedule || []).map((day) => ({
       ...day,
-      exercises: (day.exercises || []).map((ex) => ({
-        ...ex,
-        exerciseId: byName[ex.exerciseName] || ex.exerciseId || new mongoose.Types.ObjectId(),
-      })),
+      exercises: (day.exercises || []).map((ex) => {
+        const exerciseId = byName[ex.exerciseName];
+        if (!exerciseId) {
+          throw new Error(
+            `Cannot seed routine "${routine.name}": exercise "${ex.exerciseName}" is missing from the exercise catalogue.`
+          );
+        }
+        return { ...ex, exerciseId };
+      }),
     }));
 
     await WorkoutRoutineModel.findOneAndUpdate(

@@ -68,6 +68,18 @@ const completeWorkoutSchema = z.object({
     .passthrough(),
 });
 
+const updateWorkoutSchema = z.object({
+  body: z
+    .object({
+      title: z.string().trim().min(1, 'Workout title cannot be empty').max(80).optional(),
+      notes: z.string().trim().max(1000).optional(),
+      perceivedRpe: z.number().min(1).max(10).nullable().optional(),
+      durationSeconds: z.number().int().min(0).max(86400).optional(),
+      sets: z.array(workoutSetInputSchema).optional(),
+    })
+    .strict(),
+});
+
 const workoutIdParamSchema = z.object({
   params: z.object({
     id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid workout ID format'),
@@ -79,5 +91,6 @@ module.exports = {
   startWorkoutSchema,
   syncSetsSchema,
   completeWorkoutSchema,
+  updateWorkoutSchema,
   workoutIdParamSchema,
 };

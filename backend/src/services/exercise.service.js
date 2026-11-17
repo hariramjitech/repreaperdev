@@ -41,16 +41,29 @@ function formatExercise(e) {
 /**
  * Ensures the exercise catalogue is seeded in MongoDB
  */
-async function ensureExercisesSeeded() {
-  try {
-    if (mongoose.connection.readyState !== 1) return;
-    const count = await ExerciseModel.countDocuments({});
-    if (count === 0 && Array.isArray(exercisesSeedData) && exercisesSeedData.length > 0) {
-      console.log('🌱 [Exercise Service] Seeding exercise catalogue on first run...');
-      await ExerciseModel.insertMany(exercisesSeedData, { ordered: false });
-    }
-  } catch (err) {
-    console.warn('[Exercise Service] Exercise auto-seed note:', err.message);
+async function ensureExercisesSeeded(requiredNames = []) {
+  if (mongoose.connection.readyState !== 1) return;
+
+  const catalogueIsEmpty = (await ExerciseModel.countDocuments({})) === 0;
+  const candidateExercises = catalogueIsEmpty
+    ? exercisesSeedData
+    : exercisesSeedData.filter((exercise) => requiredNames.includes(exercise.canonicalName));
+  if (candidateExercises.length === 0) return;
+
+  const candidateNames = candidateExercises.map((exercise) => exercise.canonicalName);
+  const existingExercises = await ExerciseModel.find({
+    canonicalName: { $in: candidateNames },
+  })
+    .select('canonicalName')
+    .lean();
+  const existingNames = new Set(existingExercises.map((exercise) => exercise.canonicalName));
+  const missingExercises = candidateExercises.filter(
+    (exercise) => !existingNames.has(exercise.canonicalName)
+  );
+
+  if (missingExercises.length > 0) {
+    console.log(`🌱 [Exercise Service] Adding ${missingExercises.length} missing catalogue exercises...`);
+    await ExerciseModel.insertMany(missingExercises, { ordered: false });
   }
 }
 
@@ -71,37 +84,8 @@ async function listExercises(query = {}) {
   const skip = (Math.max(1, Number(page)) - 1) * Math.max(1, Number(limit));
   const take = Math.min(500, Math.max(1, Number(limit)));
 
-  // Fast offline / in-memory fallback if MongoDB connection is not active
   if (mongoose.connection.readyState !== 1) {
-    let list = exercisesSeedData.map((e, idx) => ({
-      _id: `seed-ex-${idx + 1}`,
-      ...e,
-    }));
-    if (search) {
-      const s = search.toLowerCase();
-      list = list.filter(
-        (e) =>
-          e.canonicalName.toLowerCase().includes(s) ||
-          (e.aliases && e.aliases.some((a) => a.toLowerCase().includes(s)))
-      );
-    }
-    if (movementPattern) {
-      list = list.filter((e) => e.movementPattern === movementPattern);
-    }
-    if (equipmentRequired) {
-      list = list.filter((e) => e.equipmentRequired === equipmentRequired);
-    }
-    const total = list.length;
-    const paginated = list.slice(skip, skip + take);
-    return {
-      exercises: paginated.map(formatExercise),
-      pagination: {
-        total,
-        page: Number(page),
-        limit: take,
-        totalPages: Math.ceil(total / take) || 1,
-      },
-    };
+    throw ApiError.serviceUnavailable('Exercise catalogue is unavailable while the database is disconnected.');
   }
 
   await ensureExercisesSeeded();
@@ -131,7 +115,7 @@ async function listExercises(query = {}) {
     filter.skillLevel = skillLevel;
   }
 
-  let [exercises, total] = await Promise.all([
+  const [exercises, total] = await Promise.all([
     ExerciseModel.find(filter)
       .sort({ canonicalName: 1 })
       .skip(skip)
@@ -139,15 +123,6 @@ async function listExercises(query = {}) {
       .lean(),
     ExerciseModel.countDocuments(filter),
   ]);
-
-  // Fallback to in-memory curated catalogue if database collection is empty
-  if ((!exercises || exercises.length === 0) && exercisesSeedData.length > 0) {
-    exercises = exercisesSeedData.slice(0, take).map((e, idx) => ({
-      _id: `seed-ex-${idx + 1}`,
-      ...e,
-    }));
-    total = exercisesSeedData.length;
-  }
 
   return {
     exercises: exercises.map(formatExercise),
@@ -259,6 +234,7 @@ function escapeRegex(str) {
 }
 
 module.exports = {
+  ensureExercisesSeeded,
   listExercises,
   getExerciseById,
   createExercise,

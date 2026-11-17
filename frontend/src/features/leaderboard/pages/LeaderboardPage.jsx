@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { leaderboardService } from '../../../services/api';
+import { formatNumber } from '../../../utils/formatters';
 import {
   Trophy,
   AlertCircle,
-  Droplets
+  Droplets,
+  Sparkles
 } from 'lucide-react';
 
 export const LeaderboardPage = () => {
@@ -26,54 +28,33 @@ export const LeaderboardPage = () => {
           res = await leaderboardService.getBlood({ limit: 50 });
         }
 
-        const rawRankings = res?.data?.rankings || res?.rankings || [];
+        const rawRankings =
+          res?.data?.data?.rankings ??
+          res?.data?.rankings ??
+          res?.rankings;
 
-        if (rawRankings.length > 0) {
-          setRecords(
-            rawRankings.map((r) => ({
-              rank: r.rankPosition,
-              handle: r.displayName || 'Anonymous Athlete',
-              level: r.currentLevel || r.bloodLevel || 1,
-              reaperRank: r.rankInfo?.name || r.reaperRank || r.bloodRank || 'Trainee',
-              xp: r.totalXp ?? 0,
-              weeklyXp: r.weeklyXp ?? 0,
-              blood: r.blood ?? 0,
-              isMinor: !r.userId,
-              isBlood: activeBoard === 'BLOOD' || r.blood > 0,
-            }))
-          );
-        } else {
-          // Authoritative calibrated fallback data matching the 7 XP levels and 7 Blood Tiers
-          if (activeBoard === 'GLOBAL') {
-            setRecords([
-              { rank: 1, handle: 'Ares_Ascendant', level: 7, reaperRank: 'Grim Reaper', xp: 7440, isMinor: false },
-              { rank: 2, handle: 'ValkyriePrime', level: 6, reaperRank: 'Obsidian Overlord', xp: 5820, isMinor: false },
-              { rank: 3, handle: 'IronTitan', level: 5, reaperRank: 'Gold Gladiator', xp: 4790, isMinor: false },
-              { rank: 4, handle: 'ShadowReaper_99', level: 4, reaperRank: 'Silver Slayer', xp: 3620, isMinor: false },
-              { rank: 5, handle: 'KratosIron', level: 3, reaperRank: 'Bronze Berserker', xp: 2540, isMinor: false },
-              { rank: 6, handle: 'ReaperShield_***', level: 3, reaperRank: 'Bronze Berserker', xp: 2100, isMinor: true },
-              { rank: 7, handle: 'SteelPhoenix', level: 2, reaperRank: 'Iron Initiate', xp: 1450, isMinor: false },
-              { rank: 8, handle: 'ForgeBound', level: 1, reaperRank: 'Trainee', xp: 620, isMinor: false }
-            ]);
-          } else if (activeBoard === 'WEEKLY') {
-            setRecords([
-              { rank: 1, handle: 'ValkyriePrime', level: 6, reaperRank: 'Obsidian Overlord', weeklyXp: 70, isMinor: false },
-              { rank: 2, handle: 'Ares_Ascendant', level: 7, reaperRank: 'Grim Reaper', weeklyXp: 68, isMinor: false },
-              { rank: 3, handle: 'IronTitan', level: 5, reaperRank: 'Gold Gladiator', weeklyXp: 60, isMinor: false },
-              { rank: 4, handle: 'ShadowReaper_99', level: 4, reaperRank: 'Silver Slayer', weeklyXp: 54, isMinor: false },
-              { rank: 5, handle: 'ReaperShield_***', level: 3, reaperRank: 'Bronze Berserker', weeklyXp: 45, isMinor: true }
-            ]);
-          } else {
-            // Blood Realm Podium
-            setRecords([
-              { rank: 1, handle: 'Ares_Ascendant', level: 4, reaperRank: 'Gore Executioner', blood: 3450, isMinor: false, isBlood: true },
-              { rank: 2, handle: 'BloodScythe_77', level: 3, reaperRank: 'Blood Forger', blood: 2800, isMinor: false, isBlood: true },
-              { rank: 3, handle: 'CrimsonDemon', level: 2, reaperRank: 'Crimson Stalker', blood: 1600, isMinor: false, isBlood: true },
-              { rank: 4, handle: 'ScarletBeast', level: 1, reaperRank: 'Sanguine Initiate', blood: 750, isMinor: false, isBlood: true },
-            ]);
-          }
+        if (!Array.isArray(rawRankings)) {
+          throw new Error('Leaderboard data was not returned in the expected format.');
         }
+        setRecords(
+          rawRankings.map((r, idx) => ({
+            id: r.userId || `rank-${r.rankPosition || idx + 1}`,
+            rank: r.rankPosition || idx + 1,
+            handle: r.displayName || 'Athlete',
+            level: activeBoard === 'BLOOD' ? r.bloodLevel || 1 : r.currentLevel || 1,
+            reaperRank:
+              activeBoard === 'BLOOD'
+                ? r.bloodInfo?.bloodRank || r.bloodRank || 'Sanguine Initiate'
+                : r.rankInfo?.name || r.reaperRank || 'Trainee',
+            xp: Number(r.totalXp ?? 0),
+            weeklyXp: Number(r.weeklyXp ?? 0),
+            blood: Number(r.blood ?? 0),
+            isMinor: Boolean(r.isMinor),
+            isBlood: activeBoard === 'BLOOD',
+          }))
+        );
       } catch (err) {
+        setRecords([]);
         setError(err?.message || 'Unable to load leaderboard records.');
       } finally {
         setLoading(false);
@@ -131,66 +112,79 @@ export const LeaderboardPage = () => {
     }
   };
 
+  const getScore = (record) => {
+    if (!record) return 0;
+    if (activeBoard === 'BLOOD') return Number(record.blood || 0);
+    return Number(activeBoard === 'WEEKLY' ? (record.weeklyXp || 0) : (record.xp || 0));
+  };
+
+  const getScoreLabel = () => {
+    if (activeBoard === 'BLOOD') return 'BLOOD';
+    return 'XP';
+  };
+
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white py-8 px-4 sm:px-6 lg:px-8 pb-32">
-      <div className="max-w-5xl mx-auto space-y-8">
+    <div className="min-h-screen bg-[#0B0B0B] text-white py-6 sm:py-8 px-3.5 sm:px-6 lg:px-8 pb-32">
+      <div className="max-w-5xl mx-auto space-y-6 sm:space-y-8">
         {/* Header Hero */}
-        <div className="border-b border-[#333333] pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="border-b border-[#2E2E2E] pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 mb-2">
-              <Trophy className="w-5 h-5 text-amber-400" />
-              <span className="text-xs uppercase font-mono tracking-widest text-amber-400 font-bold">
-                Hall of Reapers • Global Standings
+              <Trophy className="w-5 h-5 text-amber-400 shrink-0" />
+              <span className="text-[11px] sm:text-xs uppercase font-mono tracking-widest text-amber-400 font-bold truncate">
+                Hall of Reapers • {activeBoard === 'GLOBAL' ? 'All-Time XP' : activeBoard === 'WEEKLY' ? 'Weekly Sprint' : 'Blood Realm'}
               </span>
             </div>
-            <h1 className="text-3xl sm:text-4xl font-brand font-black text-white">
+            <h1 className="text-2xl sm:text-4xl font-brand font-black text-white tracking-wide">
               LEADERBOARDS
             </h1>
-            <p className="text-sm text-[#A3A3A3] mt-1 max-w-xl">
-              7-Level XP Crucible ladder with ~10 XP/day calibrated pacing. Minor athletes shielded via India DPDP Act.
+            <p className="text-xs sm:text-sm text-[#A3A3A3] mt-1 max-w-xl">
+              Calibrated athlete rankings with India DPDP Act minor privacy shielding.
             </p>
           </div>
 
-          {/* Board Selector Tabs */}
-          <div className="flex items-center gap-1.5 bg-[#1F1F1F] p-1.5 rounded-xl border border-[#333333]">
-            <button
-              onClick={() => setActiveBoard('GLOBAL')}
-              className={`min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase rounded-lg transition-colors ${
-                activeBoard === 'GLOBAL'
-                  ? 'bg-[#E10600] text-white shadow-md'
-                  : 'text-[#A3A3A3] hover:text-white'
-              }`}
-            >
-              All-Time (7 Lvls)
-            </button>
-            <button
-              onClick={() => setActiveBoard('WEEKLY')}
-              className={`min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase rounded-lg transition-colors ${
-                activeBoard === 'WEEKLY'
-                  ? 'bg-[#E10600] text-white shadow-md'
-                  : 'text-[#A3A3A3] hover:text-white'
-              }`}
-            >
-              Weekly Sprint
-            </button>
-            <button
-              onClick={() => setActiveBoard('BLOOD')}
-              className={`min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase rounded-lg transition-colors flex items-center gap-1.5 ${
-                activeBoard === 'BLOOD'
-                  ? 'bg-gradient-to-r from-red-700 to-red-900 text-white shadow-lg shadow-red-950/80'
-                  : 'text-red-400/80 hover:text-red-300'
-              }`}
-            >
-              <Droplets className="w-3.5 h-3.5 fill-current" />
-              Blood Realm
-            </button>
+          {/* Board Selector Tabs (Responsive horizontal bar) */}
+          <div className="w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
+            <div className="flex items-center gap-1.5 bg-[#1F1F1F] p-1.5 rounded-xl border border-[#333333] min-w-max">
+              <button
+                onClick={() => setActiveBoard('GLOBAL')}
+                className={`min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase rounded-lg transition-colors flex items-center gap-1.5 ${
+                  activeBoard === 'GLOBAL'
+                    ? 'bg-[#E10600] text-white shadow-md'
+                    : 'text-[#A3A3A3] hover:text-white'
+                }`}
+              >
+                <span>All-Time XP</span>
+              </button>
+              <button
+                onClick={() => setActiveBoard('WEEKLY')}
+                className={`min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase rounded-lg transition-colors flex items-center gap-1.5 ${
+                  activeBoard === 'WEEKLY'
+                    ? 'bg-[#E10600] text-white shadow-md'
+                    : 'text-[#A3A3A3] hover:text-white'
+                }`}
+              >
+                <span>Weekly Sprint</span>
+              </button>
+              <button
+                onClick={() => setActiveBoard('BLOOD')}
+                className={`min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase rounded-lg transition-colors flex items-center gap-1.5 ${
+                  activeBoard === 'BLOOD'
+                    ? 'bg-gradient-to-r from-red-700 to-red-900 text-white shadow-lg shadow-red-950/80'
+                    : 'text-red-400/80 hover:text-red-300'
+                }`}
+              >
+                <Droplets className="w-3.5 h-3.5 fill-current text-red-400" />
+                <span>Blood Realm</span>
+              </button>
+            </div>
           </div>
         </div>
 
         {/* Error Alert */}
         {error && (
-          <div className="p-4 rounded-xl bg-red-950/30 border border-[#E10600]/40 flex items-center justify-between text-sm">
-            <div className="flex items-center gap-2 text-red-200">
+          <div className="p-4 rounded-xl bg-red-950/30 border border-[#E10600]/40 flex items-center justify-between text-xs sm:text-sm">
+            <div className="flex items-center gap-2.5 text-red-200">
               <AlertCircle className="w-5 h-5 text-[#E10600] shrink-0" />
               <span>{error}</span>
             </div>
@@ -198,143 +192,158 @@ export const LeaderboardPage = () => {
         )}
 
         {/* Top 3 Podium Cards */}
-        {records.length >= 3 && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
-            {/* Rank 2 */}
-            <div className="bg-[#1F1F1F] border border-zinc-600 rounded-2xl p-5 text-center flex flex-col justify-between order-2 sm:order-1 sm:translate-y-3">
+        {!loading && records.length >= 3 && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4 pt-1 sm:pt-2">
+            {/* Rank 2 - Silver */}
+            <div className="bg-[#191919] border border-zinc-700/80 rounded-2xl p-4 sm:p-5 text-center flex flex-col justify-between order-2 sm:order-1 sm:translate-y-3 shadow-lg">
               <div>
-                <span className="w-9 h-9 rounded-full bg-zinc-800 border-2 border-zinc-400 inline-flex items-center justify-center font-bold font-mono text-zinc-300 text-sm mb-2">
+                <div className="w-10 h-10 rounded-full bg-zinc-800 border-2 border-zinc-400 mx-auto flex items-center justify-center font-bold font-mono text-zinc-300 text-sm mb-2 shadow-sm">
                   #2
-                </span>
-                <div className="text-base font-bold text-white truncate">{records[1].handle}</div>
-                <div className="text-[11px] font-mono text-[#A3A3A3] mt-0.5">
-                  {records[1].isBlood ? `BLOOD LVL ${records[1].level}` : `LVL ${records[1].level}`} • {records[1].reaperRank}
+                </div>
+                <div className="text-sm sm:text-base font-bold text-white truncate max-w-full px-1">
+                  {records[1]?.handle || 'Athlete #2'}
+                </div>
+                <div className="text-[11px] font-mono text-[#A3A3A3] mt-0.5 truncate">
+                  {records[1]?.isBlood ? `BLOOD LVL ${records[1]?.level}` : `LVL ${records[1]?.level}`} • {records[1]?.reaperRank}
                 </div>
               </div>
-              <div className="text-2xl font-black font-mono text-white mt-4 tabular-nums">
-                {activeBoard === 'BLOOD'
-                  ? records[1].blood.toLocaleString()
-                  : (records[1].xp || records[1].weeklyXp || 0).toLocaleString()}{' '}
-                <span className="text-xs text-[#E10600]">{activeBoard === 'BLOOD' ? 'BLOOD' : 'XP'}</span>
+              <div className="text-xl sm:text-2xl font-black font-mono text-white mt-3 sm:mt-4 tabular-nums">
+                {formatNumber(getScore(records[1]))}{' '}
+                <span className="text-xs text-[#E10600] font-bold">{getScoreLabel()}</span>
               </div>
             </div>
 
-            {/* Rank 1 */}
-            <div className="bg-[#1F1F1F] border-2 border-amber-500 rounded-3xl p-6 text-center flex flex-col justify-between order-1 sm:order-2 shadow-2xl shadow-amber-950/20 sm:-translate-y-2">
+            {/* Rank 1 - Gold (Elevated & Highlighted) */}
+            <div className="bg-[#1C1A14] border-2 border-amber-500 rounded-3xl p-5 sm:p-6 text-center flex flex-col justify-between order-1 sm:order-2 shadow-2xl shadow-amber-950/30 sm:-translate-y-2 relative overflow-hidden">
+              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 h-1 bg-amber-500 rounded-b-full" />
               <div>
-                <div className="w-12 h-12 rounded-full bg-amber-500/20 border-2 border-amber-400 mx-auto flex items-center justify-center text-amber-400 mb-2">
+                <div className="w-12 h-12 rounded-full bg-amber-500/20 border-2 border-amber-400 mx-auto flex items-center justify-center text-amber-400 mb-2 shadow-md">
                   <Trophy className="w-6 h-6 fill-amber-400" />
                 </div>
-                <span className="text-[10px] font-mono uppercase tracking-widest text-amber-400 font-bold">
+                <span className="text-[10px] font-mono uppercase tracking-widest text-amber-400 font-bold inline-flex items-center gap-1">
+                  <Sparkles className="w-3 h-3" />
                   {activeBoard === 'BLOOD' ? 'Apex Blood God' : 'Apex Dominator'}
                 </span>
-                <div className="text-lg font-bold text-white mt-1 truncate">{records[0].handle}</div>
-                <div className="text-xs font-mono text-[#A3A3A3] mt-0.5">
-                  {records[0].isBlood ? `BLOOD LVL ${records[0].level}` : `LVL ${records[0].level}`} • {records[0].reaperRank}
+                <div className="text-base sm:text-lg font-bold text-white mt-1 truncate max-w-full px-1">
+                  {records[0]?.handle || 'Apex Athlete'}
+                </div>
+                <div className="text-xs font-mono text-[#A3A3A3] mt-0.5 truncate">
+                  {records[0]?.isBlood ? `BLOOD LVL ${records[0]?.level}` : `LVL ${records[0]?.level}`} • {records[0]?.reaperRank}
                 </div>
               </div>
-              <div className="text-3xl font-black font-mono text-amber-400 mt-4 tabular-nums">
-                {activeBoard === 'BLOOD'
-                  ? records[0].blood.toLocaleString()
-                  : (records[0].xp || records[0].weeklyXp || 0).toLocaleString()}{' '}
-                <span className="text-sm">{activeBoard === 'BLOOD' ? 'BLOOD' : 'XP'}</span>
+              <div className="text-2xl sm:text-3xl font-black font-mono text-amber-400 mt-3 sm:mt-4 tabular-nums">
+                {formatNumber(getScore(records[0]))}{' '}
+                <span className="text-xs sm:text-sm font-bold text-amber-300">{getScoreLabel()}</span>
               </div>
             </div>
 
-            {/* Rank 3 */}
-            <div className="bg-[#1F1F1F] border border-amber-800/60 rounded-2xl p-5 text-center flex flex-col justify-between order-3 sm:order-3 sm:translate-y-5">
+            {/* Rank 3 - Bronze */}
+            <div className="bg-[#191919] border border-amber-900/60 rounded-2xl p-4 sm:p-5 text-center flex flex-col justify-between order-3 sm:order-3 sm:translate-y-5 shadow-lg">
               <div>
-                <span className="w-9 h-9 rounded-full bg-amber-950/40 border-2 border-amber-700 inline-flex items-center justify-center font-bold font-mono text-amber-300 text-sm mb-2">
+                <div className="w-10 h-10 rounded-full bg-amber-950/40 border-2 border-amber-700 mx-auto flex items-center justify-center font-bold font-mono text-amber-300 text-sm mb-2 shadow-sm">
                   #3
-                </span>
-                <div className="text-base font-bold text-white truncate">{records[2].handle}</div>
-                <div className="text-[11px] font-mono text-[#A3A3A3] mt-0.5">
-                  {records[2].isBlood ? `BLOOD LVL ${records[2].level}` : `LVL ${records[2].level}`} • {records[2].reaperRank}
+                </div>
+                <div className="text-sm sm:text-base font-bold text-white truncate max-w-full px-1">
+                  {records[2]?.handle || 'Athlete #3'}
+                </div>
+                <div className="text-[11px] font-mono text-[#A3A3A3] mt-0.5 truncate">
+                  {records[2]?.isBlood ? `BLOOD LVL ${records[2]?.level}` : `LVL ${records[2]?.level}`} • {records[2]?.reaperRank}
                 </div>
               </div>
-              <div className="text-2xl font-black font-mono text-white mt-4 tabular-nums">
-                {activeBoard === 'BLOOD'
-                  ? records[2].blood.toLocaleString()
-                  : (records[2].xp || records[2].weeklyXp || 0).toLocaleString()}{' '}
-                <span className="text-xs text-[#E10600]">{activeBoard === 'BLOOD' ? 'BLOOD' : 'XP'}</span>
+              <div className="text-xl sm:text-2xl font-black font-mono text-white mt-3 sm:mt-4 tabular-nums">
+                {formatNumber(getScore(records[2]))}{' '}
+                <span className="text-xs text-[#E10600] font-bold">{getScoreLabel()}</span>
               </div>
             </div>
           </div>
         )}
 
-        {/* Table View */}
-        <div className="bg-[#1F1F1F] border border-[#333333] rounded-3xl overflow-hidden shadow-xl">
+        {/* Table View (Responsive scroll & mobile card styling) */}
+        <div className="bg-[#1A1A1A] border border-[#2E2E2E] rounded-2xl sm:rounded-3xl overflow-hidden shadow-xl">
           {loading ? (
-            <div className="p-8 space-y-4">
+            <div className="p-6 sm:p-8 space-y-3 sm:space-y-4">
               {[1, 2, 3, 4, 5].map((i) => (
-                <div key={i} className="h-10 bg-[#0B0B0B] rounded-xl animate-pulse" />
+                <div key={i} className="h-10 sm:h-12 bg-[#0E0E0E] rounded-xl animate-pulse" />
               ))}
             </div>
+          ) : records.length === 0 ? (
+            <div className="p-8 text-center text-sm text-[#A3A3A3] font-mono">
+              {error ? 'Leaderboard results are unavailable.' : 'No athletes recorded in this realm yet.'}
+            </div>
           ) : (
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[#0B0B0B] border-b border-[#333333] font-mono uppercase text-[11px] text-[#A3A3A3]">
-                <tr>
-                  <th className="py-3.5 px-4 text-center w-16">RANK</th>
-                  <th className="py-3.5 px-4">ATHLETE</th>
-                  <th className="py-3.5 px-4">{activeBoard === 'BLOOD' ? 'BLOOD TIER' : 'REAPER RANK'}</th>
-                  <th className="py-3.5 px-4 text-center">LEVEL</th>
-                  <th className="py-3.5 px-4 text-right">
-                    {activeBoard === 'BLOOD' ? 'TOTAL BLOOD' : activeBoard === 'WEEKLY' ? 'WEEKLY XP' : 'TOTAL XP'}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#2A2A2A]">
-                {records.map((entry, idx) => (
-                  <tr key={idx} className="hover:bg-[#252525] transition-colors">
-                    {/* Rank */}
-                    <td className="py-3.5 px-4 text-center font-mono font-bold text-white">
-                      #{entry.rank || idx + 1}
-                    </td>
-
-                    {/* Athlete Handle + Minor Privacy Shield */}
-                    <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-white">{entry.handle}</span>
-                        {entry.isMinor && (
-                          <span
-                            className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700"
-                            title="India DPDP Protected Minor Handle"
-                          >
-                            DPDP Shield
-                          </span>
-                        )}
-                      </div>
-                    </td>
-
-                    {/* Reaper Rank Pill */}
-                    <td className="py-3.5 px-4">
-                      <span
-                        className={`text-[10px] font-mono px-2 py-0.5 rounded border uppercase font-bold ${getRankBadgeColor(
-                          entry.reaperRank
-                        )}`}
-                      >
-                        {entry.reaperRank}
-                      </span>
-                    </td>
-
-                    {/* Level */}
-                    <td className="py-3.5 px-4 text-center font-mono text-[#A3A3A3]">
-                      {entry.level}
-                    </td>
-
-                    {/* Score / XP / Blood */}
-                    <td className="py-3.5 px-4 text-right font-mono font-bold text-white tabular-nums">
-                      {activeBoard === 'BLOOD'
-                        ? entry.blood.toLocaleString()
-                        : (activeBoard === 'WEEKLY' ? entry.weeklyXp : entry.xp).toLocaleString()}{' '}
-                      <span className="text-[10px] text-[#E10600]">
-                        {activeBoard === 'BLOOD' ? 'BLOOD' : 'XP'}
-                      </span>
-                    </td>
+            <div className="overflow-x-auto w-full">
+              <table className="w-full text-left text-xs min-w-[500px] sm:min-w-full">
+                <thead className="bg-[#0D0D0D] border-b border-[#2E2E2E] font-mono uppercase text-[10px] sm:text-[11px] text-[#A3A3A3]">
+                  <tr>
+                    <th className="py-3 px-3 sm:px-4 text-center w-12 sm:w-16">RANK</th>
+                    <th className="py-3 px-3 sm:px-4">ATHLETE</th>
+                    <th className="py-3 px-3 sm:px-4">{activeBoard === 'BLOOD' ? 'BLOOD TIER' : 'REAPER RANK'}</th>
+                    <th className="hidden sm:table-cell py-3 px-4 text-center">LEVEL</th>
+                    <th className="py-3 px-3 sm:px-4 text-right">
+                      {activeBoard === 'BLOOD' ? 'TOTAL BLOOD' : activeBoard === 'WEEKLY' ? 'WEEKLY XP' : 'TOTAL XP'}
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-[#262626]">
+                  {records.map((entry, idx) => (
+                    <tr key={entry.id || idx} className="hover:bg-[#222222] transition-colors">
+                      {/* Rank */}
+                      <td className="py-3 px-3 sm:px-4 text-center font-mono font-bold text-white text-xs sm:text-sm">
+                        <span className={idx < 3 ? 'text-amber-400 font-black' : 'text-zinc-400'}>
+                          #{entry.rank || idx + 1}
+                        </span>
+                      </td>
+
+                      {/* Athlete Handle + Minor Privacy Shield */}
+                      <td className="py-3 px-3 sm:px-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+                          <span className="font-semibold text-white truncate max-w-[150px] sm:max-w-none text-xs sm:text-sm">
+                            {entry.handle}
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            {entry.isMinor && (
+                              <span
+                                className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700"
+                                title="India DPDP Protected Minor Handle"
+                              >
+                                DPDP
+                              </span>
+                            )}
+                            <span className="sm:hidden text-[10px] font-mono text-zinc-400">
+                              LVL {entry.level}
+                            </span>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Reaper Rank Pill */}
+                      <td className="py-3 px-3 sm:px-4">
+                        <span
+                          className={`text-[9px] sm:text-[10px] font-mono px-2 py-0.5 rounded border uppercase font-bold inline-block truncate max-w-[130px] sm:max-w-none ${getRankBadgeColor(
+                            entry.reaperRank
+                          )}`}
+                        >
+                          {entry.reaperRank}
+                        </span>
+                      </td>
+
+                      {/* Level (Desktop) */}
+                      <td className="hidden sm:table-cell py-3 px-4 text-center font-mono text-[#A3A3A3]">
+                        {entry.level}
+                      </td>
+
+                      {/* Score / XP / Blood */}
+                      <td className="py-3 px-3 sm:px-4 text-right font-mono font-bold text-white tabular-nums text-xs sm:text-sm">
+                        <span>{formatNumber(getScore(entry))}</span>{' '}
+                        <span className="text-[10px] text-[#E10600]">
+                          {getScoreLabel()}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       </div>

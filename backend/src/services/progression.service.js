@@ -31,14 +31,19 @@ async function awardProgressionXp({
   if (existingTx) {
     const profile = await ProfileModel.findOne({ userId }).lean();
     return {
-      xpGranted: 0,
-      bloodGranted: 0,
+      xpGranted: existingTx.xpDelta || 0,
+      bloodGranted: existingTx.bloodDelta || 0,
       isDuplicate: true,
       balanceSnapshot: existingTx.balanceSnapshot,
       currentLevel: profile ? profile.currentLevel : 1,
       reaperRank: profile ? profile.reaperRank : 'TRAINEE',
       blood: profile ? (profile.blood || 0) : 0,
       bloodLevel: profile ? (profile.bloodLevel || 0) : 0,
+      bloodRank: profile ? profile.bloodRank : 'SANGUINE_INITIATE',
+      newTotalXp: profile ? (profile.totalXp || 0) : existingTx.balanceSnapshot,
+      newTotalBlood: profile ? (profile.blood || 0) : (existingTx.bloodSnapshot || 0),
+      newLevel: profile ? profile.currentLevel : 1,
+      newRank: profile ? profile.reaperRank : 'TRAINEE',
       isXpMaxed: profile ? !!profile.isXpMaxed : false,
     };
   }
@@ -216,6 +221,8 @@ async function awardProgressionXp({
     newLevel: newLevelData.level,
     newRank: newRank.id,
     rankInfo: newRank,
+    bloodLevel: bloodData.bloodLevel,
+    bloodRank: bloodData.bloodRankId,
     isXpMaxed: profile.isXpMaxed,
     isLevelUp,
     isRankUp,

@@ -45,7 +45,7 @@ test.describe('Auth Middleware Verification', () => {
     assert.equal(req.auth.userId, 'user_clerk_obj_456');
   });
 
-  test('accepts Bearer JWT and extracts clerkId sub claim', () => {
+  test('does not trust unverified bearer token claims', () => {
     // Standard mock JWT with future exp
     const payload = {
       sub: 'user_clerk_jwt_789',
@@ -66,7 +66,6 @@ test.describe('Auth Middleware Verification', () => {
     });
 
     assert.equal(nextCalled, true);
-    assert.equal(req.auth.userId, 'user_clerk_jwt_789');
-    assert.equal(req.userId, 'user_clerk_jwt_789');
+    assert.equal(req.userId, undefined);
   });
 });

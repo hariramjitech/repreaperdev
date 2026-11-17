@@ -120,6 +120,8 @@ export const workoutService = {
   syncSets: (id, sets) => apiClient.patch(`/workouts/${id}/sets`, { sets }),
   complete: (id, data) => apiClient.post(`/workouts/${id}/complete`, data),
   discard: (id) => apiClient.post(`/workouts/${id}/discard`),
+  update: (id, data) => apiClient.put(`/workouts/${id}`, data),
+  delete: (id) => apiClient.delete(`/workouts/${id}`),
   getHistory: (params = {}) => apiClient.get('/workouts', { params }),
   getById: (id) => apiClient.get(`/workouts/${id}`),
 };

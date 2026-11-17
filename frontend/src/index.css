@@ -81,63 +81,14 @@ body {
   background: #e10600;
 }
 
-/* Tactical Engineering Grid (No Color Gradient) */
+/* Tactical Engineering Grid (Refined Ambient Cyberpunk Grid) */
 .tactical-grid {
   background-image: 
-    linear-gradient(to right, rgba(46, 46, 46, 0.35) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(46, 46, 46, 0.35) 1px, transparent 1px);
-  background-size: 32px 32px;
-}
-
-/* Laser Motion Graphic Beam */
-@keyframes laser-sweep {
-  0% {
-    transform: translateX(-100%);
-    opacity: 0;
-  }
-  30% {
-    opacity: 1;
-  }
-  70% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateX(100%);
-    opacity: 0;
-  }
-}
-
-.laser-beam {
-  animation: laser-sweep 4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-
-/* HUD Scanline Motion */
-@keyframes hud-scan {
-  0% {
-    top: 0%;
-    opacity: 0;
-  }
-  15% {
-    opacity: 0.6;
-  }
-  85% {
-    opacity: 0.6;
-  }
-  100% {
-    top: 100%;
-    opacity: 0;
-  }
-}
-
-.hud-scanline {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: #e10600;
-  box-shadow: 0 0 8px #e10600;
-  animation: hud-scan 3.5s linear infinite;
-  pointer-events: none;
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: radial-gradient(ellipse 90% 70% at 50% 35%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 90% 70% at 50% 35%, #000 35%, transparent 100%);
 }
 
 /* Infinite Marquee Ticker */
@@ -160,31 +111,29 @@ body {
   animation-play-state: paused;
 }
 
-/* Corner Bracket Accents */
-.corner-brackets {
-  position: relative;
+/* Mobile & Touch Ergonomics */
+* {
+  -webkit-tap-highlight-color: transparent;
 }
 
-.corner-brackets::before,
-.corner-brackets::after {
-  content: '';
-  position: absolute;
-  width: 8px;
-  height: 8px;
-  border-color: #e10600;
-  pointer-events: none;
+html {
+  scroll-behavior: smooth;
 }
 
-.corner-brackets::before {
-  top: -1px;
-  left: -1px;
-  border-top: 2px solid #e10600;
-  border-left: 2px solid #e10600;
+body {
+  overscroll-behavior-y: none;
 }
 
-.corner-brackets::after {
-  bottom: -1px;
-  right: -1px;
-  border-bottom: 2px solid #e10600;
-  border-right: 2px solid #e10600;
+/* Safe Area Inset Support for Modern Mobile Devices */
+.safe-area-inset-bottom {
+  padding-bottom: max(env(safe-area-inset-bottom), 0.75rem);
+}
+
+/* Custom Scrollbar Utilities */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

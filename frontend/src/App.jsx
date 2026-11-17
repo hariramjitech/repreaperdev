@@ -1,6 +1,9 @@
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import Navbar from './components/layout/Navbar';
+import MobileBottomNav from './components/layout/MobileBottomNav';
+import ErrorBoundary from './components/shared/ErrorBoundary';
+import { AiCoachProvider } from './features/ai/context/AiCoachContext';
 import LandingPage from './features/landing/pages/LandingPage';
 import LoginPage from './features/auth/pages/LoginPage';
 import RegisterPage from './features/auth/pages/RegisterPage';
@@ -20,10 +23,18 @@ import PublicOnlyRoute from './routes/PublicOnlyRoute';
 
 export function App() {
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-[#FFFFFF] flex flex-col font-sans">
-      <Navbar />
-      <div className="flex-1">
-        <Routes>
+    <AiCoachProvider>
+      <div className="min-h-screen bg-[#0B0B0B] text-[#FFFFFF] flex flex-col font-sans selection:bg-[#E10600] selection:text-white relative">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2.5 focus:bg-[#E10600] focus:text-white focus:rounded-lg focus:font-bold focus:shadow-2xl focus:ring-2 focus:ring-white transition-all"
+        >
+          Skip to main content
+        </a>
+        <Navbar />
+        <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
+          <ErrorBoundary>
+            <Routes>
           {/* Public Landing Page */}
           <Route path="/" element={<LandingPage />} />
 
@@ -150,8 +161,11 @@ export function App() {
           {/* Catch-all redirect */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </div>
+      </ErrorBoundary>
+    </main>
+    <MobileBottomNav />
     </div>
+  </AiCoachProvider>
   );
 }
 

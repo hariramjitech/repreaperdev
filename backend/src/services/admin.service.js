@@ -286,6 +286,76 @@ async function exportUserDataDpdp(targetUserId) {
   };
 }
 
+/**
+ * Lists safety/moderation reports with pagination and filter by status.
+ */
+async function listReports(query = {}) {
+  const { status, page = 1, limit = 20 } = query;
+  const skip = (Math.max(1, Number(page)) - 1) * Math.max(1, Number(limit));
+  const take = Math.min(50, Math.max(1, Number(limit)));
+
+  const filter = {};
+  if (status) filter.status = status;
+
+  const [reports, total] = await Promise.all([
+    SafetyReportModel.find(filter)
+      .populate('reporterUserId', 'firstName lastName email')
+      .populate('reviewedBy', 'firstName lastName email')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(take)
+      .lean(),
+    SafetyReportModel.countDocuments(filter),
+  ]);
+
+  return {
+    reports,
+    pagination: {
+      total,
+      page: Number(page),
+      limit: take,
+      totalPages: Math.ceil(total / take),
+      hasMore: skip + reports.length < total,
+    },
+  };
+}
+
+/**
+ * Retrieves comprehensive system runtime and database diagnostic information.
+ */
+async function getSystemStatus() {
+  const mongoose = require('mongoose');
+  let collectionStats = {};
+  if (mongoose.connection.readyState === 1 && mongoose.connection.db) {
+    try {
+      const collections = await mongoose.connection.db.listCollections().toArray();
+      for (const c of collections) {
+        collectionStats[c.name] = await mongoose.connection.collection(c.name).countDocuments();
+      }
+    } catch (err) {
+      console.warn('System status collection check warning:', err.message);
+    }
+  }
+
+  const memory = process.memoryUsage();
+
+  return {
+    uptime: Math.floor(process.uptime()),
+    nodeVersion: process.version,
+    memoryUsage: {
+      rssMb: Math.round(memory.rss / 1024 / 1024),
+      heapTotalMb: Math.round(memory.heapTotal / 1024 / 1024),
+      heapUsedMb: Math.round(memory.heapUsed / 1024 / 1024),
+    },
+    database: {
+      status: mongoose.connection.readyState === 1 ? 'CONNECTED' : 'DISCONNECTED',
+      host: mongoose.connection.host || 'Atlas Cluster',
+      name: mongoose.connection.name || 'repreaper',
+    },
+    collections: collectionStats,
+  };
+}
+
 module.exports = {
   getPlatformStats,
   listUsers,
@@ -294,5 +364,7 @@ module.exports = {
   adjustUserXp,
   getAuditLogs,
   resolveReport,
+  listReports,
+  getSystemStatus,
   exportUserDataDpdp,
 };

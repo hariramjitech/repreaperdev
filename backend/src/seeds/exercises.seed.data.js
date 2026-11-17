@@ -186,6 +186,30 @@ const exercisesData = [
     ]
   },
   {
+    "canonicalName": "Leg Extension",
+    "aliases": [
+      "Machine Leg Extension",
+      "Knee Extension"
+    ],
+    "movementPattern": "ISOLATION",
+    "primaryMuscle": "Quadriceps",
+    "secondaryMuscles": [],
+    "equipmentRequired": "MACHINES",
+    "skillLevel": "BEGINNER",
+    "instructions": [
+      "Sit with your back supported and position the machine pad above your ankles.",
+      "Extend your knees smoothly until your legs are straight without forcefully locking them.",
+      "Lower the weight under control to the starting position."
+    ],
+    "coachingCues": [
+      "Keep your hips against the seat",
+      "Use a controlled range of motion"
+    ],
+    "contraindications": [
+      "Acute knee pain"
+    ]
+  },
+  {
     "canonicalName": "Hack Squat",
     "aliases": [
       "Machine Hack Squat"
@@ -1228,6 +1252,30 @@ const exercisesData = [
     ],
     "contraindications": [
       "Acute hamstring pull or strain"
+    ]
+  },
+  {
+    "canonicalName": "Seated Leg Curl",
+    "aliases": [
+      "Machine Seated Leg Curl",
+      "Seated Hamstring Curl"
+    ],
+    "movementPattern": "ISOLATION",
+    "primaryMuscle": "Hamstrings",
+    "secondaryMuscles": [],
+    "equipmentRequired": "MACHINES",
+    "skillLevel": "BEGINNER",
+    "instructions": [
+      "Adjust the seat and leg pad so your knees align with the machine pivot.",
+      "Position the lower pad just above your heels and secure the thigh restraint.",
+      "Curl your heels down and back under the seat, then return the weight with control."
+    ],
+    "coachingCues": [
+      "Keep your hips against the seat",
+      "Avoid bouncing at the bottom"
+    ],
+    "contraindications": [
+      "Acute hamstring strain"
     ]
   },
   {
