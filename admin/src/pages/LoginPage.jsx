@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShieldCheck, Lock, Terminal, ArrowRight, ExternalLink } from 'lucide-react';
+import { Lock, Terminal, ArrowRight, ExternalLink } from 'lucide-react';
 import { useAdminAuth } from '../context/AdminAuthContext';
 
 export const LoginPage = () => {

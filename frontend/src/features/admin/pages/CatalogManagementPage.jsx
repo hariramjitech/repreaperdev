@@ -220,7 +220,7 @@ export default function CatalogManagementPage() {
   };
 
   const archiveItem = async (type, item) => {
-    if (!window.confirm(`Unpublish "${item.name || item.canonicalName}"? It will stay in MongoDB for existing records.`)) return;
+    if (!window.confirm(`Unpublish "${item.name || item.canonicalName}"? Existing athlete records will keep their references.`)) return;
     const archive = type === 'foods'
       ? nutritionService.adminArchiveFood(item._id)
       : type === 'exercises'
@@ -242,7 +242,7 @@ export default function CatalogManagementPage() {
           <div>
             <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.2em] text-[#E10600]">Admin workspace</p>
             <h1 className="text-2xl font-black sm:text-4xl">CATALOGUE MANAGEMENT</h1>
-            <p className="mt-2 text-sm text-neutral-400">Changes are saved directly to MongoDB and apply to athletes immediately.</p>
+            <p className="mt-2 text-sm text-neutral-400">Changes update athlete training and nutrition plans immediately.</p>
           </div>
           <Link to="/nutrition" className="text-sm font-semibold text-neutral-300 hover:text-white">Back to nutrition</Link>
         </header>
@@ -357,7 +357,7 @@ export default function CatalogManagementPage() {
                         contraindications: (exercise.contraindications || []).join('\n'),
                       })} onArchive={() => archiveItem('exercises', exercise)} disabled={exercise.isPublished === false} /></td>
                     </tr>
-                  ))}{exercises.length === 0 && <EmptyRow text="No exercises found in MongoDB." columns={6} />}</tbody>
+                  ))}{exercises.length === 0 && <EmptyRow text="No exercises found in catalogue." columns={6} />}</tbody>
                 </table>
               </div>
             )}
@@ -406,7 +406,7 @@ export default function CatalogManagementPage() {
                     </div>
                   </article>
                 ))}
-                {templates.length === 0 && <p className="rounded-xl border border-white/10 p-5 text-sm text-neutral-400">No routine templates found in MongoDB.</p>}
+                {templates.length === 0 && <p className="rounded-xl border border-white/10 p-5 text-sm text-neutral-400">No routine templates found in catalogue.</p>}
               </div>
             )}
           </section>

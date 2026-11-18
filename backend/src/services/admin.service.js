@@ -9,6 +9,7 @@ const { ProgressionLedgerModel } = require('../models/progressionLedger.model');
 const { PersonalRecordModel } = require('../models/personalRecord.model');
 const { calculateLevelFromXp, getRankForXp } = require('../constants/ranks.constants');
 const ApiError = require('../utils/ApiError');
+const config = require('../config/env');
 
 /**
  * Retrieves high-level platform analytics for Admin Dashboard.
@@ -105,6 +106,13 @@ async function listUsers(query = {}) {
 async function updateUserRole(adminUserId, targetUserId, newRole, reason, ipAddress) {
   const user = await UserModel.findById(targetUserId);
   if (!user) throw ApiError.notFound('User not found');
+
+  const isConfiguredSuperAdmin =
+    config.ADMIN_CLERK_USER_IDS.includes(user.clerkId) ||
+    config.SUPER_ADMIN_EMAILS.includes((user.email || '').trim().toLowerCase());
+  if (isConfiguredSuperAdmin && newRole !== 'SUPER_ADMIN') {
+    throw ApiError.forbidden('A configured Super Admin cannot be demoted.');
+  }
 
   const beforeRole = user.role;
   user.role = newRole;

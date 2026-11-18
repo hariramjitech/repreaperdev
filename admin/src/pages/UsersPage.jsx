@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Users,
   Search,
@@ -22,7 +22,9 @@ export const UsersPage = () => {
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [toast, setToast] = useState(null);
+  const fetchRequestId = useRef(0);
 
   // Modals state
   const [enrollModalOpen, setEnrollModalOpen] = useState(false);
@@ -49,7 +51,9 @@ export const UsersPage = () => {
   };
 
   const fetchUsers = async (page = 1) => {
+    const requestId = ++fetchRequestId.current;
     setLoading(true);
+    setLoadError('');
     try {
       const res = await adminApi.getUsers({
         page,
@@ -58,14 +62,18 @@ export const UsersPage = () => {
         role: roleFilter || undefined,
       });
 
-      if (res?.data) {
-        setUsers(res.data.users || []);
-        if (res.data.pagination) setPagination(res.data.pagination);
+      if (!Array.isArray(res?.data?.users) || !res.data.pagination) {
+        throw new Error('The server returned an invalid user list.');
       }
+      if (requestId !== fetchRequestId.current) return;
+      setUsers(res.data.users);
+      setPagination(res.data.pagination);
     } catch (err) {
-      console.error(err);
+      if (requestId === fetchRequestId.current) {
+        setLoadError(err?.message || 'Could not load users. Check your connection and try again.');
+      }
     } finally {
-      setLoading(false);
+      if (requestId === fetchRequestId.current) setLoading(false);
     }
   };
 
@@ -207,11 +215,24 @@ export const UsersPage = () => {
           <option value="ADMIN">ADMIN</option>
           <option value="COACH">COACH</option>
           <option value="ATHLETE">ATHLETE</option>
+          <option value="MINOR_ATHLETE">MINOR_ATHLETE</option>
         </select>
       </div>
 
       {/* Users Table */}
       <div className="rounded-xl bg-[#111318] border border-zinc-800/90 overflow-hidden">
+        {loadError && (
+          <div className="flex items-center justify-between gap-4 border-b border-red-500/30 bg-red-950/30 px-4 py-3 text-sm text-red-200" role="alert">
+            <span>{loadError}</span>
+            <button
+              onClick={() => fetchUsers(pagination.page)}
+              disabled={loading}
+              className="shrink-0 rounded-lg bg-zinc-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-700 disabled:opacity-50"
+            >
+              Retry
+            </button>
+          </div>
+        )}
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs sm:text-sm">
             <thead>
@@ -230,6 +251,12 @@ export const UsersPage = () => {
                   <td colSpan={6} className="py-12 text-center text-zinc-500 text-xs">
                     <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-red-500" />
                     Loading user registry...
+                  </td>
+                </tr>
+              ) : loadError && users.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-12 text-center text-zinc-400 text-xs">
+                    The user list could not be loaded. Use Retry above to try again.
                   </td>
                 </tr>
               ) : users.length === 0 ? (

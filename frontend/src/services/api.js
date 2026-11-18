@@ -70,17 +70,27 @@ apiClient.interceptors.response.use(
     return response.data;
   },
   (error) => {
+    let userMsg =
+      error.response?.data?.error?.message ||
+      error.response?.data?.message;
+
+    if (!userMsg) {
+      if (error.code === 'ERR_NETWORK' || error.message?.includes('Network Error')) {
+        userMsg = 'Unable to connect to service. Please check your connection and try again.';
+      } else if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
+        userMsg = 'The request timed out. Please try again.';
+      } else {
+        userMsg = 'A temporary service interruption occurred. Please try again shortly.';
+      }
+    }
+
     const errorPayload = {
       status: error.response?.status || 500,
-      code: error.response?.data?.error?.code || 'NETWORK_ERROR',
-      message:
-        error.response?.data?.error?.message ||
-        error.message ||
-        'An unexpected network error occurred.',
+      code: error.response?.data?.error?.code || 'SERVICE_UNAVAILABLE',
+      message: userMsg,
       details: error.response?.data?.error?.details || [],
     };
 
-    console.error(`[API Error ${errorPayload.status}] ${errorPayload.message}`);
     return Promise.reject(errorPayload);
   }
 );

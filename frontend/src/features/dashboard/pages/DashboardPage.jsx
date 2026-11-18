@@ -49,6 +49,8 @@ export const DashboardPage = () => {
   const [personalRecords, setPersonalRecords] = useState([]);
   const [activeWorkout, setActiveWorkout] = useState(null);
   const [isLoadingDashboard, setIsLoadingDashboard] = useState(true);
+  const [dashboardError, setDashboardError] = useState('');
+  const [dashboardReloadKey, setDashboardReloadKey] = useState(0);
   const [isClaimingRest, setIsClaimingRest] = useState(false);
   const [claimingQuestId, setClaimingQuestId] = useState(null);
   const [feedbackMessage, setFeedbackMessage] = useState(null);
@@ -60,6 +62,7 @@ export const DashboardPage = () => {
 
     async function loadData() {
       setIsLoadingDashboard(true);
+      setDashboardError('');
       try {
         const [questRes, prRes, workoutRes] = await Promise.allSettled([
           questService.getDaily(),
@@ -68,21 +71,31 @@ export const DashboardPage = () => {
         ]);
 
         if (isMounted) {
+          const failures = [];
           const qList = questRes.value?.data?.quests || questRes.value?.quests;
           if (questRes.status === 'fulfilled' && Array.isArray(qList)) {
             setQuests(qList);
+          } else {
+            failures.push('daily quests');
           }
           const prList = prRes.value?.data?.records || prRes.value?.records;
           if (prRes.status === 'fulfilled' && Array.isArray(prList)) {
             setPersonalRecords(prList);
+          } else {
+            failures.push('personal records');
           }
           const wObj = workoutRes.value?.data?.workout || workoutRes.value?.workout;
           if (workoutRes.status === 'fulfilled' && wObj) {
             setActiveWorkout(wObj);
+          } else if (workoutRes.status === 'fulfilled') {
+            setActiveWorkout(null);
+          } else {
+            failures.push('active workout');
           }
+          if (failures.length) setDashboardError(`Some dashboard data could not be loaded: ${failures.join(', ')}.`);
         }
       } catch (err) {
-        console.warn('[Dashboard] Data loading warning:', err);
+        if (isMounted) setDashboardError(err?.message || 'Dashboard data could not be loaded.');
       } finally {
         if (isMounted) setIsLoadingDashboard(false);
       }
@@ -93,7 +106,7 @@ export const DashboardPage = () => {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [dashboardReloadKey]);
 
   // Claim Sanctuary of Rest (+75 XP)
   const handleClaimRest = async () => {
@@ -190,6 +203,18 @@ export const DashboardPage = () => {
       <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-[#E10600]/8 rounded-full blur-[140px] pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-8 space-y-6 sm:space-y-8">
+        {dashboardError && (
+          <div className="flex flex-col gap-3 rounded-xl border border-amber-500/30 bg-amber-950/30 p-4 text-sm text-amber-100 sm:flex-row sm:items-center sm:justify-between" role="alert">
+            <span>{dashboardError} Empty sections may be incomplete, not empty.</span>
+            <button
+              onClick={() => setDashboardReloadKey((key) => key + 1)}
+              disabled={isLoadingDashboard}
+              className="min-h-[40px] rounded-lg bg-zinc-800 px-4 py-2 text-xs font-bold hover:bg-zinc-700 disabled:opacity-50"
+            >
+              {isLoadingDashboard ? 'Retrying…' : 'Retry'}
+            </button>
+          </div>
+        )}
         
         {/* Onboarding Incomplete Alert */}
         {!isOnboardingCompleted && (

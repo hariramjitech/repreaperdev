@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 
 export const Navbar = () => {
-  const { isSignedIn, rank, level, signOut, profile } = useAuthContext();
+  const { isSignedIn, rank, level, signOut, profile, role } = useAuthContext();
   const { openAiCoach } = useAiCoach();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -103,6 +103,20 @@ export const Navbar = () => {
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           {isSignedIn ? (
             <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+              {/* Admin Portal Quick Link for Admins */}
+              {(role === 'ADMIN' || role === 'SUPER_ADMIN' || profile?.role === 'ADMIN' || profile?.role === 'SUPER_ADMIN') && (
+                <a
+                  href="http://localhost:5174"
+                  target="_blank"
+                  rel="noreferrer"
+                  title="Open RepReaper Admin Portal"
+                  className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-red-600/15 border border-red-500/30 text-red-400 hover:bg-red-600 hover:text-white transition-all text-[11px] font-mono font-bold uppercase tracking-wider shrink-0"
+                >
+                  <Shield className="w-3 h-3" />
+                  <span>Admin Portal</span>
+                </a>
+              )}
+
               {/* Reaper AI Coach Summon Trigger (Desktop/Tablet) */}
               <button
                 onClick={openAiCoach}

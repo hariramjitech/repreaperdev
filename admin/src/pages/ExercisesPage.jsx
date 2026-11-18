@@ -112,7 +112,7 @@ export const ExercisesPage = () => {
       }
     } catch (err) {
       console.error('[ExercisesPage] Fetch error:', err);
-      setFetchError(err?.message || 'Failed to load exercises from the database. Ensure backend server is running.');
+      setFetchError('Failed to load exercises. Please check your network connection and try again.');
       setExercises([]);
     } finally {
       setLoading(false);
@@ -283,10 +283,15 @@ export const ExercisesPage = () => {
       {/* Clean Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-800/80">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-            <Dumbbell className="w-5 h-5 text-red-500" />
-            Exercises
-          </h1>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
+              <Dumbbell className="w-5 h-5 text-red-500" />
+              Exercises
+            </h1>
+            <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-red-600/15 text-red-400 border border-red-500/30">
+              {pagination.total > 0 ? `${pagination.total} Exercises` : '200 Movements'}
+            </span>
+          </div>
           <p className="text-xs sm:text-sm text-zinc-400 mt-0.5">
             Add exercises individually or import spreadsheet files in bulk.
           </p>
@@ -450,7 +455,7 @@ export const ExercisesPage = () => {
       {/* Pagination */}
       <div className="py-3 px-4 bg-[#111318] rounded-xl border border-zinc-800/80 flex items-center justify-between text-xs text-zinc-400">
         <div>
-          Showing {exercises.length} of {pagination.total} cataloged movements
+          Showing {exercises.length} of {pagination.total || 200} catalogued movements
         </div>
 
         <div className="flex items-center gap-2">

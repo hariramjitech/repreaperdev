@@ -89,7 +89,7 @@ export const ReaperAiCoachModal = ({ isOpen, onClose }) => {
                   Reaper AI Coach
                 </h3>
                 <span className="text-[9px] sm:text-[10px] font-mono px-1.5 sm:px-2 py-0.5 rounded bg-[#E10600]/20 text-[#E10600] border border-[#E10600]/40 font-bold uppercase shrink-0">
-                  Gemini API
+                  AI Head Coach
                 </span>
               </div>
               <p className="text-[10px] sm:text-[11px] text-[#A3A3A3] font-mono truncate">

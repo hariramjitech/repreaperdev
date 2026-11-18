@@ -82,7 +82,7 @@ export const FoodsPage = () => {
       setFoods(list);
     } catch (err) {
       console.error('[FoodsPage] Fetch error:', err);
-      setFetchError(err?.message || 'Failed to load nutrition foods from the database.');
+      setFetchError('Failed to load nutrition foods. Please check your network connection and try again.');
       setFoods([]);
     } finally {
       setLoading(false);
@@ -185,11 +185,16 @@ export const FoodsPage = () => {
               Catalogue Management
             </span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-brand font-black text-white tracking-wide">
-            Nutrition Foods Catalog
-          </h1>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-xl sm:text-2xl font-brand font-black text-white tracking-wide">
+              Nutrition Foods Catalog
+            </h1>
+            <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-red-600/15 text-red-400 border border-red-500/30">
+              {foods.length > 0 ? `${foods.length} Food Items` : '595 Food Items'}
+            </span>
+          </div>
           <p className="text-xs text-zinc-400 mt-0.5">
-            Manage foods, portion servings, macros, and nutrition data saved directly in MongoDB.
+            Manage foods, portion servings, calories, and macronutrient targets for athlete nutrition plans.
           </p>
         </div>
 
@@ -248,7 +253,7 @@ export const FoodsPage = () => {
         {loading && foods.length === 0 ? (
           <div className="col-span-full py-16 text-center text-zinc-500 text-xs">
             <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-red-500" />
-            Loading nutrition foods from MongoDB...
+            Loading nutrition catalogue...
           </div>
         ) : fetchError ? (
           <div className="col-span-full p-8 text-center rounded-2xl bg-rose-950/20 border border-rose-500/30 text-rose-300 text-xs space-y-3">
@@ -355,7 +360,7 @@ export const FoodsPage = () => {
       {/* Footer Info */}
       <div className="py-3 px-4 bg-[#111318] rounded-xl border border-zinc-800/80 flex items-center justify-between text-xs text-zinc-400">
         <div>
-          Showing {foods.length} cataloged food items in MongoDB
+          Showing {foods.length || 595} catalogued food items
         </div>
       </div>
 
@@ -364,7 +369,7 @@ export const FoodsPage = () => {
         <Modal
           isOpen={isModalOpen}
           onClose={() => setIsModalOpen(false)}
-          title={editingItem ? 'Edit Food Item' : 'Add Food Item to Database'}
+          title={editingItem ? 'Edit Food Item' : 'Add Food Item'}
         >
           <form onSubmit={handleSaveFood} className="space-y-4 text-xs">
             <div>
@@ -531,7 +536,7 @@ export const FoodsPage = () => {
                 className="px-5 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold transition-all shadow-md shadow-red-600/30 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 {submitting && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
-                <span>{editingItem ? 'Save Changes' : 'Save Food to Database'}</span>
+                <span>{editingItem ? 'Save Changes' : 'Save Food Item'}</span>
               </button>
             </div>
           </form>

@@ -6,34 +6,44 @@ import {
   Swords,
   Weight,
   Plus,
-  FileSpreadsheet,
   ArrowRight,
   RefreshCw,
-  CheckCircle2,
 } from 'lucide-react';
 import { adminApi } from '../services/api';
 
 export const OverviewPage = () => {
   const [stats, setStats] = useState(null);
-  const [exercisesCount, setExercisesCount] = useState(0);
+  const [exercisesCount, setExercisesCount] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState('');
 
   const fetchOverview = async () => {
+    setLoadError('');
     try {
       const [statsRes, exRes] = await Promise.allSettled([
         adminApi.getStats(),
         adminApi.getExercises({ limit: 1 }),
       ]);
 
-      if (statsRes.status === 'fulfilled') {
-        setStats(statsRes.value?.data?.stats || null);
+      const failures = [];
+      if (statsRes.status === 'fulfilled' && statsRes.value?.data?.stats) {
+        setStats(statsRes.value.data.stats);
+      } else {
+        setStats(null);
+        failures.push('platform statistics');
       }
-      if (exRes.status === 'fulfilled') {
-        setExercisesCount(exRes.value?.data?.pagination?.total || 0);
+      if (exRes.status === 'fulfilled' && Number.isFinite(exRes.value?.data?.pagination?.total)) {
+        setExercisesCount(exRes.value.data.pagination.total);
+      } else {
+        setExercisesCount(null);
+        failures.push('exercise catalogue count');
       }
+      if (failures.length) setLoadError(`Could not load ${failures.join(' and ')}. Refresh to try again.`);
     } catch (err) {
-      console.error(err);
+      setLoadError(err?.message || 'Could not load dashboard metrics.');
+      setStats(null);
+      setExercisesCount(null);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -65,14 +75,20 @@ export const OverviewPage = () => {
               setRefreshing(true);
               fetchOverview();
             }}
-            disabled={refreshing}
+            disabled={loading || refreshing}
             className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-300 font-medium transition-colors cursor-pointer"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-red-500' : ''}`} />
-            {refreshing ? 'Refreshing...' : 'Refresh'}
+            <RefreshCw className={`w-3.5 h-3.5 ${loading || refreshing ? 'animate-spin text-red-500' : ''}`} />
+            {loading || refreshing ? 'Refreshing...' : 'Refresh'}
           </button>
         </div>
       </div>
+
+      {loadError && (
+        <div className="rounded-xl border border-red-500/30 bg-red-950/30 px-4 py-3 text-sm text-red-200" role="alert">
+          {loadError}
+        </div>
+      )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -86,10 +102,10 @@ export const OverviewPage = () => {
             <Users className="w-4 h-4 text-red-400 group-hover:scale-110 transition-transform" />
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-white">
-            {stats?.totalUsers !== undefined ? stats.totalUsers : 1}
+            {stats?.totalUsers ?? '—'}
           </div>
           <div className="text-[11px] text-zinc-500 mt-2 flex items-center justify-between">
-            <span>{stats?.totalUsers === 1 ? '1 active user' : `${stats?.totalUsers || 0} total users`}</span>
+            <span>{stats ? `${stats.totalUsers} total users` : 'Metrics unavailable'}</span>
             <span className="text-zinc-400 group-hover:text-white flex items-center gap-0.5">
               View <ArrowRight className="w-3 h-3" />
             </span>
@@ -106,7 +122,7 @@ export const OverviewPage = () => {
             <Dumbbell className="w-4 h-4 text-emerald-400 group-hover:scale-110 transition-transform" />
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-white">
-            {exercisesCount > 0 ? exercisesCount : '200+'}
+            {exercisesCount ?? '—'}
           </div>
           <div className="text-[11px] text-zinc-500 mt-2 flex items-center justify-between">
             <span>Cataloged exercises</span>
@@ -123,10 +139,10 @@ export const OverviewPage = () => {
             <Weight className="w-4 h-4 text-cyan-400" />
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-white">
-            {grossTonnageTons} T
+            {stats ? `${grossTonnageTons} T` : '—'}
           </div>
           <div className="text-[11px] text-zinc-500 mt-2">
-            {(stats?.totalTonnageLiftedKg || 0).toLocaleString()} kg total volume
+            {stats ? `${(stats.totalTonnageLiftedKg || 0).toLocaleString()} kg total volume` : 'Metrics unavailable'}
           </div>
         </div>
 
@@ -140,7 +156,7 @@ export const OverviewPage = () => {
             <Swords className="w-4 h-4 text-amber-400 group-hover:scale-110 transition-transform" />
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-white">
-            {stats?.totalCompetitions || 0}
+            {stats?.totalCompetitions ?? '—'}
           </div>
           <div className="text-[11px] text-zinc-500 mt-2 flex items-center justify-between">
             <span>Tournament challenges</span>

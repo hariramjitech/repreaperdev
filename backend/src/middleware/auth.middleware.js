@@ -30,20 +30,6 @@ function extractAuth(req) {
     return req.auth;
   }
 
-  // Admin console secure API key or local admin development fallback
-  const adminKey = req.headers?.['x-admin-key'] || req.headers?.['X-Admin-Key'];
-  if (
-    adminKey === 'repreaper_admin_secret_key_2026' ||
-    (config.NODE_ENV === 'development' && (req.headers?.referer?.includes(':5174') || req.headers?.origin?.includes(':5174')))
-  ) {
-    return {
-      userId: 'user_3MCaZXwV7YVXLVCTFJNCCU0hZzV',
-      sessionId: 'admin_session_root',
-      sessionClaims: { email: 'hariramji.3423n@gmail.com' },
-      isAdminKey: true,
-    };
-  }
-
   return null;
 }
 
@@ -75,13 +61,14 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
   req.auth = auth;
   req.userId = auth.userId;
   const clerkId = auth.userId;
+  const isConfiguredAdminId = config.ADMIN_CLERK_USER_IDS.includes(clerkId);
 
   // Find user in MongoDB
   let user = await UserModel.findOne({ clerkId });
   let profile = null;
+  let primaryEmail = user?.email || '';
 
   if (!user) {
-    let primaryEmail = '';
     let firstName = '';
     let lastName = '';
     let imageUrl = null;
@@ -105,11 +92,9 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
       }
     }
 
-    const isAdminUser =
-      auth.isAdminKey ||
-      primaryEmail === 'hariramji.3423n@gmail.com' ||
-      clerkId === 'user_3MCaZXwV7YVXLVCTFJNCCU0hZzV';
-
+    const isConfiguredAdmin =
+      isConfiguredAdminId ||
+      config.SUPER_ADMIN_EMAILS.includes(primaryEmail.trim().toLowerCase());
     try {
       user = await UserModel.create({
         clerkId,
@@ -117,26 +102,16 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
         firstName,
         lastName,
         imageUrl,
-        role: isAdminUser ? UserRoles.SUPER_ADMIN : UserRoles.ATHLETE,
+        role: isConfiguredAdmin ? UserRoles.SUPER_ADMIN : UserRoles.ATHLETE,
         lastLoginAt: new Date(),
       });
     } catch (userCreateErr) {
       if (userCreateErr.code === 11000) {
         user = await UserModel.findOne({ clerkId });
+        if (!user) throw userCreateErr;
       } else {
         throw userCreateErr;
       }
-    }
-
-    if (
-      user &&
-      (isAdminUser ||
-        user.email === 'hariramji.3423n@gmail.com' ||
-        user.clerkId === 'user_3MCaZXwV7YVXLVCTFJNCCU0hZzV') &&
-      user.role !== UserRoles.SUPER_ADMIN
-    ) {
-      user.role = UserRoles.SUPER_ADMIN;
-      await user.save();
     }
 
     const initialDisplayName =
@@ -165,7 +140,7 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
     // Update lastLoginAt asynchronously
     UserModel.updateOne({ _id: user._id }, { lastLoginAt: new Date() }).exec();
     profile = await ProfileModel.findOne({ userId: user._id });
-    
+
     // Ensure profile exists if somehow missing
     if (!profile) {
       profile = await ProfileModel.create({
@@ -177,6 +152,14 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
         currentLevel: 1,
       });
     }
+  }
+
+  const isConfiguredAdmin =
+    isConfiguredAdminId ||
+    config.SUPER_ADMIN_EMAILS.includes((user.email || primaryEmail).trim().toLowerCase());
+  if (isConfiguredAdmin && user.role !== UserRoles.SUPER_ADMIN) {
+    user.role = UserRoles.SUPER_ADMIN;
+    await user.save();
   }
 
   // Attach enriched objects to request

@@ -44,14 +44,14 @@ export const AdminAuthProvider = ({ children }) => {
 
       try {
         const response = await apiClient.get('/auth/me');
-        if (isMounted && response?.data) {
+        if (!response?.data?.user) throw new Error('The server did not return the signed-in user.');
+        if (isMounted) {
           setDbUser(response.data.user);
-          setDbProfile(response.data.profile);
+          setDbProfile(response.data.profile || null);
         }
       } catch (err) {
-        console.error('Admin Auth Check Failed:', err);
         if (isMounted) {
-          setAuthError(err.message || 'Failed to authenticate admin credentials against backend');
+          setAuthError(err?.message || 'Failed to authenticate with the backend.');
         }
       } finally {
         if (isMounted) {
@@ -67,9 +67,9 @@ export const AdminAuthProvider = ({ children }) => {
     };
   }, [clerkLoaded, isSignedIn]);
 
-  const role = dbUser?.role || 'SUPER_ADMIN';
-  const isSuperAdmin = true;
-  const isAdmin = true;
+  const role = dbUser?.role || 'ATHLETE';
+  const isSuperAdmin = role === 'SUPER_ADMIN';
+  const isAdmin = isSuperAdmin || role === 'ADMIN';
 
   const value = {
     clerkUser,
@@ -83,14 +83,17 @@ export const AdminAuthProvider = ({ children }) => {
     loading: !clerkLoaded || loadingDb,
     authError,
     refreshUser: async () => {
+      setLoadingDb(true);
+      setAuthError(null);
       try {
         const res = await apiClient.get('/auth/me');
-        if (res?.data) {
-          setDbUser(res.data.user);
-          setDbProfile(res.data.profile);
-        }
+        if (!res?.data?.user) throw new Error('The server did not return the signed-in user.');
+        setDbUser(res.data.user);
+        setDbProfile(res.data.profile || null);
       } catch (e) {
-        console.warn('Refresh error:', e);
+        setAuthError(e?.message || 'Failed to authenticate with the backend.');
+      } finally {
+        setLoadingDb(false);
       }
     },
     signOut: () => signOut(),

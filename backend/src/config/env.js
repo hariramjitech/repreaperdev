@@ -11,6 +11,14 @@ const config = {
   MONGODB_URI: process.env.MONGODB_URI || '',
   CLERK_PUBLISHABLE_KEY: process.env.CLERK_PUBLISHABLE_KEY || '',
   CLERK_SECRET_KEY: process.env.CLERK_SECRET_KEY || '',
+  ADMIN_CLERK_USER_IDS: (process.env.ADMIN_CLERK_USER_IDS || '')
+    .split(',')
+    .map((userId) => userId.trim())
+    .filter(Boolean),
+  SUPER_ADMIN_EMAILS: (process.env.SUPER_ADMIN_EMAILS || '')
+    .split(',')
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean),
   GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
   API_PREFIX: '/api/v1',
 };

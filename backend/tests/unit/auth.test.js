@@ -68,4 +68,36 @@ test.describe('Auth Middleware Verification', () => {
     assert.equal(nextCalled, true);
     assert.equal(req.userId, undefined);
   });
+
+  test('does not accept the removed static admin key', () => {
+    const req = {
+      headers: {
+        'x-admin-key': 'repreaper_admin_secret_key_2026',
+      },
+    };
+    let errorPassed = null;
+
+    requireApiAuth(req, {}, (err) => {
+      errorPassed = err;
+    });
+
+    assert.equal(errorPassed?.statusCode, 401);
+    assert.equal(req.userId, undefined);
+  });
+
+  test('does not trust a development origin as authentication', () => {
+    const req = {
+      headers: {
+        origin: 'http://localhost:5174',
+      },
+    };
+    let errorPassed = null;
+
+    requireApiAuth(req, {}, (err) => {
+      errorPassed = err;
+    });
+
+    assert.equal(errorPassed?.statusCode, 401);
+    assert.equal(req.userId, undefined);
+  });
 });

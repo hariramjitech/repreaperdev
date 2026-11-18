@@ -155,7 +155,7 @@ async function listExercises(query = {}, includeUnpublished = false) {
   const take = Math.min(500, Math.max(1, Number(limit)));
 
   if (mongoose.connection.readyState !== 1) {
-    throw ApiError.serviceUnavailable('Exercise catalogue is unavailable while the database is disconnected.');
+    throw ApiError.serviceUnavailable('Exercise catalogue is currently unavailable. Please try again shortly.');
   }
 
   const filter = includeUnpublished ? {} : { isPublished: { $ne: false } };
@@ -203,7 +203,7 @@ async function listExercises(query = {}, includeUnpublished = false) {
   const catalogueEntry = includeUnpublished || await ExerciseModel.exists({ isPublished: { $ne: false } });
   if (!catalogueEntry) {
     throw ApiError.serviceUnavailable(
-      'Exercise catalogue is empty. Run "npm run seed:catalogs" in the backend to import catalogue data.'
+      'Exercise catalogue is currently empty. Please add exercises from the management console.'
     );
   }
 

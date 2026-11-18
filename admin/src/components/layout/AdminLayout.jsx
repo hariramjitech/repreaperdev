@@ -3,6 +3,8 @@ import { NavLink, Outlet, Link } from 'react-router-dom';
 import {
   LayoutDashboard,
   Dumbbell,
+  Utensils,
+  Layers,
   Swords,
   Users,
   ExternalLink,
@@ -13,6 +15,8 @@ import { useAdminAuth } from '../../context/AdminAuthContext';
 const navItems = [
   { path: '/', label: 'Overview', icon: LayoutDashboard },
   { path: '/exercises', label: 'Exercises', icon: Dumbbell },
+  { path: '/foods', label: 'Foods & Nutrition', icon: Utensils },
+  { path: '/templates', label: 'Routine Splits', icon: Layers },
   { path: '/arena', label: 'Battle Arena', icon: Swords },
   { path: '/users', label: 'Users & Athletes', icon: Users },
 ];
@@ -26,7 +30,7 @@ export const AdminLayout = () => {
     ? `${clerkUser.firstName} ${clerkUser.lastName || ''}`.trim()
     : 'Admin';
 
-  const userRole = dbUser?.role || 'SUPER_ADMIN';
+  const userRole = dbUser?.role || 'ATHLETE';
 
   return (
     <div className="min-h-screen flex flex-col bg-[#0a0c10] text-zinc-100 font-sans selection:bg-red-600/30">

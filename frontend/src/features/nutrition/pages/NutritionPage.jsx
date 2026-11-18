@@ -18,6 +18,7 @@ import {
   Zap,
   Target,
   X,
+  ExternalLink,
 } from 'lucide-react';
 
 const FOOD_CATEGORIES = ['ALL', 'PROTEIN', 'CARBS', 'FATS', 'DAIRY', 'FRUIT', 'VEGETABLE', 'MEALS', 'DRINKS'];
@@ -354,12 +355,16 @@ export const NutritionPage = () => {
           {/* Date Selector & Target Config */}
           <div className="flex flex-wrap items-center gap-2.5 self-start md:self-center">
             {(role === 'ADMIN' || role === 'SUPER_ADMIN') && (
-              <Link
-                to="/admin/catalog"
-                className="min-h-[44px] px-3.5 py-2 bg-[#141414] hover:bg-[#1E1E1E] border border-white/10 rounded-2xl text-xs font-mono text-neutral-300 hover:text-white transition-all flex items-center gap-1.5"
+              <a
+                href="http://localhost:5174/foods"
+                target="_blank"
+                rel="noreferrer"
+                title="Manage Foods in Admin Portal"
+                className="min-h-[44px] px-3.5 py-2 bg-red-600/15 hover:bg-red-600/25 border border-red-500/30 rounded-2xl text-xs font-mono text-red-300 hover:text-white transition-all flex items-center gap-1.5"
               >
-                Manage catalogue
-              </Link>
+                <span>Admin Foods</span>
+                <ExternalLink className="w-3.5 h-3.5 text-red-400" />
+              </a>
             )}
             <div className="flex items-center bg-[#141414] border border-white/10 rounded-2xl p-1 gap-1">
               <button

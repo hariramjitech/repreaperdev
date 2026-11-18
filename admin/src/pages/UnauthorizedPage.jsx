@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShieldAlert, LogOut, ArrowLeft, ExternalLink } from 'lucide-react';
+import { ShieldAlert, LogOut, ExternalLink } from 'lucide-react';
 import { useAdminAuth } from '../context/AdminAuthContext';
 import { RoleBadge } from '../components/ui/Badge';
 
@@ -18,7 +18,7 @@ export const UnauthorizedPage = () => {
             Access Denied: Clearance Lacking
           </h1>
           <p className="text-xs text-zinc-400">
-            You are signed in as <strong className="text-zinc-200">{clerkUser?.primaryEmailAddress?.emailAddress}</strong>, but your assigned role lacks administrative clearance.
+            You are signed in as <strong className="text-zinc-200">{clerkUser?.primaryEmailAddress?.emailAddress || dbUser?.email || 'your account'}</strong>, but your assigned role lacks administrative clearance.
           </p>
         </div>
 

@@ -20,7 +20,7 @@ function formatRoutine(routine) {
  */
 async function getUserRoutines(userId) {
   if (mongoose.connection.readyState !== 1) {
-    throw ApiError.serviceUnavailable('Workout routines are unavailable while the database is disconnected.');
+    throw ApiError.serviceUnavailable('Workout routines are currently unavailable. Please try again shortly.');
   }
   const routines = await WorkoutRoutineModel.find({
     $or: [{ userId }, { isTemplate: true }],
@@ -118,7 +118,7 @@ async function deleteRoutine(id, userId) {
 
 async function listAdminTemplates() {
   if (mongoose.connection.readyState !== 1) {
-    throw ApiError.serviceUnavailable('Workout routines are unavailable while the database is disconnected.');
+    throw ApiError.serviceUnavailable('Workout routines are currently unavailable. Please try again shortly.');
   }
   const templates = await WorkoutRoutineModel.find({ isTemplate: true })
     .sort({ isArchived: 1, name: 1 })
@@ -226,7 +226,7 @@ async function generateAutoRoutine(userId, overrides = {}) {
 
 async function buildAutoRoutineDraft(userId, overrides = {}) {
   if (mongoose.connection.readyState !== 1) {
-    throw ApiError.serviceUnavailable('Workout routines are unavailable while the database is disconnected.');
+    throw ApiError.serviceUnavailable('Workout routines are currently unavailable. Please try again shortly.');
   }
   const profile = await ProfileModel.findOne({ userId }).lean();
 
@@ -285,7 +285,7 @@ async function previewAutoRoutine(userId, overrides = {}) {
 
 async function generateAiRoutineDraft(userId, options = {}) {
   if (mongoose.connection.readyState !== 1) {
-    throw ApiError.serviceUnavailable('Workout routines are unavailable while the database is disconnected.');
+    throw ApiError.serviceUnavailable('Workout routines are currently unavailable. Please try again shortly.');
   }
 
   const profile = await ProfileModel.findOne({ userId }).lean();

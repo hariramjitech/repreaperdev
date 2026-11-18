@@ -8,7 +8,7 @@ const ApiError = require('../utils/ApiError');
 
 function ensureNutritionDatabaseAvailable() {
   if (mongoose.connection.readyState !== 1) {
-    throw ApiError.serviceUnavailable('Nutrition catalogue is unavailable while the database is disconnected.');
+    throw ApiError.serviceUnavailable('Nutrition catalogue is currently unavailable. Please try again shortly.');
   }
 }
 

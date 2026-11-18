@@ -6,7 +6,6 @@ export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   headers: {
     'Content-Type': 'application/json',
-    'x-admin-key': 'repreaper_admin_secret_key_2026',
   },
   withCredentials: true,
   timeout: 15000,
@@ -40,8 +39,19 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
   (response) => response.data,
   (error) => {
-    const errorPayload = error.response?.data || {
-      message: error.message || 'An unknown network error occurred',
+    let userMsg = error.response?.data?.error?.message || error.response?.data?.message;
+    if (!userMsg) {
+      if (error.code === 'ERR_NETWORK' || error.message?.includes('Network Error')) {
+        userMsg = 'Unable to connect to service. Please check your connection and try again.';
+      } else if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
+        userMsg = 'The request timed out. Please try again.';
+      } else {
+        userMsg = 'A temporary service interruption occurred. Please try again shortly.';
+      }
+    }
+    const errorPayload = {
+      ...(error.response?.data || {}),
+      message: userMsg,
     };
     return Promise.reject(errorPayload);
   }
