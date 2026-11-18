@@ -35,6 +35,20 @@ const ROUTINE_EQUIPMENT_OPTIONS = [
   ['FULL_GYM', 'Full gym'],
 ];
 
+const ROUTINE_TARGET_MUSCLE_OPTIONS = [
+  'Upper body',
+  'Chest',
+  'Back',
+  'Shoulders',
+  'Arms',
+  'Lower body',
+  'Quads',
+  'Hamstrings',
+  'Glutes',
+  'Calves',
+  'Core',
+];
+
 function getRoutineExercises(routine) {
   if (Array.isArray(routine?.schedule)) {
     return routine.schedule.flatMap((day) => day.exercises || []);
@@ -79,6 +93,7 @@ export const RoutinesPage = () => {
     experience: 'BEGINNER',
     splitType: 'PUSH_PULL_LEGS',
     equipment: ['BODYWEIGHT', 'BARBELL', 'DUMBBELLS'],
+    targetMuscles: [],
   });
 
   // Custom Routine Modal state
@@ -107,6 +122,7 @@ export const RoutinesPage = () => {
       equipment: Array.isArray(profile.equipmentAccess) && profile.equipmentAccess.length
         ? profile.equipmentAccess
         : ['BODYWEIGHT'],
+      targetMuscles: [],
     });
     setRoutinePreferencesLoaded(true);
   }, [profile, routinePreferencesLoaded]);
@@ -236,6 +252,7 @@ export const RoutinesPage = () => {
         daysPerWeek: routinePreferences.daysPerWeek,
         experience: routinePreferences.experience,
         equipment: routinePreferences.equipment,
+        targetMuscles: routinePreferences.targetMuscles,
       });
       const draft = getRoutineDraft(response);
       if (!draft) {
@@ -262,6 +279,15 @@ export const RoutinesPage = () => {
           : [...current.equipment, equipment],
       };
     });
+  };
+
+  const toggleRoutineTargetMuscle = (muscle) => {
+    setRoutinePreferences((current) => ({
+      ...current,
+      targetMuscles: current.targetMuscles.includes(muscle)
+        ? current.targetMuscles.filter((item) => item !== muscle)
+        : [...current.targetMuscles, muscle],
+    }));
   };
 
   const handleSaveGeneratedRoutine = async () => {
@@ -667,7 +693,11 @@ export const RoutinesPage = () => {
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
               <div>
                 <div className="text-[10px] uppercase tracking-widest font-bold text-[#E10600] mb-1">
-                  Unsaved {routineDraft.generationSource === 'AI' ? 'AI' : 'Personalized'} Preview
+                  Unsaved {routineDraft.generationSource === 'AI'
+                    ? 'AI'
+                    : routineDraft.generationSource === 'CATALOG_FALLBACK'
+                      ? 'Catalogue fallback'
+                      : 'Personalized'} Preview
                 </div>
                 <h2 className="text-lg font-bold text-white">{routineDraft.name}</h2>
                 <p className="text-xs text-neutral-400 mt-1">{routineDraft.description}</p>
@@ -1343,6 +1373,37 @@ export const RoutinesPage = () => {
                   </label>
                 )}
               </div>
+
+              {routineGenerator === 'AI' && (
+                <fieldset>
+                  <legend className="text-xs font-semibold uppercase tracking-wider text-neutral-400 mb-2">
+                    Target muscle groups <span className="normal-case tracking-normal">(optional)</span>
+                  </legend>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {ROUTINE_TARGET_MUSCLE_OPTIONS.map((muscle) => {
+                      const selected = routinePreferences.targetMuscles.includes(muscle);
+                      return (
+                        <button
+                          key={muscle}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => toggleRoutineTargetMuscle(muscle)}
+                          className={`min-h-[40px] px-3 rounded-lg border text-xs font-semibold text-left transition-colors ${
+                            selected
+                              ? 'border-[#E10600]/60 bg-red-950/30 text-white'
+                              : 'border-white/10 bg-[#0B0B0B] text-neutral-400 hover:text-white'
+                          }`}
+                        >
+                          {selected ? '✓ ' : ''}{muscle}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[11px] text-neutral-500 mt-2">
+                    Select one or more areas to emphasize. Leave all unselected for a balanced routine.
+                  </p>
+                </fieldset>
+              )}
 
               <fieldset>
                 <legend className="text-xs font-semibold uppercase tracking-wider text-neutral-400 mb-2">

@@ -2,7 +2,8 @@ const mongoose = require('mongoose');
 const { WorkoutRoutineModel } = require('../models/workoutRoutine.model');
 const { ExerciseModel, EquipmentTypes } = require('../models/exercise.model');
 const { ProfileModel } = require('../models/profile.model');
-const { generateAiRoutine } = require('./gemini.service');
+const geminiService = require('./gemini.service');
+const { ROUTINE_TARGET_MUSCLES } = require('../constants/routine.constants');
 const ApiError = require('../utils/ApiError');
 
 function formatRoutine(routine) {
@@ -262,6 +263,11 @@ async function buildAutoRoutineDraft(userId, overrides = {}) {
   }
 
   const schedule = buildSplitSchedule(split, days, allExercises, goal);
+  if (schedule.some((day) => day.exercises.length < 3)) {
+    throw ApiError.serviceUnavailable(
+      'The exercise catalogue does not contain enough distinct exercises for this split and equipment selection.'
+    );
+  }
 
   return {
     name: `Personalized ${formatSplitName(split)} (${days}-Day)`,
@@ -286,6 +292,9 @@ async function generateAiRoutineDraft(userId, options = {}) {
   const daysPerWeek = Math.min(6, Math.max(2, Number(options.daysPerWeek || profile?.trainingDaysPerWeek || 4)));
   const goal = options.goal || profile?.primaryGoal || 'STRENGTH';
   const experience = options.experience || profile?.experienceLevel || 'INTERMEDIATE';
+  const targetMuscles = Array.isArray(options.targetMuscles)
+    ? [...new Set(options.targetMuscles.filter((muscle) => ROUTINE_TARGET_MUSCLES.includes(muscle)))]
+    : [];
   const profileEquipment = Array.isArray(profile?.equipmentAccess) ? profile.equipmentAccess : [];
   const requestedEquipment = Array.isArray(options.equipment) && options.equipment.length
     ? options.equipment
@@ -307,18 +316,21 @@ async function generateAiRoutineDraft(userId, options = {}) {
     );
   }
 
-  const aiRoutine = await generateAiRoutine({
+  const aiRoutine = await geminiService.generateAiRoutine({
     goal,
     daysPerWeek,
     equipment,
     experience,
+    targetMuscles,
     availableExercises: exercises.map((exercise) => exercise.canonicalName),
   });
-  const schedule = mapAiRoutineToSchedule(aiRoutine, exercises, daysPerWeek);
+  if (!aiRoutine) {
+    return buildAiRoutineFallback(userId, { daysPerWeek, goal, equipment });
+  }
+
+  const schedule = mapAiRoutineToSchedule(aiRoutine, exercises, daysPerWeek, targetMuscles);
   if (!schedule) {
-    throw ApiError.serviceUnavailable(
-      'AI routine generation is unavailable or returned an invalid plan. Try again or use Auto Split.'
-    );
+    return buildAiRoutineFallback(userId, { daysPerWeek, goal, equipment });
   }
   const splitType = daysPerWeek <= 3 ? 'FULL_BODY' : daysPerWeek === 4 ? 'UPPER_LOWER' : 'PUSH_PULL_LEGS';
 
@@ -336,8 +348,31 @@ async function generateAiRoutineDraft(userId, options = {}) {
   };
 }
 
-function mapAiRoutineToSchedule(aiRoutine, exercises, daysPerWeek) {
+async function buildAiRoutineFallback(userId, { daysPerWeek, goal, equipment }) {
+  console.warn('[Routine Service] Gemini routine unavailable; using catalogue-based fallback.');
+  const splitType = daysPerWeek <= 3 ? 'FULL_BODY' : daysPerWeek === 4 ? 'UPPER_LOWER' : 'PUSH_PULL_LEGS';
+  const fallback = await buildAutoRoutineDraft(userId, {
+    splitType,
+    daysPerWeek,
+    primaryGoal: goal,
+    equipment,
+  });
+  return {
+    ...fallback,
+    name: `Catalogue fallback: ${fallback.name}`.slice(0, 80),
+    description: 'Gemini was unavailable or returned an unusable plan. This balanced fallback uses published catalogue exercises and your goal, training days, and equipment; it may not fully reflect selected muscle targets.',
+    generationSource: 'CATALOG_FALLBACK',
+  };
+}
+
+function mapAiRoutineToSchedule(aiRoutine, exercises, daysPerWeek, targetMuscles = []) {
   if (!aiRoutine || !Array.isArray(aiRoutine.days) || aiRoutine.days.length !== daysPerWeek) return null;
+  const allowedMuscles = new Set(
+    targetMuscles.length ? targetMuscles : ROUTINE_TARGET_MUSCLES
+  );
+  const muscleLabels = new Map(
+    ROUTINE_TARGET_MUSCLES.map((muscle) => [muscle.toLowerCase(), muscle])
+  );
   const exerciseByName = new Map(
     exercises.map((exercise) => [exercise.canonicalName.toLowerCase(), exercise])
   );
@@ -369,7 +404,11 @@ function mapAiRoutineToSchedule(aiRoutine, exercises, daysPerWeek) {
         ? day.name.trim().slice(0, 60)
         : `Day ${dayIndex + 1}`,
       targetMuscleGroups: Array.isArray(day.muscles)
-        ? day.muscles.filter((muscle) => typeof muscle === 'string').map((muscle) => muscle.slice(0, 60)).slice(0, 8)
+        ? [...new Set(day.muscles.flatMap((muscle) => {
+            if (typeof muscle !== 'string') return [];
+            const label = muscleLabels.get(muscle.trim().toLowerCase());
+            return label && allowedMuscles.has(label) ? [label] : [];
+          }))].slice(0, 8)
         : [],
       isRestDay: false,
       exercises: mappedExercises,
@@ -388,9 +427,14 @@ function clampRoutineValue(value, fallback, min, max) {
 function buildSplitSchedule(split, days, exercises, goal) {
   const schedule = [];
 
-  const findExercise = (pattern, fallback) => {
-    const match = exercises.find((e) => e.movementPattern === pattern);
-    if (match) {
+  const createDayExercisePicker = () => {
+    const usedExerciseIds = new Set();
+    return (pattern) => {
+      const match = exercises.find((exercise) =>
+        exercise.movementPattern === pattern && !usedExerciseIds.has(String(exercise._id))
+      );
+      if (!match) return null;
+      usedExerciseIds.add(String(match._id));
       return {
         exerciseId: match._id,
         exerciseName: match.canonicalName,
@@ -400,14 +444,14 @@ function buildSplitSchedule(split, days, exercises, goal) {
         targetRpe: 8,
         restSeconds: goal === 'STRENGTH' ? 120 : 90,
       };
-    }
-    return fallback;
+    };
   };
 
   if (split === 'FULL_BODY') {
     for (let dayNum = 1; dayNum <= Math.min(3, days); dayNum++) {
       const dayLetter = String.fromCharCode(64 + dayNum);
       const isEven = dayNum % 2 === 0;
+      const findExercise = createDayExercisePicker();
 
       schedule.push({
         dayNumber: dayNum,
@@ -448,6 +492,7 @@ function buildSplitSchedule(split, days, exercises, goal) {
 
     for (let i = 0; i < Math.min(4, days); i++) {
       const bp = dayBlueprints[i];
+      const findExercise = createDayExercisePicker();
       if (bp.upper) {
         schedule.push({
           dayNumber: i + 1,
@@ -482,6 +527,7 @@ function buildSplitSchedule(split, days, exercises, goal) {
     const pplTypes = ['Push', 'Pull', 'Legs', 'Push', 'Pull', 'Legs'];
     for (let i = 0; i < Math.min(6, days); i++) {
       const type = pplTypes[i];
+      const findExercise = createDayExercisePicker();
       let patterns = [];
       let muscles = [];
 

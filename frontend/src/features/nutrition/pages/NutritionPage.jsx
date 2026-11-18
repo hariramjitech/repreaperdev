@@ -72,11 +72,18 @@ export const NutritionPage = () => {
 
   useEffect(() => {
     let active = true;
+    setIsLoading(true);
+    setMeals({});
+    setNutritionError('');
+
     nutritionService.getDaily(selectedDate)
       .then((response) => {
         if (!active) return;
         const daily = response?.data?.daily;
-        if (!daily) throw new Error('The nutrition log could not be loaded.');
+        if (!daily) {
+          setMeals({});
+          return;
+        }
         const groupedMeals = {};
         (daily.entries || []).forEach((entry) => {
           const phaseEntries = groupedMeals[entry.phase] || [];
@@ -94,7 +101,10 @@ export const NutritionPage = () => {
         setTargets(daily.targets || daily.recommendation || BASE_TARGETS);
       })
       .catch((error) => {
-        if (active) setNutritionError(error?.message || 'Could not load your nutrition log.');
+        if (active) {
+          setMeals({});
+          setNutritionError(error?.message || 'Could not load your nutrition log.');
+        }
       })
       .finally(() => {
         if (active) setIsLoading(false);
@@ -236,7 +246,23 @@ export const NutritionPage = () => {
     d.setDate(d.getDate() + days);
     setIsLoading(true);
     setNutritionError('');
+    setMeals({});
     setSelectedDate(getLocalDateKey(d));
+  };
+
+  const handleClearDay = async () => {
+    const dateLabel = isToday ? 'today' : formatSelectedDate(selectedDate);
+    if (!window.confirm(`Clear all food entries for ${dateLabel}?`)) return;
+    setIsSaving(true);
+    setNutritionError('');
+    try {
+      const response = await nutritionService.clearDaily(selectedDate);
+      applyDailyResponse(response);
+    } catch (err) {
+      setNutritionError(err?.message || 'Could not clear food entries.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const totals = useMemo(() => {
@@ -254,7 +280,12 @@ export const NutritionPage = () => {
       });
     });
 
-    return { calories, protein, carbs, fat };
+    return {
+      calories: Math.round(calories),
+      protein: Math.round(protein * 10) / 10,
+      carbs: Math.round(carbs * 10) / 10,
+      fat: Math.round(fat * 10) / 10,
+    };
   }, [meals]);
 
   const caloriesRemaining = Math.max(0, targets.calories - totals.calories);
@@ -330,7 +361,7 @@ export const NutritionPage = () => {
                 Manage catalogue
               </Link>
             )}
-            <div className="flex items-center bg-[#141414] border border-white/10 rounded-2xl p-1">
+            <div className="flex items-center bg-[#141414] border border-white/10 rounded-2xl p-1 gap-1">
               <button
                 onClick={() => shiftDate(-1)}
                 aria-label="Previous Day"
@@ -338,8 +369,31 @@ export const NutritionPage = () => {
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <div className="px-3 text-xs font-mono font-bold text-white min-w-[110px] text-center">
-                {isToday ? 'Today' : formatSelectedDate(selectedDate)}
+              <div className="flex items-center gap-1.5 px-2">
+                <input
+                  type="date"
+                  value={selectedDate}
+                  onChange={(e) => {
+                    if (e.target.value) {
+                      setIsLoading(true);
+                      setMeals({});
+                      setSelectedDate(e.target.value);
+                    }
+                  }}
+                  className="bg-transparent text-xs font-mono font-bold text-white border-none outline-none cursor-pointer"
+                />
+                {!isToday && (
+                  <button
+                    onClick={() => {
+                      setIsLoading(true);
+                      setMeals({});
+                      setSelectedDate(todayIsoDate);
+                    }}
+                    className="px-2 py-0.5 rounded-md bg-[#E10600]/20 hover:bg-[#E10600]/30 text-[#E10600] text-[10px] font-mono font-bold uppercase transition-colors cursor-pointer"
+                  >
+                    Today
+                  </button>
+                )}
               </div>
               <button
                 onClick={() => shiftDate(1)}
@@ -382,7 +436,7 @@ export const NutritionPage = () => {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div className="text-[11px] font-mono text-neutral-400 uppercase tracking-wider">
-                Calories today
+                {isToday ? 'Calories today' : `Calories (${formatSelectedDate(selectedDate)})`}
               </div>
               <div className="flex items-baseline gap-2 mt-1">
                 <span className="text-3xl sm:text-4xl font-black font-mono text-white tabular-nums">
@@ -617,9 +671,20 @@ export const NutritionPage = () => {
               <Utensils className="w-4 h-4 text-[#E10600]" />
               Meals
             </h2>
-            <span className="text-xs font-mono text-neutral-400">
-              Log food by meal
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="text-xs font-mono text-neutral-400">
+                Log food by meal
+              </span>
+              {Object.values(meals).some((items) => items && items.length > 0) && (
+                <button
+                  onClick={handleClearDay}
+                  disabled={isSaving}
+                  className="px-2.5 py-1 rounded-lg border border-red-500/30 bg-red-950/30 text-xs font-mono font-semibold text-red-400 hover:bg-red-900/40 hover:text-red-300 transition-colors cursor-pointer"
+                >
+                  Clear day
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="space-y-4">

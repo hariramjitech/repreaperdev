@@ -43,9 +43,15 @@ const addEntry = asyncHandler(async (req, res) => {
 
 const removeEntry = asyncHandler(async (req, res) => {
   const { entryId } = req.validated?.params || req.params;
-  const { date } = req.validated?.query || req.query;
+  const date = req.validated?.query?.date || req.query?.date || req.body?.date || req.body?.dateKey;
   const daily = await nutritionService.removeEntry(req.user._id, date, entryId);
   return ApiResponse.success(res, { daily }, 'Food removed from nutrition log');
+});
+
+const clearDailyEntries = asyncHandler(async (req, res) => {
+  const date = req.validated?.query?.date || req.query?.date || req.body?.date || req.body?.dateKey;
+  const daily = await nutritionService.clearDailyEntries(req.user._id, date);
+  return ApiResponse.success(res, { daily }, 'Daily food entries cleared successfully');
 });
 
 const updateWater = asyncHandler(async (req, res) => {
@@ -69,6 +75,7 @@ module.exports = {
   getDailyLog,
   addEntry,
   removeEntry,
+  clearDailyEntries,
   updateWater,
   updateTargets,
 };

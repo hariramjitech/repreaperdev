@@ -57,6 +57,7 @@ export const ExercisesPage = () => {
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(null);
   const [toast, setToast] = useState(null);
 
   // Modals state
@@ -87,20 +88,32 @@ export const ExercisesPage = () => {
 
   const fetchExercises = async (page = 1) => {
     setLoading(true);
+    setFetchError(null);
     try {
-      const res = await adminApi.getExercises({
+      const params = {
         page,
         limit: pagination.limit,
         search: search.trim() || undefined,
         equipmentRequired: selectedCategory || undefined,
-      });
+      };
 
-      if (res?.data) {
-        setExercises(res.data.exercises || []);
-        if (res.data.pagination) setPagination(res.data.pagination);
+      let res;
+      try {
+        res = await adminApi.getAdminExercises(params);
+      } catch (err) {
+        // Fallback to standard exercises endpoint if admin catalog route errors
+        res = await adminApi.getExercises(params);
+      }
+
+      const payload = res?.data || res;
+      if (payload) {
+        setExercises(payload.exercises || (Array.isArray(payload) ? payload : []));
+        if (payload.pagination) setPagination(payload.pagination);
       }
     } catch (err) {
-      console.error(err);
+      console.error('[ExercisesPage] Fetch error:', err);
+      setFetchError(err?.message || 'Failed to load exercises from the database. Ensure backend server is running.');
+      setExercises([]);
     } finally {
       setLoading(false);
     }
@@ -352,6 +365,16 @@ export const ExercisesPage = () => {
           <div className="col-span-full py-16 text-center text-zinc-500 text-xs">
             <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-red-500" />
             Loading exercises...
+          </div>
+        ) : fetchError ? (
+          <div className="col-span-full p-8 text-center rounded-2xl bg-rose-950/20 border border-rose-500/30 text-rose-300 text-xs space-y-3">
+            <p className="font-semibold">{fetchError}</p>
+            <button
+              onClick={() => fetchExercises(1)}
+              className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold text-xs transition-colors cursor-pointer"
+            >
+              Retry Connection
+            </button>
           </div>
         ) : exercises.length === 0 ? (
           <div className="col-span-full p-12 text-center rounded-2xl bg-[#111318] border border-zinc-800 text-zinc-400 text-xs">

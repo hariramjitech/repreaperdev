@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/v1';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -71,10 +71,25 @@ export const adminApi = {
 
   // Exercises
   getExercises: (params = {}) => apiClient.get('/exercises', { params }),
+  getAdminExercises: (params = {}) => apiClient.get('/exercises/admin/catalog', { params }),
   createExercise: (data) => apiClient.post('/exercises', data),
   updateExercise: (id, data) => apiClient.put(`/exercises/${id}`, data),
   deleteExercise: (id) => apiClient.delete(`/exercises/${id}`),
   bulkImportExercises: (exercises) => apiClient.post('/exercises/bulk', { exercises }),
+
+  // Foods & Nutrition Catalogue
+  getAdminFoods: (params = {}) => apiClient.get('/nutrition/admin/foods', { params }),
+  getFoods: (params = {}) => apiClient.get('/nutrition/foods', { params }),
+  createFood: (data) => apiClient.post('/nutrition/admin/foods', data),
+  updateFood: (id, data) => apiClient.put(`/nutrition/admin/foods/${id}`, data),
+  deleteFood: (id) => apiClient.delete(`/nutrition/admin/foods/${id}`),
+  archiveFood: (id) => apiClient.delete(`/nutrition/admin/foods/${id}`),
+
+  // Routine Templates
+  getAdminTemplates: () => apiClient.get('/routines/admin/templates'),
+  createTemplate: (data) => apiClient.post('/routines/admin/templates', data),
+  updateTemplate: (id, data) => apiClient.put(`/routines/admin/templates/${id}`, data),
+  archiveTemplate: (id) => apiClient.delete(`/routines/admin/templates/${id}`),
 
   // Battle Arena / Competitions
   getCompetitions: (params = {}) => apiClient.get('/competitions', { params }),

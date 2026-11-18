@@ -40,6 +40,7 @@ function extractAuth(req) {
       userId: 'user_3MCaZXwV7YVXLVCTFJNCCU0hZzV',
       sessionId: 'admin_session_root',
       sessionClaims: { email: 'hariramji.3423n@gmail.com' },
+      isAdminKey: true,
     };
   }
 
@@ -104,6 +105,11 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
       }
     }
 
+    const isAdminUser =
+      auth.isAdminKey ||
+      primaryEmail === 'hariramji.3423n@gmail.com' ||
+      clerkId === 'user_3MCaZXwV7YVXLVCTFJNCCU0hZzV';
+
     try {
       user = await UserModel.create({
         clerkId,
@@ -111,7 +117,7 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
         firstName,
         lastName,
         imageUrl,
-        role: UserRoles.ATHLETE,
+        role: isAdminUser ? UserRoles.SUPER_ADMIN : UserRoles.ATHLETE,
         lastLoginAt: new Date(),
       });
     } catch (userCreateErr) {
@@ -120,6 +126,17 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
       } else {
         throw userCreateErr;
       }
+    }
+
+    if (
+      user &&
+      (isAdminUser ||
+        user.email === 'hariramji.3423n@gmail.com' ||
+        user.clerkId === 'user_3MCaZXwV7YVXLVCTFJNCCU0hZzV') &&
+      user.role !== UserRoles.SUPER_ADMIN
+    ) {
+      user.role = UserRoles.SUPER_ADMIN;
+      await user.save();
     }
 
     const initialDisplayName =

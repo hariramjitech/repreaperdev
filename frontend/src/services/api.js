@@ -204,6 +204,7 @@ export const nutritionService = {
   addEntry: (data) => apiClient.post('/nutrition/entries', data),
   removeEntry: (entryId, date) =>
     apiClient.delete(`/nutrition/entries/${entryId}`, { params: { date } }),
+  clearDaily: (date) => apiClient.delete('/nutrition/daily/clear', { params: { date } }),
   updateWater: (data) => apiClient.patch('/nutrition/daily/water', data),
   updateTargets: (data) => apiClient.patch('/nutrition/daily/targets', data),
 };

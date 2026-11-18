@@ -1,7 +1,9 @@
 const seedExercises = require('./seedExercises');
+const seedFoods = require('./seedFoods');
 
 async function seedAllCatalogs() {
   await seedExercises();
+  await seedFoods();
 }
 
 if (require.main === module) {

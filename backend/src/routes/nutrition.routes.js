@@ -52,6 +52,7 @@ router.get('/foods', validate(foodsQuerySchema), nutritionController.listFoods);
 router.get('/daily', validate(dailyQuerySchema), nutritionController.getDailyLog);
 router.post('/entries', validate(createEntrySchema), nutritionController.addEntry);
 router.delete('/entries/:entryId', validate(deleteEntrySchema), nutritionController.removeEntry);
+router.delete('/daily/clear', nutritionController.clearDailyEntries);
 router.patch('/daily/water', validate(updateWaterSchema), nutritionController.updateWater);
 router.patch('/daily/targets', validate(updateTargetsSchema), nutritionController.updateTargets);
 

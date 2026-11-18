@@ -1,6 +1,7 @@
 const env = require('../config/env');
+const { ROUTINE_TARGET_MUSCLES } = require('../constants/routine.constants');
 
-const GEMINI_API_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent';
+const GEMINI_API_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
 
 /**
  * Base prompt persona for the RepReaper AI Grim Coach
@@ -24,9 +25,10 @@ async function callGeminiApi(prompt, systemInstruction = REAPER_SYSTEM_INSTRUCTI
 
   if (apiKey) {
     try {
-      const url = `${GEMINI_API_ENDPOINT}?key=${apiKey}`;
+      const model = options.model || 'gemini-1.5-flash';
+      const url = `${GEMINI_API_ENDPOINT}/${model}:generateContent?key=${apiKey}`;
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 6000);
+      const timeoutId = setTimeout(() => controller.abort(), options.timeoutMs ?? 6000);
 
       const response = await fetch(url, {
         method: 'POST',
@@ -52,13 +54,17 @@ async function callGeminiApi(prompt, systemInstruction = REAPER_SYSTEM_INSTRUCTI
 
       clearTimeout(timeoutId);
 
-      if (response.ok) {
-        const data = await response.json();
-        const candidateText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (candidateText) {
-          return candidateText.trim();
-        }
+      if (!response.ok) {
+        console.warn(`[Gemini Service] API request failed with status ${response.status}.`);
+        return null;
       }
+
+      const data = await response.json();
+      const candidateText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (candidateText) {
+        return candidateText.trim();
+      }
+      console.warn('[Gemini Service] API response did not contain generated text.');
     } catch (err) {
       // Graceful fallback for offline sandbox or network interruptions
       console.warn('[Gemini Service] Falling back to heuristic response due to network/API status:', err.message);
@@ -147,12 +153,18 @@ async function generateAiRoutine({
   daysPerWeek = 4,
   equipment = ['BARBELL', 'DUMBBELLS'],
   experience = 'INTERMEDIATE',
+  targetMuscles = [],
   availableExercises = [],
 }) {
+  const targetFocus = targetMuscles.length
+    ? targetMuscles.join(', ')
+    : 'No specific groups; create a balanced full-body routine.';
   const prompt = `
 Create a safe, balanced ${daysPerWeek}-day ${goal} routine for an ${experience} lifter.
 Available equipment: ${equipment.join(', ')}.
-Only use exact exercise names from this database catalogue: ${JSON.stringify(availableExercises)}.
+Target muscle groups to emphasize: ${targetFocus}
+Only use exact exercise names from this published exercise catalogue: ${JSON.stringify(availableExercises)}.
+For each day's "muscles" field, use only exact labels from the selected target groups. If none are selected, use only these labels: ${ROUTINE_TARGET_MUSCLES.join(', ')}.
 Return only valid JSON with this shape:
 {"name":"string","description":"string","days":[{"name":"string","muscles":["string"],"exercises":[{"name":"exact catalogue name","sets":3,"repsMin":8,"repsMax":12,"rpe":8,"restSeconds":90}]}]}
 Return exactly ${daysPerWeek} training days, with 3-6 exercises per day. Do not invent exercise names or include markdown.
@@ -161,7 +173,12 @@ Return exactly ${daysPerWeek} training days, with 3-6 exercises per day. Do not 
   const aiText = await callGeminiApi(
     prompt,
     'Return only valid JSON. Follow the requested schema and use only the provided exercise catalogue.',
-    { maxOutputTokens: 3000, responseMimeType: 'application/json' }
+    {
+      model: 'gemini-3.1-flash-lite',
+      timeoutMs: 12000,
+      maxOutputTokens: 3000,
+      responseMimeType: 'application/json',
+    }
   );
   if (!aiText) return null;
 

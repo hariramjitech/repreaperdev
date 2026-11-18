@@ -238,6 +238,15 @@ async function removeEntry(userId, dateKey, entryId) {
   return getDailyLog(userId, dateKey);
 }
 
+async function clearDailyEntries(userId, dateKey) {
+  const log = await NutritionLogModel.findOne({ userId, dateKey });
+  if (log) {
+    log.entries = [];
+    await log.save();
+  }
+  return getDailyLog(userId, dateKey);
+}
+
 async function updateWater(userId, dateKey, waterConsumedMl) {
   const log = await getOrCreateLog(userId, dateKey);
   log.waterConsumedMl = waterConsumedMl;
@@ -270,6 +279,7 @@ module.exports = {
   getDailyLog,
   addEntry,
   removeEntry,
+  clearDailyEntries,
   updateWater,
   updateTargets,
 };
