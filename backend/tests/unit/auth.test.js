@@ -2,10 +2,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const config = require('../../src/config/env');
 const { ProfileModel } = require('../../src/models/profile.model');
+const { UserModel } = require('../../src/models/user.model');
 const {
   requireApiAuth,
   isConfiguredSuperAdmin,
   findOrCreateProfile,
+  findUserByClerkIdentity,
+  linkClerkIdentity,
+  resolveClerkProvider,
 } = require('../../src/middleware/auth.middleware');
 
 test('reuses a profile created by a concurrent auth request', async () => {
@@ -46,6 +50,62 @@ test('recognizes configured super-admin identities by Clerk ID or email', () => 
     config.ADMIN_CLERK_USER_IDS = originalIds;
     config.SUPER_ADMIN_EMAILS = originalEmails;
   }
+});
+
+test('selects the Clerk application assigned to the portal request', () => {
+  assert.equal(
+    resolveClerkProvider({ headers: { 'x-repreaper-app': 'admin' } }),
+    'admin'
+  );
+  assert.equal(
+    resolveClerkProvider({ headers: { origin: 'http://localhost:5174' } }),
+    'admin'
+  );
+  assert.equal(
+    resolveClerkProvider({ headers: { origin: 'http://localhost:5173' } }),
+    'athlete'
+  );
+});
+
+test('finds an account linked to the requested Clerk application identity', async () => {
+  const originalFindOne = UserModel.findOne;
+  const expectedUser = { clerkId: 'user_athlete' };
+  let query;
+  UserModel.findOne = async (value) => {
+    query = value;
+    return expectedUser;
+  };
+
+  try {
+    const result = await findUserByClerkIdentity('user_admin', 'admin');
+    assert.equal(result, expectedUser);
+    assert.deepEqual(query, {
+      $or: [
+        { clerkIdentities: { $elemMatch: { provider: 'admin', clerkId: 'user_admin' } } },
+        { clerkId: 'user_admin', clerkProvider: 'admin' },
+      ],
+    });
+  } finally {
+    UserModel.findOne = originalFindOne;
+  }
+});
+
+test('links a second Clerk identity to an existing account once', async () => {
+  let saveCount = 0;
+  const user = {
+    clerkId: 'user_athlete',
+    clerkProvider: 'athlete',
+    clerkIdentities: [],
+    save: async () => {
+      saveCount += 1;
+    },
+  };
+
+  await linkClerkIdentity(user, 'user_admin', 'admin');
+  await linkClerkIdentity(user, 'user_admin', 'admin');
+
+  assert.deepEqual(user.clerkIdentities, [{ provider: 'admin', clerkId: 'user_admin' }]);
+  assert.equal(saveCount, 1);
 });
 
 test.describe('Auth Middleware Verification', () => {

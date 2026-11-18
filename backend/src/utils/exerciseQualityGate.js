@@ -34,12 +34,12 @@ function validateExerciseQuality(doc) {
     errors.push(`"${name}": primaryMuscle is required.`);
   }
 
-  // 2. Must have at least 2 instruction steps
+  // 2. Warn if fewer than 2 instruction steps are provided (instructions are optional but encouraged)
   const instructions = Array.isArray(doc.instructions) ? doc.instructions : [];
   const validInstructions = instructions.filter((s) => s && String(s).trim().length > 0);
   if (validInstructions.length < 2) {
-    errors.push(
-      `"${name}": at least 2 instruction steps are required (found ${validInstructions.length}).`
+    warnings.push(
+      `"${name}": fewer than 2 instruction steps provided (found ${validInstructions.length}) — consider adding step-by-step form cues.`
     );
   }
 

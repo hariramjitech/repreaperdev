@@ -4,11 +4,11 @@ const helmet = require('helmet');
 const compression = require('compression');
 const cookieParser = require('cookie-parser');
 const morgan = require('morgan');
-const { clerkMiddleware } = require('@clerk/express');
 const config = require('./config/env');
 const routes = require('./routes');
 const errorHandler = require('./middleware/error.middleware');
 const notFoundHandler = require('./middleware/not-found.middleware');
+const { clerkAuthMiddleware } = require('./middleware/auth.middleware');
 
 const app = express();
 
@@ -22,6 +22,7 @@ app.use(
 // CORS configuration for local frontend, admin dashboard, and production domains
 const allowedOrigins = [
   config.CLIENT_ORIGIN,
+  config.ADMIN_CLIENT_ORIGIN,
   'http://localhost:5173',
   'http://localhost:5174',
   'http://localhost:5175',
@@ -48,7 +49,13 @@ app.use(
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'X-Requested-With',
+      'X-RepReaper-App',
+      'Accept',
+    ],
   })
 );
 
@@ -63,13 +70,8 @@ if (config.NODE_ENV !== 'test') {
   app.use(morgan(config.NODE_ENV === 'development' ? 'dev' : 'combined'));
 }
 
-// Clerk Authentication Middleware
-app.use(
-  clerkMiddleware({
-    secretKey: config.CLERK_SECRET_KEY,
-    publishableKey: config.CLERK_PUBLISHABLE_KEY,
-  })
-);
+// Verify each portal's Clerk token with that portal's own Clerk application.
+app.use(clerkAuthMiddleware);
 
 // Mount API v1 Routes
 app.use(config.API_PREFIX, routes);

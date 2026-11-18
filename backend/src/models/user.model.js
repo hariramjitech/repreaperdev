@@ -10,6 +10,25 @@ const UserSchema = new mongoose.Schema(
       index: true,
       trim: true,
     },
+    clerkProvider: {
+      type: String,
+      enum: ['athlete', 'admin'],
+      default: 'athlete',
+    },
+    clerkIdentities: [
+      {
+        provider: {
+          type: String,
+          enum: ['athlete', 'admin'],
+          required: true,
+        },
+        clerkId: {
+          type: String,
+          required: true,
+          trim: true,
+        },
+      },
+    ],
     email: {
       type: String,
       unique: true,
@@ -67,6 +86,11 @@ const UserSchema = new mongoose.Schema(
   {
     timestamps: true,
   }
+);
+
+UserSchema.index(
+  { 'clerkIdentities.provider': 1, 'clerkIdentities.clerkId': 1 },
+  { unique: true, sparse: true }
 );
 
 // Pre-save hook: auto-compute minor status if dateOfBirth is updated

@@ -1,8 +1,13 @@
 const asyncHandler = require('../utils/asyncHandler');
 const ApiResponse = require('../utils/ApiResponse');
+const ApiError = require('../utils/ApiError');
 const { UserModel, UserRoles } = require('../models/user.model');
 const { ProfileModel } = require('../models/profile.model');
-const { clerkClient } = require('../middleware/auth.middleware');
+const {
+  getClerkClientForRequest,
+  findUserByClerkIdentity,
+  linkClerkIdentity,
+} = require('../middleware/auth.middleware');
 const { calculateLevelFromXp, calculateBloodLevelFromBlood, RANK_BANDS } = require('../constants/ranks.constants');
 const profileService = require('../services/profile.service');
 const config = require('../config/env');
@@ -61,6 +66,8 @@ const syncUser = asyncHandler(async (req, res) => {
   if (!clerkId) {
     throw ApiError.unauthorized('No authenticated Clerk user ID found');
   }
+  const clerkProvider = req.clerkProvider || 'athlete';
+  const requestClerkClient = getClerkClientForRequest(req);
 
   const body = req.body || {};
   let primaryEmail = '';
@@ -71,7 +78,7 @@ const syncUser = asyncHandler(async (req, res) => {
 
   // Retrieve user details from Clerk SDK if available
   try {
-    const clerkUser = await clerkClient.users.getUser(clerkId);
+    const clerkUser = await requestClerkClient.users.getUser(clerkId);
     const primaryEmailAddress =
       clerkUser.emailAddresses?.find((e) => e.id === clerkUser.primaryEmailAddressId) ||
       clerkUser.emailAddresses?.[0];
@@ -86,11 +93,23 @@ const syncUser = asyncHandler(async (req, res) => {
     console.warn('[Sync User] Clerk getUser note:', clerkErr.message);
   }
 
-  let user = await UserModel.findOne({ clerkId });
+  let user = await findUserByClerkIdentity(clerkId, clerkProvider);
+  if (!user && primaryEmail) {
+    user = await UserModel.findOne({ email: primaryEmail.trim().toLowerCase() });
+    if (user?.status === 'PENDING_INVITATION') {
+      user.clerkId = clerkId;
+      user.clerkProvider = clerkProvider;
+      user.status = 'ACTIVE';
+    } else if (user) {
+      await linkClerkIdentity(user, clerkId, clerkProvider);
+    }
+  }
+
   if (!user) {
     try {
       user = await UserModel.create({
         clerkId,
+        clerkProvider,
         email: primaryEmail || undefined,
         firstName,
         lastName,
@@ -99,7 +118,11 @@ const syncUser = asyncHandler(async (req, res) => {
       });
     } catch (error) {
       if (error.code !== 11000) throw error;
-      user = await UserModel.findOne({ clerkId });
+      user = await findUserByClerkIdentity(clerkId, clerkProvider);
+      if (!user && primaryEmail) {
+        user = await UserModel.findOne({ email: primaryEmail.trim().toLowerCase() });
+        if (user) await linkClerkIdentity(user, clerkId, clerkProvider);
+      }
       if (!user) throw error;
     }
   }

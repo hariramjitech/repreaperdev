@@ -6,22 +6,30 @@ import { AdminAuthProvider } from './context/AdminAuthContext';
 import App from './App.jsx';
 import './index.css';
 
-const CLERK_PUBLISHABLE_KEY =
-  import.meta.env.VITE_CLERK_PUBLISHABLE_KEY ||
-  'pk_test_ZmFzdC1zdGFsbGlvbi0xOTgzLmNsZXJrLmFjY291bnRzLmRldiQ';
+const CLERK_PUBLISHABLE_KEY = import.meta.env.VITE_ADMIN_CLERK_PUBLISHABLE_KEY;
 
 if (!CLERK_PUBLISHABLE_KEY) {
-  console.error('FATAL: VITE_CLERK_PUBLISHABLE_KEY is missing.');
+  console.error('FATAL: VITE_ADMIN_CLERK_PUBLISHABLE_KEY is missing.');
 }
 
-createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <ClerkProvider publishableKey={CLERK_PUBLISHABLE_KEY} afterSignOutUrl="/">
-      <BrowserRouter>
-        <AdminAuthProvider>
-          <App />
-        </AdminAuthProvider>
-      </BrowserRouter>
-    </ClerkProvider>
-  </StrictMode>
-);
+const root = createRoot(document.getElementById('root'));
+
+if (!CLERK_PUBLISHABLE_KEY) {
+  root.render(
+    <div role="alert" className="min-h-screen bg-[#08090a] p-8 text-center text-zinc-100">
+      Admin sign-in is not configured. Set VITE_ADMIN_CLERK_PUBLISHABLE_KEY in the admin app environment.
+    </div>
+  );
+} else {
+  root.render(
+    <StrictMode>
+      <ClerkProvider publishableKey={CLERK_PUBLISHABLE_KEY} afterSignOutUrl="/">
+        <BrowserRouter>
+          <AdminAuthProvider>
+            <App />
+          </AdminAuthProvider>
+        </BrowserRouter>
+      </ClerkProvider>
+    </StrictMode>
+  );
+}

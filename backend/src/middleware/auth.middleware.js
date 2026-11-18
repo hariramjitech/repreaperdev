@@ -9,6 +9,94 @@ const clerkClient = createClerkClient({
   secretKey: config.CLERK_SECRET_KEY,
   publishableKey: config.CLERK_PUBLISHABLE_KEY,
 });
+const hasAdminClerkConfig = Boolean(
+  config.ADMIN_CLERK_SECRET_KEY && config.ADMIN_CLERK_PUBLISHABLE_KEY
+);
+const adminClerkClient = hasAdminClerkConfig
+  ? createClerkClient({
+      secretKey: config.ADMIN_CLERK_SECRET_KEY,
+      publishableKey: config.ADMIN_CLERK_PUBLISHABLE_KEY,
+    })
+  : null;
+
+const getAuthorizedParties = (origin) =>
+  config.NODE_ENV === 'development'
+    ? [origin, origin.replace('localhost', '127.0.0.1')]
+    : [origin];
+
+const athleteClerkMiddleware = clerkMiddleware({
+  clerkClient,
+  secretKey: config.CLERK_SECRET_KEY,
+  publishableKey: config.CLERK_PUBLISHABLE_KEY,
+  authorizedParties: getAuthorizedParties(config.CLIENT_ORIGIN),
+});
+const adminClerkMiddleware = hasAdminClerkConfig
+  ? clerkMiddleware({
+      clerkClient: adminClerkClient,
+      secretKey: config.ADMIN_CLERK_SECRET_KEY,
+      publishableKey: config.ADMIN_CLERK_PUBLISHABLE_KEY,
+      authorizedParties: getAuthorizedParties(config.ADMIN_CLIENT_ORIGIN),
+    })
+  : null;
+
+function resolveClerkProvider(req) {
+  const appHeader = req.get
+    ? req.get('x-repreaper-app')
+    : req.headers?.['x-repreaper-app'];
+  if (appHeader === 'admin' || appHeader === 'athlete') return appHeader;
+
+  const origin = req.get ? req.get('origin') : req.headers?.origin;
+  return origin === config.ADMIN_CLIENT_ORIGIN ? 'admin' : 'athlete';
+}
+
+function clerkAuthMiddleware(req, res, next) {
+  const provider = resolveClerkProvider(req);
+  if (provider === 'admin' && !adminClerkMiddleware) {
+    return next(
+      ApiError.serviceUnavailable(
+        'The admin sign-in application is not configured on the API.',
+        'ADMIN_AUTH_NOT_CONFIGURED'
+      )
+    );
+  }
+
+  req.clerkProvider = provider;
+  req.clerkClient = provider === 'admin' ? adminClerkClient : clerkClient;
+  const middleware = provider === 'admin' ? adminClerkMiddleware : athleteClerkMiddleware;
+  return middleware(req, res, next);
+}
+
+function getClerkClientForRequest(req) {
+  return req.clerkClient || clerkClient;
+}
+
+async function findUserByClerkIdentity(clerkId, provider = 'athlete') {
+  const identities = [{ clerkIdentities: { $elemMatch: { provider, clerkId } } }];
+  if (provider === 'athlete') {
+    identities.push(
+      { clerkId, clerkProvider: 'athlete' },
+      { clerkId, clerkProvider: { $exists: false } }
+    );
+  } else {
+    identities.push({ clerkId, clerkProvider: provider });
+  }
+
+  return UserModel.findOne({ $or: identities });
+}
+
+async function linkClerkIdentity(user, clerkId, provider = 'athlete') {
+  const isPrimaryIdentity =
+    user.clerkId === clerkId && (user.clerkProvider || 'athlete') === provider;
+  user.clerkIdentities = user.clerkIdentities || [];
+  const hasLinkedIdentity = user.clerkIdentities.some(
+    (identity) => identity.provider === provider && identity.clerkId === clerkId
+  );
+  if (!isPrimaryIdentity && !hasLinkedIdentity) {
+    user.clerkIdentities.push({ provider, clerkId });
+    await user.save();
+  }
+  return user;
+}
 
 /**
  * Extracts authentication state established by Clerk's middleware.
@@ -86,9 +174,11 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
   req.auth = auth;
   req.userId = auth.userId;
   const clerkId = auth.userId;
+  const clerkProvider = req.clerkProvider || 'athlete';
+  const requestClerkClient = getClerkClientForRequest(req);
 
   // Find user in MongoDB
-  let user = await UserModel.findOne({ clerkId });
+  let user = await findUserByClerkIdentity(clerkId, clerkProvider);
   let profile = null;
   let primaryEmail = user?.email || '';
   let verifiedPrimaryEmail = '';
@@ -100,7 +190,7 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
 
     // Fetch full user details from Clerk to initialize MongoDB record
     try {
-      const clerkUser = await clerkClient.users.getUser(clerkId);
+      const clerkUser = await requestClerkClient.users.getUser(clerkId);
       const primaryEmailAddress = clerkUser.emailAddresses?.find(
         (e) => e.id === clerkUser.primaryEmailAddressId
       ) || clerkUser.emailAddresses?.[0];
@@ -133,6 +223,7 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
         });
         if (pendingRecord) {
           pendingRecord.clerkId = clerkId;
+          pendingRecord.clerkProvider = clerkProvider;
           pendingRecord.status = isConfiguredAdmin ? 'ACTIVE' : 'ACTIVE';
           pendingRecord.role = isConfiguredAdmin ? UserRoles.SUPER_ADMIN : pendingRecord.role;
           pendingRecord.firstName = firstName || pendingRecord.firstName;
@@ -144,20 +235,39 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
           linkedByInvitation = true;
         }
       }
-      if (!linkedByInvitation) {
-        user = await UserModel.create({
-          clerkId,
-          email: primaryEmail || undefined,
-          firstName,
-          lastName,
-          imageUrl,
-          role: isConfiguredAdmin ? UserRoles.SUPER_ADMIN : UserRoles.ATHLETE,
-          lastLoginAt: new Date(),
+
+      if (!linkedByInvitation && primaryEmail) {
+        user = await UserModel.findOne({
+          email: primaryEmail.trim().toLowerCase(),
+          status: { $ne: 'PENDING_INVITATION' },
         });
+        if (user) {
+          user.lastLoginAt = new Date();
+          await linkClerkIdentity(user, clerkId, clerkProvider);
+        }
+      }
+
+      if (!linkedByInvitation) {
+        if (!user) {
+          user = await UserModel.create({
+            clerkId,
+            clerkProvider,
+            email: primaryEmail || undefined,
+            firstName,
+            lastName,
+            imageUrl,
+            role: isConfiguredAdmin ? UserRoles.SUPER_ADMIN : UserRoles.ATHLETE,
+            lastLoginAt: new Date(),
+          });
+        }
       }
     } catch (userCreateErr) {
       if (userCreateErr.code === 11000) {
-        user = await UserModel.findOne({ clerkId });
+        user = await findUserByClerkIdentity(clerkId, clerkProvider);
+        if (!user && primaryEmail) {
+          user = await UserModel.findOne({ email: primaryEmail.trim().toLowerCase() });
+          if (user) await linkClerkIdentity(user, clerkId, clerkProvider);
+        }
         if (!user) throw userCreateErr;
       } else {
         throw userCreateErr;
@@ -182,7 +292,7 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
     // Re-resolve Clerk identity details for existing records. Stored emails can
     // be stale or missing, and bootstrap promotion must follow the live account.
     try {
-      const clerkUser = await clerkClient.users.getUser(clerkId);
+      const clerkUser = await requestClerkClient.users.getUser(clerkId);
       const primaryEmailAddress =
         clerkUser.emailAddresses?.find((e) => e.id === clerkUser.primaryEmailAddressId) ||
         clerkUser.emailAddresses?.[0];
@@ -245,11 +355,15 @@ const requireRole = (...allowedRoles) => {
 };
 
 module.exports = {
-  clerkMiddleware,
+  clerkAuthMiddleware,
   requireApiAuth,
   authenticateAndSyncUser,
   requireRole,
   clerkClient,
+  getClerkClientForRequest,
+  findUserByClerkIdentity,
+  linkClerkIdentity,
+  resolveClerkProvider,
   isConfiguredSuperAdmin,
   findOrCreateProfile,
 };
