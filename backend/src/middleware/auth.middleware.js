@@ -76,9 +76,13 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
     // Fetch full user details from Clerk to initialize MongoDB record
     try {
       const clerkUser = await clerkClient.users.getUser(clerkId);
-      primaryEmail = clerkUser.emailAddresses?.find(
+      const primaryEmailAddress = clerkUser.emailAddresses?.find(
         (e) => e.id === clerkUser.primaryEmailAddressId
-      )?.emailAddress || clerkUser.emailAddresses?.[0]?.emailAddress || '';
+      ) || clerkUser.emailAddresses?.[0];
+      primaryEmail =
+        primaryEmailAddress?.verification?.status === 'verified'
+          ? primaryEmailAddress.emailAddress || ''
+          : '';
       firstName = clerkUser.firstName || '';
       lastName = clerkUser.lastName || '';
       imageUrl = clerkUser.imageUrl || null;
