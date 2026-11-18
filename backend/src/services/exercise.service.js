@@ -3,6 +3,7 @@ const { ExerciseModel } = require('../models/exercise.model');
 const { ExerciseSubstitutionModel } = require('../models/exerciseSubstitution.model');
 const { WorkoutRoutineModel } = require('../models/workoutRoutine.model');
 const ApiError = require('../utils/ApiError');
+const { validateExerciseQuality } = require('../utils/exerciseQualityGate');
 
 let substitutionsSeeded = false;
 
@@ -28,6 +29,28 @@ const exerciseSearchSynonyms = {
   abs: ['abdominals', 'rectus abdominis', 'core'],
   core: ['abs', 'abdominals'],
 };
+
+// Issue #17: canonical equipment normalization map
+const EQUIPMENT_CANONICAL_MAP = {
+  DUMBBELL: 'DUMBBELLS',
+  CABLE: 'CABLES',
+  MACHINE: 'MACHINES',
+  BAND: 'RESISTANCE_BANDS',
+  BANDS: 'RESISTANCE_BANDS',
+  KETTLEBELLS: 'KETTLEBELL',
+  PULL_UP: 'PULL_UP_BAR',
+  PULLUP: 'PULL_UP_BAR',
+  GYM: 'FULL_GYM',
+  ALL: 'FULL_GYM',
+};
+
+// When filtering by FULL_GYM, skip equipment filter to match all exercises
+const FULL_GYM_INCLUDES_ALL = true;
+
+function normalizeEquipment(equipment) {
+  if (!equipment) return equipment;
+  return EQUIPMENT_CANONICAL_MAP[equipment.toUpperCase()] || equipment;
+}
 
 function normalizeMuscleGroup(muscle) {
   const normalized = muscle.toLowerCase().replace(/[^a-z]/g, '');
@@ -65,6 +88,24 @@ function formatExercise(e) {
     ? e.targetMuscleGroups
     : [e.primaryMuscle, ...(e.secondaryMuscles || [])].filter(Boolean);
 
+  // Issue #10: compute anatomicalRegions from ALL muscles (primary + secondary)
+  const allMuscles = [e.primaryMuscle, ...(e.secondaryMuscles || [])].filter(Boolean);
+  const regionMap = {
+    chest: 'CHEST', pec: 'CHEST', pectoralis: 'CHEST',
+    lat: 'BACK', back: 'BACK', rhomboid: 'BACK', trapezius: 'BACK',
+    quad: 'LEGS', glute: 'LEGS', hamstring: 'LEGS', calf: 'LEGS',
+    deltoid: 'SHOULDERS', shoulder: 'SHOULDERS',
+    bicep: 'ARMS', tricep: 'ARMS', forearm: 'ARMS',
+    ab: 'CORE', core: 'CORE', oblique: 'CORE',
+  };
+  const anatomicalRegions = [...new Set(allMuscles.map((m) => {
+    const lower = m.toLowerCase();
+    for (const [key, region] of Object.entries(regionMap)) {
+      if (lower.includes(key)) return region;
+    }
+    return 'OTHER';
+  }))];
+
   return {
     ...e,
     name: canonical,
@@ -72,6 +113,7 @@ function formatExercise(e) {
     equipment: equip,
     equipmentRequired: equip,
     category,
+    anatomicalRegions,
     targetMuscleGroups: targetMuscles,
   };
 }
@@ -189,7 +231,11 @@ async function listExercises(query = {}, includeUnpublished = false) {
   }
 
   if (equipmentRequired) {
-    filter.equipmentRequired = equipmentRequired;
+    const canonicalEquipment = normalizeEquipment(equipmentRequired);
+    // FULL_GYM matches all exercises — skip the filter
+    if (!(FULL_GYM_INCLUDES_ALL && canonicalEquipment === 'FULL_GYM')) {
+      filter.equipmentRequired = canonicalEquipment;
+    }
   }
 
   if (primaryMuscle) {
@@ -240,50 +286,67 @@ async function getExerciseById(id) {
     throw ApiError.notFound('Exercise not found');
   }
 
-  const substitutions = await ExerciseSubstitutionModel.find({
+  const allSubstitutions = await ExerciseSubstitutionModel.find({
     $or: [{ sourceExerciseId: id }, { targetExerciseId: id }],
   })
     .populate({
       path: 'sourceExerciseId',
       match: { isPublished: { $ne: false } },
-      select: 'canonicalName equipmentRequired skillLevel primaryMuscle',
+      select: 'canonicalName primaryMuscle equipmentRequired skillLevel',
     })
     .populate({
       path: 'targetExerciseId',
       match: { isPublished: { $ne: false } },
-      select: 'canonicalName equipmentRequired skillLevel primaryMuscle',
+      select: 'canonicalName primaryMuscle equipmentRequired skillLevel',
     })
     .lean();
 
+  const outgoing = [];
+  const incoming = [];
+
+  for (const substitution of allSubstitutions) {
+    const isOutgoing =
+      String(substitution.sourceExerciseId?._id || substitution.sourceExerciseId) === String(id);
+    const base = {
+      _id: substitution._id,
+      equivalenceType: substitution.equivalenceType,
+      rationale: substitution.rationale,
+      adjustmentNotes: substitution.adjustmentNotes,
+      equipmentLimitation: substitution.equipmentLimitation,
+      suitabilityNotes: substitution.suitabilityNotes,
+      sourceExercise: substitution.sourceExerciseId,
+      targetExercise: substitution.targetExerciseId,
+    };
+
+    if (isOutgoing) {
+      if (substitution.targetExerciseId) outgoing.push(base);
+    } else {
+      if (substitution.sourceExerciseId) incoming.push(base);
+    }
+  }
+
   return {
     ...exercise,
-    substitutions: substitutions
-      .map((substitution) => {
-        const isOutgoing = String(substitution.sourceExerciseId?._id || substitution.sourceExerciseId) === String(id);
-        const relatedExercise = isOutgoing ? substitution.targetExerciseId : substitution.sourceExerciseId;
-
-        if (!relatedExercise) return null;
-
-        return {
-          _id: substitution._id,
-          equivalenceType: substitution.equivalenceType,
-          rationale: substitution.rationale,
-          direction: isOutgoing ? 'OUTGOING' : 'INCOMING',
-          targetExercise: isOutgoing ? relatedExercise : undefined,
-          sourceExercise: isOutgoing ? undefined : relatedExercise,
-        };
-      })
-      .filter(Boolean),
+    substitutions: { outgoing, incoming },
   };
 }
 
 /**
  * Admin: creates a new exercise.
+ *
+ * Canonical filter contract (also used by listExercises):
+ *   - search:            full-text substring search across name, aliases, muscles, instructions
+ *   - movementPattern:   exact enum match (SQUAT, HINGE, PUSH_HORIZONTAL, …)
+ *   - equipmentRequired: exact enum after canonical normalisation; FULL_GYM skips the filter
+ *   - primaryMuscle:     case-insensitive substring match
+ *   - skillLevel:        exact enum match (BEGINNER, INTERMEDIATE, ADVANCED)
+ *
+ * @note Aliases must be TRUE synonyms (identical exercise, different name only).
+ *   Materially different variations (grip, stance, equipment) should be separate
+ *   Exercise records linked via ExerciseSubstitution with the appropriate equivalenceType.
  */
 async function createExercise(data) {
-  if (data.equipmentRequired === 'DUMBBELL') data.equipmentRequired = 'DUMBBELLS';
-  if (data.equipmentRequired === 'CABLE') data.equipmentRequired = 'CABLES';
-  if (data.equipmentRequired === 'MACHINE') data.equipmentRequired = 'MACHINES';
+  if (data.equipmentRequired) data.equipmentRequired = normalizeEquipment(data.equipmentRequired);
   if (data.videoDemoUrl === '') data.videoDemoUrl = null;
 
   const existing = await ExerciseModel.findOne({
@@ -294,17 +357,26 @@ async function createExercise(data) {
     throw ApiError.conflict('An exercise with this name already exists.');
   }
 
+  // Issue #23: quality gate
+  const qg = validateExerciseQuality(data);
+  if (qg.warnings.length > 0) {
+    qg.warnings.forEach((w) => console.warn('[ExerciseQuality]', w));
+  }
+  if (!qg.valid) {
+    throw ApiError.badRequest('Exercise quality gate failed: ' + qg.errors.join('; '));
+  }
+
   const exercise = await ExerciseModel.create(data);
   return exercise;
 }
 
 /**
  * Admin: updates an existing exercise.
+ *
+ * @note See createExercise for the canonical filter contract and alias semantics.
  */
 async function updateExercise(id, updates) {
-  if (updates.equipmentRequired === 'DUMBBELL') updates.equipmentRequired = 'DUMBBELLS';
-  if (updates.equipmentRequired === 'CABLE') updates.equipmentRequired = 'CABLES';
-  if (updates.equipmentRequired === 'MACHINE') updates.equipmentRequired = 'MACHINES';
+  if (updates.equipmentRequired) updates.equipmentRequired = normalizeEquipment(updates.equipmentRequired);
   if (updates.videoDemoUrl === '') updates.videoDemoUrl = null;
 
   const exercise = await ExerciseModel.findById(id);
@@ -327,6 +399,16 @@ async function updateExercise(id, updates) {
   }
 
   Object.assign(exercise, updates);
+
+  // Issue #23: quality gate on the merged document
+  const qg = validateExerciseQuality(exercise);
+  if (qg.warnings.length > 0) {
+    qg.warnings.forEach((w) => console.warn('[ExerciseQuality]', w));
+  }
+  if (!qg.valid) {
+    throw ApiError.badRequest('Exercise quality gate failed: ' + qg.errors.join('; '));
+  }
+
   await exercise.save();
   return exercise;
 }
@@ -352,6 +434,9 @@ async function addSubstitution(sourceExerciseId, data) {
     {
       equivalenceType: data.equivalenceType,
       rationale: data.rationale,
+      ...(data.adjustmentNotes !== undefined && { adjustmentNotes: data.adjustmentNotes }),
+      ...(data.equipmentLimitation !== undefined && { equipmentLimitation: data.equipmentLimitation }),
+      ...(data.suitabilityNotes !== undefined && { suitabilityNotes: data.suitabilityNotes }),
     },
     { upsert: true, new: true, setDefaultsOnInsert: true }
   );
@@ -414,7 +499,7 @@ async function bulkImportExercises(exercisesList) {
         movementPattern: item.movementPattern || 'ISOLATION',
         primaryMuscle: (item.primaryMuscle || 'Full Body').trim(),
         secondaryMuscles: Array.isArray(item.secondaryMuscles) ? item.secondaryMuscles : [],
-        equipmentRequired: item.equipmentRequired || item.equipment || 'BARBELL',
+        equipmentRequired: normalizeEquipment(item.equipmentRequired || item.equipment || 'BARBELL'),
         skillLevel: item.skillLevel || 'BEGINNER',
         instructions: Array.isArray(item.instructions)
           ? item.instructions
@@ -423,6 +508,19 @@ async function bulkImportExercises(exercisesList) {
           : [],
         isPublished: item.isPublished !== false,
       };
+
+      // Issue #18 / #19: log alias quality warnings for bulk imports
+      const qg = validateExerciseQuality(payload);
+      if (qg.warnings.length > 0) {
+        qg.warnings.forEach((w) => console.warn('[BulkImport ExerciseQuality]', w));
+      }
+      // Bulk import skips quality errors (logs them instead of throwing) to allow partial imports
+      if (!qg.valid) {
+        qg.errors.forEach((e) => console.warn('[BulkImport QualityGate ERROR — skipped]', e));
+        errors.push({ name: canonicalName, error: 'Quality gate: ' + qg.errors.join('; ') });
+        skipped++;
+        continue;
+      }
 
       if (existing) {
         Object.assign(existing, payload);

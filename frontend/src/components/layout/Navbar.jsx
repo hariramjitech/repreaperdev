@@ -25,6 +25,12 @@ export const Navbar = () => {
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  // Hide global navbar on dedicated auth routes for focused minimal authentication
+  const authRoutes = ['/login', '/register', '/forgot-password'];
+  if (authRoutes.some((route) => location.pathname.startsWith(route))) {
+    return null;
+  }
+
   const navLinks = [
     { label: 'Dashboard', path: '/dashboard', icon: Flame, authOnly: true },
     { label: 'Workouts', path: '/workouts', icon: Dumbbell, authOnly: true },

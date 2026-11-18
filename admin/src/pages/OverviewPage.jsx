@@ -57,18 +57,18 @@ export const OverviewPage = () => {
   const grossTonnageTons = ((stats?.totalTonnageLiftedKg || 0) / 1000).toFixed(1);
 
   return (
-    <div className="space-y-6">
-      {/* Clean Top Title */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-800/80">
+    <div className="space-y-7">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-            Dashboard Overview
-          </h1>
-          <p className="text-xs sm:text-sm text-zinc-400 mt-0.5">
-            Platform metrics, exercise movement library, and tournament controls.
+          <div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-zinc-600">
+            <span className="h-px w-5 bg-red-600" />
+            Command overview
+          </div>
+          <h1 className="text-2xl font-black tracking-tight text-white sm:text-[30px]">Good to have you back.</h1>
+          <p className="mt-1.5 text-sm text-zinc-500">
+            Monitor athletes, catalogues, and competitions from one workspace.
           </p>
         </div>
-
         <div className="flex items-center gap-2">
           <button
             onClick={() => {
@@ -76,9 +76,9 @@ export const OverviewPage = () => {
               fetchOverview();
             }}
             disabled={loading || refreshing}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-300 font-medium transition-colors cursor-pointer"
+            className="flex h-9 items-center gap-2 rounded-lg border border-white/[0.08] bg-white/[0.025] px-3 text-xs font-semibold text-zinc-300 transition hover:border-white/[0.14] hover:bg-white/[0.05] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading || refreshing ? 'animate-spin text-red-500' : ''}`} />
+            <RefreshCw className={`h-3.5 w-3.5 ${loading || refreshing ? 'animate-spin text-red-500' : ''}`} />
             {loading || refreshing ? 'Refreshing...' : 'Refresh'}
           </button>
         </div>

@@ -1,6 +1,52 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { requireApiAuth } = require('../../src/middleware/auth.middleware');
+const config = require('../../src/config/env');
+const { ProfileModel } = require('../../src/models/profile.model');
+const {
+  requireApiAuth,
+  isConfiguredSuperAdmin,
+  findOrCreateProfile,
+} = require('../../src/middleware/auth.middleware');
+
+test('reuses a profile created by a concurrent auth request', async () => {
+  const originalFindOne = ProfileModel.findOne;
+  const originalCreate = ProfileModel.create;
+  const profile = { userId: 'user-id' };
+  let lookupCount = 0;
+  ProfileModel.findOne = async () => {
+    lookupCount += 1;
+    return lookupCount === 1 ? null : profile;
+  };
+  ProfileModel.create = async () => {
+    const error = new Error('Duplicate profile');
+    error.code = 11000;
+    throw error;
+  };
+
+  try {
+    const result = await findOrCreateProfile({ userId: 'user-id', clerkId: 'clerk-id' });
+    assert.equal(result, profile);
+  } finally {
+    ProfileModel.findOne = originalFindOne;
+    ProfileModel.create = originalCreate;
+  }
+});
+
+test('recognizes configured super-admin identities by Clerk ID or email', () => {
+  const originalIds = config.ADMIN_CLERK_USER_IDS;
+  const originalEmails = config.SUPER_ADMIN_EMAILS;
+  config.ADMIN_CLERK_USER_IDS = ['user_admin_123'];
+  config.SUPER_ADMIN_EMAILS = ['owner@example.test'];
+
+  try {
+    assert.equal(isConfiguredSuperAdmin('user_admin_123', 'other@example.test'), true);
+    assert.equal(isConfiguredSuperAdmin('user_other', 'Owner@Example.Test'), true);
+    assert.equal(isConfiguredSuperAdmin('user_other', 'other@example.test'), false);
+  } finally {
+    config.ADMIN_CLERK_USER_IDS = originalIds;
+    config.SUPER_ADMIN_EMAILS = originalEmails;
+  }
+});
 
 test.describe('Auth Middleware Verification', () => {
   test('rejects unauthenticated request with 401', () => {

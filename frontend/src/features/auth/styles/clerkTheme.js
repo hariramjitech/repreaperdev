@@ -1,19 +1,7 @@
 /**
  * RepReaper Brand Design System — Clerk Authentication Theme Tokens
- * Fully aligned with RepReaper Brand Guidelines v1.0 (November 2026)
- *
- * Approved Tokens:
- * - Obsidian Black: #0B0B0B (Canvas, background, inputs)
- * - Steel Gray:     #1F1F1F (Cards, panels, elevated surfaces)
- * - Core White:     #FFFFFF (Text, high-contrast actions)
- * - Reaper Red:     #E10600 (Primary accent, CTA, selected states)
- * - Text Muted:     #A3A3A3 (Secondary text, WCAG 2.2 AA compliant)
- * - Border Subtle:  #2E2E2E (Dividers, card/input borders)
- * - Border Strong:  #424242 (Focus & hover borders)
- *
- * Typography:
- * - Display / H1:   'Orbitron', sans-serif (Bold 700)
- * - Interface / UI: 'Inter', sans-serif (Regular 400, Medium 500, Semi Bold 600, Bold 700)
+ * Aligned with RepReaper Brand Guidelines (Obsidian #0B0B0B, Steel #1F1F1F, Reaper Red #E10600)
+ * Optimized for compact, zero-scroll presentation
  */
 
 export const clerkAppearance = {
@@ -24,7 +12,7 @@ export const clerkAppearance = {
   },
   variables: {
     colorPrimary: '#E10600',
-    colorBackground: '#1F1F1F',
+    colorBackground: '#121212',
     colorInputBackground: '#0B0B0B',
     colorInputText: '#FFFFFF',
     colorText: '#FFFFFF',
@@ -34,50 +22,68 @@ export const clerkAppearance = {
     colorNeutral: '#FFFFFF',
     borderRadius: '0.5rem',
     fontFamily: "'Inter', sans-serif",
-    fontSize: '0.9375rem',
+    fontSize: '0.875rem',
   },
   elements: {
     rootBox: {
       width: '100%',
+      maxWidth: '100%',
+    },
+    cardBox: {
+      width: '100%',
+      maxWidth: '100%',
+      boxShadow: 'none',
     },
     card: {
-      backgroundColor: '#1F1F1F',
-      border: '1px solid #2E2E2E',
-      borderRadius: '0.75rem',
-      boxShadow: '0 20px 40px -15px rgba(0, 0, 0, 0.85)',
-      padding: '1.5rem',
+      backgroundColor: 'transparent',
+      border: 'none',
+      borderRadius: '0',
+      boxShadow: 'none',
+      padding: '0',
+      margin: '0',
       maxWidth: '100%',
       width: '100%',
     },
+    header: {
+      marginBottom: '0.75rem',
+    },
     headerTitle: {
       fontFamily: "'Orbitron', sans-serif",
-      fontSize: '1.25rem',
+      fontSize: '1.125rem',
       fontWeight: '700',
-      letterSpacing: '0.02em',
+      letterSpacing: '0.04em',
       color: '#FFFFFF',
+      textTransform: 'uppercase',
+      textAlign: 'center',
     },
     headerSubtitle: {
       fontFamily: "'Inter', sans-serif",
       color: '#A3A3A3',
-      fontSize: '0.875rem',
+      fontSize: '0.8125rem',
       fontWeight: '400',
+      textAlign: 'center',
+      marginTop: '0.2rem',
     },
     formButtonPrimary: {
       backgroundColor: '#E10600',
       border: '1px solid transparent',
       color: '#FFFFFF',
       fontFamily: "'Inter', sans-serif",
-      fontWeight: '600',
-      textTransform: 'none',
-      letterSpacing: '0.02em',
-      fontSize: '0.9375rem',
-      padding: '0.75rem 1rem',
-      minHeight: '44px',
-      borderRadius: '0.375rem',
-      transition: 'all 0.15s ease',
+      fontWeight: '700',
+      textTransform: 'uppercase',
+      letterSpacing: '0.05em',
+      fontSize: '0.8125rem',
+      padding: '0.625rem 1rem',
+      minHeight: '42px',
+      borderRadius: '0.5rem',
+      boxShadow: '0 0 16px rgba(225, 6, 0, 0.35)',
+      transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+      cursor: 'pointer',
       '&:hover': {
         backgroundColor: '#C40500',
         borderColor: '#C40500',
+        boxShadow: '0 0 22px rgba(225, 6, 0, 0.5)',
+        transform: 'translateY(-1px)',
       },
       '&:active': {
         backgroundColor: '#A80400',
@@ -90,13 +96,13 @@ export const clerkAppearance = {
     },
     formFieldInput: {
       backgroundColor: '#0B0B0B',
-      borderColor: '#2E2E2E',
+      borderColor: 'rgba(255, 255, 255, 0.1)',
       color: '#FFFFFF',
       fontFamily: "'Inter', sans-serif",
-      fontSize: '0.9375rem',
-      borderRadius: '0.375rem',
-      minHeight: '44px',
-      padding: '0.625rem 0.875rem',
+      fontSize: '0.875rem',
+      borderRadius: '0.5rem',
+      minHeight: '42px',
+      padding: '0.5rem 0.75rem',
       transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
       '&:focus': {
         borderColor: '#E10600',
@@ -104,16 +110,27 @@ export const clerkAppearance = {
         outline: 'none',
       },
       '&::placeholder': {
-        color: '#6B6B6B',
+        color: '#525252',
       },
     },
     formFieldLabel: {
       color: '#FFFFFF',
       fontFamily: "'Inter', sans-serif",
-      fontSize: '0.8125rem',
+      fontSize: '0.75rem',
       fontWeight: '600',
-      letterSpacing: '0.02em',
-      marginBottom: '0.375rem',
+      textTransform: 'uppercase',
+      letterSpacing: '0.04em',
+      marginBottom: '0.25rem',
+    },
+    formFieldAction: {
+      color: '#A3A3A3',
+      fontFamily: "'Inter', sans-serif",
+      fontSize: '0.75rem',
+      fontWeight: '500',
+      transition: 'color 0.15s ease',
+      '&:hover': {
+        color: '#FFFFFF',
+      },
     },
     formFieldInputShowPasswordButton: {
       color: '#A3A3A3',
@@ -121,11 +138,16 @@ export const clerkAppearance = {
         color: '#FFFFFF',
       },
     },
+    footerAction: {
+      marginTop: '0.75rem',
+      justifyContent: 'center',
+    },
     footerActionLink: {
       color: '#FFFFFF',
       fontWeight: '600',
       textDecoration: 'underline',
       textUnderlineOffset: '3px',
+      fontSize: '0.8125rem',
       transition: 'color 0.15s ease',
       '&:hover': {
         color: '#E10600',
@@ -134,49 +156,51 @@ export const clerkAppearance = {
     footerActionText: {
       color: '#A3A3A3',
       fontFamily: "'Inter', sans-serif",
-      fontSize: '0.875rem',
+      fontSize: '0.8125rem',
     },
     dividerRow: {
-      margin: '1.25rem 0',
+      margin: '0.75rem 0',
     },
     dividerLine: {
-      backgroundColor: '#2E2E2E',
+      backgroundColor: 'rgba(255, 255, 255, 0.08)',
       height: '1px',
     },
     dividerText: {
-      color: '#A3A3A3',
-      fontSize: '0.75rem',
+      color: '#737373',
+      fontSize: '0.6875rem',
       textTransform: 'uppercase',
-      letterSpacing: '0.08em',
+      letterSpacing: '0.1em',
       fontFamily: "'Inter', sans-serif",
+      fontWeight: '600',
     },
     socialButtonsBlockButton: {
       backgroundColor: '#0B0B0B',
-      borderColor: '#2E2E2E',
+      borderColor: 'rgba(255, 255, 255, 0.1)',
       color: '#FFFFFF',
-      minHeight: '44px',
-      borderRadius: '0.375rem',
+      minHeight: '42px',
+      borderRadius: '0.5rem',
       transition: 'all 0.15s ease',
+      cursor: 'pointer',
       '&:hover': {
-        backgroundColor: '#171717',
-        borderColor: '#424242',
+        backgroundColor: '#181818',
+        borderColor: 'rgba(255, 255, 255, 0.22)',
       },
       '&:focus': {
         outline: 'none',
         borderColor: '#E10600',
-        boxShadow: '0 0 0 2px rgba(225, 6, 0, 0.3)',
+        boxShadow: '0 0 0 2px rgba(225, 6, 0, 0.25)',
       },
     },
     socialButtonsBlockButtonText: {
       color: '#FFFFFF',
-      fontWeight: '500',
-      fontSize: '0.875rem',
+      fontWeight: '600',
+      fontSize: '0.8125rem',
       fontFamily: "'Inter', sans-serif",
     },
     identityPreview: {
       backgroundColor: '#0B0B0B',
-      borderColor: '#2E2E2E',
-      borderRadius: '0.375rem',
+      borderColor: 'rgba(255, 255, 255, 0.1)',
+      borderRadius: '0.5rem',
     },
     identityPreviewText: {
       color: '#FFFFFF',
@@ -189,30 +213,30 @@ export const clerkAppearance = {
       },
     },
     formFieldErrorText: {
-      color: '#FF6B6B',
-      fontSize: '0.8125rem',
+      color: '#EF4444',
+      fontSize: '0.75rem',
       fontFamily: "'Inter', sans-serif",
-      marginTop: '0.25rem',
+      marginTop: '0.2rem',
     },
     alert: {
-      backgroundColor: '#141414',
-      border: '1px solid #E10600',
-      borderRadius: '0.375rem',
+      backgroundColor: 'rgba(69, 10, 10, 0.4)',
+      border: '1px solid rgba(225, 6, 0, 0.5)',
+      borderRadius: '0.5rem',
       color: '#FFFFFF',
     },
     alertText: {
       color: '#FFFFFF',
-      fontSize: '0.8125rem',
+      fontSize: '0.75rem',
       fontFamily: "'Inter', sans-serif",
     },
     alertIcon: {
       color: '#E10600',
     },
     userButtonPopoverCard: {
-      backgroundColor: '#1F1F1F',
-      border: '1px solid #2E2E2E',
+      backgroundColor: '#181818',
+      border: '1px solid rgba(255, 255, 255, 0.1)',
       boxShadow: '0 20px 40px -5px rgba(0, 0, 0, 0.85)',
-      borderRadius: '0.5rem',
+      borderRadius: '0.75rem',
     },
   },
 };

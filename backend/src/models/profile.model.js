@@ -221,6 +221,11 @@ const ProfileSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    timezone: {
+      type: String,
+      default: 'UTC',
+      trim: true,
+    },
   },
   {
     timestamps: true,

@@ -52,7 +52,8 @@ const getProgressionHistory = asyncHandler(async (req, res) => {
  * @access  Private
  */
 const claimSanctuaryOfRest = asyncHandler(async (req, res) => {
-  const result = await progressionService.claimSanctuaryOfRest(req.user._id);
+  const profile = await ProfileModel.findOne({ userId: req.user._id }).select('timezone').lean();
+  const result = await progressionService.claimSanctuaryOfRest(req.user._id, profile?.timezone);
   return ApiResponse.success(res, result, result.message);
 });
 

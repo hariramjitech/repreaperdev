@@ -6,8 +6,9 @@ import { clerkAppearance } from '../styles/clerkTheme';
 export const RegisterPage = () => {
   return (
     <AuthLayout
+      mode="register"
       title="Forge Your Legacy"
-      subtitle="Join the RepReaper arena. Level up from Trainee to Grim Reaper."
+      subtitle="Join India's premier gamified arena. Climb from Trainee to Grim Reaper."
     >
       <div className="w-full flex justify-center">
         <SignUp

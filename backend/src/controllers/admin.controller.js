@@ -127,21 +127,32 @@ const getUserDetails = asyncHandler(async (req, res) => {
 });
 
 /**
- * @desc    Register a new member or staff directly
+ * @desc    Send a Clerk invitation email and create a pending invitation record
  * @route   POST /api/v1/admin/users
  * @access  Private (Admin / Super Admin)
  */
-const createMember = asyncHandler(async (req, res) => {
+const inviteMember = asyncHandler(async (req, res) => {
   const ipAddress = req.ip || '127.0.0.1';
-  const result = await adminService.createMember(req.user._id, req.body, ipAddress);
-  return ApiResponse.created(res, result, 'Member registered successfully');
+  const result = await adminService.inviteMember(req.user._id, req.body, ipAddress);
+  return ApiResponse.created(res, result, 'Invitation sent successfully');
+});
+
+/**
+ * @desc    List all pending (not yet accepted) member invitations
+ * @route   GET /api/v1/admin/invitations
+ * @access  Private (Admin / Super Admin)
+ */
+const listPendingInvitations = asyncHandler(async (req, res) => {
+  const result = await adminService.listPendingInvitations();
+  return ApiResponse.success(res, result, 'Pending invitations retrieved');
 });
 
 module.exports = {
   getPlatformStats,
   listUsers,
   getUserDetails,
-  createMember,
+  inviteMember,
+  listPendingInvitations,
   updateUserRole,
   updateUserStatus,
   adjustUserXp,

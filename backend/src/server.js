@@ -9,6 +9,7 @@ async function bootstrap() {
     // 1. Initialize MongoDB connection
     await connectDatabase();
 
+
     // 2. Start HTTP server
     server = app.listen(config.PORT, '0.0.0.0', () => {
       console.log('====================================================');

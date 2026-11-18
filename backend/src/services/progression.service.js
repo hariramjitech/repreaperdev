@@ -297,6 +297,11 @@ async function awardProgressionXpInTransaction({
  * Protected against multiple claims within the same calendar day.
  */
 async function claimSanctuaryOfRest(userId, timezone) {
+  if (!timezone) {
+    const profileForTz = await ProfileModel.findOne({ userId }).select('timezone').lean();
+    timezone = profileForTz?.timezone || 'UTC';
+  }
+
   const profile = await ProfileModel.findOne({ userId });
   if (!profile) {
     throw ApiError.notFound('Profile not found');

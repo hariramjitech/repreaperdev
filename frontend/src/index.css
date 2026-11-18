@@ -169,3 +169,86 @@ body {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* ==========================================================================
+   RepReaper Clerk Authentication Design Overrides — Minimal Theme
+   ========================================================================== */
+.cl-rootBox,
+.cl-cardBox {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+.cl-card {
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+/* Hide duplicate generic header on sign-in & sign-up start views since AuthLayout renders the official Orbitron brand header */
+.cl-signIn-start > .cl-header,
+.cl-signUp-start > .cl-header,
+.cl-signIn-root > .cl-card > .cl-header,
+.cl-signUp-root > .cl-card > .cl-header {
+  display: none !important;
+}
+
+/* Retain and style verification headers */
+.cl-headerTitle {
+  font-family: var(--font-brand) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.04em !important;
+  color: #ffffff !important;
+  text-transform: uppercase !important;
+  text-align: center !important;
+}
+
+.cl-headerSubtitle {
+  font-family: var(--font-sans) !important;
+  font-size: 0.85rem !important;
+  color: #a3a3a3 !important;
+  text-align: center !important;
+}
+
+/* Minimal Clerk Footer Tuning */
+.cl-footer {
+  background: transparent !important;
+  padding: 0.5rem 0 0 0 !important;
+  border-top: none !important;
+}
+
+.cl-footerActionText {
+  color: #a3a3a3 !important;
+  font-size: 0.8125rem !important;
+}
+
+.cl-footerActionLink {
+  color: #ffffff !important;
+  font-weight: 600 !important;
+  text-decoration: underline !important;
+  text-underline-offset: 3px !important;
+  transition: color 0.15s ease !important;
+}
+
+.cl-footerActionLink:hover {
+  color: #e10600 !important;
+}
+
+/* Dim Clerk watermark to prevent visual noise while complying with badge requirement */
+.cl-internal-b3fm6y,
+.cl-footerPages,
+.cl-footer > :last-child:not(.cl-footerAction) {
+  opacity: 0.35;
+  transition: opacity 0.2s ease;
+}
+
+.cl-internal-b3fm6y:hover,
+.cl-footerPages:hover,
+.cl-footer > :last-child:not(.cl-footerAction):hover {
+  opacity: 0.85;
+}
+

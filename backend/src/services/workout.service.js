@@ -16,6 +16,7 @@ const {
 } = require('../constants/ranks.constants');
 const {
   evaluateSessionPersonalRecords,
+  recomputeAffectedPersonalRecords,
   calculateEstimated1RM,
 } = require('./personalRecord.service');
 const { awardProgressionXp } = require('./progression.service');
@@ -238,7 +239,9 @@ async function startWorkout(userId, data) {
       throw ApiError.notFound('Workout routine not found. Refresh your routine list and try again.');
     }
 
-    initialSets = createInitialWorkoutSets(routine, new Date(), data.routineDayNumber);
+    const profileForTz = await ProfileModel.findOne({ userId }).select('timezone').lean();
+    const athleteTimezone = profileForTz?.timezone || 'UTC';
+    initialSets = createInitialWorkoutSets(routine, new Date(), data.routineDayNumber, athleteTimezone);
     if (routine._id && mongoose.isValidObjectId(routine._id)) {
       resolvedRoutineId = routine._id;
     }
@@ -471,6 +474,9 @@ async function completeWorkoutInTransaction(workoutId, userId, data, session) {
     newPrCount: newPrs.length,
   });
 
+  const profileForTz = await bindSession(ProfileModel.findOne({ userId }).select('timezone'), session).lean();
+  const athleteTimezone = profileForTz?.timezone || 'UTC';
+
   const progressionResult = await awardProgressionXp({
     userId,
     sourceType: 'WORKOUT_COMPLETE',
@@ -484,6 +490,7 @@ async function completeWorkoutInTransaction(workoutId, userId, data, session) {
       perceivedRpe: workout.perceivedRpe,
       newPrsCount: newPrs.length,
     },
+    timezone: athleteTimezone,
     session,
   });
   workout.status = 'COMPLETED';
@@ -589,9 +596,11 @@ async function getWorkoutById(workoutId, userId) {
 /**
  * Updates a workout session (title, notes, perceivedRpe, durationSeconds, sets).
  * If the workout was already COMPLETED and sets or RPE are updated,
- * recalculates volume, PRs, and adjusts XP in the ledger and user profile.
+ * recalculates volume, PRs, and adjusts XP via an immutable correction ledger
+ * entry — enforcing daily caps, Blood conversion, and balance snapshots.
  */
 async function updateWorkout(workoutId, userId, data) {
+  // ── Phase 1: load & validate (outside transaction — read-only) ──
   const workout = await WorkoutSessionModel.findOne({
     _id: workoutId,
     userId,
@@ -601,13 +610,14 @@ async function updateWorkout(workoutId, userId, data) {
     throw ApiError.notFound('Workout session not found');
   }
 
+  if (workout.status === 'DISCARDED') {
+    throw ApiError.badRequest('Cannot edit a discarded workout session');
+  }
+
   if (data.title !== undefined) workout.title = data.title;
   if (data.notes !== undefined) workout.notes = data.notes;
   if (data.perceivedRpe !== undefined) workout.perceivedRpe = data.perceivedRpe;
   if (data.durationSeconds !== undefined) workout.durationSeconds = data.durationSeconds;
-  if (workout.status === 'DISCARDED') {
-    throw ApiError.badRequest('Cannot edit a discarded workout session');
-  }
 
   let setsChanged = false;
   if (data.sets && Array.isArray(data.sets)) {
@@ -633,58 +643,120 @@ async function updateWorkout(workoutId, userId, data) {
 
   workout.revision = (workout.revision || 1) + 1;
 
-  // If workout is COMPLETED and sets or perceivedRpe changed, adjust XP & PRs
+  // ── Phase 2: XP correction for COMPLETED sessions ──
+  // Uses a transaction so ledger entry + profile save are atomic.
   if (workout.status === 'COMPLETED' && (setsChanged || data.perceivedRpe !== undefined)) {
-    const newPrs = await evaluateSessionPersonalRecords(userId, workout._id, workout.sets);
-    const newSessionXp = calculateSessionXp({
-      completedWorkingSets: workout.totalSetsCount,
-      avgRpe: workout.perceivedRpe || 8,
-      newPrCount: newPrs.length,
-    });
+    const mongoSession = await mongoose.startSession();
+    try {
+      await mongoSession.withTransaction(async () => {
+        const sessionPrs = await recomputeAffectedPersonalRecords(userId, workout, {
+          currentWorkout: workout,
+        });
 
-    const oldXp = workout.xpAwarded || 0;
-    const xpDifference = newSessionXp - oldXp;
+        const newSessionXp = calculateSessionXp({
+          completedWorkingSets: workout.totalSetsCount,
+          avgRpe: workout.perceivedRpe || 8,
+          newPrCount: sessionPrs.length,
+        });
 
-    if (xpDifference !== 0) {
-      const profile = await ProfileModel.findOne({ userId });
-      if (profile) {
-        const newTotalXp = Math.max(0, (profile.totalXp || 0) + xpDifference);
-        const levelData = calculateLevelFromXp(newTotalXp);
-        const rankData = getRankForXp(newTotalXp);
-        profile.totalXp = newTotalXp;
-        profile.currentLevel = levelData.level;
-        profile.reaperRank = rankData.id;
-        profile.isXpMaxed = newTotalXp >= MAX_XP;
-        await profile.save();
-      }
+        const oldXp = workout.xpAwarded || 0;
+        const xpDiff = newSessionXp - oldXp;
 
-      await ProgressionLedgerModel.findOneAndUpdate(
-        {
-          userId,
-          $or: [
-            { sourceId: workout._id },
-            { eventKey: `evt_WORKOUT_COMPLETE_${workout._id}` },
-          ],
-        },
-        {
-          $set: {
-            xpDelta: newSessionXp,
-            metadata: {
-              workoutTitle: workout.title,
-              totalVolumeKg: workout.totalVolumeKg,
-              totalSetsCount: workout.totalSetsCount,
-              durationSeconds: workout.durationSeconds,
-              perceivedRpe: workout.perceivedRpe,
-              newPrsCount: newPrs.length,
-              editedAt: new Date(),
-            },
-          },
+        if (xpDiff !== 0) {
+          // Unique key so this correction can never be double-applied.
+          const correctionEventKey = `evt_WORKOUT_EDIT_${workout._id}_${Date.now()}`;
+
+          if (xpDiff > 0) {
+            // ── POSITIVE correction: route through awardProgressionXp so that
+            //    daily caps, Blood conversion, and balance snapshots are enforced.
+            //    Use a fresh ObjectId as sourceId so each edit gets a unique
+            //    eventKey (evt_WORKOUT_EDIT_CORRECTION_<newId>) and multiple
+            //    corrections on the same workout never collide on the unique index. ──
+            const correctionSourceId = new mongoose.Types.ObjectId();
+            await awardProgressionXp({
+              userId,
+              sourceType: 'WORKOUT_EDIT_CORRECTION',
+              sourceId: correctionSourceId,
+              xpDelta: xpDiff,
+              metadata: {
+                workoutId: workout._id.toString(),
+                workoutTitle: workout.title,
+                totalVolumeKg: workout.totalVolumeKg,
+                totalSetsCount: workout.totalSetsCount,
+                durationSeconds: workout.durationSeconds,
+                perceivedRpe: workout.perceivedRpe,
+                newPrsCount: sessionPrs.length,
+                oldXpAwarded: oldXp,
+                newXpCalculated: newSessionXp,
+                correctionEventKey,
+                editedAt: new Date().toISOString(),
+              },
+              session: mongoSession,
+            });
+          } else {
+            // ── NEGATIVE correction: subtract XP (never penalise beyond 0),
+            //    write an immutable correction ledger entry with a negative xpDelta. ──
+            const profile = await bindSession(ProfileModel.findOne({ userId }), mongoSession);
+            if (profile) {
+              const prevXp = profile.totalXp || 0;
+              const cappedDiff = Math.max(-prevXp, xpDiff); // never below 0
+              const newTotalXp = prevXp + cappedDiff; // prevXp - |diff|
+
+              const levelData = calculateLevelFromXp(newTotalXp);
+              const rankData = getRankForXp(newTotalXp);
+
+              // Write immutable correction ledger entry (negative xpDelta).
+              await ProgressionLedgerModel.create([{
+                userId,
+                eventKey: correctionEventKey,
+                sourceType: 'WORKOUT_EDIT_CORRECTION',
+                sourceId: workout._id,
+                xpDelta: cappedDiff,          // negative value
+                balanceSnapshot: newTotalXp,
+                bloodDelta: 0,
+                bloodSnapshot: profile.blood || 0,
+                metadata: {
+                  workoutTitle: workout.title,
+                  totalVolumeKg: workout.totalVolumeKg,
+                  totalSetsCount: workout.totalSetsCount,
+                  durationSeconds: workout.durationSeconds,
+                  perceivedRpe: workout.perceivedRpe,
+                  newPrsCount: sessionPrs.length,
+                  oldXpAwarded: oldXp,
+                  newXpCalculated: newSessionXp,
+                  editedAt: new Date().toISOString(),
+                },
+              }], { session: mongoSession });
+
+              profile.totalXp = newTotalXp;
+              profile.currentLevel = levelData.level;
+              profile.reaperRank = rankData.id;
+              profile.isXpMaxed = newTotalXp >= MAX_XP;
+              // Keep Blood consistent: if XP drops below MAX_XP, clear isXpMaxed.
+              if (newTotalXp < MAX_XP) {
+                profile.isXpMaxed = false;
+              }
+              await profile.save({ session: mongoSession });
+            }
+          }
         }
-      );
-      workout.xpAwarded = newSessionXp;
+
+        workout.xpAwarded = newSessionXp;
+        if (workout.completionResult) {
+          workout.completionResult.newPersonalRecords = sessionPrs;
+          workout.completionResult.xpAwarded = newSessionXp;
+        }
+
+        await workout.save({ session: mongoSession });
+      });
+    } finally {
+      await mongoSession.endSession();
     }
+
+    return formatSession(workout);
   }
 
+  // ── Non-XP-affecting edit (IN_PROGRESS or no RPE/set change on COMPLETED) ──
   await workout.save();
   return formatSession(workout);
 }
@@ -770,69 +842,33 @@ async function deleteWorkoutInTransaction(workoutId, userId, session) {
   }, { session });
 
   // 2. Revert or remove Personal Records achieved in this session
-  const prsInSessionQuery = bindSession(PersonalRecordModel.find({
-    userId,
-    achievedInSessionId: workout._id,
-  }), session);
-  const prsInSession = await prsInSessionQuery;
-
-  if (prsInSession.length > 0) {
-    let remainingSessionsQuery = WorkoutSessionModel.find({
-      userId,
-      _id: { $ne: workout._id },
-      status: 'COMPLETED',
-    });
-    remainingSessionsQuery = bindSession(remainingSessionsQuery, session);
-    const remainingCompletedSessions = await remainingSessionsQuery.sort({ startedAt: -1 }).lean();
-
-    for (const pr of prsInSession) {
-      let bestValue = 0;
-      let bestReps = 1;
-      let bestSessionId = null;
-      let bestAchievedAt = null;
-
-      for (const session of remainingCompletedSessions) {
-        for (const set of (session.sets || [])) {
-          if (!set.isCompleted || set.setType === 'WARMUP') continue;
-          if (set.exerciseId && set.exerciseId.toString() === pr.exerciseId.toString()) {
-            const weight = Number(set.weightKg) || 0;
-            const reps = Number(set.repsCompleted ?? set.reps) || 0;
-            let val = 0;
-            if (pr.recordType === 'MAX_WEIGHT') {
-              val = weight;
-            } else if (pr.recordType === 'ESTIMATED_1RM') {
-              val = calculateEstimated1RM(weight, reps);
-            } else if (pr.recordType === 'MAX_VOLUME') {
-              val = weight * reps;
-            }
-
-            if (val > bestValue) {
-              bestValue = val;
-              bestReps = reps;
-              bestSessionId = session._id;
-              bestAchievedAt = session.endedAt || session.startedAt || session.createdAt;
-            }
-          }
-        }
-      }
-
-      if (bestValue > 0 && bestSessionId) {
-        pr.value = bestValue;
-        pr.reps = bestReps;
-        pr.achievedInSessionId = bestSessionId;
-        pr.achievedAt = bestAchievedAt || new Date();
-        await pr.save({ session });
-      } else {
-        await PersonalRecordModel.deleteOne({ _id: pr._id }, { session });
-      }
-    }
-  }
+  await recomputeAffectedPersonalRecords(userId, workout._id, {
+    session,
+    excludeWorkoutId: workout._id,
+  });
 
   // 3. Delete related social posts and competition submissions
   await SocialPostModel.deleteMany({ userId, workoutSessionId: workout._id }, { session });
   await CompetitionSubmissionModel.deleteMany({ userId, workoutSessionId: workout._id }, { session });
 
-  // 4. Delete the workout session itself
+  // 4. Rebuild balance snapshots on remaining ledger entries (after the deleted workout's entries are gone)
+  const remainingLedger = await ProgressionLedgerModel.find({ userId })
+    .sort({ createdAt: 1 })
+    .session(session);
+
+  let runningXp = 0;
+  let runningBlood = 0;
+  for (const entry of remainingLedger) {
+    runningXp = Math.max(0, runningXp + (entry.xpDelta || 0));
+    runningBlood = Math.max(0, runningBlood + (entry.bloodDelta || 0));
+    await ProgressionLedgerModel.updateOne(
+      { _id: entry._id },
+      { $set: { balanceSnapshot: runningXp, bloodSnapshot: runningBlood } },
+      { session }
+    );
+  }
+
+  // 5. Delete the workout session itself
   await WorkoutSessionModel.deleteOne({ _id: workout._id, userId }, { session });
 
   return {

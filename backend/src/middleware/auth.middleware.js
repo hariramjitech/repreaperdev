@@ -33,6 +33,31 @@ function extractAuth(req) {
   return null;
 }
 
+function isConfiguredSuperAdmin(clerkId, email) {
+  const normalizedEmail = (email || '').trim().toLowerCase();
+  return (
+    config.ADMIN_CLERK_USER_IDS.includes(clerkId) ||
+    (normalizedEmail && config.SUPER_ADMIN_EMAILS.includes(normalizedEmail))
+  );
+}
+
+async function findOrCreateProfile(profileData) {
+  const existingProfile = await ProfileModel.findOne({ userId: profileData.userId });
+  if (existingProfile) return existingProfile;
+
+  try {
+    return await ProfileModel.create(profileData);
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+
+    const profileCreatedByConcurrentRequest = await ProfileModel.findOne({
+      userId: profileData.userId,
+    });
+    if (!profileCreatedByConcurrentRequest) throw error;
+    return profileCreatedByConcurrentRequest;
+  }
+}
+
 /**
  * Ensures request has valid Clerk credentials, returning 401 JSON if not.
  */
@@ -61,12 +86,12 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
   req.auth = auth;
   req.userId = auth.userId;
   const clerkId = auth.userId;
-  const isConfiguredAdminId = config.ADMIN_CLERK_USER_IDS.includes(clerkId);
 
   // Find user in MongoDB
   let user = await UserModel.findOne({ clerkId });
   let profile = null;
   let primaryEmail = user?.email || '';
+  let verifiedPrimaryEmail = '';
 
   if (!user) {
     let firstName = '';
@@ -79,10 +104,11 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
       const primaryEmailAddress = clerkUser.emailAddresses?.find(
         (e) => e.id === clerkUser.primaryEmailAddressId
       ) || clerkUser.emailAddresses?.[0];
-      primaryEmail =
+      verifiedPrimaryEmail =
         primaryEmailAddress?.verification?.status === 'verified'
           ? primaryEmailAddress.emailAddress || ''
           : '';
+      primaryEmail = verifiedPrimaryEmail;
       firstName = clerkUser.firstName || '';
       lastName = clerkUser.lastName || '';
       imageUrl = clerkUser.imageUrl || null;
@@ -90,25 +116,45 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
       console.warn('[Auth Middleware] Clerk getUser note:', clerkErr.message);
       // Fallback to claims in token if available
       if (auth.sessionClaims) {
-        primaryEmail = auth.sessionClaims.email || '';
         firstName = auth.sessionClaims.first_name || '';
         lastName = auth.sessionClaims.last_name || '';
       }
     }
 
-    const isConfiguredAdmin =
-      isConfiguredAdminId ||
-      config.SUPER_ADMIN_EMAILS.includes(primaryEmail.trim().toLowerCase());
+    const isConfiguredAdmin = isConfiguredSuperAdmin(clerkId, verifiedPrimaryEmail);
     try {
-      user = await UserModel.create({
-        clerkId,
-        email: primaryEmail || undefined,
-        firstName,
-        lastName,
-        imageUrl,
-        role: isConfiguredAdmin ? UserRoles.SUPER_ADMIN : UserRoles.ATHLETE,
-        lastLoginAt: new Date(),
-      });
+      // Check whether this email matches a pending invitation record.
+      // If so, upgrade that record instead of creating a new one.
+      let linkedByInvitation = false;
+      if (primaryEmail) {
+        const pendingRecord = await UserModel.findOne({
+          email: primaryEmail.trim().toLowerCase(),
+          status: 'PENDING_INVITATION',
+        });
+        if (pendingRecord) {
+          pendingRecord.clerkId = clerkId;
+          pendingRecord.status = isConfiguredAdmin ? 'ACTIVE' : 'ACTIVE';
+          pendingRecord.role = isConfiguredAdmin ? UserRoles.SUPER_ADMIN : pendingRecord.role;
+          pendingRecord.firstName = firstName || pendingRecord.firstName;
+          pendingRecord.lastName = lastName || pendingRecord.lastName;
+          pendingRecord.imageUrl = imageUrl || pendingRecord.imageUrl;
+          pendingRecord.lastLoginAt = new Date();
+          await pendingRecord.save();
+          user = pendingRecord;
+          linkedByInvitation = true;
+        }
+      }
+      if (!linkedByInvitation) {
+        user = await UserModel.create({
+          clerkId,
+          email: primaryEmail || undefined,
+          firstName,
+          lastName,
+          imageUrl,
+          role: isConfiguredAdmin ? UserRoles.SUPER_ADMIN : UserRoles.ATHLETE,
+          lastLoginAt: new Date(),
+        });
+      }
     } catch (userCreateErr) {
       if (userCreateErr.code === 11000) {
         user = await UserModel.findOne({ clerkId });
@@ -123,31 +169,37 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
       (primaryEmail ? primaryEmail.split('@')[0] : '') ||
       `Reaper_${clerkId.slice(-6)}`;
 
-    try {
-      profile = await ProfileModel.create({
-        userId: user._id,
-        clerkId,
-        displayName: initialDisplayName,
-        avatarUrl: imageUrl,
-        reaperRank: 'TRAINEE',
-        currentLevel: 1,
-        totalXp: 0,
-      });
-    } catch (profileCreateErr) {
-      if (profileCreateErr.code === 11000) {
-        profile = await ProfileModel.findOne({ clerkId });
-      } else {
-        throw profileCreateErr;
-      }
-    }
+    profile = await findOrCreateProfile({
+      userId: user._id,
+      clerkId,
+      displayName: initialDisplayName,
+      avatarUrl: imageUrl,
+      reaperRank: 'TRAINEE',
+      currentLevel: 1,
+      totalXp: 0,
+    });
   } else {
+    // Re-resolve Clerk identity details for existing records. Stored emails can
+    // be stale or missing, and bootstrap promotion must follow the live account.
+    try {
+      const clerkUser = await clerkClient.users.getUser(clerkId);
+      const primaryEmailAddress =
+        clerkUser.emailAddresses?.find((e) => e.id === clerkUser.primaryEmailAddressId) ||
+        clerkUser.emailAddresses?.[0];
+      if (primaryEmailAddress?.verification?.status === 'verified' && primaryEmailAddress.emailAddress) {
+        verifiedPrimaryEmail = primaryEmailAddress.emailAddress;
+      }
+    } catch (clerkErr) {
+      console.warn('[Auth Middleware] Clerk identity refresh note:', clerkErr.message);
+    }
+
     // Update lastLoginAt asynchronously
     UserModel.updateOne({ _id: user._id }, { lastLoginAt: new Date() }).exec();
     profile = await ProfileModel.findOne({ userId: user._id });
 
     // Ensure profile exists if somehow missing
     if (!profile) {
-      profile = await ProfileModel.create({
+      profile = await findOrCreateProfile({
         userId: user._id,
         clerkId,
         displayName: `${user.firstName} ${user.lastName}`.trim() || `Reaper_${clerkId.slice(-6)}`,
@@ -158,9 +210,10 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
     }
   }
 
-  const isConfiguredAdmin =
-    isConfiguredAdminId ||
-    config.SUPER_ADMIN_EMAILS.includes((user.email || primaryEmail).trim().toLowerCase());
+  const isConfiguredAdmin = isConfiguredSuperAdmin(
+    clerkId,
+    verifiedPrimaryEmail
+  );
   if (isConfiguredAdmin && user.role !== UserRoles.SUPER_ADMIN) {
     user.role = UserRoles.SUPER_ADMIN;
     await user.save();
@@ -197,4 +250,6 @@ module.exports = {
   authenticateAndSyncUser,
   requireRole,
   clerkClient,
+  isConfiguredSuperAdmin,
+  findOrCreateProfile,
 };

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { useUser, useAuth, useClerk } from '@clerk/react';
 import { authService, setTokenProvider } from '../../../services/api';
 
@@ -13,6 +13,7 @@ export const AuthProvider = ({ children }) => {
   const [profile, setProfile] = useState(null);
   const [isLoadingBackend, setIsLoadingBackend] = useState(false);
   const [syncError, setSyncError] = useState(null);
+  const syncRequestId = useRef(0);
 
   // Register token provider with Axios instance immediately and on auth change
   const provideToken = useCallback(async () => {
@@ -34,25 +35,28 @@ export const AuthProvider = ({ children }) => {
 
   // Synchronize authenticated Clerk session with MongoDB Atlas
   const syncWithBackend = useCallback(async () => {
+    const requestId = ++syncRequestId.current;
+    setBackendUser(null);
+    setProfile(null);
+    setSyncError(null);
+
     if (!isSignedIn || !clerkUser) {
-      setBackendUser(null);
-      setProfile(null);
       setIsLoadingBackend(false);
       return;
     }
 
     setIsLoadingBackend(true);
-    setSyncError(null);
 
     try {
       // 1. Fetch current profile from backend
       const res = await authService.getMe();
-      if (res?.data) {
+      if (syncRequestId.current === requestId && res?.data) {
         setBackendUser(res.data.user);
         setProfile(res.data.profile);
       }
     } catch (err) {
       console.warn('[AuthContext] Backend sync initial fetch failed, attempting explicit sync...', err);
+      if (syncRequestId.current !== requestId) return;
       try {
         const syncRes = await authService.syncUser({
           email: clerkUser.primaryEmailAddress?.emailAddress,
@@ -60,28 +64,29 @@ export const AuthProvider = ({ children }) => {
           lastName: clerkUser.lastName,
           imageUrl: clerkUser.imageUrl,
         });
-        if (syncRes?.data) {
+        if (syncRequestId.current === requestId && syncRes?.data) {
           setBackendUser(syncRes.data.user);
           setProfile(syncRes.data.profile);
         }
       } catch (syncErr) {
-        console.error('[AuthContext] Explicit sync failed:', syncErr);
-        setSyncError(syncErr.message || 'Failed to synchronize with server');
+        if (syncRequestId.current === requestId) {
+          console.error('[AuthContext] Explicit sync failed:', syncErr);
+          setSyncError(syncErr.message || 'Failed to synchronize with server');
+        }
       }
     } finally {
-      setIsLoadingBackend(false);
+      if (syncRequestId.current === requestId) {
+        setIsLoadingBackend(false);
+      }
     }
   }, [isSignedIn, clerkUser]);
 
   useEffect(() => {
-    let active = true;
     if (isClerkLoaded) {
-      Promise.resolve().then(() => {
-        if (active) syncWithBackend();
-      });
+      Promise.resolve().then(syncWithBackend);
     }
     return () => {
-      active = false;
+      syncRequestId.current += 1;
     };
   }, [isClerkLoaded, isSignedIn, clerkUser?.id, syncWithBackend]);
 

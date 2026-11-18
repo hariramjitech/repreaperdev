@@ -1,10 +1,8 @@
 import React from 'react';
-import { Lock, Terminal, ArrowRight, ExternalLink } from 'lucide-react';
-import { useAdminAuth } from '../context/AdminAuthContext';
+import { ExternalLink, Terminal } from 'lucide-react';
+import { SignIn } from '@clerk/react';
 
 export const LoginPage = () => {
-  const { openSignIn } = useAdminAuth();
-
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-[#08090a] text-zinc-100 font-sans selection:bg-red-600/30">
       <div className="w-full max-w-md space-y-6">
@@ -28,20 +26,25 @@ export const LoginPage = () => {
               <Terminal className="w-3.5 h-3.5" /> SECURE_CLEARANCE_REQUIRED
             </div>
             <p className="text-[11px] text-zinc-500 leading-relaxed">
-              This terminal is strictly isolated for system administrators holding ADMIN or SUPER_ADMIN authorization tokens.
+              Sign in with the configured administrator email. Other accounts need an ADMIN or SUPER_ADMIN role to enter this console.
             </p>
           </div>
 
-          <div className="space-y-3">
-            <button
-              onClick={openSignIn}
-              className="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-extrabold text-xs uppercase tracking-wider transition-all shadow-xl shadow-red-600/25 flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <Lock className="w-4 h-4" />
-              Sign In to Command Console
-              <ArrowRight className="w-4 h-4 ml-1" />
-            </button>
-          </div>
+          <SignIn
+            routing="hash"
+            fallbackRedirectUrl="/"
+            withSignUp={false}
+            appearance={{
+              variables: {
+                colorPrimary: '#e10600',
+                colorBackground: '#11141a',
+                colorText: '#f4f4f5',
+                colorInputBackground: '#08090a',
+                colorInputText: '#f4f4f5',
+                borderRadius: '0.75rem',
+              },
+            }}
+          />
 
           <div className="pt-4 border-t border-zinc-800/80 text-center text-[11px] text-zinc-500">
             <span>RepReaper Platform Engine • </span>

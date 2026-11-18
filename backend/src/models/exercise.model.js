@@ -79,24 +79,97 @@ const ExerciseSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
+    // Issue #12: Structured contraindication support (backwards-compat; keep contraindications:[String] above)
+    contraindicationDetails: {
+      type: [
+        {
+          description: { type: String, required: true, trim: true, maxlength: 500 },
+          severity: { type: String, enum: ['NOTE', 'CAUTION', 'WARNING'], default: 'NOTE' },
+          affectedPopulation: { type: String, default: '', maxlength: 200 },
+        },
+      ],
+      default: [],
+    },
+    // Issue #13: Content provenance / review status
+    contentMeta: {
+      type: {
+        reviewStatus: { type: String, enum: ['DRAFT', 'REVIEWED', 'APPROVED'], default: 'DRAFT' },
+        reviewedBy: { type: String, default: '' },
+        reviewedAt: { type: Date, default: null },
+        evidenceSource: { type: String, default: '' },
+        lastUpdatedBy: { type: String, default: '' },
+      },
+      default: () => ({ reviewStatus: 'DRAFT' }),
+    },
     source: {
       type: mongoose.Schema.Types.Mixed,
       default: null,
     },
+    // Issue #20: URL validation for demo media fields
     videoDemoUrl: {
       type: String,
       default: null,
+      validate: {
+        validator: function (v) {
+          if (!v) return true; // null/empty is ok
+          return /^https?:\/\/.+/.test(v);
+        },
+        message: 'videoDemoUrl must be a valid URL starting with http:// or https://',
+      },
+    },
+    imageDemoUrl: {
+      type: String,
+      default: null,
+      validate: {
+        validator: function (v) {
+          if (!v) return true; // null/empty is ok
+          return /^https?:\/\/.+/.test(v);
+        },
+        message: 'imageDemoUrl must be a valid URL starting with http:// or https://',
+      },
+    },
+    // Issue #21: Structured variation axes — grip, stance, laterality, implement
+    variationAxes: {
+      type: {
+        grip: { type: String, default: '' },      // e.g. 'OVERHAND', 'UNDERHAND', 'NEUTRAL', 'MIXED'
+        stance: { type: String, default: '' },     // e.g. 'NARROW', 'WIDE', 'SUMO', 'STAGGERED'
+        laterality: { type: String, enum: ['BILATERAL', 'UNILATERAL', ''], default: '' },
+        implement: { type: String, default: '' },  // e.g. 'STRAIGHT_BAR', 'EZ_BAR', 'ROPE', 'HANDLE'
+      },
+      default: () => ({}),
     },
     isPublished: {
       type: Boolean,
       default: true,
       index: true,
     },
+    targetMuscleGroups: {
+      type: [
+        {
+          muscle: { type: String, required: true, trim: true },
+          role: { type: String, enum: ['PRIMARY', 'SECONDARY', 'STABILIZER'], required: true },
+        },
+      ],
+      default: [],
+    },
   },
   {
     timestamps: true,
   }
 );
+
+// Auto-populate targetMuscleGroups from primaryMuscle / secondaryMuscles when empty
+ExerciseSchema.pre('save', function () {
+  if (!this.targetMuscleGroups || this.targetMuscleGroups.length === 0) {
+    this.targetMuscleGroups = [];
+    if (this.primaryMuscle) {
+      this.targetMuscleGroups.push({ muscle: this.primaryMuscle, role: 'PRIMARY' });
+    }
+    (this.secondaryMuscles || []).forEach((m) => {
+      this.targetMuscleGroups.push({ muscle: m, role: 'SECONDARY' });
+    });
+  }
+});
 
 // Virtuals for frontend compatibility
 ExerciseSchema.virtual('name').get(function () {

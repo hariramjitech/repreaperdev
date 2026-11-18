@@ -30,8 +30,11 @@ router.get('/stats', adminController.getPlatformStats);
 
 // User management
 router.get('/users', adminController.listUsers);
-router.post('/users', adminController.createMember);
+router.post('/users', adminController.inviteMember);
 router.get('/users/:userId', validate(userIdParamSchema), adminController.getUserDetails);
+
+// Pending invitations
+router.get('/invitations', adminController.listPendingInvitations);
 
 // Role elevation (Super Admin only)
 router.patch(

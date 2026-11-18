@@ -1,10 +1,15 @@
 import React from 'react';
+import { Navigate } from 'react-router-dom';
 import { ShieldAlert, LogOut, ExternalLink } from 'lucide-react';
 import { useAdminAuth } from '../context/AdminAuthContext';
 import { RoleBadge } from '../components/ui/Badge';
 
 export const UnauthorizedPage = () => {
-  const { role, dbUser, clerkUser, signOut } = useAdminAuth();
+  const { role, dbUser, clerkUser, signOut, isAdmin, loading } = useAdminAuth();
+
+  if (!loading && isAdmin) {
+    return <Navigate to="/" replace />;
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-[#08090a] text-zinc-100 font-sans">

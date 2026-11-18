@@ -25,8 +25,11 @@ const {
   getRankForXp,
   calculateSessionXp,
 } = require('../../src/constants/ranks.constants');
-const { calculateEstimated1RM } = require('../../src/services/personalRecord.service');
-const { evaluateSessionPersonalRecords } = require('../../src/services/personalRecord.service');
+const {
+  calculateEstimated1RM,
+  evaluateSessionPersonalRecords,
+  recomputeAffectedPersonalRecords,
+} = require('../../src/services/personalRecord.service');
 const { PersonalRecordModel } = require('../../src/models/personalRecord.model');
 
 describe('Workout Edit and Delete Suite', () => {
@@ -430,6 +433,196 @@ describe('Workout Edit and Delete Suite', () => {
       assert.ok(newRecords.some((record) => record.type === 'MAX_VOLUME' && record.value === 400));
     } finally {
       PersonalRecordModel.findOne = originalFindOne;
+      PersonalRecordModel.findOneAndUpdate = originalFindOneAndUpdate;
+    }
+  });
+
+  test('recomputeAffectedPersonalRecords downgrades PR to earlier session when set weight is reduced', async () => {
+    const originalFind = PersonalRecordModel.find;
+    const originalFindOneAndUpdate = PersonalRecordModel.findOneAndUpdate;
+    const upsertedRecords = [];
+
+    const exerciseId = '507f1f77bcf86cd799439011';
+    const session1Id = '507f1f77bcf86cd799439021';
+    const session2Id = '507f1f77bcf86cd799439022';
+
+    // Existing PR is currently attributed to session 2 (100kg)
+    const existingPrs = [
+      {
+        _id: 'pr-1',
+        userId: 'user-1',
+        exerciseId,
+        exerciseName: 'Bench Press',
+        recordType: 'MAX_WEIGHT',
+        value: 100,
+        reps: 5,
+        achievedInSessionId: session2Id,
+      },
+    ];
+
+    // Session 1: completed earlier with 80kg
+    const session1 = {
+      _id: session1Id,
+      userId: 'user-1',
+      status: 'COMPLETED',
+      completedAt: new Date('2026-11-10T10:00:00Z'),
+      sets: [
+        { exerciseId, exerciseName: 'Bench Press', isCompleted: true, setType: 'WORKING', weightKg: 80, repsCompleted: 5 },
+      ],
+    };
+
+    // Session 2: being edited down to 70kg
+    const session2Edited = {
+      _id: session2Id,
+      userId: 'user-1',
+      status: 'COMPLETED',
+      completedAt: new Date('2026-11-15T10:00:00Z'),
+      sets: [
+        { exerciseId, exerciseName: 'Bench Press', isCompleted: true, setType: 'WORKING', weightKg: 70, repsCompleted: 5 },
+      ],
+    };
+
+    PersonalRecordModel.find = (filter) => {
+      if (filter.achievedInSessionId === session2Id) {
+        const currentHeld = upsertedRecords.find((r) => r.filter.recordType === 'MAX_WEIGHT' && r.update.achievedInSessionId === session2Id);
+        return Promise.resolve(currentHeld ? [currentHeld.update] : []);
+      }
+      return Promise.resolve(existingPrs);
+    };
+
+    PersonalRecordModel.findOneAndUpdate = async (filter, update) => {
+      upsertedRecords.push({ filter, update });
+      return { ...filter, ...update };
+    };
+
+    try {
+      const remainingSessionPrs = await recomputeAffectedPersonalRecords('user-1', session2Edited, {
+        currentWorkout: session2Edited,
+        completedSessions: [session1, session2Edited],
+      });
+
+      // MAX_WEIGHT should now be downgraded to session 1 with 80kg
+      const maxWeightPr = upsertedRecords.find((r) => r.filter.recordType === 'MAX_WEIGHT');
+      assert.ok(maxWeightPr, 'Expected MAX_WEIGHT PR to be updated');
+      assert.equal(maxWeightPr.update.value, 80, 'PR value should be downgraded to 80kg');
+      assert.equal(maxWeightPr.update.achievedInSessionId, session1Id, 'PR should now point to session 1');
+      assert.equal(remainingSessionPrs.length, 0, 'Session 2 should hold 0 PRs after downgrade');
+    } finally {
+      PersonalRecordModel.find = originalFind;
+      PersonalRecordModel.findOneAndUpdate = originalFindOneAndUpdate;
+    }
+  });
+
+  test('recomputeAffectedPersonalRecords removes PR when exercise is removed and no other session has it', async () => {
+    const originalFind = PersonalRecordModel.find;
+    const originalFindOneAndDelete = PersonalRecordModel.findOneAndDelete;
+    const deletedRecords = [];
+
+    const exerciseId = '507f1f77bcf86cd799439012';
+    const sessionId = '507f1f77bcf86cd799439023';
+
+    PersonalRecordModel.find = () => Promise.resolve([
+      {
+        _id: 'pr-2',
+        userId: 'user-1',
+        exerciseId,
+        exerciseName: 'Overhead Press',
+        recordType: 'MAX_WEIGHT',
+        value: 60,
+        achievedInSessionId: sessionId,
+      },
+    ]);
+
+    PersonalRecordModel.findOneAndDelete = async (filter) => {
+      deletedRecords.push(filter);
+      return {};
+    };
+
+    const sessionEdited = {
+      _id: sessionId,
+      userId: 'user-1',
+      status: 'COMPLETED',
+      sets: [], // Exercise removed entirely
+    };
+
+    try {
+      await recomputeAffectedPersonalRecords('user-1', sessionEdited, {
+        currentWorkout: sessionEdited,
+        completedSessions: [sessionEdited],
+      });
+
+      assert.ok(
+        deletedRecords.some((r) => r.recordType === 'MAX_WEIGHT' && r.exerciseId === exerciseId),
+        'Expected MAX_WEIGHT PR to be deleted'
+      );
+      assert.ok(
+        deletedRecords.some((r) => r.recordType === 'ESTIMATED_1RM' && r.exerciseId === exerciseId),
+        'Expected ESTIMATED_1RM PR to be deleted'
+      );
+      assert.ok(
+        deletedRecords.some((r) => r.recordType === 'MAX_VOLUME' && r.exerciseId === exerciseId),
+        'Expected MAX_VOLUME PR to be deleted'
+      );
+    } finally {
+      PersonalRecordModel.find = originalFind;
+      PersonalRecordModel.findOneAndDelete = originalFindOneAndDelete;
+    }
+  });
+
+  test('recomputeAffectedPersonalRecords upgrades PR when workout edit increases weight', async () => {
+    const originalFind = PersonalRecordModel.find;
+    const originalFindOneAndUpdate = PersonalRecordModel.findOneAndUpdate;
+    const upsertedRecords = [];
+
+    const exerciseId = '507f1f77bcf86cd799439013';
+    const sessionId = '507f1f77bcf86cd799439024';
+
+    const sessionEdited = {
+      _id: sessionId,
+      userId: 'user-1',
+      status: 'COMPLETED',
+      completedAt: new Date('2026-11-18T10:00:00Z'),
+      sets: [
+        { exerciseId, exerciseName: 'Deadlift', isCompleted: true, setType: 'WORKING', weightKg: 200, repsCompleted: 5 },
+      ],
+    };
+
+    PersonalRecordModel.find = (filter) => {
+      if (filter.achievedInSessionId === sessionId) {
+        return Promise.resolve([
+          {
+            _id: 'pr-3',
+            userId: 'user-1',
+            exerciseId,
+            exerciseName: 'Deadlift',
+            recordType: 'MAX_WEIGHT',
+            value: 200,
+            reps: 5,
+            achievedInSessionId: sessionId,
+          },
+        ]);
+      }
+      return Promise.resolve([]);
+    };
+
+    PersonalRecordModel.findOneAndUpdate = async (filter, update) => {
+      upsertedRecords.push({ filter, update });
+      return { ...filter, ...update };
+    };
+
+    try {
+      const sessionPrs = await recomputeAffectedPersonalRecords('user-1', sessionEdited, {
+        currentWorkout: sessionEdited,
+        completedSessions: [sessionEdited],
+      });
+
+      const maxWeightPr = upsertedRecords.find((r) => r.filter.recordType === 'MAX_WEIGHT');
+      assert.ok(maxWeightPr);
+      assert.equal(maxWeightPr.update.value, 200);
+      assert.equal(maxWeightPr.update.achievedInSessionId, sessionId);
+      assert.equal(sessionPrs.length, 1);
+    } finally {
+      PersonalRecordModel.find = originalFind;
       PersonalRecordModel.findOneAndUpdate = originalFindOneAndUpdate;
     }
   });

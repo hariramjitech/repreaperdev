@@ -1,5 +1,6 @@
 const { UserModel } = require('../models/user.model');
 const { ProfileModel } = require('../models/profile.model');
+const { clerkClient } = require('../middleware/auth.middleware');
 const { WorkoutSessionModel } = require('../models/workoutSession.model');
 const { CompetitionModel } = require('../models/competition.model');
 const { SafetyReportModel } = require('../models/safetyReport.model');
@@ -394,9 +395,9 @@ async function getUserDetails(targetUserId) {
 }
 
 /**
- * Admin: Provision / register a new member or staff directly.
+ * Admin: Send a Clerk invitation email and create a pending invitation record.
  */
-async function createMember(adminUserId, data, ipAddress) {
+async function inviteMember(adminUserId, data, ipAddress) {
   const { email, firstName, lastName, role = 'ATHLETE' } = data;
   if (!email) throw ApiError.badRequest('Email is required');
 
@@ -404,45 +405,62 @@ async function createMember(adminUserId, data, ipAddress) {
   const existing = await UserModel.findOne({ email: normalizedEmail });
   if (existing) throw ApiError.conflict('An account with this email already exists');
 
-  const syntheticClerkId = `user_staff_created_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+  // Send a real Clerk invitation so the user can authenticate
+  let invitation;
+  try {
+    invitation = await clerkClient.invitations.createInvitation({
+      emailAddress: normalizedEmail,
+      redirectUrl: config.CLERK_INVITATION_REDIRECT_URL || undefined,
+      publicMetadata: { role, invitedBy: adminUserId?.toString() },
+    });
+  } catch (clerkErr) {
+    throw ApiError.badRequest(
+      `Failed to send Clerk invitation: ${clerkErr.message || clerkErr}`
+    );
+  }
+
+  const invitationId = invitation.id;
+  const syntheticClerkId = `inv_${invitationId}`;
 
   const user = await UserModel.create({
     clerkId: syntheticClerkId,
+    clerkInvitationId: invitationId,
     email: normalizedEmail,
     firstName: firstName?.trim() || '',
     lastName: lastName?.trim() || '',
     role,
-    status: 'ACTIVE',
-  });
-
-  const displayName = `${firstName || ''} ${lastName || ''}`.trim() || normalizedEmail.split('@')[0];
-  const profile = await ProfileModel.create({
-    userId: user._id,
-    clerkId: syntheticClerkId,
-    displayName,
-    reaperRank: 'TRAINEE',
-    currentLevel: 1,
-    totalXp: 0,
+    status: 'PENDING_INVITATION',
   });
 
   await AuditLogModel.create({
     actorId: adminUserId,
-    action: 'MEMBER_MANUAL_REGISTRATION',
+    action: 'MEMBER_INVITATION_SENT',
     targetType: 'USER',
     targetId: user._id,
-    reason: `Manually enrolled member by Admin`,
-    afterState: { email: user.email, role: user.role },
+    reason: 'Invitation sent by Admin',
+    afterState: { email: user.email, role: user.role, clerkInvitationId: invitationId },
     ipAddress,
   });
 
-  return { user, profile };
+  return { user, invitationId };
+}
+
+/**
+ * Lists all users with PENDING_INVITATION status (not yet signed in).
+ */
+async function listPendingInvitations() {
+  const invitations = await UserModel.find({ status: 'PENDING_INVITATION' })
+    .sort({ createdAt: -1 })
+    .lean();
+  return { invitations, total: invitations.length };
 }
 
 module.exports = {
   getPlatformStats,
   listUsers,
   getUserDetails,
-  createMember,
+  inviteMember,
+  listPendingInvitations,
   updateUserRole,
   updateUserStatus,
   adjustUserXp,

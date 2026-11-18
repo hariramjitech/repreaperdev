@@ -6,8 +6,9 @@ import { clerkAppearance } from '../styles/clerkTheme';
 export const LoginPage = () => {
   return (
     <AuthLayout
+      mode="login"
       title="Athlete Sign In"
-      subtitle="Sign in to track your PRs, claim daily quests, and dominate the leaderboards."
+      subtitle="Enter the arena to track your lifts, PRs, and rank progression."
     >
       <div className="w-full flex justify-center">
         <SignIn

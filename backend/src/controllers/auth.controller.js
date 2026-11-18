@@ -1,10 +1,11 @@
 const asyncHandler = require('../utils/asyncHandler');
 const ApiResponse = require('../utils/ApiResponse');
-const { UserModel } = require('../models/user.model');
+const { UserModel, UserRoles } = require('../models/user.model');
 const { ProfileModel } = require('../models/profile.model');
 const { clerkClient } = require('../middleware/auth.middleware');
 const { calculateLevelFromXp, calculateBloodLevelFromBlood, RANK_BANDS } = require('../constants/ranks.constants');
 const profileService = require('../services/profile.service');
+const config = require('../config/env');
 
 function enrichProfile(profile) {
   if (!profile) return null;
@@ -62,7 +63,8 @@ const syncUser = asyncHandler(async (req, res) => {
   }
 
   const body = req.body || {};
-  let primaryEmail = body.email || '';
+  let primaryEmail = '';
+  let verifiedPrimaryEmail = '';
   let firstName = body.firstName || '';
   let lastName = body.lastName || '';
   let imageUrl = body.imageUrl || null;
@@ -70,10 +72,13 @@ const syncUser = asyncHandler(async (req, res) => {
   // Retrieve user details from Clerk SDK if available
   try {
     const clerkUser = await clerkClient.users.getUser(clerkId);
-    primaryEmail =
-      clerkUser.emailAddresses?.find((e) => e.id === clerkUser.primaryEmailAddressId)?.emailAddress ||
-      clerkUser.emailAddresses?.[0]?.emailAddress ||
-      primaryEmail;
+    const primaryEmailAddress =
+      clerkUser.emailAddresses?.find((e) => e.id === clerkUser.primaryEmailAddressId) ||
+      clerkUser.emailAddresses?.[0];
+    if (primaryEmailAddress?.verification?.status === 'verified') {
+      primaryEmail = primaryEmailAddress.emailAddress || '';
+      verifiedPrimaryEmail = primaryEmail;
+    }
     firstName = clerkUser.firstName || firstName;
     lastName = clerkUser.lastName || lastName;
     imageUrl = clerkUser.imageUrl || imageUrl;
@@ -83,22 +88,36 @@ const syncUser = asyncHandler(async (req, res) => {
 
   let user = await UserModel.findOne({ clerkId });
   if (!user) {
-    user = await UserModel.create({
-      clerkId,
-      email: primaryEmail || undefined,
-      firstName,
-      lastName,
-      imageUrl,
-      lastLoginAt: new Date(),
-    });
-  } else {
-    user.email = primaryEmail || user.email;
-    user.firstName = firstName || user.firstName;
-    user.lastName = lastName || user.lastName;
-    user.imageUrl = imageUrl || user.imageUrl;
-    user.lastLoginAt = new Date();
-    await user.save();
+    try {
+      user = await UserModel.create({
+        clerkId,
+        email: primaryEmail || undefined,
+        firstName,
+        lastName,
+        imageUrl,
+        lastLoginAt: new Date(),
+      });
+    } catch (error) {
+      if (error.code !== 11000) throw error;
+      user = await UserModel.findOne({ clerkId });
+      if (!user) throw error;
+    }
   }
+
+  user.email = primaryEmail || user.email;
+  user.firstName = firstName || user.firstName;
+  user.lastName = lastName || user.lastName;
+  user.imageUrl = imageUrl || user.imageUrl;
+  user.lastLoginAt = new Date();
+
+  const isConfiguredAdmin =
+    config.ADMIN_CLERK_USER_IDS.includes(clerkId) ||
+    (verifiedPrimaryEmail &&
+      config.SUPER_ADMIN_EMAILS.includes(verifiedPrimaryEmail.trim().toLowerCase()));
+  if (isConfiguredAdmin && user.role !== UserRoles.SUPER_ADMIN) {
+    user.role = UserRoles.SUPER_ADMIN;
+  }
+  await user.save();
 
   let profile = await ProfileModel.findOne({ userId: user._id });
   if (!profile) {

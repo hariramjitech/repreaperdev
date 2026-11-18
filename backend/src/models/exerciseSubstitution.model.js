@@ -33,6 +33,19 @@ const ExerciseSubstitutionSchema = new mongoose.Schema(
       trim: true,
       maxlength: 300,
     },
+    adjustmentNotes: {
+      type: String,
+      default: '',
+      maxlength: 300,
+    },
+    equipmentLimitation: {
+      type: String,
+      default: '',
+    },
+    suitabilityNotes: {
+      type: String,
+      default: '',
+    },
   },
   {
     timestamps: true,
