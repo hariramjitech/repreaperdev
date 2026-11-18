@@ -22,6 +22,15 @@ const router = express.Router();
 // GET /api/v1/exercises — search, filter, paginate
 router.get('/', validate(queryExercisesSchema), exerciseController.listExercises);
 
+router.get(
+  '/admin/catalog',
+  requireApiAuth,
+  authenticateAndSyncUser,
+  requireRole(UserRoles.ADMIN, UserRoles.SUPER_ADMIN),
+  validate(queryExercisesSchema),
+  exerciseController.listAdminExercises
+);
+
 // GET /api/v1/exercises/:id — exercise detail with substitutions
 router.get('/:id', validate(exerciseIdParamSchema), exerciseController.getExerciseById);
 

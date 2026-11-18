@@ -23,6 +23,16 @@ const getActiveWorkout = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, { workout }, 'Active workout session retrieved');
 });
 
+const pauseWorkout = asyncHandler(async (req, res) => {
+  const workout = await workoutService.pauseWorkout(req.params.id, req.user._id);
+  return ApiResponse.success(res, { workout }, 'Workout session paused');
+});
+
+const resumeWorkout = asyncHandler(async (req, res) => {
+  const workout = await workoutService.resumeWorkout(req.params.id, req.user._id);
+  return ApiResponse.success(res, { workout }, 'Workout session resumed');
+});
+
 /**
  * @desc    Sync sets into an active workout session
  * @route   PATCH /api/v1/workouts/:id/sets
@@ -30,8 +40,8 @@ const getActiveWorkout = asyncHandler(async (req, res) => {
  */
 const syncSets = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const { sets } = req.validated?.body || req.body;
-  const workout = await workoutService.syncWorkoutSets(id, req.user._id, sets);
+  const { sets, expectedRevision } = req.validated?.body || req.body;
+  const workout = await workoutService.syncWorkoutSets(id, req.user._id, sets, expectedRevision);
   return ApiResponse.success(res, { workout }, 'Workout sets synchronized');
 });
 
@@ -105,6 +115,8 @@ const deleteWorkout = asyncHandler(async (req, res) => {
 module.exports = {
   startWorkout,
   getActiveWorkout,
+  pauseWorkout,
+  resumeWorkout,
   syncSets,
   completeWorkout,
   discardWorkout,

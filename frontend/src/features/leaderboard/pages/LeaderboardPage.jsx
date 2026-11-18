@@ -273,15 +273,15 @@ export const LeaderboardPage = () => {
               {error ? 'Leaderboard results are unavailable.' : 'No athletes recorded in this realm yet.'}
             </div>
           ) : (
-            <div className="overflow-x-auto w-full">
-              <table className="w-full text-left text-xs min-w-[500px] sm:min-w-full">
+            <div className="overflow-x-auto w-full scroll-touch">
+              <table className="w-full text-left text-xs min-w-0">
                 <thead className="bg-[#0B0B0B] border-b border-white/[0.08] font-mono uppercase text-[10px] sm:text-[11px] text-neutral-400">
                   <tr>
-                    <th className="py-3 px-3 sm:px-4 text-center w-12 sm:w-16">RANK</th>
-                    <th className="py-3 px-3 sm:px-4">ATHLETE</th>
-                    <th className="py-3 px-3 sm:px-4">{activeBoard === 'BLOOD' ? 'BLOOD TIER' : 'REAPER RANK'}</th>
-                    <th className="hidden sm:table-cell py-3 px-4 text-center">LEVEL</th>
-                    <th className="py-3 px-3 sm:px-4 text-right">
+                    <th className="py-3 px-2 sm:px-4 text-center w-10 sm:w-16">RANK</th>
+                    <th className="py-3 px-2 sm:px-4">ATHLETE</th>
+                    <th className="hidden sm:table-cell py-3 px-4">{activeBoard === 'BLOOD' ? 'BLOOD TIER' : 'REAPER RANK'}</th>
+                    <th className="hidden md:table-cell py-3 px-4 text-center">LEVEL</th>
+                    <th className="py-3 px-2 sm:px-4 text-right">
                       {activeBoard === 'BLOOD' ? 'TOTAL BLOOD' : activeBoard === 'WEEKLY' ? 'WEEKLY XP' : 'TOTAL XP'}
                     </th>
                   </tr>
@@ -290,36 +290,38 @@ export const LeaderboardPage = () => {
                   {records.map((entry, idx) => (
                     <tr key={entry.id || idx} className="hover:bg-[#1A1A1A] transition-colors">
                       {/* Rank */}
-                      <td className="py-3 px-3 sm:px-4 text-center font-mono font-bold text-white text-xs sm:text-sm">
+                      <td className="py-3 px-2 sm:px-4 text-center font-mono font-bold text-white text-xs sm:text-sm">
                         <span className={idx < 3 ? 'text-amber-400 font-black' : 'text-neutral-400'}>
                           #{entry.rank || idx + 1}
                         </span>
                       </td>
 
                       {/* Athlete Handle + Minor Privacy Shield */}
-                      <td className="py-3 px-3 sm:px-4">
-                        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-                          <span className="font-semibold text-white truncate max-w-[150px] sm:max-w-none text-xs sm:text-sm">
-                            {entry.handle}
-                          </span>
-                          <div className="flex items-center gap-1.5">
+                      <td className="py-3 px-2 sm:px-4">
+                        <div className="flex flex-col gap-0.5 min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-semibold text-white truncate max-w-[130px] xs:max-w-[160px] sm:max-w-none text-xs sm:text-sm">
+                              {entry.handle}
+                            </span>
                             {entry.isMinor && (
                               <span
-                                className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-300 border border-white/10"
+                                className="text-[8px] sm:text-[9px] font-mono px-1 sm:px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-300 border border-white/10 shrink-0"
                                 title="India DPDP Protected Minor Handle"
                               >
                                 DPDP
                               </span>
                             )}
-                            <span className="sm:hidden text-[10px] font-mono text-neutral-400">
-                              LVL {entry.level}
-                            </span>
+                          </div>
+                          <div className="sm:hidden flex items-center gap-1 text-[10px] font-mono text-neutral-400">
+                            <span className="truncate max-w-[110px] text-zinc-300">{entry.reaperRank}</span>
+                            <span>•</span>
+                            <span>LVL {entry.level}</span>
                           </div>
                         </div>
                       </td>
 
-                      {/* Reaper Rank Pill */}
-                      <td className="py-3 px-3 sm:px-4">
+                      {/* Reaper Rank Pill (Desktop / Tablet) */}
+                      <td className="hidden sm:table-cell py-3 px-4">
                         <span
                           className={`text-[9px] sm:text-[10px] font-mono px-2 py-0.5 rounded-lg border uppercase font-bold inline-block truncate max-w-[130px] sm:max-w-none ${getRankBadgeColor(
                             entry.reaperRank
@@ -330,14 +332,14 @@ export const LeaderboardPage = () => {
                       </td>
 
                       {/* Level (Desktop) */}
-                      <td className="hidden sm:table-cell py-3 px-4 text-center font-mono text-neutral-400">
+                      <td className="hidden md:table-cell py-3 px-4 text-center font-mono text-neutral-400">
                         {entry.level}
                       </td>
 
                       {/* Score / XP / Blood */}
-                      <td className="py-3 px-3 sm:px-4 text-right font-mono font-bold text-white tabular-nums text-xs sm:text-sm">
+                      <td className="py-3 px-2 sm:px-4 text-right font-mono font-bold text-white tabular-nums text-xs sm:text-sm shrink-0">
                         <span>{formatNumber(getScore(entry))}</span>{' '}
-                        <span className="text-[10px] text-[#E10600]">
+                        <span className="text-[9px] sm:text-[10px] text-[#E10600]">
                           {getScoreLabel()}
                         </span>
                       </td>

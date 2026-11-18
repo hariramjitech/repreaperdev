@@ -73,7 +73,7 @@ export const ForgotPasswordPage = () => {
       title="Recover Account"
       subtitle="Reset your password and regain access to the arena"
     >
-      <div className="w-full max-w-sm p-6 sm:p-8 bg-[#1F1F1F] border border-[#2E2E2E] rounded-lg shadow-2xl relative font-sans">
+      <div className="w-full max-w-sm p-4 xs:p-6 sm:p-8 bg-[#1F1F1F] border border-[#2E2E2E] rounded-2xl shadow-2xl relative font-sans">
         {errorMessage && (
           <div className="mb-6 p-3.5 rounded-md bg-[#141414] border border-[#E10600] flex items-start gap-3 text-red-200 text-xs leading-relaxed">
             <AlertCircle className="w-4 h-4 shrink-0 text-[#E10600] mt-0.5" />

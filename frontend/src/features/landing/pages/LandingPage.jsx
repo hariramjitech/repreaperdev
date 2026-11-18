@@ -154,43 +154,43 @@ export const LandingPage = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-[#FFFFFF] selection:bg-[#E10600] selection:text-white relative overflow-x-hidden font-sans">
+    <div className="min-h-screen bg-[#0B0B0B] text-[#FFFFFF] selection:bg-[#E10600] selection:text-white relative overflow-x-hidden font-sans pb-20 lg:pb-0">
       
       {/* Clean Divider */}
       <div className="relative w-full h-[1px] bg-[#2E2E2E]" />
 
       {/* Hero Section with Tactical Engineering Grid */}
-      <section className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-20 pb-16 tactical-grid">
+      <section className="relative z-10 max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-8 sm:pt-20 pb-12 sm:pb-16 tactical-grid">
         {/* Ambient Crimson Aura */}
         <div className="absolute top-16 left-1/2 -translate-x-1/2 w-[550px] max-w-full h-[320px] bg-[#E10600]/12 rounded-full blur-[140px] pointer-events-none -z-10" />
 
         <div className="max-w-4xl mx-auto text-center flex flex-col items-center">
           
           {/* Tactical Status Pill */}
-          <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-[#161616]/90 backdrop-blur-md border border-white/10 text-[11px] sm:text-xs font-mono uppercase tracking-wider text-neutral-300 mb-8 shadow-inner">
-            <span className="relative flex h-2 w-2">
+          <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 rounded-full bg-[#161616]/90 backdrop-blur-md border border-white/10 text-[10px] sm:text-xs font-mono uppercase tracking-wider text-neutral-300 mb-6 sm:mb-8 shadow-inner max-w-full truncate">
+            <span className="relative flex h-2 w-2 shrink-0">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#E10600] opacity-75" />
               <span className="relative inline-flex rounded-full h-2 w-2 bg-[#E10600]" />
             </span>
-            <span>SYSTEM OPERATIONAL • ETHICAL NON-PUNITIVE RPG</span>
+            <span className="truncate">SYSTEM OPERATIONAL • ETHICAL NON-PUNITIVE RPG</span>
           </div>
 
           {/* Master Headline (Solid Typography, No Gradient) */}
-          <h1 className="font-brand text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight leading-[1.08] text-[#FFFFFF]">
+          <h1 className="font-brand text-3xl xs:text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight leading-[1.12] sm:leading-[1.08] text-[#FFFFFF]">
             TURN SWEAT INTO SOVEREIGNTY.<br />
             <span className="text-[#E10600]">ENTER REPREAPER.</span>
           </h1>
 
           {/* Value Proposition */}
-          <p className="mt-6 text-base sm:text-lg text-neutral-300 max-w-2xl leading-relaxed font-normal">
+          <p className="mt-4 sm:mt-6 text-sm sm:text-lg text-neutral-300 max-w-2xl leading-relaxed font-normal px-2">
             Transform raw barbell volume into verifiable dark-fantasy RPG progression. Ergonomic live workout logging, referee-verified strength competitions, and server-validated XP without punishing rest.
           </p>
 
           {/* Primary Action Controls */}
-          <div className="mt-8 flex flex-col sm:flex-row items-center gap-3.5 w-full sm:w-auto">
+          <div className="mt-6 sm:mt-8 flex flex-col sm:flex-row items-center gap-3.5 w-full sm:w-auto px-2 sm:px-0">
             <Link
               to={isSignedIn ? '/dashboard' : '/register'}
-              className="w-full sm:w-auto min-h-[50px] px-8 py-3.5 bg-gradient-to-r from-[#E10600] to-[#B80500] hover:from-[#F00E07] hover:to-[#D00500] active:scale-[0.98] text-white font-bold uppercase tracking-wider text-xs sm:text-sm rounded-2xl transition-all flex items-center justify-center gap-2.5 shadow-xl shadow-red-950/60 border border-red-500/20 group cursor-pointer"
+              className="w-full sm:w-auto min-h-[50px] px-6 sm:px-8 py-3.5 bg-gradient-to-r from-[#E10600] to-[#B80500] hover:from-[#F00E07] hover:to-[#D00500] active:scale-[0.98] text-white font-bold uppercase tracking-wider text-xs sm:text-sm rounded-2xl transition-all flex items-center justify-center gap-2.5 shadow-xl shadow-red-950/60 border border-red-500/20 group cursor-pointer"
             >
               <span>{isSignedIn ? 'Open Athlete Dashboard' : 'Start Free • Forge Your Athlete'}</span>
               <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
@@ -531,39 +531,39 @@ export const LandingPage = () => {
         {/* Active Selected Rank Inspector Card */}
         {officialRanks[selectedRankIndex] && (
           <ScrollReveal delay={200}>
-            <div className="p-6 sm:p-8 rounded-3xl bg-[#181818] border border-[#2E2E2E] shadow-xl relative">
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-center">
+            <div className="p-4 xs:p-6 sm:p-8 rounded-2xl sm:rounded-3xl bg-[#181818] border border-[#2E2E2E] shadow-xl relative">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8 items-center">
                 <div className="lg:col-span-2">
-                  <div className="flex flex-wrap items-center gap-3 mb-3 text-xs font-mono">
-                    <span className="px-3 py-1 rounded-md bg-[#E10600] text-white font-bold shadow-sm">
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-3 text-xs font-mono">
+                    <span className="px-2.5 sm:px-3 py-1 rounded-md bg-[#E10600] text-white font-bold shadow-sm text-[11px] sm:text-xs">
                       {officialRanks[selectedRankIndex].phase}
                     </span>
-                    <span className="text-neutral-300 font-semibold">
+                    <span className="text-neutral-300 font-semibold text-[11px] sm:text-xs">
                       {officialRanks[selectedRankIndex].levelRange}
                     </span>
-                    <span className="text-neutral-400">
-                      • Threshold: {officialRanks[selectedRankIndex].lifetimeXp}
+                    <span className="text-neutral-400 text-[11px] sm:text-xs">
+                      • {officialRanks[selectedRankIndex].lifetimeXp}
                     </span>
                   </div>
 
-                  <h3 className="font-brand text-2xl sm:text-3xl font-bold text-white tracking-wide">
+                  <h3 className="font-brand text-xl sm:text-3xl font-bold text-white tracking-wide">
                     {officialRanks[selectedRankIndex].name}
                   </h3>
 
-                  <p className="mt-3 text-sm text-neutral-300 leading-relaxed max-w-2xl">
+                  <p className="mt-2.5 sm:mt-3 text-xs sm:text-sm text-neutral-300 leading-relaxed max-w-2xl">
                     {officialRanks[selectedRankIndex].description}
                   </p>
 
                   {/* Unlocked Perks List */}
-                  <div className="mt-6 pt-6 border-t border-[#2E2E2E]">
-                    <div className="text-xs font-mono font-bold text-white uppercase tracking-wider mb-3">
+                  <div className="mt-5 sm:mt-6 pt-5 sm:pt-6 border-t border-[#2E2E2E]">
+                    <div className="text-[11px] sm:text-xs font-mono font-bold text-white uppercase tracking-wider mb-3">
                       Crucible Unlocks & Privileges
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
                       {officialRanks[selectedRankIndex].perks.map((perk) => (
-                        <div key={perk} className="p-3.5 rounded-xl bg-[#0B0B0B] border border-[#2E2E2E] text-xs font-mono text-white flex items-start gap-2 shadow-inner">
+                        <div key={perk} className="p-3 sm:p-3.5 rounded-xl bg-[#0B0B0B] border border-[#2E2E2E] text-xs font-mono text-white flex items-start gap-2 shadow-inner">
                           <Check className="w-4 h-4 text-[#E10600] shrink-0 mt-0.5" />
-                          <span>{perk}</span>
+                          <span className="leading-snug">{perk}</span>
                         </div>
                       ))}
                     </div>
@@ -571,15 +571,15 @@ export const LandingPage = () => {
                 </div>
 
                 {/* Rank Insignia Visual */}
-                <div className="p-6 rounded-2xl bg-[#0B0B0B] border border-[#2E2E2E] text-center flex flex-col items-center justify-center shadow-lg">
+                <div className="p-5 sm:p-6 rounded-2xl bg-[#0B0B0B] border border-[#2E2E2E] text-center flex flex-col items-center justify-center shadow-lg">
                   <img
                     src="/brand/RepReaper_Symbol_Icon_Reaper_Red_256x256.png"
                     alt="Rank Emblem"
                     width="80"
                     height="80"
-                    className="w-20 h-20 object-contain mb-3"
+                    className="w-16 h-16 sm:w-20 sm:h-20 object-contain mb-3"
                   />
-                  <div className="font-brand text-xl font-bold text-white tracking-wider">
+                  <div className="font-brand text-lg sm:text-xl font-bold text-white tracking-wider">
                     {officialRanks[selectedRankIndex].name}
                   </div>
                   <div className="text-xs font-mono text-white font-bold px-2.5 py-0.5 rounded-md bg-[#E10600]/80 mt-1.5 inline-block">
@@ -631,68 +631,68 @@ export const LandingPage = () => {
               {/* Podium Roster Rows */}
               <div className="divide-y divide-[#2E2E2E] text-xs font-mono">
                 {/* Rank 1 */}
-                <div className="p-4 sm:p-5 flex items-center justify-between hover:bg-white/[0.02] transition-colors">
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-8 h-8 rounded-lg bg-[#E10600] text-white flex items-center justify-center font-bold shadow-md">
+                <div className="p-3.5 sm:p-5 flex items-center justify-between gap-3 hover:bg-white/[0.02] transition-colors">
+                  <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1">
+                    <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#E10600] text-white flex items-center justify-center font-bold shadow-md shrink-0 text-xs sm:text-sm">
                       01
                     </div>
-                    <div>
-                      <div className="font-bold text-white flex items-center gap-2">
-                        <span>Valkyrie_Lift</span>
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-[#0B0B0B] border border-[#2E2E2E] text-neutral-300 font-semibold">
+                    <div className="min-w-0">
+                      <div className="font-bold text-white flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                        <span className="truncate">{`Valkyrie_Lift`}</span>
+                        <span className="text-[9px] sm:text-[10px] px-1.5 sm:px-2 py-0.5 rounded bg-[#0B0B0B] border border-[#2E2E2E] text-neutral-300 font-semibold shrink-0">
                           Diamond • Lvl 88
                         </span>
                       </div>
-                      <div className="text-[11px] text-neutral-400 mt-0.5">Referee Status: Video Verified (3 Lifts)</div>
+                      <div className="text-[10px] sm:text-[11px] text-neutral-400 mt-0.5 truncate">Referee Status: Video Verified (3 Lifts)</div>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <div className="text-sm font-bold text-white tabular-nums">18,450.0 KG</div>
-                    <div className="text-[10px] font-mono text-neutral-300 font-semibold">Current 1st Podium</div>
+                  <div className="text-right shrink-0">
+                    <div className="text-xs sm:text-sm font-bold text-white tabular-nums">18,450.0 KG</div>
+                    <div className="text-[9px] sm:text-[10px] font-mono text-neutral-300 font-semibold">Current 1st Podium</div>
                   </div>
                 </div>
 
                 {/* Rank 2 */}
-                <div className="p-4 sm:p-5 flex items-center justify-between hover:bg-white/[0.02] transition-colors">
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-8 h-8 rounded-lg bg-[#2E2E2E] text-white flex items-center justify-center font-bold">
+                <div className="p-3.5 sm:p-5 flex items-center justify-between gap-3 hover:bg-white/[0.02] transition-colors">
+                  <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1">
+                    <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#2E2E2E] text-white flex items-center justify-center font-bold shrink-0 text-xs sm:text-sm">
                       02
                     </div>
-                    <div>
-                      <div className="font-bold text-white flex items-center gap-2">
-                        <span>IronReaper_99</span>
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-[#0B0B0B] border border-[#2E2E2E] text-neutral-300 font-semibold">
+                    <div className="min-w-0">
+                      <div className="font-bold text-white flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                        <span className="truncate">{`IronReaper_99`}</span>
+                        <span className="text-[9px] sm:text-[10px] px-1.5 sm:px-2 py-0.5 rounded bg-[#0B0B0B] border border-[#2E2E2E] text-neutral-300 font-semibold shrink-0">
                           Platinum • Lvl 64
                         </span>
                       </div>
-                      <div className="text-[11px] text-neutral-400 mt-0.5">Referee Status: Video Verified (3 Lifts)</div>
+                      <div className="text-[10px] sm:text-[11px] text-neutral-400 mt-0.5 truncate">Referee Status: Video Verified (3 Lifts)</div>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <div className="text-sm font-bold text-white tabular-nums">16,800.0 KG</div>
-                    <div className="text-[10px] text-neutral-400">Current 2nd Podium</div>
+                  <div className="text-right shrink-0">
+                    <div className="text-xs sm:text-sm font-bold text-white tabular-nums">16,800.0 KG</div>
+                    <div className="text-[9px] sm:text-[10px] text-neutral-400">Current 2nd Podium</div>
                   </div>
                 </div>
 
                 {/* Rank 3 */}
-                <div className="p-4 sm:p-5 flex items-center justify-between hover:bg-white/[0.02] transition-colors">
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-8 h-8 rounded-lg bg-[#2E2E2E] text-white flex items-center justify-center font-bold">
+                <div className="p-3.5 sm:p-5 flex items-center justify-between gap-3 hover:bg-white/[0.02] transition-colors">
+                  <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1">
+                    <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#2E2E2E] text-white flex items-center justify-center font-bold shrink-0 text-xs sm:text-sm">
                       03
                     </div>
-                    <div>
-                      <div className="font-bold text-white flex items-center gap-2">
-                        <span>Titan_Kolkata</span>
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-[#0B0B0B] border border-[#2E2E2E] text-neutral-300 font-semibold">
+                    <div className="min-w-0">
+                      <div className="font-bold text-white flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                        <span className="truncate">{`Titan_Kolkata`}</span>
+                        <span className="text-[9px] sm:text-[10px] px-1.5 sm:px-2 py-0.5 rounded bg-[#0B0B0B] border border-[#2E2E2E] text-neutral-300 font-semibold shrink-0">
                           Gold • Lvl 48
                         </span>
                       </div>
-                      <div className="text-[11px] text-neutral-400 mt-0.5">Referee Status: Video Verified (3 Lifts)</div>
+                      <div className="text-[10px] sm:text-[11px] text-neutral-400 mt-0.5 truncate">Referee Status: Video Verified (3 Lifts)</div>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <div className="text-sm font-bold text-white tabular-nums">15,220.0 KG</div>
-                    <div className="text-[10px] text-neutral-400">Current 3rd Podium</div>
+                  <div className="text-right shrink-0">
+                    <div className="text-xs sm:text-sm font-bold text-white tabular-nums">15,220.0 KG</div>
+                    <div className="text-[9px] sm:text-[10px] text-neutral-400">Current 3rd Podium</div>
                   </div>
                 </div>
               </div>
@@ -752,10 +752,10 @@ export const LandingPage = () => {
       </section>
 
       {/* Official Brand Footer */}
-      <footer className="relative z-10 border-t border-[#2E2E2E] bg-[#0B0B0B] py-12">
+      <footer className="relative z-10 border-t border-[#2E2E2E] bg-[#0B0B0B] py-10 sm:py-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-6 text-xs text-neutral-400">
           {/* Official Lockup per Brand Guidelines */}
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 sm:gap-3 text-center sm:text-left">
             <img
               src="/brand/RepReaper_Symbol_Icon_Reaper_Red_256x256.png"
               alt="RepReaper Emblem"
@@ -768,14 +768,14 @@ export const LandingPage = () => {
               alt="RepReaper"
               width="120"
               height="30"
-              className="h-5 w-auto object-contain"
+              className="h-4.5 sm:h-5 w-auto object-contain"
             />
-            <span className="pl-3 border-l border-[#2E2E2E] text-[11px] text-neutral-400">
+            <span className="sm:pl-3 sm:border-l border-[#2E2E2E] text-[10px] sm:text-[11px] text-neutral-400 block w-full sm:w-auto mt-1 sm:mt-0">
               © 2026 RepReaper Inc. India DPDP Act Compliant.
             </span>
           </div>
 
-          <div className="flex items-center gap-6 font-mono text-xs">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 sm:gap-x-6 gap-y-2 font-mono text-xs">
             <Link to="/login" className="hover:text-white transition-colors">Sign In</Link>
             <Link to="/register" className="hover:text-white transition-colors">Start Free</Link>
             <Link to="/competitions" className="hover:text-white transition-colors">Tournaments</Link>

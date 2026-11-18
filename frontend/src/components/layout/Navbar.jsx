@@ -15,6 +15,8 @@ import {
   X,
   Skull,
   Utensils,
+  Droplets,
+  User,
 } from 'lucide-react';
 
 export const Navbar = () => {
@@ -36,33 +38,37 @@ export const Navbar = () => {
   const isActive = (path) => {
     if (path === '/workouts' && location.pathname.startsWith('/workouts')) return true;
     if (path === '/competitions' && location.pathname.startsWith('/competitions')) return true;
+    if (path === '/exercises' && location.pathname.startsWith('/exercises')) return true;
+    if (path === '/nutrition' && location.pathname.startsWith('/nutrition')) return true;
     return location.pathname === path;
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-[#0B0B0B]/95 backdrop-blur-md border-b border-[#2E2E2E]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-        {/* Brand Logo — Official Master Assets per Brand Guide Section 02 */}
-        <Link to="/" className="flex items-center gap-2.5 group">
-          <img
-            src="/brand/RepReaper_Symbol_Icon_Reaper_Red_256x256.png"
-            alt="RepReaper Emblem"
-            width="32"
-            height="32"
-            className="w-8 h-8 object-contain transition-transform duration-200 group-hover:scale-105"
-          />
+    <header className="sticky top-0 z-50 w-full bg-[#0B0B0B]/90 backdrop-blur-xl border-b border-white/[0.06] shadow-[0_4px_20px_rgba(0,0,0,0.5)]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-6 xl:px-8 h-16 flex items-center justify-between gap-3 lg:gap-4 xl:gap-6">
+        {/* Brand Logo — Official Master Assets */}
+        <Link to="/" className="flex items-center gap-2 group shrink-0">
+          <div className="relative flex items-center justify-center">
+            <img
+              src="/brand/RepReaper_Symbol_Icon_Reaper_Red_256x256.png"
+              alt="RepReaper Emblem"
+              width="32"
+              height="32"
+              className="w-7 h-7 sm:w-8 sm:h-8 object-contain shrink-0 transition-transform duration-200 group-hover:scale-105 drop-shadow-[0_0_8px_rgba(225,6,0,0.35)]"
+            />
+          </div>
           <img
             src="/brand/RepReaper_Wordmark_White_600x150.png"
             alt="RepReaper"
             width="120"
             height="30"
-            className="h-5 sm:h-6 w-auto object-contain"
+            className="h-4 sm:h-5 w-auto max-w-[90px] xs:max-w-none object-contain shrink-0 select-none opacity-90 group-hover:opacity-100 transition-opacity"
           />
         </Link>
 
-        {/* Center Nav Links (Desktop) */}
+        {/* Center Nav Links — Streamlined Floating Glass Capsule */}
         {isSignedIn && (
-          <nav className="hidden lg:flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-[#A3A3A3]">
+          <nav className="hidden lg:flex items-center p-1 rounded-full bg-[#131313]/90 border border-white/[0.07] backdrop-blur-md shadow-[inset_0_1px_1px_rgba(255,255,255,0.05)] shrink-0">
             {navLinks.map((link) => {
               const Icon = link.icon;
               const active = isActive(link.path);
@@ -70,14 +76,23 @@ export const Navbar = () => {
                 <Link
                   key={link.path}
                   to={link.path}
-                  className={`min-h-[44px] px-3.5 py-2 rounded-xl flex items-center gap-2 transition-colors ${
+                  className={`relative px-3 py-1.5 rounded-full flex items-center gap-1.5 text-xs font-medium tracking-wide transition-all duration-200 whitespace-nowrap shrink-0 ${
                     active
-                      ? 'bg-[#1F1F1F] text-white border border-[#333333]'
-                      : 'hover:text-white hover:bg-[#1F1F1F]/50'
+                      ? 'bg-white/[0.09] text-white font-semibold border border-white/[0.1] shadow-sm'
+                      : 'text-neutral-400 hover:text-neutral-200 hover:bg-white/[0.04]'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 ${active ? 'text-[#E10600]' : 'text-[#A3A3A3]'}`} />
+                  <Icon
+                    className={`w-3.5 h-3.5 transition-colors ${
+                      active
+                        ? 'text-[#E10600] drop-shadow-[0_0_6px_rgba(225,6,0,0.7)]'
+                        : 'text-neutral-400'
+                    }`}
+                  />
                   <span>{link.label}</span>
+                  {active && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#E10600] shadow-[0_0_6px_#E10600]" />
+                  )}
                 </Link>
               );
             })}
@@ -85,18 +100,24 @@ export const Navbar = () => {
         )}
 
         {/* Right Section: Auth State */}
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           {isSignedIn ? (
-            <div className="flex items-center gap-1.5 sm:gap-2.5">
-              {/* Reaper AI Coach Button (Desktop/Tablet) */}
+            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+              {/* Reaper AI Coach Summon Trigger (Desktop/Tablet) */}
               <button
                 onClick={openAiCoach}
                 title="Consult Grim Reaper AI Coach"
                 aria-label="Consult Grim Reaper AI Coach"
-                className="hidden sm:flex items-center gap-1.5 min-h-[40px] px-3.5 py-1.5 rounded-lg bg-[#1F1F1F] border border-[#2E2E2E] hover:border-[#E10600] active:scale-[0.98] text-xs font-mono font-semibold text-white transition-all cursor-pointer"
+                className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-gradient-to-r from-red-950/35 to-neutral-900/50 hover:from-red-950/60 hover:to-neutral-900/80 border border-red-500/30 hover:border-red-500/60 transition-all text-xs font-semibold text-red-200 hover:text-white shadow-[0_0_12px_rgba(225,6,0,0.15)] hover:shadow-[0_0_18px_rgba(225,6,0,0.3)] active:scale-95 cursor-pointer whitespace-nowrap shrink-0"
               >
-                <Skull className="w-3.5 h-3.5 text-[#E10600]" />
-                <span>AI Coach</span>
+                <span className="relative flex h-2 w-2 shrink-0">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-[#E10600]" />
+                </span>
+                <Skull className="w-3.5 h-3.5 text-[#E10600] shrink-0" />
+                <span className="font-mono text-[11px] uppercase tracking-wider font-bold">
+                  AI Coach
+                </span>
               </button>
 
               {/* Mobile AI Coach Quick Icon */}
@@ -104,43 +125,62 @@ export const Navbar = () => {
                 onClick={openAiCoach}
                 title="Consult Grim Reaper AI Coach"
                 aria-label="Consult Grim Reaper AI Coach"
-                className="sm:hidden min-h-[44px] min-w-[44px] flex items-center justify-center text-[#E10600] hover:bg-[#1F1F1F] active:scale-95 rounded-lg transition-all border border-red-950/40 bg-red-950/20"
+                className="sm:hidden w-9 h-9 rounded-full flex items-center justify-center text-[#E10600] hover:bg-red-950/30 active:scale-95 transition-all border border-red-500/30 bg-red-950/20 shadow-[0_0_8px_rgba(225,6,0,0.2)] shrink-0 cursor-pointer"
               >
-                <Skull className="w-5 h-5 text-[#E10600]" />
+                <Skull className="w-4.5 h-4.5 text-[#E10600]" />
               </button>
 
-              {/* Nutrition Quick Action */}
-              <Link
-                to="/nutrition"
-                title="Crucible Nutrition & Macro Forge"
-                aria-label="Crucible Nutrition"
-                className={`hidden sm:flex items-center gap-1.5 min-h-[40px] px-3.5 py-1.5 rounded-lg border transition-all cursor-pointer ${
-                  location.pathname === '/nutrition'
-                    ? 'bg-[#E10600] text-white border-red-500/60 shadow-lg shadow-red-950/60'
-                    : 'bg-[#1F1F1F] border-[#2E2E2E] hover:border-[#E10600] text-neutral-300 hover:text-white'
-                }`}
-              >
-                <Utensils className="w-3.5 h-3.5 text-[#E10600]" />
-                <span className="text-xs font-mono font-semibold">Nutrition</span>
-              </Link>
+              {/* Unified Athlete Profile & Progression Capsule */}
+              <div className="flex items-center gap-1.5 sm:gap-2.5 px-1.5 sm:pl-3 sm:pr-1 py-1 rounded-full bg-[#131313]/90 border border-white/[0.08] hover:border-white/[0.16] transition-all shadow-sm shrink-0">
+                {/* Progression: Rank & Level (Navigates to Profile) */}
+                <Link
+                  to="/profile"
+                  title="View Athlete & Gym Coach Profile"
+                  className="hidden sm:flex items-center gap-1.5 hover:opacity-85 transition-opacity cursor-pointer group"
+                >
+                  {profile?.isXpMaxed || profile?.blood > 0 ? (
+                    <Droplets className="w-3 h-3 text-[#E10600] fill-current animate-pulse shrink-0" />
+                  ) : (
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#E10600] shadow-[0_0_6px_#E10600] shrink-0" />
+                  )}
+                  <div className="flex flex-col text-left">
+                    <div className="flex items-center gap-1">
+                      <span className="text-[11px] font-brand font-bold uppercase tracking-wider text-white leading-none group-hover:text-[#E10600] transition-colors">
+                        {profile?.bloodRank ? profile.bloodRank.replace('_', ' ') : rank || 'Initiate'}
+                      </span>
+                      {(profile?.role === 'COACH' || profile?.isCoach) && (
+                        <span className="px-1 py-0.2 rounded text-[8px] font-mono font-bold bg-[#E10600]/20 text-[#E10600] border border-[#E10600]/30 uppercase">
+                          COACH
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[9px] font-mono text-neutral-400 font-semibold leading-tight tracking-wider mt-0.5">
+                      {profile?.blood > 0 ? `BLOOD LVL ${profile?.bloodLevel || 1}` : `LVL ${level || 1}`}
+                    </span>
+                  </div>
+                </Link>
 
-              {/* Clerk User Button */}
-              <div className="flex items-center gap-1 sm:gap-2">
+                {/* Delicate Divider */}
+                <div className="hidden sm:block h-4 w-[1px] bg-white/[0.1] shrink-0" />
+
+                {/* Athlete Avatar via Clerk */}
                 <UserButton
                   afterSignOutUrl="/"
                   appearance={{
                     elements: {
-                      userButtonAvatarBox: 'w-8 h-8 sm:w-9 sm:h-9 border border-[#E10600]/60',
+                      userButtonAvatarBox: 'w-7 h-7 rounded-full border border-[#E10600]/60 hover:border-[#E10600] transition-colors shrink-0',
                     },
                   }}
                 />
+
+                {/* Sign Out Quick Action */}
                 <button
                   onClick={signOut}
                   title="Sign Out"
                   aria-label="Sign Out"
-                  className="min-h-[44px] min-w-[44px] flex items-center justify-center text-neutral-400 hover:text-[#E10600] hover:bg-[#1F1F1F] rounded-lg transition-colors cursor-pointer"
+                  className="w-7 h-7 flex items-center justify-center text-neutral-400 hover:text-[#E10600] hover:bg-white/[0.06] rounded-full transition-colors cursor-pointer shrink-0"
                 >
-                  <LogOut className="w-4 h-4" />
+                  <LogOut className="w-3.5 h-3.5" />
                 </button>
               </div>
 
@@ -148,31 +188,31 @@ export const Navbar = () => {
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                 aria-label="Toggle Navigation Menu"
-                className="lg:hidden min-h-[44px] min-w-[44px] flex items-center justify-center text-neutral-300 hover:text-white hover:bg-[#1F1F1F] active:scale-95 rounded-lg transition-all"
+                className="lg:hidden w-9 h-9 flex items-center justify-center text-neutral-300 hover:text-white hover:bg-white/[0.06] rounded-full transition-all shrink-0 cursor-pointer"
               >
-                {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+                {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
               </button>
             </div>
           ) : (
-            <div className="flex items-center gap-2 sm:gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
               <Link
                 to="/login"
-                className="min-h-[44px] px-3 sm:px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#FFFFFF] hover:text-[#E10600] flex items-center transition-colors"
+                className="px-3.5 py-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-300 hover:text-white transition-colors"
               >
                 Sign In
               </Link>
               <Link
                 to="/register"
-                className="min-h-[44px] px-3.5 sm:px-4 py-2.5 bg-[#E10600] hover:bg-[#C40500] active:scale-[0.98] text-white text-xs font-semibold uppercase tracking-wider rounded-lg flex items-center transition-all shadow-md shadow-red-950/40"
+                className="px-4 py-1.5 bg-[#E10600] hover:bg-[#C40500] active:scale-95 text-white text-xs font-semibold uppercase tracking-wider rounded-full transition-all shadow-[0_0_12px_rgba(225,6,0,0.3)]"
               >
                 Join Arena
               </Link>
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                 aria-label="Toggle Navigation Menu"
-                className="lg:hidden min-h-[44px] min-w-[44px] flex items-center justify-center text-neutral-300 hover:text-white hover:bg-[#1F1F1F] active:scale-95 rounded-lg transition-all"
+                className="lg:hidden w-9 h-9 flex items-center justify-center text-neutral-300 hover:text-white hover:bg-white/[0.06] rounded-full transition-all shrink-0"
               >
-                {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+                {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
               </button>
             </div>
           )}
@@ -181,50 +221,86 @@ export const Navbar = () => {
 
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="lg:hidden bg-[#141414]/98 backdrop-blur-xl border-b border-[#2E2E2E] px-4 py-4 space-y-2 animate-in slide-in-from-top-2 duration-200 shadow-2xl">
+        <div className="lg:hidden bg-[#0D0D0D]/98 backdrop-blur-2xl border-b border-white/[0.08] px-4 py-4 space-y-2 animate-in slide-in-from-top-2 duration-200 shadow-2xl max-h-[calc(100vh-4rem)] overflow-y-auto scroll-touch safe-area-inset-bottom pb-8">
           {isSignedIn ? (
             <>
               {/* Mobile Rank Card */}
-              <div className="p-3.5 rounded-xl bg-[#1F1F1F] border border-[#2E2E2E] flex items-center justify-between mb-3 shadow-md">
-                <div className="flex items-center gap-2.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#E10600] animate-pulse" />
+              <div className="p-3.5 rounded-2xl bg-[#141414] border border-white/[0.08] flex items-center justify-between mb-3 shadow-md">
+                <Link
+                  to="/profile"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-2.5 hover:opacity-80 transition-opacity"
+                >
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#E10600] animate-pulse shadow-[0_0_8px_#E10600]" />
                   <div>
-                    <div className="text-xs font-brand uppercase font-bold text-white tracking-wider">
-                      {profile?.bloodRank ? profile.bloodRank.replace('_', ' ') : rank || 'Initiate'}
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-brand uppercase font-bold text-white tracking-wider">
+                        {profile?.bloodRank ? profile.bloodRank.replace('_', ' ') : rank || 'Initiate'}
+                      </span>
+                      {(profile?.role === 'COACH' || profile?.isCoach) && (
+                        <span className="px-1.5 py-0.2 rounded text-[8px] font-mono font-bold bg-[#E10600]/20 text-[#E10600] border border-[#E10600]/30 uppercase">
+                          COACH
+                        </span>
+                      )}
                     </div>
-                    <div className="text-[10px] font-mono text-neutral-300">
-                      {profile?.blood > 0 ? `Blood Level ${profile?.bloodLevel || 1}` : `Level ${level || 1}`}
+                    <div className="text-[10px] font-mono text-neutral-400">
+                      {profile?.blood > 0 ? `Blood Level ${profile?.bloodLevel || 1}` : `Level ${level || 1}`} • View Profile
                     </div>
                   </div>
-                </div>
+                </Link>
                 <button
                   onClick={() => {
                     setMobileMenuOpen(false);
                     openAiCoach();
                   }}
-                  className="px-3 py-1.5 rounded-lg bg-[#E10600]/20 border border-[#E10600]/50 text-red-200 text-xs font-mono font-bold flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                  className="px-3 py-1.5 rounded-full bg-red-950/40 border border-red-500/40 text-red-200 text-xs font-mono font-bold flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer shadow-[0_0_10px_rgba(225,6,0,0.2)]"
                 >
                   <Skull className="w-3.5 h-3.5 text-[#E10600]" />
                   <span>AI Coach</span>
                 </button>
               </div>
 
+              {/* Mobile Profile Link */}
+              <Link
+                to="/profile"
+                onClick={() => setMobileMenuOpen(false)}
+                className={`min-h-[44px] px-4 py-2.5 rounded-xl flex items-center gap-3 text-xs font-semibold uppercase tracking-wider transition-all ${
+                  location.pathname === '/profile'
+                    ? 'bg-white/[0.08] text-white border border-white/[0.1] font-bold'
+                    : 'text-neutral-400 hover:text-white hover:bg-white/[0.04]'
+                }`}
+              >
+                <User className={location.pathname === '/profile' ? 'w-4 h-4 text-[#E10600]' : 'w-4 h-4 text-neutral-400'} />
+                <span>My Profile & Stats</span>
+                {location.pathname === '/profile' && (
+                  <span className="ml-auto w-1.5 h-1.5 rounded-full bg-[#E10600] shadow-[0_0_6px_#E10600]" />
+                )}
+              </Link>
+
               {navLinks.map((link) => {
                 const Icon = link.icon;
                 const active = isActive(link.path);
+                const mobileLinkClassName = [
+                  'min-h-[44px] px-4 py-2.5 rounded-xl flex items-center gap-3 text-xs font-semibold uppercase tracking-wider transition-all',
+                  active
+                    ? 'bg-white/[0.08] text-white border border-white/[0.1] font-bold'
+                    : 'text-neutral-400 hover:text-white hover:bg-white/[0.04]',
+                ].join(' ');
+
                 return (
                   <Link
                     key={link.path}
                     to={link.path}
                     onClick={() => setMobileMenuOpen(false)}
-                    className={`min-h-[48px] px-4 py-3 rounded-xl flex items-center gap-3 text-xs font-bold uppercase tracking-wider transition-colors ${
-                      active
-                        ? 'bg-[#1F1F1F] text-white border border-[#E10600]/50'
-                        : 'text-neutral-300 hover:text-white hover:bg-[#1F1F1F]/60'
-                    }`}
+                    className={mobileLinkClassName}
                   >
-                    <Icon className={`w-5 h-5 ${active ? 'text-[#E10600]' : 'text-neutral-400'}`} />
+                    <Icon
+                      className={active ? 'w-4 h-4 text-[#E10600]' : 'w-4 h-4 text-neutral-400'}
+                    />
                     <span>{link.label}</span>
+                    {active && (
+                      <span className="ml-auto w-1.5 h-1.5 rounded-full bg-[#E10600] shadow-[0_0_6px_#E10600]" />
+                    )}
                   </Link>
                 );
               })}

@@ -290,16 +290,16 @@ export const CompetitionDetailsPage = () => {
           )}
 
           {/* Leaderboard Table */}
-          <div className="bg-[#141414] border border-white/[0.08] rounded-3xl overflow-hidden mt-6 shadow-2xl">
-            <div className="overflow-x-auto w-full">
-              <table className="w-full text-left text-xs min-w-[450px] sm:min-w-full">
+          <div className="bg-[#141414] border border-white/[0.08] rounded-2xl sm:rounded-3xl overflow-hidden mt-6 shadow-2xl">
+            <div className="overflow-x-auto w-full scroll-touch">
+              <table className="w-full text-left text-xs min-w-0">
                 <thead className="bg-[#0B0B0B] border-b border-white/[0.08] font-mono uppercase text-[10px] sm:text-[11px] text-neutral-400">
                   <tr>
-                    <th className="py-3 px-3 sm:px-4 w-12 sm:w-16 text-center">RANK</th>
-                    <th className="py-3 px-3 sm:px-4">ATHLETE</th>
-                    <th className="py-3 px-3 sm:px-4">REAPER RANK</th>
-                    <th className="py-3 px-3 sm:px-4 text-right">SCORE</th>
-                    <th className="py-3 px-3 sm:px-4 text-center w-24">STATUS</th>
+                    <th className="py-3 px-2 sm:px-4 w-10 sm:w-16 text-center">RANK</th>
+                    <th className="py-3 px-2 sm:px-4">ATHLETE</th>
+                    <th className="hidden sm:table-cell py-3 px-4">REAPER RANK</th>
+                    <th className="py-3 px-2 sm:px-4 text-right">SCORE</th>
+                    <th className="py-3 px-2 sm:px-4 text-center w-16 sm:w-24">STATUS</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.04]">
@@ -312,26 +312,33 @@ export const CompetitionDetailsPage = () => {
                   ) : (
                     leaderboard.map((item, idx) => (
                       <tr key={item.id || idx} className="hover:bg-[#1A1A1A] transition-colors">
-                        <td className="py-3 px-3 sm:px-4 text-center font-mono font-bold text-white">
-                          #{item.rank || idx + 1}
+                        <td className="py-3 px-2 sm:px-4 text-center font-mono font-bold text-white text-xs sm:text-sm">
+                          <span className={idx < 3 ? 'text-amber-400 font-black' : 'text-neutral-400'}>
+                            #{item.rank || idx + 1}
+                          </span>
                         </td>
-                        <td className="py-3 px-3 sm:px-4 font-semibold text-white">
-                          {item.handle}
+                        <td className="py-3 px-2 sm:px-4">
+                          <div className="font-semibold text-white truncate max-w-[130px] sm:max-w-none">
+                            {item.handle}
+                          </div>
+                          <div className="sm:hidden text-[10px] font-mono text-neutral-400 truncate">
+                            {item.reaperRank}
+                          </div>
                         </td>
-                        <td className="py-3 px-3 sm:px-4 font-mono text-neutral-300">
+                        <td className="hidden sm:table-cell py-3 px-4 font-mono text-neutral-300">
                           {item.reaperRank}
                         </td>
-                        <td className="py-3 px-3 sm:px-4 text-right font-mono font-bold text-white tabular-nums">
+                        <td className="py-3 px-2 sm:px-4 text-right font-mono font-bold text-white tabular-nums text-xs sm:text-sm">
                           {formatNumber(item.score)}
                         </td>
-                        <td className="py-3 px-3 sm:px-4 text-center">
+                        <td className="py-3 px-2 sm:px-4 text-center">
                           {item.verified ? (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-emerald-400 bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-500/40">
+                            <span className="inline-flex items-center gap-1 text-[9px] sm:text-[10px] font-mono font-bold text-emerald-400 bg-emerald-950/40 px-1.5 sm:px-2 py-0.5 rounded-full border border-emerald-500/40">
                               <CheckCircle2 className="w-3 h-3" />
-                              VERIFIED
+                              <span className="hidden xs:inline">VERIFIED</span>
                             </span>
                           ) : (
-                            <span className="text-[10px] font-mono text-neutral-500">
+                            <span className="text-[9px] sm:text-[10px] font-mono text-neutral-500">
                               PENDING
                             </span>
                           )}

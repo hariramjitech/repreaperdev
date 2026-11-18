@@ -169,7 +169,7 @@ export const SocialFeedPage = () => {
 
           <button
             onClick={() => setIsPostOpen(true)}
-            className="min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-[#C40500] text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-red-950/60 transition-all cursor-pointer active:scale-95 shrink-0 border border-red-500/30"
+            className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-[#C40500] text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-red-950/60 transition-all cursor-pointer active:scale-95 shrink-0 border border-red-500/30"
           >
             <Plus className="w-4 h-4" />
             <span>Share Victory</span>
@@ -212,15 +212,15 @@ export const SocialFeedPage = () => {
                 className="bg-[#141414] border border-white/[0.08] rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl transition-all"
               >
                 {/* Author Bar */}
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-3 min-w-0">
                     <div className="w-10 h-10 rounded-2xl bg-[#0B0B0B] border border-white/10 flex items-center justify-center font-bold text-sm text-[#E10600] shrink-0">
                       {post.authorHandle ? post.authorHandle[0].toUpperCase() : 'R'}
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <div className="text-xs sm:text-sm font-bold text-white flex items-center gap-2 flex-wrap">
-                        <span>{post.authorHandle}</span>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#0B0B0B] border border-white/10 text-neutral-400">
+                        <span className="truncate">{post.authorHandle}</span>
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#0B0B0B] border border-white/10 text-neutral-400 shrink-0">
                           {post.authorRank || 'Reaper'}
                         </span>
                       </div>
@@ -237,7 +237,7 @@ export const SocialFeedPage = () => {
 
                   <button
                     onClick={() => setReportPostId(post._id)}
-                    className="min-h-[40px] min-w-[40px] flex items-center justify-center text-neutral-500 hover:text-red-400 transition-colors cursor-pointer"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center text-neutral-500 hover:text-red-400 transition-colors cursor-pointer shrink-0"
                     title="Report Content to Moderation"
                     aria-label="Report Content to Moderation"
                   >
@@ -266,10 +266,10 @@ export const SocialFeedPage = () => {
                 )}
 
                 {/* Actions Bar */}
-                <div className="flex items-center justify-between pt-3 border-t border-white/[0.06]">
+                <div className="flex items-center justify-between pt-3 border-t border-white/[0.06] flex-wrap gap-2">
                   <button
                     onClick={() => handleToggleKudos(post._id)}
-                    className={`min-h-[40px] px-3.5 py-1.5 rounded-xl flex items-center gap-2 text-xs font-mono font-bold transition-all cursor-pointer active:scale-95 ${
+                    className={`min-h-[44px] px-3.5 py-1.5 rounded-xl flex items-center gap-2 text-xs font-mono font-bold transition-all cursor-pointer active:scale-95 ${
                       post.hasKudos
                         ? 'bg-red-950/60 border border-[#E10600] text-[#E10600] scale-105'
                         : 'bg-[#0B0B0B] border border-white/10 text-neutral-400 hover:text-white hover:border-[#E10600]'
@@ -293,7 +293,7 @@ export const SocialFeedPage = () => {
       {/* Create Post Modal */}
       {isPostOpen && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6 animate-in fade-in duration-200">
-          <div className="bg-[#141414] border border-white/[0.08] rounded-3xl w-full max-w-lg p-6 space-y-5 shadow-2xl">
+          <div className="bg-[#141414] border border-white/[0.08] rounded-3xl w-full max-w-lg p-5 sm:p-6 space-y-4 sm:space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto scroll-touch">
             <div className="flex items-center justify-between border-b border-white/[0.08] pb-3.5">
               <div className="flex items-center gap-2">
                 <Flame className="w-5 h-5 text-[#E10600]" />
@@ -302,7 +302,7 @@ export const SocialFeedPage = () => {
               <button
                 onClick={() => setIsPostOpen(false)}
                 aria-label="Close modal"
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-neutral-400 hover:text-white rounded-lg transition-colors cursor-pointer"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-neutral-400 hover:text-white rounded-lg transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -354,7 +354,7 @@ export const SocialFeedPage = () => {
       {/* Safety Report Modal */}
       {reportPostId && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6 animate-in fade-in duration-200">
-          <div className="bg-[#141414] border border-red-500/40 rounded-3xl w-full max-w-md p-6 space-y-5 shadow-2xl">
+          <div className="bg-[#141414] border border-red-500/40 rounded-3xl w-full max-w-md p-5 sm:p-6 space-y-4 sm:space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto scroll-touch">
             <div className="flex items-center justify-between border-b border-white/[0.08] pb-3.5">
               <div className="flex items-center gap-2">
                 <ShieldAlert className="w-5 h-5 text-[#E10600]" />
@@ -363,7 +363,7 @@ export const SocialFeedPage = () => {
               <button
                 onClick={() => setReportPostId(null)}
                 aria-label="Close modal"
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-neutral-400 hover:text-white rounded-lg transition-colors cursor-pointer"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-neutral-400 hover:text-white rounded-lg transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>

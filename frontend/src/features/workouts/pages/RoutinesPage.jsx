@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { routineService, workoutService, exerciseService } from '../../../services/api';
+import { routineService, workoutService, exerciseService, aiService } from '../../../services/api';
 import { useAuthContext } from '../../auth/context/AuthContext';
 import { EQUIPMENT_FILTERS } from '../../../constants/equipmentFilters';
 import { formatKg, formatDate, formatNumber } from '../../../utils/formatters';
@@ -16,11 +16,24 @@ import {
   ChevronRight,
   AlertCircle,
   Trash2,
+  Save,
   Edit3,
   X,
   Search,
   Check,
 } from 'lucide-react';
+
+const ROUTINE_EQUIPMENT_OPTIONS = [
+  ['BODYWEIGHT', 'Bodyweight'],
+  ['DUMBBELLS', 'Dumbbells'],
+  ['BARBELL', 'Barbell'],
+  ['KETTLEBELL', 'Kettlebell'],
+  ['CABLES', 'Cables'],
+  ['MACHINES', 'Machines'],
+  ['RESISTANCE_BANDS', 'Resistance bands'],
+  ['PULL_UP_BAR', 'Pull-up bar'],
+  ['FULL_GYM', 'Full gym'],
+];
 
 function getRoutineExercises(routine) {
   if (Array.isArray(routine?.schedule)) {
@@ -29,15 +42,44 @@ function getRoutineExercises(routine) {
   return routine?.exercises || [];
 }
 
+function getRoutineDraft(response) {
+  const candidates = [
+    response?.data?.draft,
+    response?.draft,
+    response?.data?.data?.draft,
+  ];
+  return candidates.find((draft) =>
+    draft &&
+    typeof draft.name === 'string' &&
+    Array.isArray(draft.schedule) &&
+    draft.schedule.length > 0
+  ) || null;
+}
+
 export const RoutinesPage = () => {
   const navigate = useNavigate();
-  const { refetchProfile } = useAuthContext();
+  const { refetchProfile, profile } = useAuthContext();
   const [routines, setRoutines] = useState([]);
   const [history, setHistory] = useState([]);
-  const [activeTab, setActiveTab] = useState('routines'); // 'routines' | 'history'
+  const [activeTab, setActiveTab] = useState('myRoutines');
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
+  const [routineDraft, setRoutineDraft] = useState(null);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [deletingRoutineId, setDeletingRoutineId] = useState(null);
+  const [editDraft, setEditDraft] = useState(null);
+  const [savingEdit, setSavingEdit] = useState(false);
   const [error, setError] = useState(null);
+  const [isRoutineBuilderOpen, setIsRoutineBuilderOpen] = useState(false);
+  const [routineGenerator, setRoutineGenerator] = useState('AI');
+  const [routinePreferencesLoaded, setRoutinePreferencesLoaded] = useState(false);
+  const [routinePreferences, setRoutinePreferences] = useState({
+    goal: 'STRENGTH',
+    daysPerWeek: 4,
+    experience: 'BEGINNER',
+    splitType: 'PUSH_PULL_LEGS',
+    equipment: ['BODYWEIGHT', 'BARBELL', 'DUMBBELLS'],
+  });
 
   // Custom Routine Modal state
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -50,6 +92,24 @@ export const RoutinesPage = () => {
   const [equipmentFilter, setEquipmentFilter] = useState('ALL');
   const [selectedExercises, setSelectedExercises] = useState([]);
   const [savingRoutine, setSavingRoutine] = useState(false);
+
+  useEffect(() => {
+    if (!profile || routinePreferencesLoaded) return;
+    const splitType = ['FULL_BODY', 'UPPER_LOWER', 'PUSH_PULL_LEGS'].includes(profile.trainingSplit)
+      ? profile.trainingSplit
+      : 'PUSH_PULL_LEGS';
+    const maximumDays = splitType === 'FULL_BODY' ? 3 : splitType === 'UPPER_LOWER' ? 4 : 6;
+    setRoutinePreferences({
+      goal: profile.primaryGoal || 'STRENGTH',
+      daysPerWeek: Math.min(maximumDays, 6, Math.max(2, Number(profile.trainingDaysPerWeek) || 4)),
+      experience: profile.experienceLevel || 'BEGINNER',
+      splitType,
+      equipment: Array.isArray(profile.equipmentAccess) && profile.equipmentAccess.length
+        ? profile.equipmentAccess
+        : ['BODYWEIGHT'],
+    });
+    setRoutinePreferencesLoaded(true);
+  }, [profile, routinePreferencesLoaded]);
 
   const handleDeleteWorkout = async (e, workoutItem) => {
     e.stopPropagation();
@@ -137,16 +197,276 @@ export const RoutinesPage = () => {
     }
   };
 
+  const openRoutineBuilder = (generator) => {
+    setRoutineGenerator(generator);
+    setError(null);
+    setIsRoutineBuilderOpen(true);
+  };
+
   const handleGenerateSplit = async () => {
     try {
       setGenerating(true);
-      await routineService.generate({ splitType: 'PUSH_PULL_LEGS', daysPerWeek: 6 });
-      await fetchRoutinesAndHistory();
+      setError(null);
+      const response = await routineService.preview({
+        splitType: routinePreferences.splitType,
+        daysPerWeek: routinePreferences.daysPerWeek,
+        primaryGoal: routinePreferences.goal,
+        equipment: routinePreferences.equipment,
+      });
+      const draft = getRoutineDraft(response);
+      if (!draft) {
+        throw new Error(response?.message || 'The server did not return a valid routine preview.');
+      }
+      setRoutineDraft(draft);
+      setActiveTab('suggestions');
+      setIsRoutineBuilderOpen(false);
     } catch (err) {
       setError(err?.message || 'Could not auto-generate split. Try creating a routine manually.');
     } finally {
       setGenerating(false);
     }
+  };
+
+  const handleGenerateAiRoutine = async () => {
+    try {
+      setGenerating(true);
+      setError(null);
+      const response = await aiService.generateRoutine({
+        goal: routinePreferences.goal,
+        daysPerWeek: routinePreferences.daysPerWeek,
+        experience: routinePreferences.experience,
+        equipment: routinePreferences.equipment,
+      });
+      const draft = getRoutineDraft(response);
+      if (!draft) {
+        throw new Error(response?.message || 'The AI service did not return a valid routine preview.');
+      }
+      setRoutineDraft(draft);
+      setActiveTab('suggestions');
+      setIsRoutineBuilderOpen(false);
+    } catch (err) {
+      setError(err?.message || 'Could not generate an AI routine. Please try again.');
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const toggleRoutineEquipment = (equipment) => {
+    setRoutinePreferences((current) => {
+      const selected = current.equipment.includes(equipment);
+      if (selected && current.equipment.length === 1) return current;
+      return {
+        ...current,
+        equipment: selected
+          ? current.equipment.filter((item) => item !== equipment)
+          : [...current.equipment, equipment],
+      };
+    });
+  };
+
+  const handleSaveGeneratedRoutine = async () => {
+    if (!routineDraft) return;
+    try {
+      setSavingDraft(true);
+      setError(null);
+      await routineService.create({
+        name: routineDraft.name,
+        description: routineDraft.description,
+        splitType: routineDraft.splitType,
+        daysPerWeek: routineDraft.daysPerWeek,
+        schedule: routineDraft.schedule,
+      });
+      setRoutineDraft(null);
+      await fetchRoutinesAndHistory();
+      setActiveTab('myRoutines');
+    } catch (err) {
+      setError(err?.message || 'Could not save this routine.');
+    } finally {
+      setSavingDraft(false);
+    }
+  };
+
+  const handleDeleteRoutine = async (routine) => {
+    if (!window.confirm(`Delete "${routine.name}" from your saved routines?`)) return;
+    try {
+      setDeletingRoutineId(routine._id);
+      setError(null);
+      await routineService.delete(routine._id);
+      setRoutines((current) => current.filter((item) => item._id !== routine._id));
+    } catch (err) {
+      setError(err?.message || 'Could not delete this routine.');
+    } finally {
+      setDeletingRoutineId(null);
+    }
+  };
+
+  const handleSaveSuggestedRoutine = async (routine) => {
+    try {
+      setSavingDraft(true);
+      setError(null);
+      await routineService.create({
+        name: routine.name,
+        description: routine.description || '',
+        splitType: routine.splitType || 'CUSTOM',
+        daysPerWeek: routine.daysPerWeek || 1,
+        schedule: routine.schedule || [],
+      });
+      await fetchRoutinesAndHistory();
+      setActiveTab('myRoutines');
+    } catch (err) {
+      setError(err?.message || 'Could not save this routine to My Routines.');
+    } finally {
+      setSavingDraft(false);
+    }
+  };
+
+  const loadExerciseCatalog = async () => {
+    const response = await exerciseService.list({ limit: 500 });
+    const payload = response?.data || response;
+    if (!Array.isArray(payload?.exercises)) {
+      throw new Error('The server returned an invalid exercise catalogue.');
+    }
+    setExercisesList(payload.exercises);
+    return payload.exercises;
+  };
+
+  const handleEditRoutine = async (routine) => {
+    try {
+      setLoadingExercises(true);
+      setExerciseError(null);
+      await loadExerciseCatalog();
+      const routineSchedule = Array.isArray(routine.schedule) && routine.schedule.length > 0
+        ? routine.schedule
+        : [{
+            dayNumber: 1,
+            dayName: routine.name || 'Day 1',
+            targetMuscleGroups: [],
+            isRestDay: false,
+            exercises: routine.exercises || [],
+          }];
+      setEditDraft({
+        _id: routine._id,
+        name: routine.name,
+        description: routine.description || '',
+        splitType: routine.splitType || 'CUSTOM',
+        daysPerWeek: routine.daysPerWeek || routineSchedule.length || 1,
+        schedule: routineSchedule.map((day, index) => ({
+          ...day,
+          dayNumber: day.dayNumber || index + 1,
+          isRestDay: Boolean(day.isRestDay),
+          targetMuscleGroups: day.targetMuscleGroups || [],
+          exercises: (day.exercises || []).map((exercise, exerciseIndex) => ({
+            ...exercise,
+            exerciseId: String(exercise.exerciseId),
+            exerciseName: exercise.exerciseName || exercise.canonicalName || 'Exercise',
+            orderIndex: exercise.orderIndex ?? exerciseIndex,
+            targetSets: exercise.targetSets || 3,
+            targetRepsMin: exercise.targetRepsMin || 8,
+            targetRepsMax: exercise.targetRepsMax || 12,
+            targetRpe: exercise.targetRpe || 8,
+            restSeconds: exercise.restSeconds || 90,
+            notes: exercise.notes || '',
+          })),
+        })),
+      });
+    } catch (err) {
+      setError(err?.message || 'Unable to load exercises for editing.');
+    } finally {
+      setLoadingExercises(false);
+    }
+  };
+
+  const handleSaveRoutineEdits = async (event) => {
+    event.preventDefault();
+    if (!editDraft) return;
+    try {
+      setSavingEdit(true);
+      setError(null);
+      await routineService.update(editDraft._id, {
+        name: editDraft.name,
+        description: editDraft.description,
+        splitType: editDraft.splitType,
+        daysPerWeek: editDraft.daysPerWeek,
+        schedule: editDraft.schedule,
+      });
+      setEditDraft(null);
+      await fetchRoutinesAndHistory();
+    } catch (err) {
+      setError(err?.message || 'Could not update this routine.');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const updateEditDay = (dayIndex, updates) => {
+    setEditDraft((current) => ({
+      ...current,
+      schedule: current.schedule.map((day, index) => index === dayIndex ? { ...day, ...updates } : day),
+    }));
+  };
+
+  const updateEditExercise = (dayIndex, exerciseIndex, updates) => {
+    setEditDraft((current) => ({
+      ...current,
+      schedule: current.schedule.map((day, index) => index === dayIndex
+        ? {
+            ...day,
+            exercises: day.exercises.map((exercise, itemIndex) =>
+              itemIndex === exerciseIndex ? { ...exercise, ...updates } : exercise
+            ),
+          }
+        : day),
+    }));
+  };
+
+  const addEditDay = () => {
+    setEditDraft((current) => {
+      const dayNumber = current.schedule.length + 1;
+      return {
+        ...current,
+        daysPerWeek: dayNumber,
+        schedule: [...current.schedule, {
+          dayNumber,
+          dayName: `Day ${dayNumber}`,
+          targetMuscleGroups: [],
+          isRestDay: false,
+          exercises: [],
+        }],
+      };
+    });
+  };
+
+  const removeEditDay = (dayIndex) => {
+    setEditDraft((current) => {
+      const schedule = current.schedule
+        .filter((_, index) => index !== dayIndex)
+        .map((day, index) => ({ ...day, dayNumber: index + 1 }));
+      return { ...current, schedule, daysPerWeek: Math.max(1, schedule.length) };
+    });
+  };
+
+  const addEditExercise = (dayIndex) => {
+    const exercise = exercisesList[0];
+    if (!exercise) {
+      setError('No exercises are available in the database catalogue.');
+      return;
+    }
+    const exerciseId = String(exercise._id);
+    const exerciseName = exercise.canonicalName || exercise.name || 'Exercise';
+    const day = editDraft.schedule[dayIndex];
+    updateEditDay(dayIndex, {
+      exercises: [...day.exercises, {
+        exerciseId,
+        exerciseName,
+        orderIndex: day.exercises.length,
+        targetSets: 3,
+        targetRepsMin: 8,
+        targetRepsMax: 12,
+        targetRpe: 8,
+        restSeconds: 90,
+        notes: '',
+      }],
+    });
   };
 
   const handleOpenCreateModal = async () => {
@@ -155,13 +475,7 @@ export const RoutinesPage = () => {
     setExerciseError(null);
     setExercisesList([]);
     try {
-      const res = await exerciseService.list({ limit: 500 });
-      const payload = res?.data || res;
-      const exList = payload?.exercises;
-      if (!Array.isArray(exList)) {
-        throw new Error('The server returned an invalid exercise catalogue.');
-      }
-      setExercisesList(exList);
+      await loadExerciseCatalog();
     } catch (err) {
       setExerciseError(err?.message || 'Unable to load the exercise catalogue.');
     } finally {
@@ -229,12 +543,16 @@ export const RoutinesPage = () => {
       setRoutineDesc('');
       setSelectedExercises([]);
       await fetchRoutinesAndHistory();
+      setActiveTab('myRoutines');
     } catch (err) {
       setError(err?.message || 'Failed to save routine');
     } finally {
       setSavingRoutine(false);
     }
   };
+
+  const myRoutines = routines.filter((routine) => !routine.isTemplate);
+  const suggestedRoutines = routines.filter((routine) => routine.isTemplate);
 
   return (
     <div className="min-h-screen bg-[#0B0B0B] text-[#FFFFFF] py-6 sm:py-8 px-3.5 sm:px-6 lg:px-8 pb-36 font-sans">
@@ -253,47 +571,67 @@ export const RoutinesPage = () => {
               MY WORKOUTS
             </h1>
             <p className="text-xs sm:text-sm text-neutral-400 mt-1 max-w-xl leading-relaxed">
-              Choose an engineered battle plan, auto-generate a periodized split, or launch an empty workout to reap iron on the fly.
+              Your saved routines stay in My Routines. Browse database templates or generate a preview in Suggestions before saving it.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full md:w-auto">
-            <button
-              onClick={handleGenerateSplit}
-              disabled={generating}
-              className="flex-1 sm:flex-initial min-h-[44px] px-4 py-2.5 bg-[#141414] hover:bg-[#1E1E1E] text-white border border-white/10 rounded-xl text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer active:scale-95"
-            >
-              <Sparkles className="w-4 h-4 text-[#E10600]" />
-              <span>{generating ? 'Forging Split...' : 'Auto Split'}</span>
-            </button>
-            <button
-              onClick={handleOpenCreateModal}
-              className="flex-1 sm:flex-initial min-h-[44px] px-4 py-2.5 bg-[#141414] hover:bg-[#1E1E1E] text-white border border-white/10 rounded-xl text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95"
-            >
-              <Plus className="w-4 h-4 text-[#E10600]" />
-              <span>New Routine</span>
-            </button>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full md:w-auto">
             <button
               onClick={() => handleStartWorkout(null)}
-              className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-[#C40500] text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-red-950/60 transition-all cursor-pointer active:scale-95 border border-red-500/30"
+              className="w-full sm:w-auto min-h-[46px] px-5 py-2.5 bg-[#E10600] hover:bg-[#C40500] text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-red-950/60 transition-all cursor-pointer active:scale-95 border border-red-500/30 order-1 sm:order-3"
             >
               <Play className="w-4 h-4 fill-white" />
               <span>Start Free Workout</span>
             </button>
+            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto order-2 sm:order-1">
+              <button
+                onClick={() => openRoutineBuilder('AI')}
+                disabled={generating}
+                className="min-h-[44px] px-3.5 sm:px-4 py-2 bg-[#141414] hover:bg-[#1E1E1E] text-white border border-white/10 rounded-xl text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer active:scale-95"
+              >
+                <Sparkles className="w-4 h-4 text-[#E10600]" />
+                <span>{generating ? 'Forging...' : 'AI Routine'}</span>
+              </button>
+              <button
+                onClick={() => openRoutineBuilder('AUTO')}
+                disabled={generating}
+                className="min-h-[44px] px-3.5 sm:px-4 py-2 bg-[#141414] hover:bg-[#1E1E1E] text-white border border-white/10 rounded-xl text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer active:scale-95"
+              >
+                <Sparkles className="w-4 h-4 text-[#E10600]" />
+                <span>{generating ? 'Forging...' : 'Auto Split'}</span>
+              </button>
+              <button
+                onClick={handleOpenCreateModal}
+                className="min-h-[44px] px-3.5 sm:px-4 py-2 bg-[#141414] hover:bg-[#1E1E1E] text-white border border-white/10 rounded-xl text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95"
+              >
+                <Plus className="w-4 h-4 text-[#E10600]" />
+                <span>New Routine</span>
+              </button>
+            </div>
           </div>
         </div>
 
         {/* Tab Selection */}
-        <div className="flex gap-2 sm:gap-4 border-b border-white/[0.08] overflow-x-auto scrollbar-none">
+        <div className="flex gap-2 sm:gap-4 border-b border-white/[0.08] overflow-x-auto scrollbar-none scroll-touch pb-0.5">
           <button
-            onClick={() => setActiveTab('routines')}
+            onClick={() => setActiveTab('myRoutines')}
             className={`min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border-b-2 transition-all shrink-0 cursor-pointer ${
-              activeTab === 'routines'
+              activeTab === 'myRoutines'
                 ? 'border-[#E10600] text-white'
                 : 'border-transparent text-neutral-400 hover:text-white'
             }`}
           >
-            Routines ({routines.length})
+            My Routines ({myRoutines.length})
+          </button>
+          <button
+            onClick={() => setActiveTab('suggestions')}
+            className={`min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border-b-2 transition-all shrink-0 cursor-pointer ${
+              activeTab === 'suggestions'
+                ? 'border-[#E10600] text-white'
+                : 'border-transparent text-neutral-400 hover:text-white'
+            }`}
+          >
+            Suggestions ({suggestedRoutines.length + (routineDraft ? 1 : 0)})
           </button>
           <button
             onClick={() => setActiveTab('history')}
@@ -324,6 +662,57 @@ export const RoutinesPage = () => {
           </div>
         )}
 
+        {routineDraft && activeTab === 'suggestions' && (
+          <section className="rounded-2xl border border-[#E10600]/40 bg-[#171111] p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div>
+                <div className="text-[10px] uppercase tracking-widest font-bold text-[#E10600] mb-1">
+                  Unsaved {routineDraft.generationSource === 'AI' ? 'AI' : 'Personalized'} Preview
+                </div>
+                <h2 className="text-lg font-bold text-white">{routineDraft.name}</h2>
+                <p className="text-xs text-neutral-400 mt-1">{routineDraft.description}</p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setRoutineDraft(null)}
+                  disabled={savingDraft}
+                  aria-label="Discard routine preview"
+                  title="Discard preview"
+                  className="min-h-[40px] w-10 flex items-center justify-center rounded-lg border border-white/10 text-neutral-300 hover:text-white hover:bg-white/5 disabled:opacity-50"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveGeneratedRoutine}
+                  disabled={savingDraft}
+                  className="min-h-[40px] px-4 flex items-center justify-center gap-2 rounded-lg bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-bold uppercase disabled:opacity-50"
+                  aria-label="Save routine to my routines"
+                >
+                  <Save className="w-4 h-4" />
+                  {savingDraft ? 'Saving...' : 'Save Routine'}
+                </button>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {(routineDraft.schedule || []).map((day) => (
+                <div key={day.dayNumber} className="rounded-xl bg-black/30 border border-white/5 p-3">
+                  <h3 className="text-xs font-bold text-white mb-2">{day.dayName}</h3>
+                  <ul className="space-y-1">
+                    {(day.exercises || []).map((exercise) => (
+                      <li key={`${day.dayNumber}-${exercise.orderIndex}`} className="text-[11px] text-neutral-300">
+                        {exercise.exerciseName}
+                        <span className="text-neutral-500"> · {exercise.targetSets} × {exercise.targetRepsMin}-{exercise.targetRepsMax}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* Content Area */}
         {loading ? (
           /* Skeletons */
@@ -343,23 +732,23 @@ export const RoutinesPage = () => {
               </div>
             ))}
           </div>
-        ) : activeTab === 'routines' ? (
+        ) : activeTab === 'myRoutines' || activeTab === 'suggestions' ? (
           /* Routines Grid */
-          routines.length === 0 ? (
+          activeTab === 'myRoutines' && myRoutines.length === 0 ? (
             <div className="text-center py-16 bg-[#141414] border border-white/[0.08] rounded-3xl p-8 max-w-lg mx-auto shadow-xl">
               <div className="w-16 h-16 rounded-2xl bg-[#1F1F1F] border border-white/10 mx-auto flex items-center justify-center text-[#E10600] mb-4 shadow-lg shadow-red-950/40">
                 <Dumbbell className="w-8 h-8" />
               </div>
-              <h3 className="text-lg font-bold text-white mb-2 font-brand">Your Armory is Empty</h3>
+              <h3 className="text-lg font-bold text-white mb-2 font-brand">No Saved Routines Yet</h3>
               <p className="text-xs sm:text-sm text-neutral-400 mb-6 leading-relaxed">
-                No battle routines have been forged yet. Create one customized to your gym or let the progression engine spin a split for you.
+                Templates and generated plans stay in Suggestions until you save them. Create your own routine or browse suggestions to add one here.
               </p>
               <div className="flex flex-col sm:flex-row justify-center gap-3">
                 <button
-                  onClick={handleGenerateSplit}
+                  onClick={() => setActiveTab('suggestions')}
                   className="min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-bold uppercase rounded-xl transition-all cursor-pointer shadow-lg shadow-red-950/50"
                 >
-                  Auto-Generate Split
+                  Browse Suggestions
                 </button>
                 <button
                   onClick={handleOpenCreateModal}
@@ -369,18 +758,111 @@ export const RoutinesPage = () => {
                 </button>
               </div>
             </div>
+          ) : activeTab === 'suggestions' ? (
+            suggestedRoutines.length === 0 ? (
+              <div className="text-center py-14 bg-[#141414] border border-white/[0.08] rounded-3xl p-8 max-w-lg mx-auto shadow-xl">
+                <div className="w-16 h-16 rounded-2xl bg-[#1F1F1F] border border-white/10 mx-auto flex items-center justify-center text-[#E10600] mb-4">
+                  <Sparkles className="w-8 h-8" />
+                </div>
+                <h3 className="text-lg font-bold text-white mb-2 font-brand">No Database Templates Yet</h3>
+                <p className="text-xs sm:text-sm text-neutral-400 leading-relaxed">
+                  Generate an AI or auto-split preview above. Save it to add it to My Routines.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+                {suggestedRoutines.map((routine) => (
+                  <div
+                    key={routine._id}
+                    className="bg-[#141414] border border-white/[0.08] hover:border-[#E10600]/50 rounded-2xl p-5 sm:p-6 flex flex-col justify-between transition-all duration-200 group shadow-xl"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2 mb-2">
+                        <h3 className="text-base sm:text-lg font-bold text-white group-hover:text-[#E10600] transition-colors">
+                          {routine.name}
+                        </h3>
+                        <span className="text-[10px] uppercase font-mono px-2 py-1 rounded bg-[#0B0B0B] border border-white/10 text-neutral-400 shrink-0">
+                          Template
+                        </span>
+                      </div>
+                      <p className="text-xs text-neutral-400 line-clamp-2 mb-4 leading-relaxed">
+                        {routine.description || 'A shared training plan from the workout catalogue.'}
+                      </p>
+                      <div className="space-y-1.5 mb-6 bg-[#0B0B0B] p-3 rounded-xl border border-white/5">
+                        <div className="text-[10px] uppercase font-mono tracking-wider text-neutral-400 font-semibold mb-1 flex items-center justify-between">
+                          <span>Exercises</span>
+                          <span>{getRoutineExercises(routine).length} Total</span>
+                        </div>
+                        {getRoutineExercises(routine).slice(0, 4).map((exercise, index) => (
+                          <div key={index} className="text-xs text-neutral-200 flex items-center justify-between py-1 border-b border-white/[0.04]">
+                            <span className="truncate pr-2">{exercise.exerciseName || exercise.canonicalName || 'Exercise'}</span>
+                            <span className="font-mono text-[10px] text-neutral-400 shrink-0">
+                              {exercise.targetSets}s × {exercise.targetRepsMin || 8}r
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleSaveSuggestedRoutine(routine)}
+                        disabled={savingDraft}
+                        className="flex-1 min-h-[44px] px-3 py-2 bg-[#E10600] hover:bg-[#C40500] text-white rounded-xl text-xs font-bold uppercase flex items-center justify-center gap-2 disabled:opacity-50"
+                      >
+                        <Save className="w-4 h-4" />
+                        {savingDraft ? 'Saving...' : 'Save to My Routines'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleStartWorkout(routine)}
+                        aria-label={`Start ${routine.name}`}
+                        title="Start template"
+                        className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-white/10 text-neutral-200 hover:bg-white/5"
+                      >
+                        <Play className="w-4 h-4 fill-current" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
-              {routines.map((routine) => (
+              {myRoutines.map((routine) => (
                 <div
                   key={routine._id}
                   className="bg-[#141414] border border-white/[0.08] hover:border-[#E10600]/50 rounded-2xl p-5 sm:p-6 flex flex-col justify-between transition-all duration-200 group shadow-xl"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2 mb-2">
-                      <h3 className="text-base sm:text-lg font-bold text-white group-hover:text-[#E10600] transition-colors">
-                        {routine.name}
-                      </h3>
+                      <div className="flex items-start gap-2 min-w-0">
+                        <h3 className="text-base sm:text-lg font-bold text-white group-hover:text-[#E10600] transition-colors">
+                          {routine.name}
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => handleEditRoutine(routine)}
+                          disabled={loadingExercises}
+                          aria-label={`Edit ${routine.name}`}
+                          title="Edit saved routine"
+                          className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-neutral-500 hover:text-white hover:bg-white/5 disabled:opacity-50"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
+                        {!routine.isTemplate && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteRoutine(routine)}
+                            disabled={deletingRoutineId === routine._id}
+                            aria-label={`Delete ${routine.name}`}
+                            title="Delete saved routine"
+                            className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-neutral-500 hover:text-red-400 hover:bg-red-950/30 disabled:opacity-50"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
                       <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-[#0B0B0B] border border-white/10 text-neutral-400 shrink-0 flex items-center gap-1">
                         <Clock className="w-3 h-3 text-[#E10600]" />
                         {routine.estimatedDurationMinutes
@@ -557,14 +1039,14 @@ export const RoutinesPage = () => {
               <button
                 onClick={() => setIsCreateOpen(false)}
                 aria-label="Close modal"
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-neutral-400 hover:text-white rounded-lg transition-colors cursor-pointer"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-neutral-400 hover:text-white rounded-lg transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Modal Body */}
-            <form onSubmit={handleSaveRoutine} className="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1">
+            <form onSubmit={handleSaveRoutine} className="p-4 sm:p-6 overflow-y-auto scroll-touch space-y-4 sm:space-y-5 flex-1">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
                   Routine Name *
@@ -604,7 +1086,7 @@ export const RoutinesPage = () => {
                     Select movements from the catalogue below to add them to this routine.
                   </div>
                 ) : (
-                  <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                  <div className="space-y-2 max-h-48 overflow-y-auto scroll-touch pr-1">
                     {selectedExercises.map((item, idx) => (
                       <div
                         key={idx}
@@ -618,7 +1100,7 @@ export const RoutinesPage = () => {
                           <button
                             type="button"
                             onClick={() => handleRemoveExerciseFromRoutine(item.exerciseId)}
-                            className="text-red-400 hover:text-red-300 p-1 cursor-pointer"
+                            className="min-h-[36px] min-w-[36px] flex items-center justify-center text-red-400 hover:text-red-300 p-1 cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -664,13 +1146,13 @@ export const RoutinesPage = () => {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+                  <div className="flex items-center gap-1.5 overflow-x-auto scroll-touch pb-1 scrollbar-none">
                     {EQUIPMENT_FILTERS.map((cat) => (
                       <button
                         type="button"
                         key={cat}
                         onClick={() => setEquipmentFilter(cat)}
-                        className={`min-h-[32px] px-3 rounded-lg text-[10px] font-bold uppercase tracking-wider shrink-0 transition-colors cursor-pointer ${
+                        className={`min-h-[36px] px-3 rounded-lg text-[10px] font-bold uppercase tracking-wider shrink-0 transition-colors cursor-pointer ${
                           equipmentFilter === cat
                             ? 'bg-[#E10600] text-white shadow-md shadow-red-950'
                             : 'bg-[#0B0B0B] text-neutral-400 hover:text-white border border-white/10'
@@ -683,7 +1165,7 @@ export const RoutinesPage = () => {
                 </div>
 
                 {/* Scrollable Exercises List */}
-                <div className="max-h-56 overflow-y-auto border border-white/10 rounded-2xl bg-[#0B0B0B] divide-y divide-white/[0.04]">
+                <div className="max-h-56 overflow-y-auto scroll-touch border border-white/10 rounded-2xl bg-[#0B0B0B] divide-y divide-white/[0.04]">
                   {loadingExercises ? (
                     <div className="p-6 text-center text-xs text-neutral-400">
                       Loading exercises from the Codex...
@@ -737,20 +1219,355 @@ export const RoutinesPage = () => {
               </div>
 
               {/* Modal Footer */}
-              <div className="pt-4 border-t border-white/[0.08] flex justify-end gap-3">
+              <div className="pt-4 border-t border-white/[0.08] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3">
                 <button
                   type="button"
                   onClick={() => setIsCreateOpen(false)}
-                  className="min-h-[44px] px-4 py-2 bg-[#0B0B0B] hover:bg-[#1F1F1F] border border-white/10 rounded-xl text-xs font-semibold uppercase text-white cursor-pointer"
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-[#0B0B0B] hover:bg-[#1F1F1F] border border-white/10 rounded-xl text-xs font-semibold uppercase text-white cursor-pointer text-center"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingRoutine || selectedExercises.length === 0}
-                  className="min-h-[44px] px-5 py-2 bg-[#E10600] hover:bg-[#C40500] disabled:opacity-50 text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg shadow-red-950/50 cursor-pointer active:scale-95"
+                  className="w-full sm:w-auto min-h-[44px] px-5 py-2 bg-[#E10600] hover:bg-[#C40500] disabled:opacity-50 text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg shadow-red-950/50 cursor-pointer active:scale-95 text-center"
                 >
                   {savingRoutine ? 'Forging...' : 'Save Routine'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {isRoutineBuilderOpen && (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6">
+          <div className="bg-[#141414] border border-white/[0.08] rounded-3xl w-full max-w-xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+            <div className="p-4 sm:p-5 border-b border-white/[0.08] flex items-center justify-between">
+              <div>
+                <h2 className="text-base sm:text-lg font-bold text-white font-brand">
+                  Personalize {routineGenerator === 'AI' ? 'AI Routine' : 'Auto Split'}
+                </h2>
+                <p className="text-xs text-neutral-400 mt-1">
+                  Defaults come from your athlete profile. This preview will not be saved until you choose Save.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsRoutineBuilderOpen(false)}
+                disabled={generating}
+                aria-label="Close routine builder"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-neutral-400 hover:text-white rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-4 sm:p-6 overflow-y-auto space-y-5">
+              {error && (
+                <div role="alert" className="rounded-xl border border-red-500/40 bg-red-950/40 p-3 text-xs text-red-200 flex items-start justify-between gap-3">
+                  <span>{error}</span>
+                  <button
+                    type="button"
+                    onClick={() => setError(null)}
+                    aria-label="Dismiss routine builder error"
+                    className="text-red-300 hover:text-white"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="space-y-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-400">
+                  Training goal
+                  <select
+                    value={routinePreferences.goal}
+                    onChange={(event) => setRoutinePreferences((current) => ({ ...current, goal: event.target.value }))}
+                    className="w-full min-h-[44px] mt-1 bg-[#0B0B0B] border border-white/10 rounded-xl px-3 text-sm normal-case text-white"
+                  >
+                    <option value="STRENGTH">Strength</option>
+                    <option value="HYPERTROPHY">Muscle growth</option>
+                    <option value="ENDURANCE">Endurance</option>
+                    <option value="HEALTH">General health</option>
+                  </select>
+                </label>
+                <label className="space-y-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-400">
+                  Training days per week
+                  <select
+                    value={routinePreferences.daysPerWeek}
+                    onChange={(event) => setRoutinePreferences((current) => ({ ...current, daysPerWeek: Number(event.target.value) }))}
+                    className="w-full min-h-[44px] mt-1 bg-[#0B0B0B] border border-white/10 rounded-xl px-3 text-sm normal-case text-white"
+                  >
+                    {[2, 3, 4, 5, 6]
+                      .filter((days) => routineGenerator !== 'AUTO' ||
+                        days <= (routinePreferences.splitType === 'FULL_BODY'
+                          ? 3
+                          : routinePreferences.splitType === 'UPPER_LOWER'
+                            ? 4
+                            : 6))
+                      .map((days) => <option key={days} value={days}>{days} days</option>)}
+                  </select>
+                </label>
+                {routineGenerator === 'AI' ? (
+                  <label className="space-y-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-400">
+                    Experience level
+                    <select
+                      value={routinePreferences.experience}
+                      onChange={(event) => setRoutinePreferences((current) => ({ ...current, experience: event.target.value }))}
+                      className="w-full min-h-[44px] mt-1 bg-[#0B0B0B] border border-white/10 rounded-xl px-3 text-sm normal-case text-white"
+                    >
+                      <option value="BEGINNER">Beginner</option>
+                      <option value="INTERMEDIATE">Intermediate</option>
+                      <option value="ADVANCED">Advanced</option>
+                    </select>
+                  </label>
+                ) : (
+                  <label className="space-y-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-400 sm:col-span-2">
+                    Split style
+                    <select
+                      value={routinePreferences.splitType}
+                      onChange={(event) => {
+                        const splitType = event.target.value;
+                        const maximumDays = splitType === 'FULL_BODY' ? 3 : splitType === 'UPPER_LOWER' ? 4 : 6;
+                        setRoutinePreferences((current) => ({
+                          ...current,
+                          splitType,
+                          daysPerWeek: Math.min(current.daysPerWeek, maximumDays),
+                        }));
+                      }}
+                      className="w-full min-h-[44px] mt-1 bg-[#0B0B0B] border border-white/10 rounded-xl px-3 text-sm normal-case text-white"
+                    >
+                      <option value="FULL_BODY">Full body</option>
+                      <option value="UPPER_LOWER">Upper / Lower</option>
+                      <option value="PUSH_PULL_LEGS">Push / Pull / Legs (PPL)</option>
+                    </select>
+                  </label>
+                )}
+              </div>
+
+              <fieldset>
+                <legend className="text-xs font-semibold uppercase tracking-wider text-neutral-400 mb-2">
+                  Available equipment
+                </legend>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {ROUTINE_EQUIPMENT_OPTIONS.map(([value, label]) => {
+                    const selected = routinePreferences.equipment.includes(value);
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => toggleRoutineEquipment(value)}
+                        className={`min-h-[40px] px-3 rounded-lg border text-xs font-semibold text-left transition-colors ${
+                          selected
+                            ? 'border-[#E10600]/60 bg-red-950/30 text-white'
+                            : 'border-white/10 bg-[#0B0B0B] text-neutral-400 hover:text-white'
+                        }`}
+                      >
+                        {selected ? '✓ ' : ''}{label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-neutral-500 mt-2">
+                  Exercise suggestions are matched against the published database catalogue.
+                </p>
+              </fieldset>
+
+              <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 border-t border-white/[0.08] pt-4">
+                <button
+                  type="button"
+                  onClick={() => setIsRoutineBuilderOpen(false)}
+                  disabled={generating}
+                  className="min-h-[44px] px-4 rounded-xl border border-white/10 text-xs font-semibold uppercase text-white"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={routineGenerator === 'AI' ? handleGenerateAiRoutine : handleGenerateSplit}
+                  disabled={generating || routinePreferences.equipment.length === 0}
+                  className="min-h-[44px] px-5 rounded-xl bg-[#E10600] hover:bg-[#C40500] text-xs font-bold uppercase text-white disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  {generating
+                    ? 'Building preview...'
+                    : routineGenerator === 'AI'
+                      ? 'Generate AI Preview'
+                      : 'Build Auto Preview'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {editDraft && (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6">
+          <div className="bg-[#141414] border border-white/[0.08] rounded-3xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+            <div className="p-4 sm:p-5 border-b border-white/[0.08] flex items-center justify-between">
+              <h2 className="text-base sm:text-lg font-bold text-white font-brand">Edit Saved Routine</h2>
+              <button
+                type="button"
+                onClick={() => setEditDraft(null)}
+                disabled={savingEdit}
+                aria-label="Close routine editor"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-neutral-400 hover:text-white rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveRoutineEdits} className="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="space-y-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-400">
+                  Routine Name
+                  <input
+                    required
+                    minLength={2}
+                    maxLength={80}
+                    value={editDraft.name}
+                    onChange={(event) => setEditDraft((current) => ({ ...current, name: event.target.value }))}
+                    className="w-full min-h-[44px] mt-1 bg-[#0B0B0B] border border-white/10 rounded-xl px-4 text-sm normal-case text-white focus:outline-none focus:border-[#E10600]"
+                  />
+                </label>
+                <label className="space-y-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-400">
+                  Description
+                  <input
+                    maxLength={500}
+                    value={editDraft.description}
+                    onChange={(event) => setEditDraft((current) => ({ ...current, description: event.target.value }))}
+                    className="w-full min-h-[44px] mt-1 bg-[#0B0B0B] border border-white/10 rounded-xl px-4 text-sm normal-case text-white focus:outline-none focus:border-[#E10600]"
+                  />
+                </label>
+              </div>
+
+              <div className="space-y-4">
+                {editDraft.schedule.map((day, dayIndex) => (
+                  <section key={day.dayNumber} className="rounded-2xl border border-white/10 bg-[#0B0B0B] p-4 space-y-3">
+                    <div className="flex items-center gap-2">
+                      <input
+                        aria-label={`Day ${day.dayNumber} name`}
+                        required
+                        maxLength={60}
+                        value={day.dayName}
+                        onChange={(event) => updateEditDay(dayIndex, { dayName: event.target.value })}
+                        className="flex-1 min-h-[40px] bg-[#141414] border border-white/10 rounded-lg px-3 text-sm text-white focus:outline-none focus:border-[#E10600]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeEditDay(dayIndex)}
+                        disabled={editDraft.schedule.length <= 1}
+                        aria-label={`Remove ${day.dayName}`}
+                        title="Remove day"
+                        className="min-h-[40px] min-w-[40px] rounded-lg text-neutral-400 hover:text-red-400 disabled:opacity-40"
+                      >
+                        <Trash2 className="w-4 h-4 mx-auto" />
+                      </button>
+                    </div>
+                    <div className="space-y-2">
+                      {day.exercises.map((exercise, exerciseIndex) => (
+                        <div key={`${day.dayNumber}-${exerciseIndex}`} className="grid grid-cols-2 sm:grid-cols-6 gap-2 items-center">
+                          <select
+                            aria-label="Exercise"
+                            value={exercise.exerciseId}
+                            onChange={(event) => {
+                              const selected = exercisesList.find((item) => String(item._id) === event.target.value);
+                              if (selected) {
+                                updateEditExercise(dayIndex, exerciseIndex, {
+                                  exerciseId: String(selected._id),
+                                  exerciseName: selected.canonicalName || selected.name || 'Exercise',
+                                });
+                              }
+                            }}
+                            className="col-span-2 sm:col-span-2 min-h-[40px] bg-[#141414] border border-white/10 rounded-lg px-2 text-xs text-white"
+                          >
+                            {!exercisesList.some((item) => String(item._id) === exercise.exerciseId) && (
+                              <option value={exercise.exerciseId}>{exercise.exerciseName} (unavailable)</option>
+                            )}
+                            {exercisesList.map((item) => (
+                              <option key={item._id} value={String(item._id)}>
+                                {item.canonicalName || item.name || 'Exercise'}
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            aria-label="Sets"
+                            type="number"
+                            min="1"
+                            max="12"
+                            value={exercise.targetSets}
+                            onChange={(event) => updateEditExercise(dayIndex, exerciseIndex, { targetSets: Number(event.target.value) })}
+                            className="min-h-[40px] bg-[#141414] border border-white/10 rounded-lg px-2 text-xs text-white"
+                          />
+                          <input
+                            aria-label="Minimum reps"
+                            type="number"
+                            min="1"
+                            max="100"
+                            value={exercise.targetRepsMin}
+                            onChange={(event) => updateEditExercise(dayIndex, exerciseIndex, { targetRepsMin: Number(event.target.value) })}
+                            className="min-h-[40px] bg-[#141414] border border-white/10 rounded-lg px-2 text-xs text-white"
+                          />
+                          <input
+                            aria-label="Maximum reps"
+                            type="number"
+                            min="1"
+                            max="100"
+                            value={exercise.targetRepsMax}
+                            onChange={(event) => updateEditExercise(dayIndex, exerciseIndex, { targetRepsMax: Number(event.target.value) })}
+                            className="min-h-[40px] bg-[#141414] border border-white/10 rounded-lg px-2 text-xs text-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => updateEditDay(dayIndex, {
+                              exercises: day.exercises
+                                .filter((_, index) => index !== exerciseIndex)
+                                .map((item, index) => ({ ...item, orderIndex: index })),
+                            })}
+                            aria-label={`Remove ${exercise.exerciseName}`}
+                            title="Remove exercise"
+                            className="min-h-[40px] min-w-[40px] rounded-lg text-neutral-400 hover:text-red-400"
+                          >
+                            <Trash2 className="w-4 h-4 mx-auto" />
+                          </button>
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => addEditExercise(dayIndex)}
+                        className="min-h-[38px] px-3 rounded-lg border border-white/10 text-xs font-semibold text-neutral-300 hover:text-white hover:bg-white/5 flex items-center gap-2"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Add Exercise
+                      </button>
+                    </div>
+                  </section>
+                ))}
+                <button
+                  type="button"
+                  onClick={addEditDay}
+                  disabled={editDraft.schedule.length >= 7}
+                  className="min-h-[40px] px-3 rounded-lg border border-white/10 text-xs font-semibold text-neutral-300 hover:text-white disabled:opacity-40 flex items-center gap-2"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Add Training Day
+                </button>
+              </div>
+
+              <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 border-t border-white/[0.08] pt-4">
+                <button
+                  type="button"
+                  onClick={() => setEditDraft(null)}
+                  disabled={savingEdit}
+                  className="min-h-[44px] px-4 rounded-xl border border-white/10 text-xs font-semibold uppercase text-white"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className="min-h-[44px] px-5 rounded-xl bg-[#E10600] hover:bg-[#C40500] text-xs font-bold uppercase text-white disabled:opacity-50"
+                >
+                  {savingEdit ? 'Saving...' : 'Save Changes'}
                 </button>
               </div>
             </form>

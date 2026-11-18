@@ -2,10 +2,10 @@ const asyncHandler = require('../utils/asyncHandler');
 const ApiResponse = require('../utils/ApiResponse');
 const ApiError = require('../utils/ApiError');
 const { ProfileModel } = require('../models/profile.model');
+const routineService = require('../services/routine.service');
 const {
   getReaperCoachAdvice,
   analyzeWorkoutSession,
-  generateAiRoutine,
 } = require('../services/gemini.service');
 
 const askReaperCoach = asyncHandler(async (req, res) => {
@@ -48,18 +48,15 @@ const analyzeWorkout = asyncHandler(async (req, res) => {
 });
 
 const generateRoutine = asyncHandler(async (req, res) => {
-  const { goal, daysPerWeek, equipment, experience } = req.body;
-  const routineMarkdown = await generateAiRoutine({
-    goal,
-    daysPerWeek: Number(daysPerWeek) || 4,
-    equipment: Array.isArray(equipment) ? equipment : ['BARBELL', 'DUMBBELLS'],
-    experience,
-  });
+  const draft = await routineService.generateAiRoutineDraft(
+    req.user._id,
+    req.validated?.body || req.body || {}
+  );
 
   return ApiResponse.success(
     res,
-    { routineMarkdown },
-    'AI routine generated successfully'
+    { draft },
+    'Routine draft generated. Save it to add it to your routines.'
   );
 });
 

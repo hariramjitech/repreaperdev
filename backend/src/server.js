@@ -9,14 +9,6 @@ async function bootstrap() {
     // 1. Initialize MongoDB connection
     await connectDatabase();
 
-    // 1b. Auto-seed core exercise catalogue if empty
-    try {
-      const { ensureExercisesSeeded } = require('./services/exercise.service');
-      await ensureExercisesSeeded();
-    } catch (seedErr) {
-      console.warn('⚠️ [Server] Exercise auto-seed note:', seedErr.message);
-    }
-
     // 2. Start HTTP server
     server = app.listen(config.PORT, '0.0.0.0', () => {
       console.log('====================================================');

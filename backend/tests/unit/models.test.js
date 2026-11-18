@@ -2,6 +2,7 @@ const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const mongoose = require('mongoose');
 const { ProfileModel } = require('../../src/models/profile.model');
+const { WorkoutSessionModel } = require('../../src/models/workoutSession.model');
 const {
   UserModel,
   UserRoles,
@@ -19,8 +20,34 @@ const {
   completeWorkoutSchema,
   startWorkoutSchema,
 } = require('../../src/validators/workout.validator');
+const {
+  updateProfileSchema,
+} = require('../../src/validators/profile.validator');
+const {
+  createCompetitionSchema,
+} = require('../../src/validators/competition.validator');
 
 describe('Database model consistency', () => {
+  test('workout indexes scope idempotency per user and enforce one active session', () => {
+    const indexes = WorkoutSessionModel.schema.indexes();
+    const idempotencyIndex = indexes.find(([, options]) =>
+      options.name === 'uniq_workout_user_idempotency'
+    );
+    const activeIndex = indexes.find(([, options]) =>
+      options.name === 'uniq_active_workout_per_user'
+    );
+
+    assert.deepEqual(idempotencyIndex[0], { userId: 1, idempotencyKey: 1 });
+    assert.equal(idempotencyIndex[1].unique, true);
+    assert.deepEqual(idempotencyIndex[1].partialFilterExpression, {
+      idempotencyKey: { $type: 'string' },
+    });
+    assert.deepEqual(activeIndex[0], { userId: 1 });
+    assert.equal(activeIndex[1].unique, true);
+    assert.deepEqual(activeIndex[1].partialFilterExpression, { status: 'IN_PROGRESS' });
+    assert.notEqual(WorkoutSessionModel.schema.path('idempotencyKey').options.unique, true);
+  });
+
   test('profiles default to private visibility', () => {
     const profile = new ProfileModel({
       userId: new mongoose.Types.ObjectId(),
@@ -135,6 +162,37 @@ describe('Database model consistency', () => {
     assert.equal(sets[0].isCompleted, false);
   });
 
+  test('routine selection respects the athlete timezone instead of UTC calendar boundaries', () => {
+    const routine = {
+      schedule: [
+        {
+          dayNumber: 1,
+          isRestDay: false,
+          exercises: [{
+            exerciseId: '507f1f77bcf86cd799439011',
+            exerciseName: 'Barbell Squat',
+            targetSets: 2,
+            targetRepsMin: 6,
+          }],
+        },
+        {
+          dayNumber: 2,
+          isRestDay: false,
+          exercises: [{
+            exerciseId: '507f1f77bcf86cd799439012',
+            exerciseName: 'Bench Press',
+            targetSets: 1,
+            targetRepsMin: 8,
+          }],
+        },
+      ],
+    };
+
+    const nyMonday = new Date('2026-11-16T23:30:00-05:00');
+    assert.equal(getRoutineExercisesForToday(routine, nyMonday, undefined, 'America/New_York').length, 1);
+    assert.equal(createInitialWorkoutSets(routine, nyMonday, undefined, 'America/New_York')[0].exerciseId, '507f1f77bcf86cd799439011');
+  });
+
   test('session formatter exposes backend repsCompleted as frontend reps', () => {
     const session = formatSession({
       sets: [{
@@ -180,5 +238,62 @@ describe('Database model consistency', () => {
 
     assert.equal(start.success, true);
     assert.equal(completion.success, true);
+  });
+
+  test('profile and competition schemas accept athlete biometrics, coach authority, and gym affiliation', () => {
+    const profileUpdate = updateProfileSchema.safeParse({
+      body: {
+        displayName: 'Coach Titan',
+        height: 182,
+        weight: 88.5,
+        targetWeight: 85.0,
+        bodyFatPercentage: 12.5,
+        gender: 'MALE',
+        age: 29,
+        gymAffiliation: 'Metroflex Iron Asylum',
+        gymLocation: 'Austin, TX',
+        role: 'COACH',
+        isCoach: true,
+        coachSpecialty: 'Powerlifting & Strongman',
+        coachBio: '10 years building champions on the platform.',
+        coachingExperienceYears: 10,
+        dailyCalorieTarget: 3200,
+        dailyWaterTargetLiters: 4.0,
+      },
+    });
+
+    assert.equal(profileUpdate.success, true);
+
+    const competitionCreation = createCompetitionSchema.safeParse({
+      body: {
+        title: 'Metroflex Spring Clash',
+        gymAffiliation: 'Metroflex Iron Asylum',
+        description: 'Gym-wide verified volume wars for powerlifters.',
+        scoringMode: 'VOLUME_LOAD',
+        startAt: new Date(Date.now() + 86400000).toISOString(),
+        endAt: new Date(Date.now() + 14 * 86400000).toISOString(),
+        registrationDeadline: new Date(Date.now() + 86400000).toISOString(),
+        participantLimit: 150,
+        isPrivate: false,
+        rules: ['Full lockout on all reps', 'Video proof required'],
+      },
+    });
+
+    assert.equal(competitionCreation.success, true);
+
+    const profileDoc = new ProfileModel({
+      userId: new mongoose.Types.ObjectId(),
+      clerkId: 'clerk_coach_test',
+      height: 182,
+      weight: 88.5,
+      gymAffiliation: 'Metroflex Iron Asylum',
+      isCoach: true,
+      coachSpecialty: 'Powerlifting',
+    });
+
+    assert.equal(profileDoc.height, 182);
+    assert.equal(profileDoc.weight, 88.5);
+    assert.equal(profileDoc.gymAffiliation, 'Metroflex Iron Asylum');
+    assert.equal(profileDoc.isCoach, true);
   });
 });

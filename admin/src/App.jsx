@@ -3,13 +3,9 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { AdminLayout } from './components/layout/AdminLayout';
 import { OverviewPage } from './pages/OverviewPage';
+import { ExercisesPage } from './pages/ExercisesPage';
 import { BattleArenaPage } from './pages/BattleArenaPage';
 import { UsersPage } from './pages/UsersPage';
-import { XpControlPage } from './pages/XpControlPage';
-import { ModerationPage } from './pages/ModerationPage';
-import { AuditTrailPage } from './pages/AuditTrailPage';
-import { SystemPage } from './pages/SystemPage';
-import { ExercisesPage } from './pages/ExercisesPage';
 
 export default function App() {
   return (
@@ -23,13 +19,15 @@ export default function App() {
         }
       >
         <Route index element={<OverviewPage />} />
+        <Route path="exercises" element={<ExercisesPage />} />
         <Route path="arena" element={<BattleArenaPage />} />
         <Route path="users" element={<UsersPage />} />
-        <Route path="xp-control" element={<XpControlPage />} />
-        <Route path="moderation" element={<ModerationPage />} />
-        <Route path="audit-trail" element={<AuditTrailPage />} />
-        <Route path="system" element={<SystemPage />} />
-        <Route path="exercises" element={<ExercisesPage />} />
+
+        {/* Legacy redirects */}
+        <Route path="xp-control" element={<Navigate to="/users" replace />} />
+        <Route path="moderation" element={<Navigate to="/users" replace />} />
+        <Route path="audit-trail" element={<Navigate to="/" replace />} />
+        <Route path="system" element={<Navigate to="/" replace />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

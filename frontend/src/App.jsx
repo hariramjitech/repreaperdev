@@ -15,10 +15,12 @@ import ActiveWorkoutPage from './features/workouts/pages/ActiveWorkoutPage';
 import WorkoutSummaryPage from './features/workouts/pages/WorkoutSummaryPage';
 import ExerciseCatalogPage from './features/exercises/pages/ExerciseCatalogPage';
 import NutritionPage from './features/nutrition/pages/NutritionPage';
+import CatalogManagementPage from './features/admin/pages/CatalogManagementPage';
 import CompetitionsPage from './features/competitions/pages/CompetitionsPage';
 import CompetitionDetailsPage from './features/competitions/pages/CompetitionDetailsPage';
 import LeaderboardPage from './features/leaderboard/pages/LeaderboardPage';
 import SocialFeedPage from './features/social/pages/SocialFeedPage';
+import ProfilePage from './features/profile/pages/ProfilePage';
 import ProtectedRoute from './routes/ProtectedRoute';
 import PublicOnlyRoute from './routes/PublicOnlyRoute';
 
@@ -33,7 +35,7 @@ export function App() {
           Skip to main content
         </a>
         <Navbar />
-        <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
+        <main id="main-content" tabIndex={-1} className="flex-1 outline-none w-full">
           <ErrorBoundary>
             <Routes>
           {/* Public Landing Page */}
@@ -130,6 +132,14 @@ export function App() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/admin/catalog"
+            element={
+              <ProtectedRoute requiredRole="ADMIN">
+                <CatalogManagementPage />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Protected Competitions & Arena */}
           <Route
@@ -165,6 +175,24 @@ export function App() {
             element={
               <ProtectedRoute>
                 <SocialFeedPage />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Protected Athlete & Gym Coach Profile */}
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute>
+                <ProfilePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/profile/:userId"
+            element={
+              <ProtectedRoute>
+                <ProfilePage />
               </ProtectedRoute>
             }
           />

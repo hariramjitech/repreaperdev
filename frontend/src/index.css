@@ -116,17 +116,49 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+button, a, input, select, textarea, [role="button"] {
+  touch-action: manipulation;
+}
+
 html {
   scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
   overscroll-behavior-y: none;
 }
 
+/* Prevent auto-zooming on focus in iOS Safari */
+@media (max-width: 640px) {
+  input[type="text"],
+  input[type="number"],
+  input[type="email"],
+  input[type="password"],
+  input[type="search"],
+  input[type="datetime-local"],
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
 /* Safe Area Inset Support for Modern Mobile Devices */
 .safe-area-inset-bottom {
   padding-bottom: max(env(safe-area-inset-bottom), 0.75rem);
+}
+
+.safe-area-bottom {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom, 12px));
+}
+
+.safe-area-top {
+  padding-top: max(0.5rem, env(safe-area-inset-top, 0px));
+}
+
+/* Momentum scrolling for touch devices */
+.scroll-touch {
+  -webkit-overflow-scrolling: touch;
 }
 
 /* Custom Scrollbar Utilities */

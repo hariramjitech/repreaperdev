@@ -1,5 +1,6 @@
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
+const mongoose = require('mongoose');
 const {
   calculateLevelFromXp,
   calculateBloodLevelFromBlood,
@@ -129,8 +130,13 @@ describe('Sports Science Calculations', () => {
 });
 
 test('duplicate progression awards return the original ledger grant', async () => {
+  const originalStartSession = mongoose.startSession;
   const originalLedgerFindOne = ProgressionLedgerModel.findOne;
   const originalProfileFindOne = ProfileModel.findOne;
+  mongoose.startSession = async () => ({
+    withTransaction: async (callback) => callback(),
+    endSession: async () => {},
+  });
   const profile = {
     totalXp: 480,
     blood: 0,
@@ -162,7 +168,70 @@ test('duplicate progression awards return the original ledger grant', async () =
     assert.equal(result.newLevel, 1);
     assert.equal(result.newRank, 'TRAINEE');
   } finally {
+    mongoose.startSession = originalStartSession;
     ProgressionLedgerModel.findOne = originalLedgerFindOne;
+    ProfileModel.findOne = originalProfileFindOne;
+  }
+});
+
+test('progression ledger and profile updates share one transaction session', async () => {
+  const originalStartSession = mongoose.startSession;
+  const originalLedgerFindOne = ProgressionLedgerModel.findOne;
+  const originalLedgerFind = ProgressionLedgerModel.find;
+  const originalLedgerCreate = ProgressionLedgerModel.create;
+  const originalProfileFindOne = ProfileModel.findOne;
+  let transactionRan = false;
+  let ledgerOptions;
+  let profileSaveOptions;
+  const session = {
+    id: 'transaction-session',
+    withTransaction: async (callback) => {
+      transactionRan = true;
+      await callback();
+    },
+    endSession: async () => {},
+  };
+
+  mongoose.startSession = async () => session;
+  ProgressionLedgerModel.findOne = () => ({
+    session: () => null,
+  });
+  ProgressionLedgerModel.find = () => ({
+    session: () => ({
+      lean: async () => [],
+    }),
+  });
+  ProgressionLedgerModel.create = async (document, options) => {
+    ledgerOptions = options;
+    return document;
+  };
+  ProfileModel.findOne = () => ({
+    totalXp: 100,
+    blood: 0,
+    currentLevel: 1,
+    reaperRank: 'TRAINEE',
+    isXpMaxed: false,
+    save: async (options) => {
+      profileSaveOptions = options;
+    },
+  });
+
+  try {
+    await awardProgressionXp({
+      userId: 'user-id',
+      sourceType: 'WORKOUT_COMPLETE',
+      sourceId: 'workout-id',
+      xpDelta: 5,
+    });
+
+    assert.equal(transactionRan, true);
+    assert.deepEqual(ledgerOptions, { session });
+    assert.deepEqual(profileSaveOptions, { session });
+  } finally {
+    mongoose.startSession = originalStartSession;
+    ProgressionLedgerModel.findOne = originalLedgerFindOne;
+    ProgressionLedgerModel.find = originalLedgerFind;
+    ProgressionLedgerModel.create = originalLedgerCreate;
     ProfileModel.findOne = originalProfileFindOne;
   }
 });

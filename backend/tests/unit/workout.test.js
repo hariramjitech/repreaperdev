@@ -3,17 +3,23 @@ const assert = require('node:assert/strict');
 const mongoose = require('mongoose');
 const {
   updateWorkoutSchema,
+  syncSetsSchema,
   workoutIdParamSchema,
 } = require('../../src/validators/workout.validator');
 const {
   updateWorkout,
   deleteWorkout,
   validateSetCountLimits,
+  validateExerciseReferences,
   completeWorkout,
   discardWorkout,
   getCompletionTiming,
+  pauseWorkout,
+  resumeWorkout,
+  syncWorkoutSets,
 } = require('../../src/services/workout.service');
 const { WorkoutSessionModel } = require('../../src/models/workoutSession.model');
+const { ExerciseModel } = require('../../src/models/exercise.model');
 const {
   calculateLevelFromXp,
   getRankForXp,
@@ -73,13 +79,15 @@ describe('Workout Edit and Delete Suite', () => {
     assert.equal(statusChange.success, false);
   });
 
-  test('workout set limits apply to all write paths', () => {
+  test('workout set limits apply to all write paths', async () => {
     const sets = Array.from({ length: 12 }, (_, index) => ({
       exerciseId: '507f1f77bcf86cd799439011',
       setNumber: index + 1,
     }));
 
     assert.doesNotThrow(() => validateSetCountLimits(sets));
+    assert.doesNotThrow(() => validateSetCountLimits(undefined));
+    await assert.doesNotReject(() => validateExerciseReferences(undefined));
     assert.throws(
       () => validateSetCountLimits([...sets, { ...sets[0], setNumber: 13 }]),
       /maximum 12 sets allowed per exercise/
@@ -105,13 +113,62 @@ describe('Workout Edit and Delete Suite', () => {
     );
   });
 
+  test('completion timing excludes completed and currently active pause intervals', () => {
+    const workout = {
+      startedAt: new Date('2026-11-17T10:00:00.000Z'),
+      pausedAt: new Date('2026-11-17T10:04:00.000Z'),
+      totalPausedSeconds: 60,
+    };
+    const now = new Date('2026-11-17T10:10:00.000Z');
+
+    assert.deepEqual(getCompletionTiming(workout, '2026-11-17T10:05:00.000Z', now), {
+      endedAt: new Date('2026-11-17T10:05:00.000Z'),
+      durationSeconds: 180,
+    });
+  });
+
+  test('workout pause and resume persist time outside the active duration', async () => {
+    const originalFindOne = WorkoutSessionModel.findOne;
+    const session = {
+      status: 'IN_PROGRESS',
+      pausedAt: null,
+      totalPausedSeconds: 0,
+      save: async () => {},
+    };
+
+    try {
+      WorkoutSessionModel.findOne = async () => session;
+      const paused = await pauseWorkout('workout-1', 'athlete-1');
+      assert.ok(paused.pausedAt);
+
+      session.pausedAt = new Date(Date.now() - 3000);
+      const resumed = await resumeWorkout('workout-1', 'athlete-1');
+      assert.equal(resumed.pausedAt, null);
+      assert.ok(resumed.totalPausedSeconds >= 3);
+    } finally {
+      WorkoutSessionModel.findOne = originalFindOne;
+    }
+  });
+
   test('completion cannot use client duration to bypass the velocity guardrail', async () => {
     const originalFindOne = WorkoutSessionModel.findOne;
+    const originalStartSession = mongoose.startSession;
+    const originalExerciseFind = ExerciseModel.find;
+    mongoose.startSession = async () => ({
+      withTransaction: async (callback) => callback(),
+      endSession: async () => {},
+    });
+    ExerciseModel.find = () => ({
+      select: () => ({
+        lean: async () => [{ _id: '507f1f77bcf86cd799439011', canonicalName: 'Squat' }],
+      }),
+    });
     WorkoutSessionModel.findOne = async () => ({
       status: 'IN_PROGRESS',
       startedAt: new Date(Date.now() - 1000),
       sets: Array.from({ length: 4 }, (_, index) => ({
-        exerciseId: 'exercise-id',
+        exerciseId: '507f1f77bcf86cd799439011',
+        exerciseName: 'Squat',
         setType: 'WORKING',
         weightKg: 20,
         repsCompleted: 8,
@@ -129,11 +186,18 @@ describe('Workout Edit and Delete Suite', () => {
       );
     } finally {
       WorkoutSessionModel.findOne = originalFindOne;
+      mongoose.startSession = originalStartSession;
+      ExerciseModel.find = originalExerciseFind;
     }
   });
 
   test('completed workout retries return the saved progression result', async () => {
     const originalFindOne = WorkoutSessionModel.findOne;
+    const originalStartSession = mongoose.startSession;
+    mongoose.startSession = async () => ({
+      withTransaction: async (callback) => callback(),
+      endSession: async () => {},
+    });
     const savedResult = {
       newPersonalRecords: [{ type: 'MAX_WEIGHT', value: 100 }],
       progression: { xpGranted: 5 },
@@ -160,11 +224,17 @@ describe('Workout Edit and Delete Suite', () => {
       assert.equal(result.message, savedResult.message);
     } finally {
       WorkoutSessionModel.findOne = originalFindOne;
+      mongoose.startSession = originalStartSession;
     }
   });
 
   test('discarded and completed workouts cannot take invalid state transitions', async () => {
     const originalFindOne = WorkoutSessionModel.findOne;
+    const originalStartSession = mongoose.startSession;
+    mongoose.startSession = async () => ({
+      withTransaction: async (callback) => callback(),
+      endSession: async () => {},
+    });
     const workout = { status: 'DISCARDED' };
     WorkoutSessionModel.findOne = async () => workout;
 
@@ -181,6 +251,119 @@ describe('Workout Edit and Delete Suite', () => {
       );
     } finally {
       WorkoutSessionModel.findOne = originalFindOne;
+      mongoose.startSession = originalStartSession;
+    }
+  });
+
+  test('set sync requires a revision and rejects a stale write atomically', async () => {
+    const validPayload = syncSetsSchema.safeParse({
+      body: { expectedRevision: 3, sets: [] },
+    });
+    assert.equal(validPayload.success, true);
+    assert.equal(syncSetsSchema.safeParse({ body: { sets: [] } }).success, false);
+
+    const originalFindOne = WorkoutSessionModel.findOne;
+    const originalFindOneAndUpdate = WorkoutSessionModel.findOneAndUpdate;
+    WorkoutSessionModel.findOne = async () => ({ status: 'IN_PROGRESS', revision: 3 });
+    let updateFilter;
+    WorkoutSessionModel.findOneAndUpdate = async (filter) => {
+      updateFilter = filter;
+      return null;
+    };
+
+    try {
+      await assert.rejects(
+        syncWorkoutSets('workout-id', 'user-id', [], 3),
+        (error) => error.statusCode === 409 && error.code === 'WORKOUT_REVISION_CONFLICT'
+      );
+      assert.equal(updateFilter.revision, 3);
+      assert.equal(updateFilter.status, 'IN_PROGRESS');
+    } finally {
+      WorkoutSessionModel.findOne = originalFindOne;
+      WorkoutSessionModel.findOneAndUpdate = originalFindOneAndUpdate;
+    }
+  });
+
+  test('workout set writes validate exercise IDs and replace client names with catalogue names', async () => {
+    const originalFindOne = WorkoutSessionModel.findOne;
+    const originalFindOneAndUpdate = WorkoutSessionModel.findOneAndUpdate;
+    const originalExerciseFind = ExerciseModel.find;
+    const exerciseId = '507f1f77bcf86cd799439011';
+    let update;
+    WorkoutSessionModel.findOne = async () => ({ status: 'IN_PROGRESS', revision: 2 });
+    WorkoutSessionModel.findOneAndUpdate = async (_filter, nextUpdate) => {
+      update = nextUpdate;
+      return { revision: 3, sets: nextUpdate.$set.sets };
+    };
+    ExerciseModel.find = () => ({
+      select: () => ({
+        lean: async () => [{ _id: exerciseId, canonicalName: 'Barbell Squat' }],
+      }),
+    });
+
+    try {
+      await syncWorkoutSets('workout-id', 'user-id', [{
+        exerciseId,
+        exerciseName: 'Fake exercise',
+        setNumber: 1,
+        weightKg: 50,
+        repsCompleted: 8,
+      }], 2);
+      assert.equal(update.$set.revision, 3);
+      assert.equal(update.$set.sets[0].exerciseName, 'Barbell Squat');
+      await assert.rejects(
+        syncWorkoutSets('workout-id', 'user-id', [{
+          exerciseId: 'not-an-object-id',
+          exerciseName: 'Unknown',
+          setNumber: 1,
+          weightKg: 50,
+          repsCompleted: 8,
+        }], 2),
+        (error) => error.statusCode === 400
+      );
+      await assert.rejects(
+        syncWorkoutSets('workout-id', 'user-id', [{
+          exerciseId: '507f1f77bcf86cd799439012',
+          exerciseName: 'Unpublished or missing',
+          setNumber: 1,
+          weightKg: 50,
+          repsCompleted: 8,
+        }], 2),
+        (error) => error.statusCode === 400
+      );
+    } finally {
+      WorkoutSessionModel.findOne = originalFindOne;
+      WorkoutSessionModel.findOneAndUpdate = originalFindOneAndUpdate;
+      ExerciseModel.find = originalExerciseFind;
+    }
+  });
+
+  test('workout deletion runs inside a MongoDB transaction', async () => {
+    const originalFindOne = WorkoutSessionModel.findOne;
+    const originalStartSession = mongoose.startSession;
+    let transactionStarted = false;
+    let sessionEnded = false;
+    WorkoutSessionModel.findOne = async () => null;
+    mongoose.startSession = async () => ({
+      withTransaction: async (callback) => {
+        transactionStarted = true;
+        await callback();
+      },
+      endSession: async () => {
+        sessionEnded = true;
+      },
+    });
+
+    try {
+      await assert.rejects(
+        deleteWorkout('workout-id', 'user-id'),
+        (error) => error.statusCode === 404
+      );
+      assert.equal(transactionStarted, true);
+      assert.equal(sessionEnded, true);
+    } finally {
+      WorkoutSessionModel.findOne = originalFindOne;
+      mongoose.startSession = originalStartSession;
     }
   });
 

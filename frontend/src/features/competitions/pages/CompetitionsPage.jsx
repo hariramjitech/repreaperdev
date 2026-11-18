@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuthContext } from '../../auth/context/AuthContext';
 import { competitionService } from '../../../services/api';
+import CreateCompetitionModal from '../components/CreateCompetitionModal';
 import {
   Trophy,
   Shield,
@@ -8,20 +10,32 @@ import {
   AlertCircle,
   Lock,
   X,
+  Plus,
 } from 'lucide-react';
 
 export const CompetitionsPage = () => {
   const navigate = useNavigate();
+  const { role, profile } = useAuthContext();
   const [competitions, setCompetitions] = useState([]);
   const [activeTab, setActiveTab] = useState('ACTIVE'); // 'ALL' | 'ACTIVE' | 'UPCOMING' | 'COMPLETED'
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  // Create Modal state
+  const [createModalOpen, setCreateModalOpen] = useState(false);
 
   // Join Modal state
   const [selectedComp, setSelectedComp] = useState(null);
   const [passcode, setPasscode] = useState('');
   const [joining, setJoining] = useState(false);
   const [joinSuccess, setJoinSuccess] = useState(null);
+
+  const isCoachOrOrganizer =
+    role === 'COACH' ||
+    profile?.isCoach ||
+    role === 'ORGANIZER' ||
+    role === 'ADMIN' ||
+    role === 'SUPER_ADMIN';
 
   useEffect(() => {
     async function fetchCompetitions() {
@@ -91,7 +105,17 @@ export const CompetitionsPage = () => {
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+            {isCoachOrOrganizer && (
+              <button
+                onClick={() => setCreateModalOpen(true)}
+                className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-[#C40500] text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-[0_0_15px_rgba(225,6,0,0.35)] active:scale-95"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Forge Battle Arena</span>
+              </button>
+            )}
+
             <button
               onClick={() => navigate('/leaderboards')}
               className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#141414] hover:bg-[#1E1E1E] text-white border border-white/10 rounded-xl text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95"
@@ -103,7 +127,7 @@ export const CompetitionsPage = () => {
         </div>
 
         {/* Status Filter Tabs */}
-        <div className="flex gap-2 sm:gap-3 border-b border-white/[0.08] overflow-x-auto scrollbar-none pb-0.5">
+        <div className="flex gap-2 sm:gap-3 border-b border-white/[0.08] overflow-x-auto scrollbar-none scroll-touch pb-0.5">
           {['ACTIVE', 'ALL', 'UPCOMING', 'COMPLETED'].map((tab) => (
             <button
               key={tab}
@@ -232,17 +256,17 @@ export const CompetitionsPage = () => {
                   </div>
 
                   {/* Action CTAs */}
-                  <div className="flex items-center gap-2 pt-2">
+                  <div className="flex flex-col xs:flex-row items-stretch xs:items-center gap-2 pt-2">
                     <button
                       onClick={() => navigate(`/competitions/${comp._id}`)}
-                      className="flex-1 min-h-[44px] px-3 py-2 bg-[#0B0B0B] hover:bg-[#1E1E1E] border border-white/10 rounded-xl text-xs font-semibold uppercase text-white transition-colors text-center cursor-pointer active:scale-95"
+                      className="w-full xs:flex-1 min-h-[44px] px-3 py-2 bg-[#0B0B0B] hover:bg-[#1E1E1E] border border-white/10 rounded-xl text-xs font-semibold uppercase text-white transition-colors text-center cursor-pointer active:scale-95"
                     >
                       Podium & Rules
                     </button>
                     {isActive && (
                       <button
                         onClick={() => setSelectedComp(comp)}
-                        className="flex-1 min-h-[44px] px-4 py-2 bg-[#E10600] hover:bg-[#C40500] text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg shadow-red-950/50 flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 border border-red-500/30"
+                        className="w-full xs:flex-1 min-h-[44px] px-4 py-2 bg-[#E10600] hover:bg-[#C40500] text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg shadow-red-950/50 flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 border border-red-500/30"
                       >
                         <span>Enter Arena</span>
                         <ArrowRight className="w-4 h-4" />
@@ -259,7 +283,7 @@ export const CompetitionsPage = () => {
       {/* Join Passcode Modal */}
       {selectedComp && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6 animate-in fade-in duration-200">
-          <div className="bg-[#141414] border border-white/[0.08] rounded-3xl w-full max-w-md p-6 space-y-5 shadow-2xl">
+          <div className="bg-[#141414] border border-white/[0.08] rounded-3xl w-full max-w-md p-5 sm:p-6 space-y-4 sm:space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto scroll-touch">
             <div className="flex items-center justify-between border-b border-white/[0.08] pb-3.5">
               <div className="flex items-center gap-2">
                 <Shield className="w-5 h-5 text-[#E10600]" />
@@ -268,7 +292,7 @@ export const CompetitionsPage = () => {
               <button
                 onClick={() => setSelectedComp(null)}
                 aria-label="Close modal"
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-neutral-400 hover:text-white rounded-lg transition-colors cursor-pointer"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-neutral-400 hover:text-white rounded-lg transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -320,6 +344,19 @@ export const CompetitionsPage = () => {
           </div>
         </div>
       )}
+
+      {/* Coach Forge Battle Arena Modal */}
+      <CreateCompetitionModal
+        isOpen={createModalOpen}
+        onClose={() => setCreateModalOpen(false)}
+        defaultGym={profile?.gymAffiliation || ''}
+        onSuccess={(newArena) => {
+          if (newArena) {
+            setCompetitions((prev) => [newArena, ...prev]);
+            navigate(`/competitions/${newArena._id}`);
+          }
+        }}
+      />
     </div>
   );
 };

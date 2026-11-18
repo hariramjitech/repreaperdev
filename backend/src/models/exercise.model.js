@@ -80,11 +80,8 @@ const ExerciseSchema = new mongoose.Schema(
       default: [],
     },
     source: {
-      provider: { type: String, default: 'RepReaper curated' },
-      recordId: { type: Number, default: null },
-      attribution: { type: String, default: null },
-      url: { type: String, default: null },
-      license: { type: String, default: null },
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
     },
     videoDemoUrl: {
       type: String,

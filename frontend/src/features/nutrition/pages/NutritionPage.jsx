@@ -1,5 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { formatNumber } from '../../../utils/formatters';
+import { nutritionService } from '../../../services/api';
+import { useAuthContext } from '../../auth/context/AuthContext';
 import {
   Utensils,
   Flame,
@@ -17,74 +20,44 @@ import {
   X,
 } from 'lucide-react';
 
-// Common athletic staples calibrated per 100g or standard serving
-const FOOD_CODEX = [
-  { id: 'chicken-breast', name: 'Chicken Breast (Cooked)', portion: '100g', calories: 165, protein: 31, carbs: 0, fat: 3.6, category: 'PROTEIN' },
-  { id: 'whey-protein', name: 'Whey Protein Isolate', portion: '1 Scoop (30g)', calories: 120, protein: 25, carbs: 2, fat: 1, category: 'PROTEIN' },
-  { id: 'eggs-whole', name: 'Whole Eggs (2 Large)', portion: '100g (2 eggs)', calories: 143, protein: 13, carbs: 1, fat: 10, category: 'PROTEIN' },
-  { id: 'egg-whites', name: 'Liquid Egg Whites', portion: '150g', calories: 75, protein: 16, carbs: 1, fat: 0.2, category: 'PROTEIN' },
-  { id: 'greek-yogurt', name: 'Greek Yogurt 0% Plain', portion: '170g', calories: 100, protein: 17, carbs: 6, fat: 0, category: 'PROTEIN' },
-  { id: 'ground-beef', name: 'Lean Ground Beef (90/10)', portion: '100g', calories: 176, protein: 26, carbs: 0, fat: 10, category: 'PROTEIN' },
-  { id: 'salmon-fillet', name: 'Atlantic Salmon Fillet', portion: '100g', calories: 206, protein: 22, carbs: 0, fat: 13, category: 'PROTEIN' },
-  { id: 'tuna-canned', name: 'Tuna in Springwater', portion: '1 Can (120g)', calories: 132, protein: 30, carbs: 0, fat: 1, category: 'PROTEIN' },
-  { id: 'cottage-cheese', name: 'Low-Fat Cottage Cheese', portion: '150g', calories: 120, protein: 18, carbs: 5, fat: 2, category: 'PROTEIN' },
-  { id: 'paneer-lowfat', name: 'Low-Fat Paneer', portion: '100g', calories: 180, protein: 24, carbs: 4, fat: 7, category: 'PROTEIN' },
-  { id: 'white-rice', name: 'Cooked Jasmine/Basmati Rice', portion: '150g', calories: 195, protein: 4, carbs: 43, fat: 0.4, category: 'CARBS' },
-  { id: 'rolled-oats', name: 'Rolled Oats (Dry)', portion: '60g', calories: 234, protein: 8, carbs: 40, fat: 4, category: 'CARBS' },
-  { id: 'sweet-potato', name: 'Baked Sweet Potato', portion: '150g', calories: 135, protein: 3, carbs: 31, fat: 0.2, category: 'CARBS' },
-  { id: 'banana-large', name: 'Banana (Medium-Large)', portion: '1 Fruit (120g)', calories: 105, protein: 1.3, carbs: 27, fat: 0.4, category: 'CARBS' },
-  { id: 'whole-wheat-bread', name: 'Whole Wheat Toast', portion: '2 Slices (60g)', calories: 150, protein: 7, carbs: 26, fat: 2, category: 'CARBS' },
-  { id: 'quinoa-cooked', name: 'Cooked Quinoa', portion: '150g', calories: 180, protein: 6, carbs: 32, fat: 3, category: 'CARBS' },
-  { id: 'peanut-butter', name: 'Natural Peanut Butter', portion: '2 Tbsp (32g)', calories: 190, protein: 8, carbs: 7, fat: 16, category: 'FATS' },
-  { id: 'almonds-raw', name: 'Raw Whole Almonds', portion: '30g (~23 nuts)', calories: 170, protein: 6, carbs: 6, fat: 15, category: 'FATS' },
-  { id: 'olive-oil', name: 'Extra Virgin Olive Oil', portion: '1 Tbsp (14ml)', calories: 120, protein: 0, carbs: 0, fat: 14, category: 'FATS' },
-  { id: 'avocado', name: 'Fresh Avocado', portion: '100g (1/2 fruit)', calories: 160, protein: 2, carbs: 9, fat: 15, category: 'FATS' },
-];
+const FOOD_CATEGORIES = ['ALL', 'PROTEIN', 'CARBS', 'FATS', 'DAIRY', 'FRUIT', 'VEGETABLE', 'MEALS', 'DRINKS'];
+const BASE_TARGETS = { calories: 2000, protein: 120, carbs: 250, fat: 65, waterMl: 2500 };
+
+const getLocalDateKey = (date = new Date()) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
 
 const MEAL_PHASES = [
-  { id: 'DAWN', name: 'Dawn Fuel (Breakfast)', subtitle: 'Break fast & ignite central nervous drive' },
-  { id: 'MIDDAY', name: 'Midday Sustenance (Lunch)', subtitle: 'Sustain metabolic burn and glycogen reserves' },
-  { id: 'PRE_WORKOUT', name: 'Crucible Primer (Pre-Workout)', subtitle: 'Nitric oxide, electrolytes & fast glycogen' },
-  { id: 'POST_WORKOUT', name: 'Anabolic Harvest (Post-Workout)', subtitle: 'Rapid muscle protein synthesis & glycogen replenishment' },
-  { id: 'TWILIGHT', name: 'Twilight Feast (Dinner)', subtitle: 'Slow-release casein & tissue repair before slumber' },
+  { id: 'DAWN', name: 'Breakfast', subtitle: 'Your first meal of the day' },
+  { id: 'MIDDAY', name: 'Lunch', subtitle: 'A meal to keep you fueled' },
+  { id: 'PRE_WORKOUT', name: 'Pre-workout', subtitle: 'Food eaten before training' },
+  { id: 'POST_WORKOUT', name: 'Post-workout', subtitle: 'Food eaten after training' },
+  { id: 'TWILIGHT', name: 'Dinner', subtitle: 'Your evening meal' },
 ];
 
 export const NutritionPage = () => {
-  const todayIsoDate = useMemo(() => new Date().toISOString().split('T')[0], []);
-
-  // Date Navigator state (defaults to today)
-  const [selectedDate, setSelectedDate] = useState(() => {
-    const today = new Date();
-    return today.toISOString().split('T')[0];
-  });
-
-  // Daily Targets (customizable or defaults based on profile)
-  const [targets, setTargets] = useState(() => {
-    const saved = localStorage.getItem('repreaper_nutrition_targets');
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch (err) {
-        console.warn('Target parse error:', err);
-      }
-    }
-    return {
-      calories: 2800,
-      protein: 200,
-      carbs: 320,
-      fat: 70,
-      waterMl: 4000,
-    };
-  });
-
-  // Daily Meals & Water for current date
+  const { role } = useAuthContext();
+  const todayIsoDate = useMemo(() => getLocalDateKey(), []);
+  const [selectedDate, setSelectedDate] = useState(() => getLocalDateKey());
+  const [targets, setTargets] = useState(BASE_TARGETS);
+  const [recommendedTargets, setRecommendedTargets] = useState(null);
+  const [hasProfileWeight, setHasProfileWeight] = useState(false);
+  const [isMinor, setIsMinor] = useState(false);
   const [meals, setMeals] = useState({});
   const [waterConsumed, setWaterConsumed] = useState(0);
-
-  // Modal State
-  const [activePhase, setActivePhase] = useState(null); // which meal phase is being added to
+  const [foods, setFoods] = useState([]);
+  const [isFoodsLoading, setIsFoodsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [nutritionError, setNutritionError] = useState('');
+  const [foodCategory, setFoodCategory] = useState('ALL');
+  const [quantity, setQuantity] = useState(1);
+  const [activePhase, setActivePhase] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeTab, setActiveTab] = useState('CODEX'); // 'CODEX' | 'CUSTOM' | 'TARGETS'
+  const [activeTab, setActiveTab] = useState('CODEX');
   const [customFood, setCustomFood] = useState({
     name: '',
     portion: '1 Serving',
@@ -94,88 +67,178 @@ export const NutritionPage = () => {
     fat: '',
   });
 
-  // Targets Editor Modal
   const [isEditingTargets, setIsEditingTargets] = useState(false);
   const [tempTargets, setTempTargets] = useState(targets);
 
-  // Load date's meal ledger from localStorage
   useEffect(() => {
-    const key = `repreaper_meals_${selectedDate}`;
-    const waterKey = `repreaper_water_${selectedDate}`;
-    const savedMeals = localStorage.getItem(key);
-    const savedWater = localStorage.getItem(waterKey);
+    let active = true;
+    nutritionService.getDaily(selectedDate)
+      .then((response) => {
+        if (!active) return;
+        const daily = response?.data?.daily;
+        if (!daily) throw new Error('The nutrition log could not be loaded.');
+        const groupedMeals = {};
+        (daily.entries || []).forEach((entry) => {
+          const phaseEntries = groupedMeals[entry.phase] || [];
+          phaseEntries.push({
+            ...entry,
+            entryId: entry._id,
+          });
+          groupedMeals[entry.phase] = phaseEntries;
+        });
+        setMeals(groupedMeals);
+        setWaterConsumed(Number(daily.waterConsumedMl) || 0);
+        setRecommendedTargets(daily.recommendation || null);
+        setHasProfileWeight(Boolean(daily.hasProfileWeight));
+        setIsMinor(Boolean(daily.isMinor));
+        setTargets(daily.targets || daily.recommendation || BASE_TARGETS);
+      })
+      .catch((error) => {
+        if (active) setNutritionError(error?.message || 'Could not load your nutrition log.');
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
 
-    if (savedMeals) {
-      try {
-        setMeals(JSON.parse(savedMeals));
-      } catch {
-        setMeals({});
-      }
-    } else {
-      setMeals({});
-    }
-
-    if (savedWater) {
-      setWaterConsumed(Number(savedWater) || 0);
-    } else {
-      setWaterConsumed(0);
-    }
+    return () => {
+      active = false;
+    };
   }, [selectedDate]);
 
-  // Save changes to localStorage
-  const saveMeals = (updatedMeals) => {
-    setMeals(updatedMeals);
-    localStorage.setItem(`repreaper_meals_${selectedDate}`, JSON.stringify(updatedMeals));
+  useEffect(() => {
+    let active = true;
+    nutritionService.listFoods()
+      .then((response) => {
+        if (active) setFoods(response?.data?.foods || []);
+      })
+      .catch((error) => {
+        if (active) setNutritionError(error?.message || 'Could not load the food catalogue.');
+      })
+      .finally(() => {
+        if (active) setIsFoodsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const applyDailyResponse = (response) => {
+    const daily = response?.data?.daily;
+    if (!daily) throw new Error('The nutrition update was not saved.');
+    const groupedMeals = {};
+    (daily.entries || []).forEach((entry) => {
+      groupedMeals[entry.phase] = [...(groupedMeals[entry.phase] || []), {
+        ...entry,
+        entryId: entry._id,
+      }];
+    });
+    setMeals(groupedMeals);
+    setWaterConsumed(Number(daily.waterConsumedMl) || 0);
+    setTargets(daily.targets || daily.recommendation || BASE_TARGETS);
+    setRecommendedTargets(daily.recommendation || null);
+    setHasProfileWeight(Boolean(daily.hasProfileWeight));
+    setIsMinor(Boolean(daily.isMinor));
+    setNutritionError('');
   };
 
-  const saveWater = (amount) => {
-    const clamped = Math.max(0, amount);
-    setWaterConsumed(clamped);
-    localStorage.setItem(`repreaper_water_${selectedDate}`, String(clamped));
+  const handleAddFoodToPhase = async (foodItem) => {
+    if (!activePhase) return false;
+    setIsSaving(true);
+    setNutritionError('');
+    try {
+      const payload = {
+        dateKey: selectedDate,
+        phase: activePhase,
+        quantity: Number(quantity) || 1,
+      };
+      if (foodItem._id || foodItem.slug) {
+        payload.foodId = foodItem.slug || foodItem._id;
+      } else {
+        payload.customFood = {
+          name: foodItem.name,
+          portion: foodItem.portion || '1 Serving',
+          calories: foodItem.calories,
+          protein: Number(foodItem.protein) || 0,
+          carbs: Number(foodItem.carbs) || 0,
+          fat: Number(foodItem.fat) || 0,
+        };
+      }
+      const response = await nutritionService.addEntry(payload);
+      applyDailyResponse(response);
+      setActivePhase(null);
+      setSearchQuery('');
+      setQuantity(1);
+      return true;
+    } catch (error) {
+      setNutritionError(error?.message || 'Could not add this food.');
+      return false;
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const handleSaveTargets = (e) => {
+  const handleRemoveFood = async (entryId) => {
+    setIsSaving(true);
+    setNutritionError('');
+    try {
+      const response = await nutritionService.removeEntry(entryId, selectedDate);
+      applyDailyResponse(response);
+    } catch (error) {
+      setNutritionError(error?.message || 'Could not remove this food.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const saveWater = async (amount) => {
+    const clamped = Math.max(0, Math.round(amount));
+    setIsSaving(true);
+    setNutritionError('');
+    try {
+      const response = await nutritionService.updateWater({
+        dateKey: selectedDate,
+        waterConsumedMl: clamped,
+      });
+      applyDailyResponse(response);
+    } catch (error) {
+      setNutritionError(error?.message || 'Could not update water intake.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleSaveTargets = async (e) => {
     e.preventDefault();
-    setTargets(tempTargets);
-    localStorage.setItem('repreaper_nutrition_targets', JSON.stringify(tempTargets));
-    setIsEditingTargets(false);
+    setIsSaving(true);
+    setNutritionError('');
+    try {
+      const response = await nutritionService.updateTargets({
+        dateKey: selectedDate,
+        targets: {
+          calories: Number(tempTargets.calories),
+          protein: Number(tempTargets.protein),
+          carbs: Number(tempTargets.carbs),
+          fat: Number(tempTargets.fat),
+          waterMl: Number(tempTargets.waterMl),
+        },
+      });
+      applyDailyResponse(response);
+      setIsEditingTargets(false);
+    } catch (error) {
+      setNutritionError(error?.message || 'Could not save your targets.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  // Add food item to phase
-  const handleAddFoodToPhase = (foodItem) => {
-    if (!activePhase) return;
-    const existingList = meals[activePhase] || [];
-    const newEntry = {
-      ...foodItem,
-      entryId: `meal-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    };
-    const updated = {
-      ...meals,
-      [activePhase]: [...existingList, newEntry],
-    };
-    saveMeals(updated);
-    setActivePhase(null);
-    setSearchQuery('');
-  };
-
-  // Remove food item from phase
-  const handleRemoveFood = (phaseId, entryId) => {
-    const existingList = meals[phaseId] || [];
-    const updated = {
-      ...meals,
-      [phaseId]: existingList.filter((item) => item.entryId !== entryId),
-    };
-    saveMeals(updated);
-  };
-
-  // Date shifting
   const shiftDate = (days) => {
-    const d = new Date(selectedDate);
+    const d = new Date(`${selectedDate}T12:00:00`);
     d.setDate(d.getDate() + days);
-    setSelectedDate(d.toISOString().split('T')[0]);
+    setIsLoading(true);
+    setNutritionError('');
+    setSelectedDate(getLocalDateKey(d));
   };
 
-  // Calculated totals across all meals today
   const totals = useMemo(() => {
     let calories = 0;
     let protein = 0;
@@ -201,50 +264,37 @@ export const NutritionPage = () => {
   const fatPercent = Math.min(100, Math.round((totals.fat / (targets.fat || 1)) * 100));
   const waterPercent = Math.min(100, Math.round((waterConsumed / (targets.waterMl || 1)) * 100));
 
-  // Filtered Food Library
   const filteredFoods = useMemo(() => {
-    if (!searchQuery.trim()) return FOOD_CODEX;
     const q = searchQuery.toLowerCase();
-    return FOOD_CODEX.filter(
-      (f) =>
-        f.name.toLowerCase().includes(q) ||
-        f.category.toLowerCase().includes(q) ||
-        f.portion.toLowerCase().includes(q)
+    return foods.filter((food) =>
+      (foodCategory === 'ALL' || food.category === foodCategory) &&
+      (!q || [food.name, food.category, food.cuisine, food.portion]
+        .some((value) => String(value || '').toLowerCase().includes(q)))
     );
-  }, [searchQuery]);
+  }, [foods, searchQuery, foodCategory]);
 
-  // Handle custom food submit
-  const handleCreateCustomFood = (e) => {
+  const handleCreateCustomFood = async (e) => {
     e.preventDefault();
     if (!customFood.name.trim()) return;
-    const p = Number(customFood.protein) || 0;
-    const c = Number(customFood.carbs) || 0;
-    const f = Number(customFood.fat) || 0;
-    const cal = Number(customFood.calories) || Math.round(p * 4 + c * 4 + f * 9);
-
     const newFood = {
-      id: `custom-${Date.now()}`,
       name: customFood.name.trim(),
       portion: customFood.portion || '1 Serving',
-      calories: cal,
-      protein: p,
-      carbs: c,
-      fat: f,
-      category: 'CUSTOM',
+      calories: customFood.calories === '' ? undefined : Number(customFood.calories),
+      protein: Number(customFood.protein) || 0,
+      carbs: Number(customFood.carbs) || 0,
+      fat: Number(customFood.fat) || 0,
     };
 
-    handleAddFoodToPhase(newFood);
-    setCustomFood({
-      name: '',
-      portion: '1 Serving',
-      calories: '',
-      protein: '',
-      carbs: '',
-      fat: '',
-    });
+    if (await handleAddFoodToPhase(newFood)) {
+      setCustomFood({ name: '', portion: '1 Serving', calories: '', protein: '', carbs: '', fat: '' });
+    }
   };
 
   const isToday = selectedDate === todayIsoDate;
+  const formatSelectedDate = (dateKey) => {
+    const date = new Date(`${dateKey}T12:00:00`);
+    return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).format(date);
+  };
 
   return (
     <div className="min-h-screen bg-[#0B0B0B] text-white py-6 sm:py-8 px-3.5 sm:px-6 lg:px-8 pb-36 font-sans selection:bg-[#E10600] selection:text-white">
@@ -259,19 +309,27 @@ export const NutritionPage = () => {
             <div className="flex items-center gap-2 mb-1.5">
               <Utensils className="w-5 h-5 text-[#E10600]" />
               <span className="text-[11px] uppercase font-mono tracking-widest text-[#E10600] font-bold">
-                Anabolic Fueling & Macro Forge
+                Nutrition & Meal Tracking
               </span>
             </div>
             <h1 className="text-2xl sm:text-4xl font-brand font-black text-white tracking-tight">
-              CRUCIBLE NUTRITION
+              NUTRITION
             </h1>
             <p className="text-xs sm:text-sm text-neutral-400 mt-1 max-w-xl leading-relaxed">
-              Track caloric density, optimize high-bioavailability protein distribution, and hydrate cells for maximal strength recovery.
+              Log meals and water, follow profile-based calorie and macro suggestions, and review your intake by day.
             </p>
           </div>
 
           {/* Date Selector & Target Config */}
-          <div className="flex items-center gap-2.5 self-start md:self-center">
+          <div className="flex flex-wrap items-center gap-2.5 self-start md:self-center">
+            {(role === 'ADMIN' || role === 'SUPER_ADMIN') && (
+              <Link
+                to="/admin/catalog"
+                className="min-h-[44px] px-3.5 py-2 bg-[#141414] hover:bg-[#1E1E1E] border border-white/10 rounded-2xl text-xs font-mono text-neutral-300 hover:text-white transition-all flex items-center gap-1.5"
+              >
+                Manage catalogue
+              </Link>
+            )}
             <div className="flex items-center bg-[#141414] border border-white/10 rounded-2xl p-1">
               <button
                 onClick={() => shiftDate(-1)}
@@ -281,7 +339,7 @@ export const NutritionPage = () => {
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <div className="px-3 text-xs font-mono font-bold text-white min-w-[110px] text-center">
-                {isToday ? 'Today' : selectedDate}
+                {isToday ? 'Today' : formatSelectedDate(selectedDate)}
               </div>
               <button
                 onClick={() => shiftDate(1)}
@@ -305,6 +363,17 @@ export const NutritionPage = () => {
           </div>
         </div>
 
+        {nutritionError && (
+          <div role="alert" className="rounded-xl border border-red-500/30 bg-red-950/30 px-4 py-3 text-sm text-red-200">
+            {nutritionError}
+          </div>
+        )}
+        {isLoading && (
+          <div className="rounded-xl border border-white/10 bg-[#141414] px-4 py-3 text-sm text-neutral-300" role="status">
+            Loading your nutrition log…
+          </div>
+        )}
+
         {/* ── MACRO & CALORIC TELEMETRY HUD ── */}
         <section className="bg-[#141414] border border-white/[0.08] rounded-3xl p-5 sm:p-7 shadow-2xl space-y-6 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-72 h-72 bg-[#E10600]/8 rounded-full blur-[100px] pointer-events-none" />
@@ -313,7 +382,7 @@ export const NutritionPage = () => {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div className="text-[11px] font-mono text-neutral-400 uppercase tracking-wider">
-                Daily Calorie Furnace
+                Calories today
               </div>
               <div className="flex items-baseline gap-2 mt-1">
                 <span className="text-3xl sm:text-4xl font-black font-mono text-white tabular-nums">
@@ -324,10 +393,10 @@ export const NutritionPage = () => {
                 </span>
               </div>
               <div className="text-xs text-neutral-400 font-mono mt-0.5">
-                {caloriesRemaining > 0 ? (
+                {totals.calories <= targets.calories ? (
                   <span className="text-emerald-400 font-bold">{formatNumber(caloriesRemaining)} kcal remaining</span>
                 ) : (
-                  <span className="text-amber-400 font-bold">Surplus of {formatNumber(Math.abs(targets.calories - totals.calories))} kcal reached</span>
+                  <span className="text-amber-400 font-bold">Over target by {formatNumber(totals.calories - targets.calories)} kcal</span>
                 )}
               </div>
             </div>
@@ -347,27 +416,27 @@ export const NutritionPage = () => {
           </div>
 
           {/* The Big 3 Macro Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4 pt-4 border-t border-white/[0.06]">
+          <div className="grid grid-cols-3 gap-2 sm:gap-4 pt-4 border-t border-white/[0.06]">
             {/* Protein Card */}
-            <div className="bg-[#0B0B0B] border border-white/10 rounded-2xl p-4 space-y-2">
+            <div className="bg-[#0B0B0B] border border-white/10 rounded-xl sm:rounded-2xl p-2.5 sm:p-4 space-y-1.5 sm:space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-mono uppercase text-emerald-400 font-bold flex items-center gap-1.5">
-                  <Zap className="w-3.5 h-3.5 text-emerald-400" />
-                  Protein (MPS)
+                <span className="text-[10px] sm:text-xs font-mono uppercase text-emerald-400 font-bold flex items-center gap-1 sm:gap-1.5 truncate">
+                  <Zap className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-400 shrink-0" />
+                  <span className="truncate">Protein</span>
                 </span>
-                <span className="text-xs font-mono text-neutral-400">
+                <span className="text-[10px] sm:text-xs font-mono text-neutral-400">
                   {proteinPercent}%
                 </span>
               </div>
-              <div className="flex items-baseline justify-between">
-                <div className="text-xl font-mono font-black text-white tabular-nums">
+              <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5">
+                <div className="text-base sm:text-xl font-mono font-black text-white tabular-nums">
                   {totals.protein}g
                 </div>
-                <div className="text-xs font-mono text-neutral-500">
+                <div className="text-[9px] sm:text-xs font-mono text-neutral-500">
                   target {targets.protein}g
                 </div>
               </div>
-              <div className="w-full h-2 bg-[#141414] rounded-full overflow-hidden border border-white/5">
+              <div className="w-full h-1.5 sm:h-2 bg-[#141414] rounded-full overflow-hidden border border-white/5">
                 <div
                   className="h-full bg-emerald-500 transition-all duration-300"
                   style={{ width: `${proteinPercent}%` }}
@@ -376,25 +445,25 @@ export const NutritionPage = () => {
             </div>
 
             {/* Carbs Card */}
-            <div className="bg-[#0B0B0B] border border-white/10 rounded-2xl p-4 space-y-2">
+            <div className="bg-[#0B0B0B] border border-white/10 rounded-xl sm:rounded-2xl p-2.5 sm:p-4 space-y-1.5 sm:space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-mono uppercase text-amber-400 font-bold flex items-center gap-1.5">
-                  <Flame className="w-3.5 h-3.5 text-amber-400" />
-                  Carbohydrates
+                <span className="text-[10px] sm:text-xs font-mono uppercase text-amber-400 font-bold flex items-center gap-1 sm:gap-1.5 truncate">
+                  <Flame className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-400 shrink-0" />
+                  <span className="truncate">Carbs</span>
                 </span>
-                <span className="text-xs font-mono text-neutral-400">
+                <span className="text-[10px] sm:text-xs font-mono text-neutral-400">
                   {carbsPercent}%
                 </span>
               </div>
-              <div className="flex items-baseline justify-between">
-                <div className="text-xl font-mono font-black text-white tabular-nums">
+              <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5">
+                <div className="text-base sm:text-xl font-mono font-black text-white tabular-nums">
                   {totals.carbs}g
                 </div>
-                <div className="text-xs font-mono text-neutral-500">
+                <div className="text-[9px] sm:text-xs font-mono text-neutral-500">
                   target {targets.carbs}g
                 </div>
               </div>
-              <div className="w-full h-2 bg-[#141414] rounded-full overflow-hidden border border-white/5">
+              <div className="w-full h-1.5 sm:h-2 bg-[#141414] rounded-full overflow-hidden border border-white/5">
                 <div
                   className="h-full bg-amber-500 transition-all duration-300"
                   style={{ width: `${carbsPercent}%` }}
@@ -403,25 +472,25 @@ export const NutritionPage = () => {
             </div>
 
             {/* Fats Card */}
-            <div className="bg-[#0B0B0B] border border-white/10 rounded-2xl p-4 space-y-2">
+            <div className="bg-[#0B0B0B] border border-white/10 rounded-xl sm:rounded-2xl p-2.5 sm:p-4 space-y-1.5 sm:space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-mono uppercase text-sky-400 font-bold flex items-center gap-1.5">
-                  <Scale className="w-3.5 h-3.5 text-sky-400" />
-                  Essential Fats
+                <span className="text-[10px] sm:text-xs font-mono uppercase text-sky-400 font-bold flex items-center gap-1 sm:gap-1.5 truncate">
+                  <Scale className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-sky-400 shrink-0" />
+                  <span className="truncate">Fats</span>
                 </span>
-                <span className="text-xs font-mono text-neutral-400">
+                <span className="text-[10px] sm:text-xs font-mono text-neutral-400">
                   {fatPercent}%
                 </span>
               </div>
-              <div className="flex items-baseline justify-between">
-                <div className="text-xl font-mono font-black text-white tabular-nums">
+              <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5">
+                <div className="text-base sm:text-xl font-mono font-black text-white tabular-nums">
                   {totals.fat}g
                 </div>
-                <div className="text-xs font-mono text-neutral-500">
+                <div className="text-[9px] sm:text-xs font-mono text-neutral-500">
                   target {targets.fat}g
                 </div>
               </div>
-              <div className="w-full h-2 bg-[#141414] rounded-full overflow-hidden border border-white/5">
+              <div className="w-full h-1.5 sm:h-2 bg-[#141414] rounded-full overflow-hidden border border-white/5">
                 <div
                   className="h-full bg-sky-500 transition-all duration-300"
                   style={{ width: `${fatPercent}%` }}
@@ -436,7 +505,7 @@ export const NutritionPage = () => {
               <div className="flex items-center gap-2">
                 <Droplets className="w-4 h-4 text-sky-400 fill-current animate-pulse" />
                 <span className="text-xs font-mono uppercase font-bold text-white">
-                  Intracellular Hydration
+                  Water
                 </span>
                 <span className="text-[11px] font-mono text-sky-400 font-bold">
                   {waterConsumed} / {targets.waterMl} ml ({waterPercent}%)
@@ -454,18 +523,21 @@ export const NutritionPage = () => {
             <div className="flex items-center gap-2 flex-wrap">
               <button
                 onClick={() => saveWater(waterConsumed + 250)}
+                disabled={isSaving}
                 className="min-h-[38px] px-3 bg-[#141414] hover:bg-[#1E1E1E] border border-white/10 rounded-xl text-xs font-mono text-neutral-300 hover:text-white transition-all cursor-pointer active:scale-95"
               >
                 +250 ml (Glass)
               </button>
               <button
                 onClick={() => saveWater(waterConsumed + 500)}
+                disabled={isSaving}
                 className="min-h-[38px] px-3 bg-[#141414] hover:bg-[#1E1E1E] border border-white/10 rounded-xl text-xs font-mono text-neutral-300 hover:text-white transition-all cursor-pointer active:scale-95"
               >
                 +500 ml (Shaker)
               </button>
               <button
                 onClick={() => saveWater(0)}
+                disabled={isSaving}
                 title="Reset Water Counter"
                 className="min-h-[38px] px-2.5 bg-[#141414] hover:bg-red-950/40 border border-white/10 hover:border-red-500/40 rounded-xl text-neutral-500 hover:text-red-400 transition-colors cursor-pointer"
               >
@@ -475,15 +547,78 @@ export const NutritionPage = () => {
           </div>
         </section>
 
+        {recommendedTargets && (
+          <section className="bg-[#141414] border border-white/[0.08] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                <Target className="w-4 h-4 text-[#E10600]" />
+                Suggested daily targets
+              </h2>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-neutral-300">
+                <span><strong className="text-white">{recommendedTargets.calories}</strong> kcal</span>
+                <span><strong className="text-white">{recommendedTargets.protein} g</strong> protein
+                  {recommendedTargets.weightKg ? ` (${(recommendedTargets.protein / recommendedTargets.weightKg).toFixed(1)} g/kg)` : ''}
+                </span>
+                <span><strong className="text-white">{recommendedTargets.carbs} g</strong> carbs</span>
+                <span><strong className="text-white">{recommendedTargets.fat} g</strong> fat</span>
+                <span><strong className="text-white">{recommendedTargets.waterMl} ml</strong> water</span>
+              </div>
+              <p className="text-xs text-neutral-500 mt-1">{recommendedTargets.note}</p>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                setTempTargets(recommendedTargets);
+                setIsSaving(true);
+                setNutritionError('');
+                try {
+                  const response = await nutritionService.updateTargets({
+                    dateKey: selectedDate,
+                    targets: {
+                      calories: Number(recommendedTargets.calories),
+                      protein: Number(recommendedTargets.protein),
+                      carbs: Number(recommendedTargets.carbs),
+                      fat: Number(recommendedTargets.fat),
+                      waterMl: Number(recommendedTargets.waterMl),
+                    },
+                  });
+                  applyDailyResponse(response);
+                } catch (error) {
+                  setNutritionError(error?.message || 'Could not apply suggested targets.');
+                } finally {
+                  setIsSaving(false);
+                }
+              }}
+              disabled={isSaving}
+              className="min-h-[40px] px-4 rounded-xl bg-[#E10600] hover:bg-[#C40500] disabled:opacity-50 text-xs font-bold text-white transition-colors"
+            >
+              Use suggestion
+            </button>
+          </section>
+        )}
+        {isMinor && (
+          <section className="bg-[#141414] border border-white/[0.08] rounded-2xl p-4 text-sm text-neutral-300">
+            Personalized calorie suggestions are disabled for athletes under 18. Ask a parent or qualified health professional for nutrition guidance.
+          </section>
+        )}
+        {!hasProfileWeight && !isMinor && (
+          <section className="bg-[#141414] border border-white/[0.08] rounded-2xl p-4 text-sm text-neutral-300">
+            Add your current weight to get a personalized calorie, protein, and hydration suggestion.{' '}
+            <Link to="/profile" className="font-semibold text-red-400 hover:text-red-300 underline underline-offset-2">
+              Update your profile
+            </Link>
+          </section>
+        )}
+
         {/* ── MEAL PHASES & LOG ENTRIES ── */}
         <section className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-base sm:text-lg font-bold font-brand text-white uppercase tracking-wider flex items-center gap-2">
               <Utensils className="w-4 h-4 text-[#E10600]" />
-              Crucible Feedings Breakdown
+              Meals
             </h2>
             <span className="text-xs font-mono text-neutral-400">
-              5 Daily Phase Windows
+              Log food by meal
             </span>
           </div>
 
@@ -506,10 +641,10 @@ export const NutritionPage = () => {
                       <p className="text-[11px] text-neutral-400 mt-0.5">{phase.subtitle}</p>
                     </div>
 
-                    <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
-                      <div className="text-right font-mono text-xs text-neutral-300">
+                    <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 w-full sm:w-auto mt-1 sm:mt-0">
+                      <div className="text-left sm:text-right font-mono text-[11px] sm:text-xs text-neutral-300">
                         <span className="font-bold text-white">{phaseCalories} kcal</span>
-                        <span className="text-neutral-500 mx-1.5">•</span>
+                        <span className="text-neutral-500 mx-1">•</span>
                         <span className="text-emerald-400 font-bold">{phaseProtein}P</span>
                         <span className="text-neutral-500 mx-1">•</span>
                         <span className="text-amber-400">{phaseCarbs}C</span>
@@ -521,11 +656,13 @@ export const NutritionPage = () => {
                         onClick={() => {
                           setActivePhase(phase.id);
                           setSearchQuery('');
+                          setQuantity(1);
                         }}
-                        className="min-h-[38px] px-3.5 py-1.5 bg-[#E10600] hover:bg-[#C40500] text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 shadow-md shadow-red-950/40"
+                        disabled={isSaving}
+                        className="min-h-[38px] px-3.5 py-1.5 bg-[#E10600] hover:bg-[#C40500] text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 shadow-md shadow-red-950/40 shrink-0"
                       >
                         <Plus className="w-3.5 h-3.5" />
-                        <span>Add Fuel</span>
+                        <span>Add food</span>
                       </button>
                     </div>
                   </div>
@@ -545,12 +682,13 @@ export const NutritionPage = () => {
                           <div className="min-w-0">
                             <div className="font-semibold text-white truncate">{item.name}</div>
                             <div className="text-[11px] font-mono text-neutral-400">
-                              {item.portion} • {item.calories} kcal ({item.protein}g P • {item.carbs}g C • {item.fat}g F)
+                              {item.quantity !== 1 ? `${item.quantity} × ` : ''}{item.portion} • {item.calories} kcal ({item.protein}g P • {item.carbs}g C • {item.fat}g F)
                             </div>
                           </div>
 
                           <button
-                            onClick={() => handleRemoveFood(phase.id, item.entryId)}
+                            onClick={() => handleRemoveFood(item.entryId)}
+                            disabled={isSaving}
                             title="Remove fuel entry"
                             aria-label={`Remove ${item.name}`}
                             className="min-h-[36px] min-w-[36px] flex items-center justify-center text-neutral-500 hover:text-red-400 hover:bg-[#1F1F1F] rounded-lg transition-colors cursor-pointer"
@@ -574,10 +712,10 @@ export const NutritionPage = () => {
           </div>
           <div className="space-y-1">
             <h4 className="text-sm font-bold text-white font-brand uppercase tracking-wider">
-              Harbinger Fueling Protocol
+              Nutrition note
             </h4>
             <p className="text-xs text-neutral-400 leading-relaxed">
-              To maximize hypertrophy and barbell power output, consume <strong className="text-white">1.8 to 2.2 grams of protein per kilogram</strong> of bodyweight spaced across 4 to 5 feeding windows. Ingest 30-50g of fast-acting carbohydrates 45 minutes prior to heavy squats or pulls to saturate muscle glycogen and sustain intra-set ATP regeneration.
+              Protein suggestions use about <strong className="text-white">1.8 g per kg of body weight</strong>. Calorie needs are estimates, not medical advice. Food values are estimates per listed serving; recipes, cooking oil, and portion size can change actual calories and macros.
             </p>
           </div>
         </div>
@@ -594,7 +732,7 @@ export const NutritionPage = () => {
                   {MEAL_PHASES.find((p) => p.id === activePhase)?.name}
                 </span>
                 <h3 className="text-base sm:text-lg font-bold text-white font-brand mt-0.5">
-                  Ingest Crucible Fuel
+                  Add food
                 </h3>
               </div>
               <button
@@ -632,6 +770,21 @@ export const NutritionPage = () => {
 
             {/* Modal Content */}
             <div className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
+              <div className="flex items-center justify-between gap-3">
+                <label htmlFor="food-quantity" className="text-xs font-semibold text-neutral-300">
+                  Servings to log
+                </label>
+                <input
+                  id="food-quantity"
+                  type="number"
+                  min="0.25"
+                  max="10"
+                  step="0.25"
+                  value={quantity}
+                  onChange={(e) => setQuantity(Math.min(10, Math.max(0.25, Number(e.target.value) || 0.25)))}
+                  className="w-24 min-h-[40px] bg-[#0B0B0B] border border-white/10 rounded-xl px-3 text-sm text-white focus:outline-none focus:border-[#E10600]"
+                />
+              </div>
               {activeTab === 'CODEX' ? (
                 <>
                   {/* Search Bar */}
@@ -639,41 +792,55 @@ export const NutritionPage = () => {
                     <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
-                      placeholder="Search fuel staples (e.g. Chicken, Oats, Whey, Rice)..."
+                      placeholder="Search foods (e.g. dal, roti, paneer, rice)..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       className="w-full min-h-[44px] pl-10 pr-4 bg-[#0B0B0B] border border-white/10 rounded-xl text-xs sm:text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-[#E10600] transition-colors"
                     />
                   </div>
+                  <label className="block">
+                    <span className="sr-only">Food category</span>
+                    <select
+                      value={foodCategory}
+                      onChange={(e) => setFoodCategory(e.target.value)}
+                      className="w-full min-h-[42px] bg-[#0B0B0B] border border-white/10 rounded-xl px-3 text-xs text-white focus:outline-none focus:border-[#E10600]"
+                    >
+                      {FOOD_CATEGORIES.map((category) => (
+                        <option key={category} value={category}>
+                          {category === 'ALL' ? 'All food categories' : category}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
 
                   {/* List of foods */}
                   <div className="max-h-72 overflow-y-auto border border-white/10 rounded-2xl bg-[#0B0B0B] divide-y divide-white/[0.04]">
                     {filteredFoods.length === 0 ? (
                       <div className="p-6 text-center text-xs text-neutral-400 font-mono">
-                        No food staples matching "{searchQuery}". Use the Custom Food tab to log unique meals.
+                        {foods.length === 0
+                          ? (isFoodsLoading ? 'Loading the food catalogue…' : 'Food catalogue unavailable. Check your connection and reload.')
+                          : `No foods match "${searchQuery}". Try another category or use Custom Food.`}
                       </div>
                     ) : (
                       filteredFoods.map((food) => (
-                        <div
-                          key={food.id}
+                        <button
+                          type="button"
+                          key={food._id || food.slug}
                           onClick={() => handleAddFoodToPhase(food)}
-                          className="p-3.5 flex items-center justify-between hover:bg-[#181818] transition-colors cursor-pointer text-xs"
+                          disabled={isSaving}
+                          className="w-full text-left p-3.5 flex items-center justify-between gap-3 hover:bg-[#181818] disabled:opacity-50 transition-colors cursor-pointer text-xs"
                         >
-                          <div>
-                            <div className="font-semibold text-white text-xs sm:text-sm">{food.name}</div>
-                            <div className="text-[11px] font-mono text-neutral-400 mt-0.5">
-                              {food.portion} • <strong className="text-white">{food.calories} kcal</strong> ({food.protein}P • {food.carbs}C • {food.fat}F)
-                            </div>
-                          </div>
-
-                          <button
-                            type="button"
-                            className="min-h-[38px] px-3 bg-[#1A1A1A] hover:bg-[#E10600] text-neutral-300 hover:text-white rounded-xl text-xs font-mono font-bold flex items-center gap-1 transition-colors shrink-0"
-                          >
+                          <span>
+                            <span className="block font-semibold text-white text-xs sm:text-sm">{food.name}</span>
+                            <span className="block text-[11px] font-mono text-neutral-400 mt-0.5">
+                              {food.portion} · {food.cuisine} · <strong className="text-white">{food.calories} kcal</strong> ({food.protein}P · {food.carbs}C · {food.fat}F)
+                            </span>
+                          </span>
+                          <span className="min-h-[38px] px-3 bg-[#1A1A1A] text-neutral-300 rounded-xl text-xs font-mono font-bold flex items-center gap-1 shrink-0">
                             <Plus className="w-3.5 h-3.5" />
                             <span>Add</span>
-                          </button>
-                        </div>
+                          </span>
+                        </button>
                       ))
                     )}
                   </div>
@@ -710,10 +877,12 @@ export const NutritionPage = () => {
                     </div>
                     <div className="space-y-1.5">
                       <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block">
-                        Total Calories (kcal)
+                        Calories (kcal)
                       </label>
                       <input
                         type="number"
+                        min="0"
+                        max="20000"
                         placeholder="Auto-calc from macros"
                         value={customFood.calories}
                         onChange={(e) => setCustomFood({ ...customFood, calories: e.target.value })}
@@ -729,6 +898,8 @@ export const NutritionPage = () => {
                       </label>
                       <input
                         type="number"
+                        min="0"
+                        max="2000"
                         step="0.5"
                         placeholder="0"
                         value={customFood.protein}
@@ -743,6 +914,8 @@ export const NutritionPage = () => {
                       </label>
                       <input
                         type="number"
+                        min="0"
+                        max="2000"
                         step="0.5"
                         placeholder="0"
                         value={customFood.carbs}
@@ -757,6 +930,8 @@ export const NutritionPage = () => {
                       </label>
                       <input
                         type="number"
+                        min="0"
+                        max="2000"
                         step="0.5"
                         placeholder="0"
                         value={customFood.fat}
@@ -768,7 +943,8 @@ export const NutritionPage = () => {
 
                   <button
                     type="submit"
-                    className="w-full min-h-[44px] bg-[#E10600] hover:bg-[#C40500] text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg shadow-red-950/50 cursor-pointer active:scale-95 flex items-center justify-center gap-1.5 mt-2"
+                    disabled={isSaving}
+                    className="w-full min-h-[44px] bg-[#E10600] hover:bg-[#C40500] disabled:opacity-50 text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg shadow-red-950/50 cursor-pointer active:scale-95 flex items-center justify-center gap-1.5 mt-2"
                   >
                     <Plus className="w-4 h-4" />
                     <span>Log Custom Fuel</span>
@@ -801,11 +977,13 @@ export const NutritionPage = () => {
             <form onSubmit={handleSaveTargets} className="space-y-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block">
-                  Daily Caloric Ceiling (kcal)
+                  Daily calorie target (kcal)
                 </label>
                 <input
                   type="number"
                   required
+                  min="500"
+                  max="15000"
                   value={tempTargets.calories}
                   onChange={(e) => setTempTargets({ ...tempTargets, calories: Number(e.target.value) })}
                   className="w-full min-h-[44px] bg-[#0B0B0B] border border-white/10 rounded-xl px-4 text-xs sm:text-sm text-white focus:outline-none focus:border-[#E10600]"
@@ -820,6 +998,8 @@ export const NutritionPage = () => {
                   <input
                     type="number"
                     required
+                    min="0"
+                    max="1000"
                     value={tempTargets.protein}
                     onChange={(e) => setTempTargets({ ...tempTargets, protein: Number(e.target.value) })}
                     className="w-full min-h-[44px] bg-[#0B0B0B] border border-white/10 rounded-xl px-3 text-xs sm:text-sm text-white focus:outline-none focus:border-[#E10600]"
@@ -833,6 +1013,8 @@ export const NutritionPage = () => {
                   <input
                     type="number"
                     required
+                    min="0"
+                    max="2000"
                     value={tempTargets.carbs}
                     onChange={(e) => setTempTargets({ ...tempTargets, carbs: Number(e.target.value) })}
                     className="w-full min-h-[44px] bg-[#0B0B0B] border border-white/10 rounded-xl px-3 text-xs sm:text-sm text-white focus:outline-none focus:border-[#E10600]"
@@ -846,6 +1028,8 @@ export const NutritionPage = () => {
                   <input
                     type="number"
                     required
+                    min="0"
+                    max="1000"
                     value={tempTargets.fat}
                     onChange={(e) => setTempTargets({ ...tempTargets, fat: Number(e.target.value) })}
                     className="w-full min-h-[44px] bg-[#0B0B0B] border border-white/10 rounded-xl px-3 text-xs sm:text-sm text-white focus:outline-none focus:border-[#E10600]"
@@ -861,6 +1045,8 @@ export const NutritionPage = () => {
                   type="number"
                   step="100"
                   required
+                  min="500"
+                  max="20000"
                   value={tempTargets.waterMl}
                   onChange={(e) => setTempTargets({ ...tempTargets, waterMl: Number(e.target.value) })}
                   className="w-full min-h-[44px] bg-[#0B0B0B] border border-white/10 rounded-xl px-4 text-xs sm:text-sm text-white focus:outline-none focus:border-[#E10600]"
@@ -877,7 +1063,8 @@ export const NutritionPage = () => {
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 min-h-[44px] bg-[#E10600] hover:bg-[#C40500] text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg shadow-red-950/50 cursor-pointer active:scale-95"
+                  disabled={isSaving}
+                  className="flex-1 min-h-[44px] bg-[#E10600] hover:bg-[#C40500] disabled:opacity-50 text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg shadow-red-950/50 cursor-pointer active:scale-95"
                 >
                   Save Targets
                 </button>

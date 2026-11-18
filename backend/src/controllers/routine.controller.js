@@ -68,6 +68,39 @@ const generateRoutine = asyncHandler(async (req, res) => {
   return ApiResponse.created(res, { routine }, 'Personalized routine generated successfully');
 });
 
+/**
+ * @desc    Build an auto-generated routine preview without saving it
+ * @route   POST /api/v1/routines/preview
+ * @access  Private
+ */
+const previewRoutine = asyncHandler(async (req, res) => {
+  const overrides = req.validated?.body || req.body;
+  const draft = await routineService.previewAutoRoutine(req.user._id, overrides);
+  return ApiResponse.success(res, { draft }, 'Routine preview generated; save it to add it to your routines.');
+});
+
+const listAdminTemplates = asyncHandler(async (req, res) => {
+  const routines = await routineService.listAdminTemplates();
+  return ApiResponse.success(res, { routines }, 'Routine templates retrieved successfully');
+});
+
+const createAdminTemplate = asyncHandler(async (req, res) => {
+  const template = await routineService.createAdminTemplate(req.validated?.body || req.body);
+  return ApiResponse.created(res, { template }, 'Routine template created successfully');
+});
+
+const updateAdminTemplate = asyncHandler(async (req, res) => {
+  const { id } = req.validated?.params || req.params;
+  const template = await routineService.updateAdminTemplate(id, req.validated?.body || req.body);
+  return ApiResponse.success(res, { template }, 'Routine template updated successfully');
+});
+
+const archiveAdminTemplate = asyncHandler(async (req, res) => {
+  const { id } = req.validated?.params || req.params;
+  const result = await routineService.archiveAdminTemplate(id);
+  return ApiResponse.success(res, result, 'Routine template archived successfully');
+});
+
 module.exports = {
   getUserRoutines,
   getRoutineById,
@@ -75,4 +108,9 @@ module.exports = {
   updateRoutine,
   deleteRoutine,
   generateRoutine,
+  previewRoutine,
+  listAdminTemplates,
+  createAdminTemplate,
+  updateAdminTemplate,
+  archiveAdminTemplate,
 };

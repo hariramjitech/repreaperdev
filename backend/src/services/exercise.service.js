@@ -1,11 +1,9 @@
 const mongoose = require('mongoose');
 const { ExerciseModel } = require('../models/exercise.model');
 const { ExerciseSubstitutionModel } = require('../models/exerciseSubstitution.model');
-const curatedExercises = require('../seeds/exercises.seed.data');
-const sourcedExercises = require('../seeds/exercises.seed.sourced');
+const { WorkoutRoutineModel } = require('../models/workoutRoutine.model');
 const ApiError = require('../utils/ApiError');
 
-const exercisesSeedData = [...curatedExercises, ...sourcedExercises];
 let substitutionsSeeded = false;
 
 const exerciseSearchSynonyms = {
@@ -78,38 +76,6 @@ function formatExercise(e) {
   };
 }
 
-/**
- * Ensures the exercise catalogue is seeded in MongoDB
- */
-async function ensureExercisesSeeded(requiredNames = []) {
-  if (mongoose.connection.readyState !== 1) return;
-
-  const candidateExercises = requiredNames.length
-    ? exercisesSeedData.filter((exercise) => requiredNames.includes(exercise.canonicalName))
-    : exercisesSeedData;
-  if (candidateExercises.length === 0) return;
-
-  const candidateNames = candidateExercises.map((exercise) => exercise.canonicalName);
-  const existingExercises = await ExerciseModel.find({
-    canonicalName: { $in: candidateNames },
-  })
-    .select('canonicalName')
-    .lean();
-  const existingNames = new Set(existingExercises.map((exercise) => exercise.canonicalName));
-  const missingExercises = candidateExercises.filter(
-    (exercise) => !existingNames.has(exercise.canonicalName)
-  );
-
-  if (missingExercises.length > 0) {
-    console.log(`🌱 [Exercise Service] Adding ${missingExercises.length} missing catalogue exercises...`);
-    await ExerciseModel.insertMany(missingExercises, { ordered: false });
-  }
-
-  if (requiredNames.length === 0) {
-    await ensureExerciseSubstitutionsSeeded();
-  }
-}
-
 async function ensureExerciseSubstitutionsSeeded() {
   if (mongoose.connection.readyState !== 1 || substitutionsSeeded) return;
 
@@ -174,7 +140,7 @@ async function ensureExerciseSubstitutionsSeeded() {
 /**
  * Lists published exercises with multi-criteria filtering, search, and pagination.
  */
-async function listExercises(query = {}) {
+async function listExercises(query = {}, includeUnpublished = false) {
   const {
     search,
     movementPattern,
@@ -192,9 +158,7 @@ async function listExercises(query = {}) {
     throw ApiError.serviceUnavailable('Exercise catalogue is unavailable while the database is disconnected.');
   }
 
-  await ensureExercisesSeeded();
-
-  const filter = { isPublished: { $ne: false } };
+  const filter = includeUnpublished ? {} : { isPublished: { $ne: false } };
 
   if (search) {
     const searchableFields = [
@@ -236,6 +200,13 @@ async function listExercises(query = {}) {
     filter.skillLevel = skillLevel;
   }
 
+  const catalogueEntry = includeUnpublished || await ExerciseModel.exists({ isPublished: { $ne: false } });
+  if (!catalogueEntry) {
+    throw ApiError.serviceUnavailable(
+      'Exercise catalogue is empty. Run "npm run seed:catalogs" in the backend to import catalogue data.'
+    );
+  }
+
   const [exercises, total] = await Promise.all([
     ExerciseModel.find(filter)
       .sort({ canonicalName: 1 })
@@ -270,8 +241,13 @@ async function getExerciseById(id) {
   }
 
   const substitutions = await ExerciseSubstitutionModel.find({
-    sourceExerciseId: id,
+    $or: [{ sourceExerciseId: id }, { targetExerciseId: id }],
   })
+    .populate({
+      path: 'sourceExerciseId',
+      match: { isPublished: { $ne: false } },
+      select: 'canonicalName equipmentRequired skillLevel primaryMuscle',
+    })
     .populate({
       path: 'targetExerciseId',
       match: { isPublished: { $ne: false } },
@@ -281,12 +257,23 @@ async function getExerciseById(id) {
 
   return {
     ...exercise,
-    substitutions: substitutions.filter((s) => s.targetExerciseId).map((s) => ({
-      _id: s._id,
-      equivalenceType: s.equivalenceType,
-      rationale: s.rationale,
-      targetExercise: s.targetExerciseId,
-    })),
+    substitutions: substitutions
+      .map((substitution) => {
+        const isOutgoing = String(substitution.sourceExerciseId?._id || substitution.sourceExerciseId) === String(id);
+        const relatedExercise = isOutgoing ? substitution.targetExerciseId : substitution.sourceExerciseId;
+
+        if (!relatedExercise) return null;
+
+        return {
+          _id: substitution._id,
+          equivalenceType: substitution.equivalenceType,
+          rationale: substitution.rationale,
+          direction: isOutgoing ? 'OUTGOING' : 'INCOMING',
+          targetExercise: isOutgoing ? relatedExercise : undefined,
+          sourceExercise: isOutgoing ? undefined : relatedExercise,
+        };
+      })
+      .filter(Boolean),
   };
 }
 
@@ -294,6 +281,11 @@ async function getExerciseById(id) {
  * Admin: creates a new exercise.
  */
 async function createExercise(data) {
+  if (data.equipmentRequired === 'DUMBBELL') data.equipmentRequired = 'DUMBBELLS';
+  if (data.equipmentRequired === 'CABLE') data.equipmentRequired = 'CABLES';
+  if (data.equipmentRequired === 'MACHINE') data.equipmentRequired = 'MACHINES';
+  if (data.videoDemoUrl === '') data.videoDemoUrl = null;
+
   const existing = await ExerciseModel.findOne({
     canonicalName: { $regex: new RegExp(`^${escapeRegex(data.canonicalName)}$`, 'i') },
   });
@@ -310,6 +302,11 @@ async function createExercise(data) {
  * Admin: updates an existing exercise.
  */
 async function updateExercise(id, updates) {
+  if (updates.equipmentRequired === 'DUMBBELL') updates.equipmentRequired = 'DUMBBELLS';
+  if (updates.equipmentRequired === 'CABLE') updates.equipmentRequired = 'CABLES';
+  if (updates.equipmentRequired === 'MACHINE') updates.equipmentRequired = 'MACHINES';
+  if (updates.videoDemoUrl === '') updates.videoDemoUrl = null;
+
   const exercise = await ExerciseModel.findById(id);
   if (!exercise) {
     throw ApiError.notFound('Exercise not found');
@@ -323,6 +320,10 @@ async function updateExercise(id, updates) {
     if (existing) {
       throw ApiError.conflict('An exercise with this name already exists.');
     }
+  }
+
+  if (updates.isPublished === false && exercise.isPublished !== false) {
+    await ensureExerciseNotInActiveRoutine(id);
   }
 
   Object.assign(exercise, updates);
@@ -362,12 +363,25 @@ async function addSubstitution(sourceExerciseId, data) {
  * Admin: deletes an exercise by ID.
  */
 async function deleteExercise(id) {
-  const exercise = await ExerciseModel.findByIdAndDelete(id);
+  const exercise = await ExerciseModel.findById(id);
   if (!exercise) throw ApiError.notFound('Exercise not found');
-  await ExerciseSubstitutionModel.deleteMany({
-    $or: [{ sourceExerciseId: id }, { targetExerciseId: id }],
-  });
+  if (exercise.isPublished !== false) await ensureExerciseNotInActiveRoutine(id);
+  exercise.isPublished = false;
+  await exercise.save();
   return exercise;
+}
+
+async function ensureExerciseNotInActiveRoutine(exerciseId) {
+  const exerciseObjectId = new mongoose.Types.ObjectId(exerciseId);
+  const routine = await WorkoutRoutineModel.exists({
+    isArchived: false,
+    'schedule.exercises.exerciseId': { $in: [exerciseObjectId, exerciseObjectId.toString()] },
+  });
+  if (routine) {
+    throw ApiError.conflict(
+      'This exercise is used by an active routine. Replace it in affected routines before unpublishing it.'
+    );
+  }
 }
 
 /**
@@ -432,7 +446,6 @@ function escapeRegex(str) {
 }
 
 module.exports = {
-  ensureExercisesSeeded,
   ensureExerciseSubstitutionsSeeded,
   listExercises,
   getExerciseById,

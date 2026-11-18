@@ -96,6 +96,15 @@ const WorkoutSessionSchema = new mongoose.Schema(
       default: Date.now,
       index: true,
     },
+    pausedAt: {
+      type: Date,
+      default: null,
+    },
+    totalPausedSeconds: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     endedAt: {
       type: Date,
       default: null,
@@ -125,8 +134,6 @@ const WorkoutSessionSchema = new mongoose.Schema(
     },
     idempotencyKey: {
       type: String,
-      unique: true,
-      sparse: true,
       trim: true,
     },
     revision: {
@@ -155,6 +162,22 @@ const WorkoutSessionSchema = new mongoose.Schema(
 // Compound index for querying user workout history chronologically
 WorkoutSessionSchema.index({ userId: 1, startedAt: -1 });
 WorkoutSessionSchema.index({ userId: 1, status: 1 });
+WorkoutSessionSchema.index(
+  { userId: 1, idempotencyKey: 1 },
+  {
+    name: 'uniq_workout_user_idempotency',
+    unique: true,
+    partialFilterExpression: { idempotencyKey: { $type: 'string' } },
+  }
+);
+WorkoutSessionSchema.index(
+  { userId: 1 },
+  {
+    name: 'uniq_active_workout_per_user',
+    unique: true,
+    partialFilterExpression: { status: 'IN_PROGRESS' },
+  }
+);
 
 // Virtual exercises grouping sets by exercise
 WorkoutSessionSchema.virtual('exercises').get(function () {

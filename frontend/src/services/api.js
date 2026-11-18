@@ -103,6 +103,10 @@ export const profileService = {
 export const exerciseService = {
   list: (params = {}) => apiClient.get('/exercises', { params }),
   getById: (id) => apiClient.get(`/exercises/${id}`),
+  adminList: (params = {}) => apiClient.get('/exercises/admin/catalog', { params }),
+  create: (data) => apiClient.post('/exercises', data),
+  update: (id, data) => apiClient.put(`/exercises/${id}`, data),
+  delete: (id) => apiClient.delete(`/exercises/${id}`),
 };
 
 export const routineService = {
@@ -112,12 +116,20 @@ export const routineService = {
   update: (id, data) => apiClient.put(`/routines/${id}`, data),
   delete: (id) => apiClient.delete(`/routines/${id}`),
   generate: (overrides = {}) => apiClient.post('/routines/generate', overrides),
+  preview: (overrides = {}) => apiClient.post('/routines/preview', overrides),
+  adminListTemplates: () => apiClient.get('/routines/admin/templates'),
+  adminCreateTemplate: (data) => apiClient.post('/routines/admin/templates', data),
+  adminUpdateTemplate: (id, data) => apiClient.put(`/routines/admin/templates/${id}`, data),
+  adminArchiveTemplate: (id) => apiClient.delete(`/routines/admin/templates/${id}`),
 };
 
 export const workoutService = {
   getActive: () => apiClient.get('/workouts/active'),
   start: (data) => apiClient.post('/workouts', data),
-  syncSets: (id, sets) => apiClient.patch(`/workouts/${id}/sets`, { sets }),
+  pause: (id) => apiClient.post(`/workouts/${id}/pause`),
+  resume: (id) => apiClient.post(`/workouts/${id}/resume`),
+  syncSets: (id, sets, expectedRevision) =>
+    apiClient.patch(`/workouts/${id}/sets`, { sets, expectedRevision }),
   complete: (id, data) => apiClient.post(`/workouts/${id}/complete`, data),
   discard: (id) => apiClient.post(`/workouts/${id}/discard`),
   update: (id, data) => apiClient.put(`/workouts/${id}`, data),
@@ -141,6 +153,8 @@ export const questService = {
 export const competitionService = {
   list: (params = {}) => apiClient.get('/competitions', { params }),
   getById: (id) => apiClient.get(`/competitions/${id}`),
+  create: (data) => apiClient.post('/competitions', data),
+  delete: (id) => apiClient.delete(`/competitions/${id}`),
   join: (id, passcode) => apiClient.post(`/competitions/${id}/join`, { passcode }),
   submit: (id, data) => apiClient.post(`/competitions/${id}/submit`, data),
   getReviewQueue: (id, params = {}) => apiClient.get(`/competitions/${id}/review-queue`, { params }),
@@ -178,6 +192,20 @@ export const notificationService = {
   list: (params = {}) => apiClient.get('/notifications', { params }),
   markAsRead: (id) => apiClient.patch(`/notifications/${id}/read`),
   markAllAsRead: () => apiClient.post('/notifications/read-all'),
+};
+
+export const nutritionService = {
+  listFoods: (params = {}) => apiClient.get('/nutrition/foods', { params }),
+  adminListFoods: (params = {}) => apiClient.get('/nutrition/admin/foods', { params }),
+  adminCreateFood: (data) => apiClient.post('/nutrition/admin/foods', data),
+  adminUpdateFood: (id, data) => apiClient.put(`/nutrition/admin/foods/${id}`, data),
+  adminArchiveFood: (id) => apiClient.delete(`/nutrition/admin/foods/${id}`),
+  getDaily: (date) => apiClient.get('/nutrition/daily', { params: { date } }),
+  addEntry: (data) => apiClient.post('/nutrition/entries', data),
+  removeEntry: (entryId, date) =>
+    apiClient.delete(`/nutrition/entries/${entryId}`, { params: { date } }),
+  updateWater: (data) => apiClient.patch('/nutrition/daily/water', data),
+  updateTargets: (data) => apiClient.patch('/nutrition/daily/targets', data),
 };
 
 export default apiClient;

@@ -23,11 +23,20 @@ const VALID_EQUIPMENT = [
  * Retrieves the authenticated user's own profile with rank metadata.
  */
 async function getMyProfile(userId) {
-  const profile = await ProfileModel.findOne({ userId }).lean();
+  const [profile, user] = await Promise.all([
+    ProfileModel.findOne({ userId }).lean(),
+    UserModel.findById(userId).select('role email firstName lastName imageUrl isMinor').lean(),
+  ]);
   if (!profile) {
     throw ApiError.notFound('Profile not found. Please sync your account first.');
   }
-  return enrichProfileWithRankData(profile);
+  const enriched = enrichProfileWithRankData(profile);
+  return {
+    ...enriched,
+    user,
+    role: user?.role || (profile.isCoach ? 'COACH' : 'ATHLETE'),
+    isCoach: user?.role === 'COACH' || Boolean(profile.isCoach),
+  };
 }
 
 /**
@@ -127,8 +136,57 @@ async function updateProfile(userId, updates, isMinor) {
     profile.privacyVisibility = updates.privacyVisibility;
   }
 
+  // Handle role / isCoach update
+  let updatedRole = undefined;
+  if (!isMinor && (updates.role !== undefined || updates.isCoach !== undefined)) {
+    const targetRole = updates.role || (updates.isCoach ? UserRoles.COACH : UserRoles.ATHLETE);
+    const userDoc = await UserModel.findById(userId);
+    if (userDoc && userDoc.role !== UserRoles.ADMIN && userDoc.role !== UserRoles.SUPER_ADMIN) {
+      if (targetRole === UserRoles.COACH || targetRole === UserRoles.ATHLETE) {
+        userDoc.role = targetRole;
+        await userDoc.save();
+        updatedRole = targetRole;
+      }
+    } else if (userDoc) {
+      updatedRole = userDoc.role;
+    }
+    profile.isCoach = targetRole === UserRoles.COACH;
+  }
+
+  // Update biometric & fitness fields
+  if (updates.height !== undefined) profile.height = updates.height;
+  if (updates.weight !== undefined) profile.weight = updates.weight;
+  if (updates.targetWeight !== undefined) profile.targetWeight = updates.targetWeight;
+  if (updates.bodyFatPercentage !== undefined) profile.bodyFatPercentage = updates.bodyFatPercentage;
+  if (updates.gender !== undefined) profile.gender = updates.gender;
+  if (updates.age !== undefined) profile.age = updates.age;
+  if (updates.fitnessGoals !== undefined) profile.fitnessGoals = updates.fitnessGoals;
+  if (updates.trainingSplit !== undefined) profile.trainingSplit = updates.trainingSplit;
+  if (updates.activityLevel !== undefined) profile.activityLevel = updates.activityLevel;
+  if (updates.dietaryPreference !== undefined) profile.dietaryPreference = updates.dietaryPreference;
+  if (updates.dailyCalorieTarget !== undefined) profile.dailyCalorieTarget = updates.dailyCalorieTarget;
+  if (updates.dailyWaterTargetLiters !== undefined) profile.dailyWaterTargetLiters = updates.dailyWaterTargetLiters;
+  if (updates.injuriesOrLimitations !== undefined) profile.injuriesOrLimitations = updates.injuriesOrLimitations;
+
+  // Gym affiliation & coach info
+  if (updates.gymAffiliation !== undefined) profile.gymAffiliation = updates.gymAffiliation.trim();
+  if (updates.gymLocation !== undefined) profile.gymLocation = updates.gymLocation.trim();
+  if (updates.coachSpecialty !== undefined) profile.coachSpecialty = updates.coachSpecialty.trim();
+  if (updates.coachBio !== undefined) profile.coachBio = updates.coachBio.slice(0, 1000);
+  if (updates.coachingExperienceYears !== undefined) profile.coachingExperienceYears = updates.coachingExperienceYears;
+  if (updates.certifications !== undefined && Array.isArray(updates.certifications)) {
+    profile.certifications = updates.certifications;
+  }
+
   await profile.save();
-  return enrichProfileWithRankData(profile.toObject());
+  const enriched = enrichProfileWithRankData(profile.toObject());
+  const currentUser = await UserModel.findById(userId).select('role email firstName lastName imageUrl isMinor').lean();
+  return {
+    ...enriched,
+    user: currentUser,
+    role: currentUser?.role || updatedRole || (profile.isCoach ? 'COACH' : 'ATHLETE'),
+    isCoach: currentUser?.role === 'COACH' || Boolean(profile.isCoach),
+  };
 }
 
 /**

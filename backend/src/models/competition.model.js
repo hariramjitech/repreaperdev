@@ -29,6 +29,12 @@ const CompetitionSchema = new mongoose.Schema(
       trim: true,
       maxlength: 100,
     },
+    gymAffiliation: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+      default: '',
+    },
     description: {
       type: String,
       required: true,

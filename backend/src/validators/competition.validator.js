@@ -8,24 +8,29 @@ const createCompetitionSchema = z.object({
       description: z.string().trim().min(10, 'Description must be at least 10 characters').max(2000),
       scoringMode: z.enum(ScoringModes),
       targetExerciseIds: z.array(z.string().regex(/^[0-9a-fA-F]{24}$/)).default([]),
-      startAt: z.string().datetime(),
-      endAt: z.string().datetime(),
-      registrationDeadline: z.string().datetime(),
+      startAt: z.string().datetime({ offset: true }),
+      endAt: z.string().datetime({ offset: true }),
+      registrationDeadline: z.string().datetime({ offset: true }).optional(),
       participantLimit: z.number().int().min(2).max(10000).default(500),
       isPrivate: z.boolean().default(false),
       passcode: z.string().trim().min(4).max(30).optional(),
       rules: z.array(z.string().trim()).default([]),
       bannerImageUrl: z.string().url().optional(),
+      gymAffiliation: z.string().trim().max(100).optional(),
     })
     .strict()
     .refine((data) => new Date(data.startAt) < new Date(data.endAt), {
       message: 'startAt must be before endAt',
       path: ['endAt'],
     })
-    .refine((data) => new Date(data.registrationDeadline) <= new Date(data.endAt), {
+    .refine((data) => !data.registrationDeadline || new Date(data.registrationDeadline) <= new Date(data.endAt), {
       message: 'registrationDeadline must be before or equal to endAt',
       path: ['registrationDeadline'],
-    }),
+    })
+    .transform((data) => ({
+      ...data,
+      registrationDeadline: data.registrationDeadline || data.endAt,
+    })),
 });
 
 const submitEntrySchema = z.object({

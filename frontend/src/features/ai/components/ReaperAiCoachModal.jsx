@@ -75,42 +75,43 @@ export const ReaperAiCoachModal = ({ isOpen, onClose }) => {
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="relative w-full max-w-2xl bg-[#0B0B0B] border-2 border-[#E10600]/60 rounded-3xl shadow-2xl shadow-red-950/50 flex flex-col h-[650px] max-h-[90vh] overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
+      <div className="relative w-full max-w-2xl bg-[#0B0B0B] border-2 border-[#E10600]/60 rounded-3xl shadow-2xl shadow-red-950/50 flex flex-col h-[88vh] sm:h-[650px] max-h-[92vh] overflow-hidden">
         {/* Header */}
-        <div className="p-4 sm:p-5 bg-gradient-to-r from-red-950/40 via-[#1F1F1F] to-[#0B0B0B] border-b border-[#333333] flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-black border border-[#E10600] flex items-center justify-center shadow-lg shadow-red-950/60">
-              <Skull className="w-5 h-5 text-[#E10600]" />
+        <div className="p-3.5 sm:p-5 bg-gradient-to-r from-red-950/40 via-[#1F1F1F] to-[#0B0B0B] border-b border-[#333333] flex items-center justify-between shrink-0 gap-2">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-black border border-[#E10600] flex items-center justify-center shadow-lg shadow-red-950/60 shrink-0">
+              <Skull className="w-4 h-4 sm:w-5 sm:h-5 text-[#E10600]" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-brand font-black text-white text-base tracking-wider uppercase">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <h3 className="font-brand font-black text-white text-sm sm:text-base tracking-wider uppercase truncate">
                   Reaper AI Coach
                 </h3>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#E10600]/20 text-[#E10600] border border-[#E10600]/40 font-bold uppercase">
+                <span className="text-[9px] sm:text-[10px] font-mono px-1.5 sm:px-2 py-0.5 rounded bg-[#E10600]/20 text-[#E10600] border border-[#E10600]/40 font-bold uppercase shrink-0">
                   Gemini API
                 </span>
               </div>
-              <p className="text-[11px] text-[#A3A3A3] font-mono">
+              <p className="text-[10px] sm:text-[11px] text-[#A3A3A3] font-mono truncate">
                 Level {level || 1} {rank || 'Trainee'} • {profile?.isXpMaxed ? 'Blood Ascendant' : `${formatNumber(xp)} / 7,440 XP`}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="min-h-[44px] min-w-[44px] rounded-xl bg-[#1F1F1F] hover:bg-[#2E2E2E] border border-[#333333] text-[#A3A3A3] hover:text-white flex items-center justify-center transition-colors"
+            aria-label="Close Reaper AI modal"
+            className="min-h-[44px] min-w-[44px] rounded-xl bg-[#1F1F1F] hover:bg-[#2E2E2E] border border-[#333333] text-[#A3A3A3] hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Message Stream */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 font-sans text-sm">
+        <div className="flex-1 overflow-y-auto scroll-touch p-3.5 sm:p-4 space-y-3.5 sm:space-y-4 font-sans text-xs sm:text-sm">
           {messages.map((m, idx) => (
             <div
               key={idx}
-              className={`flex gap-3 ${
+              className={`flex gap-2.5 sm:gap-3 ${
                 m.role === 'user' ? 'justify-end' : 'justify-start'
               }`}
             >
@@ -120,7 +121,7 @@ export const ReaperAiCoachModal = ({ isOpen, onClose }) => {
                 </div>
               )}
               <div
-                className={`max-w-[85%] rounded-2xl p-4 leading-relaxed whitespace-pre-wrap ${
+                className={`max-w-[88%] sm:max-w-[85%] rounded-2xl p-3.5 sm:p-4 leading-relaxed whitespace-pre-wrap ${
                   m.role === 'user'
                     ? 'bg-[#E10600] text-white font-medium rounded-tr-none'
                     : 'bg-[#1F1F1F] text-zinc-200 border border-[#333333] rounded-tl-none prose prose-invert prose-sm max-w-none'
@@ -141,13 +142,13 @@ export const ReaperAiCoachModal = ({ isOpen, onClose }) => {
         </div>
 
         {/* Quick Prompts */}
-        <div className="px-4 py-2 bg-[#141414] border-t border-[#222222] flex gap-2 overflow-x-auto no-scrollbar shrink-0">
+        <div className="px-3 sm:px-4 py-2 bg-[#141414] border-t border-[#222222] flex gap-2 overflow-x-auto scroll-touch no-scrollbar shrink-0">
           {quickPrompts.map((q, idx) => (
             <button
               key={idx}
               onClick={() => handleSend(q)}
               disabled={isThinking}
-              className="text-[11px] font-mono px-3 py-1.5 rounded-lg bg-[#1F1F1F] hover:bg-[#2A2A2A] text-zinc-300 border border-[#333333] whitespace-nowrap transition-colors flex items-center gap-1.5"
+              className="min-h-[38px] text-[11px] font-mono px-3.5 py-1.5 rounded-lg bg-[#1F1F1F] hover:bg-[#2A2A2A] text-zinc-300 border border-[#333333] whitespace-nowrap transition-colors flex items-center gap-1.5 cursor-pointer active:scale-95 shrink-0"
             >
               <Sparkles className="w-3 h-3 text-[#E10600]" />
               {q}
@@ -156,7 +157,7 @@ export const ReaperAiCoachModal = ({ isOpen, onClose }) => {
         </div>
 
         {/* Input Bar */}
-        <div className="p-3 bg-[#0B0B0B] border-t border-[#333333] shrink-0">
+        <div className="p-3 sm:p-4 bg-[#0B0B0B] border-t border-[#333333] shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom,8px))]">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -170,12 +171,13 @@ export const ReaperAiCoachModal = ({ isOpen, onClose }) => {
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask the Grim Reaper for form cues, routine advice, or recovery..."
               disabled={isThinking}
-              className="flex-1 bg-[#1F1F1F] border border-[#333333] focus:border-[#E10600] rounded-xl px-4 py-3 text-sm text-white placeholder-zinc-500 focus:outline-none transition-colors"
+              className="flex-1 min-h-[44px] bg-[#1F1F1F] border border-[#333333] focus:border-[#E10600] rounded-xl px-3.5 sm:px-4 py-2.5 text-base sm:text-sm text-white placeholder-zinc-500 focus:outline-none transition-colors"
             />
             <button
               type="submit"
+              aria-label="Send message to Reaper AI"
               disabled={!input.trim() || isThinking}
-              className="px-4 py-3 rounded-xl bg-[#E10600] hover:bg-[#C40500] disabled:opacity-40 text-white font-bold transition-all flex items-center justify-center shrink-0"
+              className="min-h-[44px] min-w-[44px] px-4 py-2.5 rounded-xl bg-[#E10600] hover:bg-[#C40500] disabled:opacity-40 text-white font-bold transition-all flex items-center justify-center shrink-0 cursor-pointer active:scale-95"
             >
               <Send className="w-4 h-4" />
             </button>

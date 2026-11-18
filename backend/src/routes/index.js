@@ -12,6 +12,7 @@ const socialRoutes = require('./social.routes');
 const adminRoutes = require('./admin.routes');
 const notificationRoutes = require('./notification.routes');
 const aiRoutes = require('./ai.routes');
+const nutritionRoutes = require('./nutrition.routes');
 
 const router = express.Router();
 
@@ -41,5 +42,6 @@ router.use('/social', socialRoutes);
 router.use('/admin', adminRoutes);
 router.use('/notifications', notificationRoutes);
 router.use('/ai', aiRoutes);
+router.use('/nutrition', nutritionRoutes);
 
 module.exports = router;

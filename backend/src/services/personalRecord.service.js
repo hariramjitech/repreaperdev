@@ -1,5 +1,11 @@
 const { PersonalRecordModel } = require('../models/personalRecord.model');
 
+function bindSession(query, session) {
+  return session && query && typeof query.session === 'function'
+    ? query.session(session)
+    : query;
+}
+
 /**
  * Calculates estimated 1RM using the validated Epley formula.
  * Epley Formula: 1RM = weight * (1 + reps / 30)
@@ -14,7 +20,7 @@ function calculateEstimated1RM(weightKg, reps) {
  * Evaluates completed sets from a workout session, detects new PRs,
  * updates the PR registry, and returns the list of newly achieved PRs.
  */
-async function evaluateSessionPersonalRecords(userId, workoutSessionId, sets) {
+async function evaluateSessionPersonalRecords(userId, workoutSessionId, sets, session) {
   const newPrsAchieved = [];
 
   // Group completed working sets by exercise
@@ -55,11 +61,11 @@ async function evaluateSessionPersonalRecords(userId, workoutSessionId, sets) {
 
     // Check 1: MAX_WEIGHT PR
     if (data.maxWeight > 0) {
-      const existingMaxWeight = await PersonalRecordModel.findOne({
+      const existingMaxWeight = await bindSession(PersonalRecordModel.findOne({
         userId,
         exerciseId: data.exerciseId,
         recordType: 'MAX_WEIGHT',
-      });
+      }), session);
 
       if (!existingMaxWeight || data.maxWeight > existingMaxWeight.value) {
         const pr = await PersonalRecordModel.findOneAndUpdate(
@@ -71,7 +77,7 @@ async function evaluateSessionPersonalRecords(userId, workoutSessionId, sets) {
             achievedInSessionId: workoutSessionId,
             achievedAt: new Date(),
           },
-          { upsert: true, new: true, setDefaultsOnInsert: true }
+          { upsert: true, new: true, setDefaultsOnInsert: true, session }
         );
 
         newPrsAchieved.push({
@@ -86,11 +92,11 @@ async function evaluateSessionPersonalRecords(userId, workoutSessionId, sets) {
 
     // Check 2: ESTIMATED_1RM PR
     if (data.maxEstimated1RM > 0) {
-      const existing1RM = await PersonalRecordModel.findOne({
+      const existing1RM = await bindSession(PersonalRecordModel.findOne({
         userId,
         exerciseId: data.exerciseId,
         recordType: 'ESTIMATED_1RM',
-      });
+      }), session);
 
       if (!existing1RM || data.maxEstimated1RM > existing1RM.value) {
         await PersonalRecordModel.findOneAndUpdate(
@@ -101,7 +107,7 @@ async function evaluateSessionPersonalRecords(userId, workoutSessionId, sets) {
             achievedInSessionId: workoutSessionId,
             achievedAt: new Date(),
           },
-          { upsert: true, new: true, setDefaultsOnInsert: true }
+          { upsert: true, new: true, setDefaultsOnInsert: true, session }
         );
 
         newPrsAchieved.push({
@@ -114,11 +120,11 @@ async function evaluateSessionPersonalRecords(userId, workoutSessionId, sets) {
     }
 
     if (data.totalVolume > 0) {
-      const existingMaxVolume = await PersonalRecordModel.findOne({
+      const existingMaxVolume = await bindSession(PersonalRecordModel.findOne({
         userId,
         exerciseId: data.exerciseId,
         recordType: 'MAX_VOLUME',
-      });
+      }), session);
 
       if (!existingMaxVolume || data.totalVolume > existingMaxVolume.value) {
         await PersonalRecordModel.findOneAndUpdate(
@@ -129,7 +135,7 @@ async function evaluateSessionPersonalRecords(userId, workoutSessionId, sets) {
             achievedInSessionId: workoutSessionId,
             achievedAt: new Date(),
           },
-          { upsert: true, new: true, setDefaultsOnInsert: true }
+          { upsert: true, new: true, setDefaultsOnInsert: true, session }
         );
 
         newPrsAchieved.push({

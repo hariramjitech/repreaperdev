@@ -5,6 +5,7 @@ const { ProgressionLedgerModel } = require('../models/progressionLedger.model');
 const { PersonalRecordModel } = require('../models/personalRecord.model');
 const { SocialPostModel } = require('../models/socialPost.model');
 const { CompetitionSubmissionModel } = require('../models/competitionSubmission.model');
+const { ExerciseModel } = require('../models/exercise.model');
 const {
   GUARDRAIL_CONSTANTS,
   calculateSessionXp,
@@ -50,11 +51,26 @@ function formatSession(session) {
   return s;
 }
 
-function getRoutineExercisesForToday(routine, date = new Date(), requestedDayNumber) {
+function getLocalWeekday(date = new Date(), timezone) {
+  const safeTimezone = timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
+  try {
+    const weekdayMap = { Sun: 7, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+    const weekday = new Intl.DateTimeFormat('en-US', {
+      timeZone: safeTimezone,
+      weekday: 'short',
+    }).format(date);
+    return weekdayMap[weekday] || date.getUTCDay() || 7;
+  } catch {
+    return date.getUTCDay() || 7;
+  }
+}
+
+function getRoutineExercisesForToday(routine, date = new Date(), requestedDayNumber, timezone) {
   const schedule = routine?.schedule || [];
   if (!schedule.length) return [];
 
-  const isoWeekday = requestedDayNumber || date.getUTCDay() || 7;
+  const isoWeekday = requestedDayNumber || getLocalWeekday(date, timezone) || 7;
   const day =
     schedule.find((item) => item.dayNumber === isoWeekday && !item.isRestDay) ||
     schedule.find((item) => !item.isRestDay);
@@ -62,8 +78,8 @@ function getRoutineExercisesForToday(routine, date = new Date(), requestedDayNum
   return day?.exercises || [];
 }
 
-function createInitialWorkoutSets(routine, date = new Date(), requestedDayNumber) {
-  return getRoutineExercisesForToday(routine, date, requestedDayNumber).flatMap((exercise) =>
+function createInitialWorkoutSets(routine, date = new Date(), requestedDayNumber, timezone) {
+  return getRoutineExercisesForToday(routine, date, requestedDayNumber, timezone).flatMap((exercise) =>
     Array.from({ length: exercise.targetSets || 3 }, (_, index) => ({
       setId: `routine-${exercise._id || exercise.exerciseId}-${index + 1}`,
       exerciseId: exercise.exerciseId,
@@ -95,10 +111,11 @@ function normalizeSet(set, idx) {
 }
 
 function validateSetCountLimits(sets) {
+  const normalizedSets = Array.isArray(sets) ? sets : [];
   const setsPerExercise = new Map();
 
-  for (const set of sets) {
-    const exerciseId = String(set.exerciseId);
+  for (const set of normalizedSets) {
+    const exerciseId = String(set?.exerciseId ?? '');
     const count = (setsPerExercise.get(exerciseId) || 0) + 1;
     setsPerExercise.set(exerciseId, count);
     if (count > GUARDRAIL_CONSTANTS.MAX_SETS_PER_EXERCISE) {
@@ -107,6 +124,40 @@ function validateSetCountLimits(sets) {
       );
     }
   }
+}
+
+function bindSession(query, session) {
+  return session && query && typeof query.session === 'function'
+    ? query.session(session)
+    : query;
+}
+
+async function validateExerciseReferences(sets, session) {
+  const normalizedSets = Array.isArray(sets) ? sets : [];
+  const exerciseIds = [...new Set(normalizedSets.map((set) => String(set?.exerciseId ?? '')))].filter(Boolean);
+  if (exerciseIds.length === 0) return normalizedSets;
+
+  if (exerciseIds.some((id) => !mongoose.isValidObjectId(id))) {
+    throw ApiError.badRequest('Workout sets must reference exercises in the catalogue.');
+  }
+
+  let query = ExerciseModel.find({
+    _id: { $in: exerciseIds },
+    isPublished: { $ne: false },
+  }).select('_id canonicalName');
+  query = bindSession(query, session);
+  const exercises = await query.lean();
+  const canonicalNames = new Map(exercises.map((exercise) => [String(exercise._id), exercise.canonicalName]));
+
+  for (const set of normalizedSets) {
+    const canonicalName = canonicalNames.get(String(set?.exerciseId ?? ''));
+    if (!canonicalName) {
+      throw ApiError.badRequest('Workout sets contain an unavailable exercise.');
+    }
+    set.exerciseName = canonicalName;
+  }
+
+  return normalizedSets;
 }
 
 function getCompletionTiming(workout, requestedEndedAt, now = new Date()) {
@@ -122,9 +173,20 @@ function getCompletionTiming(workout, requestedEndedAt, now = new Date()) {
     throw ApiError.badRequest('Workout end time must be between its start time and the current time.');
   }
 
+  const completedPauseSeconds = Math.max(0, Number(workout.totalPausedSeconds) || 0);
+  const pauseStartedAt = workout.pausedAt ? new Date(workout.pausedAt).getTime() : null;
+  const currentPauseSeconds = pauseStartedAt && endedAt.getTime() > pauseStartedAt
+    ? Math.floor((endedAt.getTime() - pauseStartedAt) / 1000)
+    : 0;
+
   return {
     endedAt,
-    durationSeconds: Math.floor((endedAt.getTime() - startedAt.getTime()) / 1000),
+    durationSeconds: Math.max(
+      0,
+      Math.floor((endedAt.getTime() - startedAt.getTime()) / 1000) -
+        completedPauseSeconds -
+        currentPauseSeconds
+    ),
   };
 }
 
@@ -182,18 +244,31 @@ async function startWorkout(userId, data) {
     }
   }
 
-  const workout = await WorkoutSessionModel.create({
-    userId,
-    routineId: resolvedRoutineId,
-    title: data.title,
-    notes: data.notes || '',
-    idempotencyKey: data.idempotencyKey || undefined,
-    status: 'IN_PROGRESS',
-    startedAt: new Date(),
-    sets: initialSets,
-  });
+  try {
+    const workout = await WorkoutSessionModel.create({
+      userId,
+      routineId: resolvedRoutineId,
+      title: data.title,
+      notes: data.notes || '',
+      idempotencyKey: data.idempotencyKey || undefined,
+      status: 'IN_PROGRESS',
+      startedAt: new Date(),
+      sets: initialSets,
+    });
 
-  return formatSession(workout);
+    return formatSession(workout);
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+
+    const existingByKey = data.idempotencyKey
+      ? await WorkoutSessionModel.findOne({ userId, idempotencyKey: data.idempotencyKey })
+      : null;
+    if (existingByKey) return formatSession(existingByKey);
+
+    const existing = await WorkoutSessionModel.findOne({ userId, status: 'IN_PROGRESS' });
+    if (existing) return formatSession(existing);
+    throw error;
+  }
 }
 
 /**
@@ -208,24 +283,58 @@ async function getActiveSession(userId) {
   return formatSession(session);
 }
 
+async function pauseWorkout(workoutId, userId) {
+  const workout = await WorkoutSessionModel.findOne({ _id: workoutId, userId });
+  if (!workout) throw ApiError.notFound('Workout session not found');
+  if (workout.status !== 'IN_PROGRESS') {
+    throw ApiError.badRequest('Only an in-progress workout can be paused.');
+  }
+  if (!workout.pausedAt) {
+    workout.pausedAt = new Date();
+    await workout.save();
+  }
+  return formatSession(workout);
+}
+
+async function resumeWorkout(workoutId, userId) {
+  const workout = await WorkoutSessionModel.findOne({ _id: workoutId, userId });
+  if (!workout) throw ApiError.notFound('Workout session not found');
+  if (workout.status !== 'IN_PROGRESS') {
+    throw ApiError.badRequest('Only an in-progress workout can be resumed.');
+  }
+  if (workout.pausedAt) {
+    workout.totalPausedSeconds =
+      (Number(workout.totalPausedSeconds) || 0) +
+      Math.max(0, Math.floor((Date.now() - new Date(workout.pausedAt).getTime()) / 1000));
+    workout.pausedAt = null;
+    await workout.save();
+  }
+  return formatSession(workout);
+}
+
 /**
  * Syncs/updates sets in an in-progress session (optimistic autosave).
  */
-async function syncWorkoutSets(workoutId, userId, sets) {
-  const workout = await WorkoutSessionModel.findOne({
+async function syncWorkoutSets(workoutId, userId, sets, expectedRevision) {
+  const existingWorkout = await WorkoutSessionModel.findOne({
     _id: workoutId,
     userId,
   });
 
-  if (!workout) {
+  if (!existingWorkout) {
     throw ApiError.notFound('Workout session not found');
   }
 
-  if (workout.status !== 'IN_PROGRESS') {
+  if (existingWorkout.status !== 'IN_PROGRESS') {
     throw ApiError.badRequest('Cannot modify a completed or discarded workout session');
   }
 
-  const normalizedSets = (sets || []).map(normalizeSet);
+  const currentRevision = existingWorkout.revision || 1;
+  if (currentRevision !== expectedRevision) {
+    throw ApiError.conflict('Workout changed on another device. Reload before saving.', 'WORKOUT_REVISION_CONFLICT');
+  }
+
+  const normalizedSets = await validateExerciseReferences((sets || []).map(normalizeSet));
   validateSetCountLimits(normalizedSets);
 
   // Calculate live volume and working sets count
@@ -240,12 +349,27 @@ async function syncWorkoutSets(workoutId, userId, sets) {
     }
   }
 
-  workout.sets = normalizedSets;
-  workout.totalVolumeKg = Math.round(volume);
-  workout.totalSetsCount = workingSets;
-  workout.revision = (workout.revision || 1) + 1;
+  const workout = await WorkoutSessionModel.findOneAndUpdate(
+    {
+      _id: workoutId,
+      userId,
+      status: 'IN_PROGRESS',
+      revision: expectedRevision === 1 ? { $in: [1, null] } : expectedRevision,
+    },
+    {
+      $set: {
+        sets: normalizedSets,
+        totalVolumeKg: Math.round(volume),
+        totalSetsCount: workingSets,
+        revision: expectedRevision + 1,
+      },
+    },
+    { new: true, runValidators: true }
+  );
+  if (!workout) {
+    throw ApiError.conflict('Workout changed on another device. Reload before saving.', 'WORKOUT_REVISION_CONFLICT');
+  }
 
-  await workout.save();
   return formatSession(workout);
 }
 
@@ -253,10 +377,23 @@ async function syncWorkoutSets(workoutId, userId, sets) {
  * Completes a workout session with strict anti-cheat velocity checks.
  */
 async function completeWorkout(workoutId, userId, data) {
-  const workout = await WorkoutSessionModel.findOne({
+  const session = await mongoose.startSession();
+  let result;
+  try {
+    await session.withTransaction(async () => {
+      result = await completeWorkoutInTransaction(workoutId, userId, data, session);
+    });
+    return result;
+  } finally {
+    await session.endSession();
+  }
+}
+
+async function completeWorkoutInTransaction(workoutId, userId, data, session) {
+  const workout = await bindSession(WorkoutSessionModel.findOne({
     _id: workoutId,
     userId,
-  });
+  }), session);
 
   if (!workout) {
     throw ApiError.notFound('Workout session not found');
@@ -279,6 +416,10 @@ async function completeWorkout(workoutId, userId, data) {
   if (data.sets && Array.isArray(data.sets)) {
     workout.sets = data.sets.map(normalizeSet);
   }
+
+  const resolvedSets = Array.isArray(workout.sets) ? workout.sets : [];
+  workout.sets = resolvedSets;
+  await validateExerciseReferences(workout.sets, session);
   validateSetCountLimits(workout.sets);
 
   const { endedAt, durationSeconds } = getCompletionTiming(workout, data.endedAt);
@@ -312,6 +453,7 @@ async function completeWorkout(workoutId, userId, data) {
   if (data.title !== undefined) workout.title = data.title;
   workout.endedAt = endedAt;
   workout.durationSeconds = durationSeconds;
+  workout.pausedAt = null;
   workout.totalVolumeKg = Math.round(totalVolume);
   workout.totalSetsCount = workingSetsCount;
   if (data.perceivedRpe !== undefined) workout.perceivedRpe = data.perceivedRpe;
@@ -319,14 +461,9 @@ async function completeWorkout(workoutId, userId, data) {
   if (data.idempotencyKey) workout.idempotencyKey = data.idempotencyKey;
 
   // ── TRIGGER PR DETECTION & PROGRESSION REWARDS ──
-  const newPrs = await evaluateSessionPersonalRecords(userId, workout._id, workout.sets);
+  const newPrs = await evaluateSessionPersonalRecords(userId, workout._id, workout.sets, session);
 
-  // Evaluate daily quests
-  try {
-    await evaluateQuestsFromWorkout(userId, workout);
-  } catch (questErr) {
-    console.warn('[Quest] Failed to auto-evaluate daily quests:', questErr.message);
-  }
+  await evaluateQuestsFromWorkout(userId, workout, session);
 
   const sessionXp = calculateSessionXp({
     completedWorkingSets: workingSetsCount,
@@ -347,6 +484,7 @@ async function completeWorkout(workoutId, userId, data) {
       perceivedRpe: workout.perceivedRpe,
       newPrsCount: newPrs.length,
     },
+    session,
   });
   workout.status = 'COMPLETED';
   workout.xpAwarded = progressionResult.xpGranted;
@@ -365,7 +503,7 @@ async function completeWorkout(workoutId, userId, data) {
     prCount: newPrs.length,
     message: 'Workout completed, PRs checked, and XP awarded successfully.',
   };
-  await workout.save();
+  await workout.save({ session });
 
   return {
     workout: formatSession(workout),
@@ -474,7 +612,7 @@ async function updateWorkout(workoutId, userId, data) {
   let setsChanged = false;
   if (data.sets && Array.isArray(data.sets)) {
     setsChanged = true;
-    const normalizedSets = data.sets.map(normalizeSet);
+    const normalizedSets = await validateExerciseReferences(data.sets.map(normalizeSet));
     validateSetCountLimits(normalizedSets);
 
     let volume = 0;
@@ -559,23 +697,37 @@ async function updateWorkout(workoutId, userId, data) {
  * 4. Related competition submissions.
  */
 async function deleteWorkout(workoutId, userId) {
-  const workout = await WorkoutSessionModel.findOne({
+  const session = await mongoose.startSession();
+  let result;
+  try {
+    await session.withTransaction(async () => {
+      result = await deleteWorkoutInTransaction(workoutId, userId, session);
+    });
+    return result;
+  } finally {
+    await session.endSession();
+  }
+}
+
+async function deleteWorkoutInTransaction(workoutId, userId, session) {
+  const workout = await bindSession(WorkoutSessionModel.findOne({
     _id: workoutId,
     userId,
-  });
+  }), session);
 
   if (!workout) {
     throw ApiError.notFound('Workout session not found');
   }
 
   // 1. Revert XP and Blood from Progression Ledger & Profile
-  const ledgerEntries = await ProgressionLedgerModel.find({
+  const ledgerQuery = bindSession(ProgressionLedgerModel.find({
     userId,
     $or: [
       { sourceId: workout._id },
       { eventKey: `evt_WORKOUT_COMPLETE_${workout._id}` },
     ],
-  });
+  }), session);
+  const ledgerEntries = await ledgerQuery;
 
   let totalXpToRevert = 0;
   let totalBloodToRevert = 0;
@@ -589,7 +741,7 @@ async function deleteWorkout(workoutId, userId) {
     totalXpToRevert = workout.xpAwarded;
   }
 
-  const profile = await ProfileModel.findOne({ userId });
+  const profile = await bindSession(ProfileModel.findOne({ userId }), session);
   if (profile && (totalXpToRevert > 0 || totalBloodToRevert > 0)) {
     const newTotalXp = Math.max(0, (profile.totalXp || 0) - totalXpToRevert);
     const newBlood = Math.max(0, (profile.blood || 0) - totalBloodToRevert);
@@ -605,7 +757,7 @@ async function deleteWorkout(workoutId, userId) {
     profile.bloodLevel = bloodData.bloodLevel;
     profile.bloodRank = bloodData.bloodRankId;
     profile.isXpMaxed = newTotalXp >= MAX_XP;
-    await profile.save();
+    await profile.save({ session });
   }
 
   // Delete all progression ledger records for this workout session
@@ -615,20 +767,23 @@ async function deleteWorkout(workoutId, userId) {
       { sourceId: workout._id },
       { eventKey: `evt_WORKOUT_COMPLETE_${workout._id}` },
     ],
-  });
+  }, { session });
 
   // 2. Revert or remove Personal Records achieved in this session
-  const prsInSession = await PersonalRecordModel.find({
+  const prsInSessionQuery = bindSession(PersonalRecordModel.find({
     userId,
     achievedInSessionId: workout._id,
-  });
+  }), session);
+  const prsInSession = await prsInSessionQuery;
 
   if (prsInSession.length > 0) {
-    const remainingCompletedSessions = await WorkoutSessionModel.find({
+    let remainingSessionsQuery = WorkoutSessionModel.find({
       userId,
       _id: { $ne: workout._id },
       status: 'COMPLETED',
-    }).sort({ startedAt: -1 }).lean();
+    });
+    remainingSessionsQuery = bindSession(remainingSessionsQuery, session);
+    const remainingCompletedSessions = await remainingSessionsQuery.sort({ startedAt: -1 }).lean();
 
     for (const pr of prsInSession) {
       let bestValue = 0;
@@ -666,19 +821,19 @@ async function deleteWorkout(workoutId, userId) {
         pr.reps = bestReps;
         pr.achievedInSessionId = bestSessionId;
         pr.achievedAt = bestAchievedAt || new Date();
-        await pr.save();
+        await pr.save({ session });
       } else {
-        await PersonalRecordModel.deleteOne({ _id: pr._id });
+        await PersonalRecordModel.deleteOne({ _id: pr._id }, { session });
       }
     }
   }
 
   // 3. Delete related social posts and competition submissions
-  await SocialPostModel.deleteMany({ userId, workoutSessionId: workout._id });
-  await CompetitionSubmissionModel.deleteMany({ userId, workoutSessionId: workout._id });
+  await SocialPostModel.deleteMany({ userId, workoutSessionId: workout._id }, { session });
+  await CompetitionSubmissionModel.deleteMany({ userId, workoutSessionId: workout._id }, { session });
 
   // 4. Delete the workout session itself
-  await WorkoutSessionModel.deleteOne({ _id: workout._id, userId });
+  await WorkoutSessionModel.deleteOne({ _id: workout._id, userId }, { session });
 
   return {
     success: true,
@@ -692,11 +847,14 @@ async function deleteWorkout(workoutId, userId) {
 module.exports = {
   formatSession,
   validateSetCountLimits,
+  validateExerciseReferences,
   getCompletionTiming,
   getRoutineExercisesForToday,
   createInitialWorkoutSets,
   startWorkout,
   getActiveSession,
+  pauseWorkout,
+  resumeWorkout,
   syncWorkoutSets,
   completeWorkout,
   discardWorkout,

@@ -15,7 +15,7 @@ const createExerciseSchema = z.object({
       instructions: z.array(z.string()).default([]),
       coachingCues: z.array(z.string()).default([]),
       contraindications: z.array(z.string()).default([]),
-      videoDemoUrl: z.string().url().nullable().optional(),
+      videoDemoUrl: z.string().url().nullable().optional().or(z.literal('')),
       isPublished: z.boolean().default(true),
     })
     .strict(),
@@ -34,7 +34,7 @@ const updateExerciseSchema = z.object({
       instructions: z.array(z.string()).optional(),
       coachingCues: z.array(z.string()).optional(),
       contraindications: z.array(z.string()).optional(),
-      videoDemoUrl: z.string().url().nullable().optional(),
+      videoDemoUrl: z.string().url().nullable().optional().or(z.literal('')),
       isPublished: z.boolean().optional(),
     })
     .strict(),

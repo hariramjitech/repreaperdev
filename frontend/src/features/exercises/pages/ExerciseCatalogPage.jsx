@@ -204,7 +204,7 @@ export const ExerciseCatalogPage = () => {
           {/* Filter Pills */}
           <div className="space-y-2.5 pt-1">
             {/* Muscle Group Filter */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none scroll-touch">
               <span className="text-[10px] font-mono uppercase text-neutral-400 shrink-0 min-w-[50px]">Region:</span>
               <div className="flex items-center gap-1.5 shrink-0">
                 {muscleCategories.map((cat) => (
@@ -224,7 +224,7 @@ export const ExerciseCatalogPage = () => {
             </div>
 
             {/* Equipment Filter */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none scroll-touch">
               <span className="text-[10px] font-mono uppercase text-neutral-400 shrink-0 min-w-[50px]">Gear:</span>
               <div className="flex items-center gap-1.5 shrink-0">
                 {equipmentTypes.map((eq) => (
@@ -244,7 +244,7 @@ export const ExerciseCatalogPage = () => {
             </div>
 
             {/* Movement Pattern Filter */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none scroll-touch">
               <span className="text-[10px] font-mono uppercase text-neutral-400 shrink-0 min-w-[50px]">Pattern:</span>
               <div className="flex items-center gap-1.5 shrink-0">
                 {movementPatterns.map((pat) => (
@@ -262,7 +262,7 @@ export const ExerciseCatalogPage = () => {
                 ))}
               </div>
 
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none scroll-touch">
                 <span className="text-[10px] font-mono uppercase text-neutral-400 shrink-0 min-w-[50px]">Skill:</span>
                 <div className="flex items-center gap-1.5 shrink-0">
                   {skillLevels.map((level) => (
@@ -548,20 +548,6 @@ export const ExerciseCatalogPage = () => {
                   )}
                 </div>
               </div>
-              {activeExercise.source?.url && (
-                <p className="text-[10px] text-neutral-500">
-                  Source: {activeExercise.source.attribution || activeExercise.source.provider} · {activeExercise.source.license}
-                  {' · '}
-                  <a
-                    href={activeExercise.source.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-neutral-300 underline underline-offset-2 hover:text-white"
-                  >
-                    View source record
-                  </a>
-                </p>
-              )}
                 </>
               )}
             </div>

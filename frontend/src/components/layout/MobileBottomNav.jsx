@@ -25,6 +25,8 @@ export const MobileBottomNav = () => {
   const isActive = (path) => {
     if (path === '/workouts' && location.pathname.startsWith('/workouts')) return true;
     if (path === '/competitions' && location.pathname.startsWith('/competitions')) return true;
+    if (path === '/nutrition' && location.pathname.startsWith('/nutrition')) return true;
+    if (path === '/leaderboards' && location.pathname.startsWith('/leaderboards')) return true;
     return location.pathname === path;
   };
 
@@ -39,7 +41,7 @@ export const MobileBottomNav = () => {
   return (
     <nav
       aria-label="Mobile Bottom Navigation"
-      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0B0B0B]/92 backdrop-blur-2xl border-t border-white/[0.08] px-2 pt-1.5 pb-[max(0.6rem,env(safe-area-inset-bottom,10px))] shadow-[0_-12px_36px_rgba(0,0,0,0.85)] flex items-center justify-around select-none"
+      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0B0B0B]/95 backdrop-blur-2xl border-t border-white/[0.08] px-2 pt-1.5 pb-[max(0.75rem,env(safe-area-inset-bottom,12px))] shadow-[0_-12px_36px_rgba(0,0,0,0.85)] flex items-center justify-around select-none"
     >
       {navItems.map((item) => {
         if (item.isAction) {

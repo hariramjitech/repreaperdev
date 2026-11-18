@@ -3,7 +3,7 @@
  * Comprehensive anatomical strength and conditioning movements.
  */
 
-const exercisesData = [
+module.exports = [
   {
     "canonicalName": "Barbell Back Squat",
     "aliases": [
@@ -2504,7 +2504,7 @@ const exercisesData = [
       "Control full extension at bottom"
     ],
     "contraindications": [
-      "Inner elbow medial epicondylitis (golfer\u2019s elbow)"
+      "Inner elbow medial epicondylitis (golfer’s elbow)"
     ]
   },
   {
@@ -3615,7 +3615,1871 @@ const exercisesData = [
       "Step backward heel to toe"
     ],
     "contraindications": []
+  },
+  {
+    "canonicalName": "Wide-Grip Barbell Bench Press",
+    "aliases": [
+      "Wide Grip Bench",
+      "Wide Stance Bench Press"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Anterior Deltoids",
+      "Triceps Brachii"
+    ],
+    "equipmentRequired": "BARBELL",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Lie supine on a flat bench with eyes directly under the racked barbell.",
+      "Grip the barbell 3-4 inches wider than your standard bench press grip.",
+      "Retract and depress scapulae, plant feet firmly, and unrack the bar with locked elbows.",
+      "Inhale into diaphragm and lower the bar under control to mid-chest level.",
+      "Press upward smoothly along a gentle arc back over the shoulder joints."
+    ],
+    "coachingCues": [
+      "Keep elbows flared at 60-75 degrees to target chest fibers",
+      "Control the descent; do not bounce off the sternum",
+      "Squeeze pectorals forcefully at mid-range lockout"
+    ],
+    "contraindications": [
+      "Shoulder impingement syndrome",
+      "Acromioclavicular joint osteoarthritis"
+    ]
+  },
+  {
+    "canonicalName": "Paused Barbell Bench Press",
+    "aliases": [
+      "Competition Paused Bench",
+      "Pause Bench Press"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Anterior Deltoids",
+      "Triceps Brachii"
+    ],
+    "equipmentRequired": "BARBELL",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Set up on a competition bench with aggressive upper-back arch and scapular retraction.",
+      "Unrack the bar and hold motionless at lockout with packed lats.",
+      "Lower under control to the lower chest and pause completely motionless for 1 to 2 seconds.",
+      "Drive violently off the chest without bouncing or sinking into the ribs."
+    ],
+    "coachingCues": [
+      "Keep full leg drive and lat tension during the motionless pause",
+      "Dissipate stretch reflex before pressing",
+      "Drive the floor away with your quads"
+    ],
+    "contraindications": [
+      "Acute pec major strain",
+      "Severe rotator cuff tendinopathy"
+    ]
+  },
+  {
+    "canonicalName": "Spoto Press",
+    "aliases": [
+      "Spoto Bench Press",
+      "Hover Bench Press"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Triceps Brachii",
+      "Anterior Deltoids"
+    ],
+    "equipmentRequired": "BARBELL",
+    "skillLevel": "ADVANCED",
+    "instructions": [
+      "Set your standard bench grip and unrack the bar with full body tension.",
+      "Lower the barbell under strict control until it hovers exactly 1 to 2 inches above your chest.",
+      "Hold the hover motionless for 1 full second while maintaining intense upper-body tightness.",
+      "Reverse direction explosively to lockout without allowing the bar to touch your torso."
+    ],
+    "coachingCues": [
+      "Freeze the bar in space without letting chest tension collapse",
+      "Maintain active lat engagement during the hover",
+      "Explode off the invisible floor"
+    ],
+    "contraindications": [
+      "Acute rotator cuff tears",
+      "Unstable shoulder anterior capsule"
+    ]
+  },
+  {
+    "canonicalName": "Barbell Floor Press",
+    "aliases": [
+      "Floor Press",
+      "Barbell Floor Chest Press"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Triceps Brachii",
+    "secondaryMuscles": [
+      "Pectoralis Major",
+      "Anterior Deltoids"
+    ],
+    "equipmentRequired": "BARBELL",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Lie supine on the floor with knees bent and feet flat on the ground inside a power rack.",
+      "Unrack the bar over mid-chest with elbows fully locked out.",
+      "Lower the bar until the triceps rest flat against the floor, pausing for a dead-stop count.",
+      "Press the bar vertically back to full elbow extension."
+    ],
+    "coachingCues": [
+      "Pause with triceps resting on the floor without losing shoulder packing",
+      "Zero leg bounce; press solely from the upper-body dead stop",
+      "Flare slightly at lockout to engage triceps lock"
+    ],
+    "contraindications": [
+      "Elbow bursitis",
+      "Active wrist hyperextension pain"
+    ]
+  },
+  {
+    "canonicalName": "Larsen Press",
+    "aliases": [
+      "Feet-Up Bench Press",
+      "Larsen Bench Press"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Anterior Deltoids",
+      "Triceps Brachii",
+      "Core"
+    ],
+    "equipmentRequired": "BARBELL",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Lie flat on the bench and extend your legs straight out in front of you hovering off the ground.",
+      "Remove all leg drive from the movement, relying entirely on anterior core and lat stability.",
+      "Unrack the barbell and lower it under control to the sternum.",
+      "Press back up smoothly while preventing the torso from shifting side-to-side."
+    ],
+    "coachingCues": [
+      "Zero leg drive; squeeze glutes and brace rectus abdominis",
+      "Focus entirely on raw pectoral recruitment",
+      "Control bar path with bilateral symmetry"
+    ],
+    "contraindications": [
+      "Lower back acute disc strain",
+      "Severe hip flexor tightness"
+    ]
+  },
+  {
+    "canonicalName": "Guillotine Press",
+    "aliases": [
+      "Gironda Neck Press",
+      "Neck Bench Press"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Anterior Deltoids"
+    ],
+    "equipmentRequired": "BARBELL",
+    "skillLevel": "ADVANCED",
+    "instructions": [
+      "Lie flat on a bench with feet flat or elevated on the bench frame.",
+      "Take a wide overhand grip on the bar with thumbs wrapped.",
+      "Lower the bar under slow eccentric control toward the clavicles or upper neck area with elbows fully flared.",
+      "Lightly touch or hover just above the collarbone and press upward along a straight line."
+    ],
+    "coachingCues": [
+      "Use submaximal weights only; prioritize extreme upper-chest stretch",
+      "Keep elbows out at 90 degrees throughout the descent",
+      "Move with smooth tempo; never drop the barbell"
+    ],
+    "contraindications": [
+      "Shoulder subacromial impingement",
+      "AC joint sprain",
+      "Neck issues"
+    ]
+  },
+  {
+    "canonicalName": "Board Bench Press",
+    "aliases": [
+      "2-Board Press",
+      "Board Press"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Triceps Brachii",
+    "secondaryMuscles": [
+      "Pectoralis Major",
+      "Anterior Deltoids"
+    ],
+    "equipmentRequired": "BARBELL",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Position a 2-board or 3-board block strapped securely against your mid-chest.",
+      "Unrack a heavy barbell with your standard bench press stance and arch.",
+      "Lower the barbell under control until it makes firm contact with the board surface.",
+      "Press explosively back to lockout, targeting triceps extension overload."
+    ],
+    "coachingCues": [
+      "Touch the board without sinking or bouncing into the wood/foam",
+      "Maintain active chest and lat tightness throughout the contact",
+      "Lock out elbows aggressively with triceps drive"
+    ],
+    "contraindications": [
+      "Triceps tendonitis",
+      "Acute wrist ligament tear"
+    ]
+  },
+  {
+    "canonicalName": "Tempo Barbell Bench Press",
+    "aliases": [
+      "3-1-0 Bench Press",
+      "Eccentric Barbell Bench"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Triceps Brachii",
+      "Anterior Deltoids"
+    ],
+    "equipmentRequired": "BARBELL",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Unrack the barbell and establish full whole-body tension.",
+      "Lower the barbell taking a full 3 to 4 seconds to reach your chest.",
+      "Pause for 1 second motionless on the chest while maintaining maximum muscle tension.",
+      "Press upward explosively in 0 to 1 second to complete the rep."
+    ],
+    "coachingCues": [
+      "Count 3-2-1 out loud during the lowering phase",
+      "Do not rush the transition at the chest",
+      "Accelerate the bar through lockout"
+    ],
+    "contraindications": [
+      "Acute chest muscle strain",
+      "Biceps long head tendinopathy"
+    ]
+  },
+  {
+    "canonicalName": "Incline Paused Barbell Bench Press",
+    "aliases": [
+      "Paused Incline Bench",
+      "Incline Pause Press"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Anterior Deltoids",
+      "Triceps Brachii"
+    ],
+    "equipmentRequired": "BARBELL",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Set an incline bench to 30-45 degrees and lie back with feet flat on the floor.",
+      "Grip the barbell slightly wider than shoulder width and unrack above upper chest.",
+      "Lower the barbell smoothly to the clavicle area and pause for 1 to 2 seconds.",
+      "Press back up to lockout without shifting shoulder position."
+    ],
+    "coachingCues": [
+      "Keep upper back pinned hard into the incline pad",
+      "Pause completely motionless on the upper chest",
+      "Drive through clavicular pec heads"
+    ],
+    "contraindications": [
+      "Shoulder impingement",
+      "Rotator cuff tendinitis"
+    ]
+  },
+  {
+    "canonicalName": "Decline Paused Barbell Bench Press",
+    "aliases": [
+      "Paused Decline Bench",
+      "Decline Pause Press"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Triceps Brachii",
+      "Anterior Deltoids"
+    ],
+    "equipmentRequired": "BARBELL",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Secure legs under the roller pads of a decline bench set at 15-30 degrees.",
+      "Grip the barbell slightly wider than shoulder-width and unrack over lower sternum.",
+      "Lower the bar under control to the lower pectorals and pause for 1 second.",
+      "Drive the weight upward along a slight back-angle toward the rack pegs."
+    ],
+    "coachingCues": [
+      "Anchor shins tightly into the decline leg rollers",
+      "Control the descent to lower ribcage line",
+      "Squeeze lower pectorals hard at the top"
+    ],
+    "contraindications": [
+      "High blood pressure",
+      "Glaucoma or eye pressure issues"
+    ]
+  },
+  {
+    "canonicalName": "Swiss Bar Bench Press",
+    "aliases": [
+      "Football Bar Bench Press",
+      "Multi-Grip Bar Bench Press"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Triceps Brachii",
+      "Anterior Deltoids"
+    ],
+    "equipmentRequired": "BARBELL",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Set up a multi-grip Swiss bar on a flat bench and select the neutral grip handles matching shoulder width.",
+      "Unrack the bar with palms facing inward toward each other.",
+      "Lower the bar to the sternum with elbows tucked comfortably at 45 degrees.",
+      "Press upward through lockout, drastically reducing anterior shoulder strain."
+    ],
+    "coachingCues": [
+      "Keep neutral wrists and elbows closely tucked",
+      "Excellent joint-friendly alternative for shoulder pain",
+      "Drive through triceps and mid-chest"
+    ],
+    "contraindications": [
+      "Severe wrist instability"
+    ]
+  },
+  {
+    "canonicalName": "Neutral-Grip Dumbbell Bench Press",
+    "aliases": [
+      "Palms-In DB Bench Press",
+      "Neutral Grip Flat Dumbbell Press"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Triceps Brachii",
+      "Anterior Deltoids"
+    ],
+    "equipmentRequired": "DUMBBELLS",
+    "skillLevel": "BEGINNER",
+    "instructions": [
+      "Lie back on a flat bench holding dumbbells with palms facing each other throughout.",
+      "Position weights over chest with wrists aligned directly above forearms.",
+      "Lower the dumbbells under control until elbows reach bench level or slight stretch.",
+      "Press upward until arms are straight without clicking weights together."
+    ],
+    "coachingCues": [
+      "Keep palms facing parallel all the way up and down",
+      "Tuck elbows at 45 degrees for maximum shoulder health",
+      "Contract the inner chest at peak extension"
+    ],
+    "contraindications": [
+      "Acute wrist sprain"
+    ]
+  },
+  {
+    "canonicalName": "Incline Neutral-Grip Dumbbell Bench Press",
+    "aliases": [
+      "Incline Palms-In DB Press",
+      "Neutral Grip Incline Dumbbell Press"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Anterior Deltoids",
+      "Triceps Brachii"
+    ],
+    "equipmentRequired": "DUMBBELLS",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Set an adjustable bench to 30-45 degrees incline and sit back with dumbbells.",
+      "Turn wrists so palms face each other and position dumbbells over upper chest.",
+      "Lower smoothly allowing elbows to travel close to the torso.",
+      "Press upward in a smooth convergent line over clavicles."
+    ],
+    "coachingCues": [
+      "Maintain neutral grip to spare subacromial space",
+      "Lower deep into clavicular stretch under control",
+      "Keep shoulder blades pinned to the bench backrest"
+    ],
+    "contraindications": [
+      "Acute rotator cuff injury"
+    ]
+  },
+  {
+    "canonicalName": "Decline Neutral-Grip Dumbbell Bench Press",
+    "aliases": [
+      "Decline Palms-In DB Press",
+      "Neutral Grip Decline Dumbbell Press"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Triceps Brachii",
+      "Anterior Deltoids"
+    ],
+    "equipmentRequired": "DUMBBELLS",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Hook ankles under decline bench rollers and lie back holding dumbbells neutral grip.",
+      "Hold weights over the lower pectoral border with palms facing inward.",
+      "Lower slowly until dumbbells graze the sides of lower chest.",
+      "Press upward until arms are fully extended."
+    ],
+    "coachingCues": [
+      "Keep core braced and decline leg lock firm",
+      "Focus squeeze on lower costal pec fibers",
+      "Lower with controlled 2-second tempo"
+    ],
+    "contraindications": [
+      "Hypertension",
+      "Dizziness on inversion"
+    ]
+  },
+  {
+    "canonicalName": "Single-Arm Dumbbell Bench Press",
+    "aliases": [
+      "One-Arm DB Bench Press",
+      "Unilateral Dumbbell Bench Press"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Core",
+      "Triceps Brachii",
+      "Anterior Deltoids"
+    ],
+    "equipmentRequired": "DUMBBELLS",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Lie flat on the bench holding a single dumbbell in one hand over the chest.",
+      "Place opposite hand on hip or bench edge to stabilize trunk.",
+      "Brace core aggressively to prevent rotational torso twisting.",
+      "Lower dumbbell under control to bench depth and press back to full extension."
+    ],
+    "coachingCues": [
+      "Anti-rotational core lock; resist bench roll",
+      "Both glutes remain glued to the bench surface",
+      "Smooth vertical press path without body tilt"
+    ],
+    "contraindications": [
+      "Acute lower back strain",
+      "Severe rib subluxation"
+    ]
+  },
+  {
+    "canonicalName": "Alternating Dumbbell Bench Press",
+    "aliases": [
+      "Alternate DB Bench",
+      "Reciprocal Dumbbell Press"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Core",
+      "Triceps Brachii"
+    ],
+    "equipmentRequired": "DUMBBELLS",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Lie on flat bench with both dumbbells held locked out above chest.",
+      "Keep left arm static at lockout while lowering right dumbbell to chest.",
+      "Press right dumbbell back to the top, then lower and press left arm.",
+      "Alternate repetitions symmetrically for the target count."
+    ],
+    "coachingCues": [
+      "Keep static arm locked and stable overhead",
+      "Control breathing and unilateral balance",
+      "Maintain unbroken abdominal brace"
+    ],
+    "contraindications": [
+      "Shoulder fatigue-related instability"
+    ]
+  },
+  {
+    "canonicalName": "Single-Arm Incline Dumbbell Bench Press",
+    "aliases": [
+      "Unilateral Incline DB Press",
+      "One-Arm Incline Dumbbell Press"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Anterior Deltoids",
+      "Core",
+      "Triceps Brachii"
+    ],
+    "equipmentRequired": "DUMBBELLS",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Sit on an incline bench holding one dumbbell at shoulder height.",
+      "Brace abdomen tightly against unilateral lateral shear force.",
+      "Press the dumbbell overhead to lockout while keeping torso centered on pad.",
+      "Lower slowly to clavicular level and repeat."
+    ],
+    "coachingCues": [
+      "Do not let the non-working side peel off the backrest",
+      "Control the eccentric descent smoothly",
+      "Keep opposite shoulder firmly seated"
+    ],
+    "contraindications": [
+      "Severe scoliosis or asymmetrical spinal pain"
+    ]
+  },
+  {
+    "canonicalName": "Low-Incline Dumbbell Bench Press",
+    "aliases": [
+      "30-Degree DB Bench Press",
+      "Slight Incline Dumbbell Press"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Anterior Deltoids",
+      "Triceps Brachii"
+    ],
+    "equipmentRequired": "DUMBBELLS",
+    "skillLevel": "BEGINNER",
+    "instructions": [
+      "Set bench to a subtle 15 to 30-degree incline angle.",
+      "Lie back with dumbbells positioned at upper pec borders.",
+      "Press dumbbells upward along a natural inward-sweeping arc.",
+      "Lower under control to a deep upper-chest stretch."
+    ],
+    "coachingCues": [
+      "Low angle isolates upper pec with minimal front delt takeover",
+      "Retract shoulder blades throughout entire set",
+      "Drive through heels into floor"
+    ],
+    "contraindications": [
+      "Acute shoulder anterior capsule pain"
+    ]
+  },
+  {
+    "canonicalName": "High-Incline Dumbbell Bench Press",
+    "aliases": [
+      "60-Degree DB Bench Press",
+      "Steep Incline Dumbbell Press"
+    ],
+    "movementPattern": "PUSH_VERTICAL",
+    "primaryMuscle": "Anterior Deltoids",
+    "secondaryMuscles": [
+      "Pectoralis Major",
+      "Triceps Brachii"
+    ],
+    "equipmentRequired": "DUMBBELLS",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Set bench to a steep 60-degree angle.",
+      "Hold dumbbells at shoulder height with elbows directly under wrists.",
+      "Press dumbbells vertically until elbows lock out overhead.",
+      "Lower under control until dumbbells touch top of shoulders."
+    ],
+    "coachingCues": [
+      "Keep lower back flat against backrest without extreme lumbar arch",
+      "Press up and slightly back over ears",
+      "Control the lowering tempo strictly"
+    ],
+    "contraindications": [
+      "Shoulder subacromial impingement",
+      "Cervical spine pain"
+    ]
+  },
+  {
+    "canonicalName": "Paused Dumbbell Bench Press",
+    "aliases": [
+      "Pause DB Bench",
+      "Dead Stop Dumbbell Press"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Triceps Brachii",
+      "Anterior Deltoids"
+    ],
+    "equipmentRequired": "DUMBBELLS",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Lie on flat bench and lower both dumbbells to the bottom of deep chest stretch.",
+      "Hold motionless for 2 full seconds at the bottom stretch position.",
+      "Overcome inertia by pressing explosively back to lockout without bounce.",
+      "Reset at top and repeat for prescribed repetitions."
+    ],
+    "coachingCues": [
+      "Completely eliminate elastic bounce at bottom",
+      "Hold deep stretch under active chest tension",
+      "Accelerate cleanly through the sticking point"
+    ],
+    "contraindications": [
+      "Pec tendon partial tear history",
+      "Hypermobile shoulder joints"
+    ]
+  },
+  {
+    "canonicalName": "Single-Arm Dumbbell Floor Press",
+    "aliases": [
+      "Unilateral Floor Press",
+      "One-Arm DB Floor Press"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Triceps Brachii",
+      "Core"
+    ],
+    "equipmentRequired": "DUMBBELLS",
+    "skillLevel": "BEGINNER",
+    "instructions": [
+      "Lie on floor with knees bent and feet flat on ground, holding dumbbell in right hand.",
+      "Lower arm until back of upper arm contacts floor at 45-degree angle.",
+      "Pause for a split-second dead stop on the floor.",
+      "Press upward to lockout while bracing core against floor roll."
+    ],
+    "coachingCues": [
+      "Rest triceps briefly on floor without relaxing shoulder girdle",
+      "Keep both hips pinned squarely to the floor",
+      "Lock out triceps strongly at the top"
+    ],
+    "contraindications": [
+      "Elbow olecranon bursitis"
+    ]
+  },
+  {
+    "canonicalName": "Flat Dumbbell Fly",
+    "aliases": [
+      "DB Chest Fly",
+      "Flat Dumbbell Flyes"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Anterior Deltoids"
+    ],
+    "equipmentRequired": "DUMBBELLS",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Lie supine on flat bench holding dumbbells with palms facing each other above chest.",
+      "Maintain a soft, slight bend in elbows and lower dumbbells outward in a wide semicircular arc.",
+      "Descend until you feel a comfortable stretch across the chest at bench level.",
+      "Contract pectorals to bring dumbbells back together along the same arc."
+    ],
+    "coachingCues": [
+      "Imagine hugging a wide barrel at the top",
+      "Maintain static elbow bend throughout; do not turn into a press",
+      "Stop when elbows reach torso height to protect shoulder capsule"
+    ],
+    "contraindications": [
+      "Anterior shoulder instability",
+      "Sternoclavicular joint pain"
+    ]
+  },
+  {
+    "canonicalName": "Incline Dumbbell Fly",
+    "aliases": [
+      "Incline DB Chest Fly",
+      "Incline Flyes"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Anterior Deltoids"
+    ],
+    "equipmentRequired": "DUMBBELLS",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Sit on an incline bench at 30-45 degrees holding dumbbells overhead with palms facing inward.",
+      "With elbows slightly unlocked, lower weights out laterally in a wide sweeping arc.",
+      "Feel a deep stretch in the upper pectoralis major.",
+      "Squeeze upper chest to reverse the arc and meet over the clavicles."
+    ],
+    "coachingCues": [
+      "Keep chest lifted high toward ceiling",
+      "Move deliberately; avoid dropping quickly into deep stretch",
+      "Focus mind-muscle connection on clavicular fibers"
+    ],
+    "contraindications": [
+      "Biceps tendonitis",
+      "Severe rotator cuff impingement"
+    ]
+  },
+  {
+    "canonicalName": "Decline Dumbbell Fly",
+    "aliases": [
+      "Decline DB Chest Fly",
+      "Decline Flyes"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Anterior Deltoids"
+    ],
+    "equipmentRequired": "DUMBBELLS",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Secure legs in decline bench and hold dumbbells with palms facing inward above lower chest.",
+      "Open arms outward with a slight elbow bend until reaching a full chest stretch.",
+      "Pull dumbbells upward and inward squeezing lower pectorals hard.",
+      "Maintain controlled tempo on both eccentric and concentric phases."
+    ],
+    "coachingCues": [
+      "Keep decline leg anchor secure throughout",
+      "Concentrate on sweeping lower pec fibers together",
+      "Never hyperextend past natural shoulder plane"
+    ],
+    "contraindications": [
+      "Hypertension",
+      "Recent retinal detachment"
+    ]
+  },
+  {
+    "canonicalName": "Incline Machine Chest Press",
+    "aliases": [
+      "Incline Hammer Strength Chest Press",
+      "Lever Incline Chest Press"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Anterior Deltoids",
+      "Triceps Brachii"
+    ],
+    "equipmentRequired": "MACHINES",
+    "skillLevel": "BEGINNER",
+    "instructions": [
+      "Adjust machine seat so handles sit level with upper chest/clavicles.",
+      "Plant feet firmly, retract scapulae against pad, and grip handles evenly.",
+      "Press forward and upward along machine converging track to full extension.",
+      "Lower under control to a full pectoral stretch before repeating."
+    ],
+    "coachingCues": [
+      "Keep head and shoulder blades glued to the seat back",
+      "Allow full stretch without letting weights slam down",
+      "Smooth continuous movement without jerking handles"
+    ],
+    "contraindications": [
+      "Shoulder joint acute inflammation"
+    ]
+  },
+  {
+    "canonicalName": "Decline Machine Chest Press",
+    "aliases": [
+      "Decline Hammer Strength Chest Press",
+      "Lever Decline Chest Press"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Triceps Brachii",
+      "Anterior Deltoids"
+    ],
+    "equipmentRequired": "MACHINES",
+    "skillLevel": "BEGINNER",
+    "instructions": [
+      "Set seat height so machine levers align with the lower pectorals.",
+      "Grip handles firmly and drive forward along the downward arc of motion.",
+      "Lock out triceps with strong lower-chest contraction.",
+      "Return slowly until arms reach full comfortable stretch."
+    ],
+    "coachingCues": [
+      "Press through base of palms",
+      "Focus tension on lower chest line",
+      "Do not shrug shoulders up toward ears"
+    ],
+    "contraindications": [
+      "Active shoulder impingement"
+    ]
+  },
+  {
+    "canonicalName": "Smith Machine Flat Bench Press",
+    "aliases": [
+      "Smith Machine Bench",
+      "Smith Flat Press"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Triceps Brachii",
+      "Anterior Deltoids"
+    ],
+    "equipmentRequired": "MACHINES",
+    "skillLevel": "BEGINNER",
+    "instructions": [
+      "Position a flat bench inside Smith machine with the bar directly above mid-chest.",
+      "Grip bar with shoulder-width plus 2 inches grip, rotate wrists to unhook safety catches.",
+      "Lower the fixed-track bar smoothly to touch mid-chest.",
+      "Press upward through lockout, rotating wrists to latch safety catches upon completion."
+    ],
+    "coachingCues": [
+      "Align bar track with mid-sternum",
+      "Leverage fixed rails to train close to muscular failure safely",
+      "Keep wrists straight over forearms"
+    ],
+    "contraindications": [
+      "Chronic wrist stiffness"
+    ]
+  },
+  {
+    "canonicalName": "Smith Machine Incline Bench Press",
+    "aliases": [
+      "Smith Machine Incline Press",
+      "Smith Upper Chest Press"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Anterior Deltoids",
+      "Triceps Brachii"
+    ],
+    "equipmentRequired": "MACHINES",
+    "skillLevel": "BEGINNER",
+    "instructions": [
+      "Place an incline bench at 30-45 degrees centered under Smith machine bar.",
+      "Unhook the bar and lower it slowly to touch upper sternum/clavicle.",
+      "Drive upward along guided path with deliberate upper-chest contraction.",
+      "Lock catches at the end of the set."
+    ],
+    "coachingCues": [
+      "Keep elbows slightly tucked under bar path",
+      "Squeeze upper chest at top of each rep",
+      "Safe overload without requiring a spotter"
+    ],
+    "contraindications": [
+      "Shoulder impingement"
+    ]
+  },
+  {
+    "canonicalName": "Smith Machine Decline Bench Press",
+    "aliases": [
+      "Smith Machine Decline Press",
+      "Smith Lower Chest Press"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Triceps Brachii",
+      "Anterior Deltoids"
+    ],
+    "equipmentRequired": "MACHINES",
+    "skillLevel": "BEGINNER",
+    "instructions": [
+      "Center a decline bench under Smith bar and secure feet in roller pads.",
+      "Unhook bar above lower pectorals and lower smoothly to lower ribcage line.",
+      "Press up forcefully along guide rails to lockout.",
+      "Re-latch the bar hooks safely into machine pegs."
+    ],
+    "coachingCues": [
+      "Maintain rigid lower pectoral squeeze",
+      "Lock shoulder blades into the decline pad",
+      "Control the descent to lower ribcage line"
+    ],
+    "contraindications": [
+      "Uncontrolled high blood pressure"
+    ]
+  },
+  {
+    "canonicalName": "Standing Cable Chest Press",
+    "aliases": [
+      "Cable Standing Press",
+      "Standing Cable Press"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Core",
+      "Anterior Deltoids",
+      "Triceps Brachii"
+    ],
+    "equipmentRequired": "CABLES",
+    "skillLevel": "BEGINNER",
+    "instructions": [
+      "Set dual cable pulleys to chest height and take a staggered split stance in center.",
+      "Hold handles at sides of chest with palms facing down or angled.",
+      "Brace core firmly and press both handles straight forward until arms extend.",
+      "Return handles with control under continuous cable tension."
+    ],
+    "coachingCues": [
+      "Stagger feet to create rock-solid anti-shear base",
+      "Resist backward cable pull with strong core brace",
+      "Squeeze inner pectorals together at full reach"
+    ],
+    "contraindications": [
+      "Severe lumbar rotation instability"
+    ]
+  },
+  {
+    "canonicalName": "Cable Crossover (High-to-Low)",
+    "aliases": [
+      "High Cable Fly",
+      "Downward Cable Crossover"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Anterior Deltoids"
+    ],
+    "equipmentRequired": "CABLES",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Position pulleys at top position on cable cross machine.",
+      "Step forward into a staggered stance with slight forward torso lean.",
+      "Bring handles down and forward in a wide sweeping hugging motion toward waist line.",
+      "Cross hands slightly or touch knuckles, squeezing lower chest intensely.",
+      "Return along same arc to full stretch at top."
+    ],
+    "coachingCues": [
+      "Lean forward 15 degrees with proud chest",
+      "Sweep downward as if hugging a large sphere",
+      "Feel intense contraction in lower and sternal pec heads"
+    ],
+    "contraindications": [
+      "Shoulder anterior labral tear"
+    ]
+  },
+  {
+    "canonicalName": "Cable Crossover (Low-to-High)",
+    "aliases": [
+      "Low Cable Fly",
+      "Upward Cable Crossover",
+      "Low-to-High Cable Fly"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Anterior Deltoids"
+    ],
+    "equipmentRequired": "CABLES",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Set dual cable pulleys at bottom lowest position.",
+      "Step forward one stride holding stirrups with palms facing forward and upward.",
+      "Sweep hands upward and inward in a wide arc until hands meet at eye level.",
+      "Squeeze upper clavicular pectorals hard at the peak for a split-second pause.",
+      "Lower under control back to hip stretch."
+    ],
+    "coachingCues": [
+      "Keep arms slightly bent but static throughout sweep",
+      "Focus on lifting from upper inner chest",
+      "Do not arch lower back excessively as hands ascend"
+    ],
+    "contraindications": [
+      "Biceps tendonitis long head"
+    ]
+  },
+  {
+    "canonicalName": "Weighted Chest Dip",
+    "aliases": [
+      "Weighted Dips",
+      "Dip with Belt"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Triceps Brachii",
+      "Anterior Deltoids"
+    ],
+    "equipmentRequired": "BODYWEIGHT",
+    "skillLevel": "ADVANCED",
+    "instructions": [
+      "Attach weight plate to a dip belt strapped around waist.",
+      "Mount parallel dip bars and lock arms with a slight forward torso lean (30 degrees).",
+      "Lower body until shoulders are below elbows, feeling a deep chest stretch.",
+      "Press forcefully through palms back to lockout."
+    ],
+    "coachingCues": [
+      "Lean forward with elbows flared to 45 degrees to bias chest over triceps",
+      "Control descent; avoid bouncing at bottom depth",
+      "Keep core braced and legs steady"
+    ],
+    "contraindications": [
+      "Sternoclavicular joint pain",
+      "Shoulder anterior subluxation"
+    ]
+  },
+  {
+    "canonicalName": "Ring Dip",
+    "aliases": [
+      "Gymnastic Ring Dip",
+      "Rings Dip"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Triceps Brachii",
+      "Anterior Deltoids",
+      "Core"
+    ],
+    "equipmentRequired": "BODYWEIGHT",
+    "skillLevel": "ADVANCED",
+    "instructions": [
+      "Mount gymnastics rings into support hold with rings turned out (RTO).",
+      "Lower body under control allowing rings to travel close to ribs.",
+      "Descend until biceps graze top of rings.",
+      "Drive upward and turn rings out at top support lockout."
+    ],
+    "coachingCues": [
+      "Maintain active stabilizer recruitment to prevent ring wobble",
+      "Turn rings slightly out at the top to secure lockout",
+      "Keep core hollow body braced"
+    ],
+    "contraindications": [
+      "Shoulder instability",
+      "Rotator cuff tear"
+    ]
+  },
+  {
+    "canonicalName": "Archer Push-up",
+    "aliases": [
+      "Archer Pushup",
+      "Side-to-Side Push-up"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Triceps Brachii",
+      "Core"
+    ],
+    "equipmentRequired": "BODYWEIGHT",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Assume a wide push-up plank stance with hands turned slightly outward.",
+      "Lower body toward one arm while extending the opposite arm straight out to the side.",
+      "Press through working arm to return to center.",
+      "Repeat to the opposite side."
+    ],
+    "coachingCues": [
+      "Non-working arm acts like an archer's bowstring for balance",
+      "Keep body in a rigid straight line without sagging hips",
+      "Unilateral progressive overload for push-ups"
+    ],
+    "contraindications": [
+      "Wrist hyperextension sprain"
+    ]
+  },
+  {
+    "canonicalName": "Ring Push-up",
+    "aliases": [
+      "Gymnastic Ring Push-up",
+      "Rings Pushup"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Triceps Brachii",
+      "Core",
+      "Anterior Deltoids"
+    ],
+    "equipmentRequired": "BODYWEIGHT",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Suspend rings 6-12 inches off floor and assume plank position on rings.",
+      "Lower chest between rings allowing hands to drift slightly outward.",
+      "Press up and squeeze rings together at top with inward hand rotation."
+    ],
+    "coachingCues": [
+      "Squeeze inner chest hard at top lockout",
+      "Eliminate trembling by locking core and shoulder stabilizers",
+      "Adjust ring height to scale difficulty"
+    ],
+    "contraindications": [
+      "Severe wrist tendonitis"
+    ]
+  },
+  {
+    "canonicalName": "Weighted Push-up",
+    "aliases": [
+      "Plate-Loaded Push-up",
+      "Weighted Pushup"
+    ],
+    "movementPattern": "PUSH_HORIZONTAL",
+    "primaryMuscle": "Pectoralis Major",
+    "secondaryMuscles": [
+      "Triceps Brachii",
+      "Core",
+      "Anterior Deltoids"
+    ],
+    "equipmentRequired": "BODYWEIGHT",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Have a partner place a weight plate flat across your upper back / mid-scapulae.",
+      "Assume standard push-up plank with tight glutes and braced core.",
+      "Lower until chest grazes floor without collapsing lower back.",
+      "Press explosively back up to full protraction."
+    ],
+    "coachingCues": [
+      "Keep spine perfectly neutral under the plate load",
+      "Full range of motion: chest to floor, lock at top",
+      "Do not allow hips to sag"
+    ],
+    "contraindications": [
+      "Lumbar spine disc herniation"
+    ]
+  },
+  {
+    "canonicalName": "Wide-Grip Lat Pulldown",
+    "aliases": [
+      "Wide Grip Cable Pulldown",
+      "Wide Lat Pulldown"
+    ],
+    "movementPattern": "PULL_VERTICAL",
+    "primaryMuscle": "Latissimus Dorsi",
+    "secondaryMuscles": [
+      "Teres Major",
+      "Biceps Brachii",
+      "Rhomboids"
+    ],
+    "equipmentRequired": "CABLES",
+    "skillLevel": "BEGINNER",
+    "instructions": [
+      "Grip wide lat bar with overhand grip wider than shoulder width.",
+      "Sit with thighs anchored securely under roller pads and lean back 10-15 degrees.",
+      "Pull elbows down and slightly back until bar touches upper chest.",
+      "Return smoothly under control to full overhead lat stretch."
+    ],
+    "coachingCues": [
+      "Drive with elbows, not with hands or biceps",
+      "Keep chest puffed up to meet the bar",
+      "Full dead-hang stretch at the top"
+    ],
+    "contraindications": [
+      "Shoulder subacromial impingement"
+    ]
+  },
+  {
+    "canonicalName": "Underhand Lat Pulldown",
+    "aliases": [
+      "Reverse-Grip Lat Pulldown",
+      "Supinated Lat Pulldown"
+    ],
+    "movementPattern": "PULL_VERTICAL",
+    "primaryMuscle": "Latissimus Dorsi",
+    "secondaryMuscles": [
+      "Biceps Brachii",
+      "Brachialis"
+    ],
+    "equipmentRequired": "CABLES",
+    "skillLevel": "BEGINNER",
+    "instructions": [
+      "Grip bar with shoulder-width underhand (supinated) grip.",
+      "Anchor knees under pads and sit upright with slight backward angle.",
+      "Pull bar down to upper sternum keeping elbows close to sides.",
+      "Slowly extend arms back overhead for complete stretch."
+    ],
+    "coachingCues": [
+      "Keep elbows tracking tight along ribcage",
+      "Maximizes lower lat leverage with biceps assistance",
+      "Avoid swinging torso back and forth"
+    ],
+    "contraindications": [
+      "Distal biceps tendinopathy"
+    ]
+  },
+  {
+    "canonicalName": "Neutral-Grip Lat Pulldown",
+    "aliases": [
+      "Parallel Grip Pulldown",
+      "Mag Grip Lat Pulldown"
+    ],
+    "movementPattern": "PULL_VERTICAL",
+    "primaryMuscle": "Latissimus Dorsi",
+    "secondaryMuscles": [
+      "Biceps Brachii",
+      "Teres Major"
+    ],
+    "equipmentRequired": "CABLES",
+    "skillLevel": "BEGINNER",
+    "instructions": [
+      "Attach a neutral-grip handle or MAG attachment to the lat pulldown cable.",
+      "Grip with palms facing inward shoulder-width apart.",
+      "Pull down through elbows into ribs and hold peak squeeze for 1 second.",
+      "Control the upward return to full stretch."
+    ],
+    "coachingCues": [
+      "Extremely friendly on wrists and elbows",
+      "Lead with elbow drive into hip pockets",
+      "Pause and squeeze lats at peak contraction"
+    ],
+    "contraindications": [
+      "None significant"
+    ]
+  },
+  {
+    "canonicalName": "Single-Arm Cable Lat Pulldown",
+    "aliases": [
+      "Unilateral Lat Pulldown",
+      "One-Arm Cable Pulldown"
+    ],
+    "movementPattern": "PULL_VERTICAL",
+    "primaryMuscle": "Latissimus Dorsi",
+    "secondaryMuscles": [
+      "Biceps Brachii",
+      "Obliques"
+    ],
+    "equipmentRequired": "CABLES",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Kneel or sit sideways at high cable pulley holding a single stirrup handle.",
+      "Reach arm overhead for a deep lat stretch.",
+      "Pull handle straight down toward hip with a slight lateral crunch.",
+      "Return slowly to overhead stretch."
+    ],
+    "coachingCues": [
+      "Isolates unilateral lat fiber direction",
+      "Allows slight lateral flexion to maximize lat cramp",
+      "Control the eccentric return"
+    ],
+    "contraindications": [
+      "Acute shoulder impingement"
+    ]
+  },
+  {
+    "canonicalName": "Barbell Seal Row",
+    "aliases": [
+      "Seal Row",
+      "Prone Bench Barbell Row"
+    ],
+    "movementPattern": "PULL_HORIZONTAL",
+    "primaryMuscle": "Latissimus Dorsi",
+    "secondaryMuscles": [
+      "Rhomboids",
+      "Middle Trapezius",
+      "Posterior Deltoids"
+    ],
+    "equipmentRequired": "BARBELL",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Lie prone face down on an elevated horizontal bench with barbell underneath.",
+      "Grip bar with overhand shoulder-width grip with arms fully extended.",
+      "Row barbell vertically until it contacts underside of bench.",
+      "Lower under control to full dead-hang stretch."
+    ],
+    "coachingCues": [
+      "Zero lower-back shear; purely upper-back and lat work",
+      "Touch bench underside without lifting chest off pad",
+      "Retract scapulae forcefully at the top"
+    ],
+    "contraindications": [
+      "Chest contusion or sternum pain"
+    ]
+  },
+  {
+    "canonicalName": "Dumbbell Seal Row",
+    "aliases": [
+      "Prone Dumbbell Row",
+      "Dumbbell Bench Seal Row"
+    ],
+    "movementPattern": "PULL_HORIZONTAL",
+    "primaryMuscle": "Latissimus Dorsi",
+    "secondaryMuscles": [
+      "Rhomboids",
+      "Posterior Deltoids",
+      "Biceps Brachii"
+    ],
+    "equipmentRequired": "DUMBBELLS",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Lie face down on an elevated flat bench holding a pair of dumbbells hanging below.",
+      "Row dumbbells up toward hips with elbows driving past torso plane.",
+      "Squeeze shoulder blades hard together at top.",
+      "Lower under control to full hang."
+    ],
+    "coachingCues": [
+      "Rotate wrists naturally from neutral to overhand if comfortable",
+      "Complete isolation of upper back with zero spinal load",
+      "Hold peak squeeze for a 1-second pause"
+    ],
+    "contraindications": [
+      "None significant"
+    ]
+  },
+  {
+    "canonicalName": "Chest-Supported T-Bar Row",
+    "aliases": [
+      "T-Bar Row Machine",
+      "Lever T-Bar Row"
+    ],
+    "movementPattern": "PULL_HORIZONTAL",
+    "primaryMuscle": "Latissimus Dorsi",
+    "secondaryMuscles": [
+      "Rhomboids",
+      "Trapezius",
+      "Biceps Brachii"
+    ],
+    "equipmentRequired": "MACHINES",
+    "skillLevel": "BEGINNER",
+    "instructions": [
+      "Adjust machine footplate so upper chest rests against the angled pad.",
+      "Grip neutral or wide handles and lift weight off safety pin.",
+      "Row handles smoothly until elbows pass beyond back plane.",
+      "Lower to a full scapular stretch."
+    ],
+    "coachingCues": [
+      "Keep sternum pressed into pad throughout entire rep",
+      "Pull with back, not by throwing your head back",
+      "Let shoulder blades spread wide at the bottom"
+    ],
+    "contraindications": [
+      "Severe GERD / acid reflux during prone compression"
+    ]
+  },
+  {
+    "canonicalName": "Landmine Single-Arm Row",
+    "aliases": [
+      "Meadow Row Alternative",
+      "One-Arm Landmine Row"
+    ],
+    "movementPattern": "PULL_HORIZONTAL",
+    "primaryMuscle": "Latissimus Dorsi",
+    "secondaryMuscles": [
+      "Rhomboids",
+      "Biceps Brachii",
+      "Core"
+    ],
+    "equipmentRequired": "BARBELL",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Stand perpendicular to the loaded end of a barbell anchored in a landmine.",
+      "Hinge at hips into a flat-back bent-over row posture.",
+      "Grip thick barbell collar with one hand and row elbow straight back toward hip.",
+      "Lower under control to full stretch."
+    ],
+    "coachingCues": [
+      "Thick bar sleeve builds crushing grip strength",
+      "Lead row toward hip crease, not shoulder",
+      "Brace core to keep pelvis square"
+    ],
+    "contraindications": [
+      "Lower back acute pain"
+    ]
+  },
+  {
+    "canonicalName": "Half-Kneeling Cable Row",
+    "aliases": [
+      "Half Kneeling Single-Arm Cable Row"
+    ],
+    "movementPattern": "PULL_HORIZONTAL",
+    "primaryMuscle": "Latissimus Dorsi",
+    "secondaryMuscles": [
+      "Core",
+      "Rhomboids"
+    ],
+    "equipmentRequired": "CABLES",
+    "skillLevel": "BEGINNER",
+    "instructions": [
+      "Set cable pulley to mid-torso height and kneel on one knee facing machine.",
+      "Hold handle in hand opposite front knee.",
+      "Row handle toward ribcage while keeping pelvis and trunk completely square.",
+      "Extend arm back out under control."
+    ],
+    "coachingCues": [
+      "Squeeze down-knee glute to lock hip stability",
+      "Resist trunk rotation with core brace",
+      "Keep shoulders depressed away from ears"
+    ],
+    "contraindications": [
+      "Acute knee bursitis"
+    ]
+  },
+  {
+    "canonicalName": "Incline Prone Dumbbell Row",
+    "aliases": [
+      "Chest-Supported DB Row",
+      "Incline DB Spider Row"
+    ],
+    "movementPattern": "PULL_HORIZONTAL",
+    "primaryMuscle": "Rhomboids",
+    "secondaryMuscles": [
+      "Latissimus Dorsi",
+      "Posterior Deltoids",
+      "Middle Trapezius"
+    ],
+    "equipmentRequired": "DUMBBELLS",
+    "skillLevel": "BEGINNER",
+    "instructions": [
+      "Set an adjustable bench to 30-45 degrees and lie face down with chest on pad.",
+      "Hold dumbbells hanging vertically with arms extended.",
+      "Row dumbbells up and outward, squeezing shoulder blades together hard.",
+      "Lower under control to full hang stretch."
+    ],
+    "coachingCues": [
+      "Keep chest anchored to pad",
+      "Flare elbows at 60 degrees to target rhomboids and rear delts",
+      "Pause for 1 second at full scapular contraction"
+    ],
+    "contraindications": [
+      "None significant"
+    ]
+  },
+  {
+    "canonicalName": "Snatch-Grip Barbell High Pull",
+    "aliases": [
+      "Snatch High Pull",
+      "Olympic High Pull"
+    ],
+    "movementPattern": "PULL_VERTICAL",
+    "primaryMuscle": "Upper Trapezius",
+    "secondaryMuscles": [
+      "Posterior Deltoids",
+      "Gluteus Maximus",
+      "Hamstrings"
+    ],
+    "equipmentRequired": "BARBELL",
+    "skillLevel": "ADVANCED",
+    "instructions": [
+      "Set up with wide snatch grip and barbell at mid-shin or hip hang.",
+      "Drive violently through hips and knees in triple extension.",
+      "Shrug upper traps and pull elbows high and outside up to chest level.",
+      "Absorb bar descent smoothly back to hang."
+    ],
+    "coachingCues": [
+      "Explosive hip extension generates the bar height",
+      "Elbows stay above wrists at all times",
+      "Keep bar path tight against the torso"
+    ],
+    "contraindications": [
+      "Wrist sprain",
+      "Severe lumbar disc herniation"
+    ]
+  },
+  {
+    "canonicalName": "Cable Face Pull with External Rotation",
+    "aliases": [
+      "Face Pull ER",
+      "Rotational Face Pull"
+    ],
+    "movementPattern": "PULL_HORIZONTAL",
+    "primaryMuscle": "Posterior Deltoids",
+    "secondaryMuscles": [
+      "Infraspinatus",
+      "Teres Minor",
+      "Rhomboids"
+    ],
+    "equipmentRequired": "CABLES",
+    "skillLevel": "BEGINNER",
+    "instructions": [
+      "Set rope attachment to eye level on cable column.",
+      "Grip rope with thumbs facing backward and step back into tension.",
+      "Pull rope toward forehead while externally rotating forearms back into a double-biceps pose.",
+      "Hold rotation for 1 second, then return smoothly."
+    ],
+    "coachingCues": [
+      "Finish with hands higher than elbows in victory/double-biceps pose",
+      "Crucial movement for rotator cuff strength and posture",
+      "Do not arch lower back to complete rotation"
+    ],
+    "contraindications": [
+      "Rotator cuff acute tear"
+    ]
+  },
+  {
+    "canonicalName": "Band Pull-Apart",
+    "aliases": [
+      "Resistance Band Pull-Apart",
+      "Band Rear Delt Pull"
+    ],
+    "movementPattern": "ISOLATION",
+    "primaryMuscle": "Posterior Deltoids",
+    "secondaryMuscles": [
+      "Rhomboids",
+      "Middle Trapezius"
+    ],
+    "equipmentRequired": "RESISTANCE_BANDS",
+    "skillLevel": "BEGINNER",
+    "instructions": [
+      "Hold a resistance band with overhand shoulder-width grip in front of chest.",
+      "Keeping arms nearly straight, pull hands laterally outward until band touches chest.",
+      "Squeeze rear deltoids and scapulae together for a count.",
+      "Return under band resistance to start."
+    ],
+    "coachingCues": [
+      "Keep shoulders down and ribs tucked",
+      "Move entirely from rear delts and mid-traps",
+      "Great high-rep warm-up and postural accessory"
+    ],
+    "contraindications": [
+      "Acute neck spasm"
+    ]
+  },
+  {
+    "canonicalName": "Seated Barbell Overhead Press",
+    "aliases": [
+      "Seated Military Press",
+      "Seated BB Shoulder Press"
+    ],
+    "movementPattern": "PUSH_VERTICAL",
+    "primaryMuscle": "Anterior Deltoids",
+    "secondaryMuscles": [
+      "Triceps Brachii",
+      "Lateral Deltoids",
+      "Upper Trapezius"
+    ],
+    "equipmentRequired": "BARBELL",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Sit on an upright bench with back support inside a rack.",
+      "Grip barbell slightly wider than shoulder width and unrack over clavicles.",
+      "Press the bar overhead along a straight line clearing chin.",
+      "Lock out overhead and lower under control to upper chest."
+    ],
+    "coachingCues": [
+      "Back support allows heavy shoulder overload without core fatigue",
+      "Tuck chin briefly as bar passes face",
+      "Drive head through window at top lockout"
+    ],
+    "contraindications": [
+      "Shoulder impingement",
+      "Cervical spine disc issues"
+    ]
+  },
+  {
+    "canonicalName": "Barbell Z-Press",
+    "aliases": [
+      "Z Press",
+      "Floor Seated Overhead Press"
+    ],
+    "movementPattern": "PUSH_VERTICAL",
+    "primaryMuscle": "Anterior Deltoids",
+    "secondaryMuscles": [
+      "Core",
+      "Triceps Brachii",
+      "Upper Trapezius"
+    ],
+    "equipmentRequired": "BARBELL",
+    "skillLevel": "ADVANCED",
+    "instructions": [
+      "Sit flat on the floor with legs extended in a V-shape in front of you.",
+      "Unrack barbell at shoulder height across collarbones.",
+      "Brace core and sit tall with zero backward lean.",
+      "Press barbell straight overhead to full lockout, then lower under control."
+    ],
+    "coachingCues": [
+      "Zero room for cheating or lumbar hyperextension",
+      "Maintain active hip flexor and hamstring mobility",
+      "Press bar straight overhead into stable ceiling lock"
+    ],
+    "contraindications": [
+      "Severe hamstring stiffness",
+      "Lower back disc herniation"
+    ]
+  },
+  {
+    "canonicalName": "Behind-the-Neck Barbell Press",
+    "aliases": [
+      "Behind Neck Press",
+      "BTN Press"
+    ],
+    "movementPattern": "PUSH_VERTICAL",
+    "primaryMuscle": "Lateral Deltoids",
+    "secondaryMuscles": [
+      "Anterior Deltoids",
+      "Upper Trapezius",
+      "Triceps Brachii"
+    ],
+    "equipmentRequired": "BARBELL",
+    "skillLevel": "ADVANCED",
+    "instructions": [
+      "Rest barbell across upper trapezius with a wide snatch or clean grip.",
+      "Sit or stand tall with active thoracic extension.",
+      "Press bar upward directly overhead until elbows lock out.",
+      "Lower under control only to ear level or upper trap base."
+    ],
+    "coachingCues": [
+      "Requires excellent shoulder external rotation mobility",
+      "Use moderate weights with controlled tempo",
+      "Do not push into painful ranges"
+    ],
+    "contraindications": [
+      "Poor shoulder mobility",
+      "Shoulder impingement syndrome"
+    ]
+  },
+  {
+    "canonicalName": "Single-Arm Landmine Shoulder Press",
+    "aliases": [
+      "Landmine Press",
+      "One-Arm Landmine Overhead Press"
+    ],
+    "movementPattern": "PUSH_VERTICAL",
+    "primaryMuscle": "Anterior Deltoids",
+    "secondaryMuscles": [
+      "Upper Pectoralis",
+      "Triceps Brachii",
+      "Core"
+    ],
+    "equipmentRequired": "BARBELL",
+    "skillLevel": "BEGINNER",
+    "instructions": [
+      "Stand with feet shoulder-width apart holding the end of a landmine barbell at shoulder height.",
+      "Brace core and lean slightly forward into the bar.",
+      "Press the barbell forward and upward along natural diagonal arc.",
+      "Lower under control to shoulder."
+    ],
+    "coachingCues": [
+      "Diagonal pressing path is exceptionally friendly on rotator cuff",
+      "Finish with arm in line with torso angle",
+      "Resist trunk twisting with core stability"
+    ],
+    "contraindications": [
+      "None significant"
+    ]
+  },
+  {
+    "canonicalName": "Single-Arm Dumbbell Overhead Press",
+    "aliases": [
+      "One-Arm DB Shoulder Press",
+      "Unilateral DB Overhead Press"
+    ],
+    "movementPattern": "PUSH_VERTICAL",
+    "primaryMuscle": "Anterior Deltoids",
+    "secondaryMuscles": [
+      "Core",
+      "Triceps Brachii",
+      "Lateral Deltoids"
+    ],
+    "equipmentRequired": "DUMBBELLS",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Stand holding a single dumbbell at shoulder level with opposite hand on hip.",
+      "Brace abdomen tightly against lateral spinal bending.",
+      "Press dumbbell vertically overhead to lockout.",
+      "Lower under control to ear height."
+    ],
+    "coachingCues": [
+      "Keep ribcage down and avoid leaning away from the weight",
+      "Lock out triceps with dumbbell directly over shoulder socket",
+      "Unilateral overhead strength balance builder"
+    ],
+    "contraindications": [
+      "Acute lateral core strain"
+    ]
+  },
+  {
+    "canonicalName": "Dumbbell Push Press",
+    "aliases": [
+      "DB Push Press",
+      "Leg-Drive Dumbbell Overhead Press"
+    ],
+    "movementPattern": "PUSH_VERTICAL",
+    "primaryMuscle": "Anterior Deltoids",
+    "secondaryMuscles": [
+      "Quadriceps",
+      "Triceps Brachii",
+      "Gluteus Maximus"
+    ],
+    "equipmentRequired": "DUMBBELLS",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Hold dumbbells at shoulder height with neutral or overhand grip.",
+      "Perform a shallow knee dip (2-3 inches) with upright torso.",
+      "Extend hips and knees explosively, using leg drive to propel dumbbells overhead.",
+      "Lock out dumbbells overhead, then lower under control to shoulders."
+    ],
+    "coachingCues": [
+      "Quick dip and violent hip drive",
+      "Do not pause at bottom of dip; utilize stretch-shortening cycle",
+      "Catch and stabilize at full arm extension"
+    ],
+    "contraindications": [
+      "Knee patellar tendonitis"
+    ]
+  },
+  {
+    "canonicalName": "Dumbbell Cuban Press",
+    "aliases": [
+      "Cuban Press",
+      "Rotator Cuff Cuban Press"
+    ],
+    "movementPattern": "ISOLATION",
+    "primaryMuscle": "Rotator Cuff",
+    "secondaryMuscles": [
+      "Deltoids",
+      "Upper Trapezius"
+    ],
+    "equipmentRequired": "DUMBBELLS",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Hold light dumbbells at thighs with overhand grip.",
+      "Perform an upright row until upper arms are parallel to floor.",
+      "Externally rotate forearms up until weights are overhead at 90 degrees.",
+      "Press vertically overhead to lockout, then reverse all three steps under control."
+    ],
+    "coachingCues": [
+      "Use very light weights; this is an intricate shoulder health complex",
+      "Isolate external rotation smoothly without swinging",
+      "Maintain strict 90-degree arm geometry"
+    ],
+    "contraindications": [
+      "Acute infraspinatus tear"
+    ]
+  },
+  {
+    "canonicalName": "Lean-Away Cable Lateral Raise",
+    "aliases": [
+      "Leaning Cable Lateral Raise",
+      "Cable Side Deltoid Raise"
+    ],
+    "movementPattern": "ISOLATION",
+    "primaryMuscle": "Lateral Deltoids",
+    "secondaryMuscles": [
+      "Upper Trapezius"
+    ],
+    "equipmentRequired": "CABLES",
+    "skillLevel": "BEGINNER",
+    "instructions": [
+      "Set cable pulley to lowest position.",
+      "Hold pillar with inside hand and lean torso outward at a 20-30 degree angle.",
+      "Hold stirrup in outside hand and raise arm out to side until parallel to floor.",
+      "Lower under control against constant cable tension."
+    ],
+    "coachingCues": [
+      "Leaning angle shifts peak resistance to mid-range where deltoid is strongest",
+      "Lead with elbow and pinky slightly higher than thumb",
+      "Keep arm straight with subtle soft elbow"
+    ],
+    "contraindications": [
+      "Subacromial bursitis"
+    ]
+  },
+  {
+    "canonicalName": "Behind-the-Back Cable Lateral Raise",
+    "aliases": [
+      "Posterior Cable Lateral Raise",
+      "Behind Back Side Raise"
+    ],
+    "movementPattern": "ISOLATION",
+    "primaryMuscle": "Lateral Deltoids",
+    "secondaryMuscles": [
+      "Upper Trapezius"
+    ],
+    "equipmentRequired": "CABLES",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Set pulley to bottom and stand sideways to cable stack.",
+      "Route cable behind your back and grip handle with outside hand.",
+      "Raise arm out to side to shoulder height.",
+      "Lower slowly across lower back for a pre-stretched starting point."
+    ],
+    "coachingCues": [
+      "Behind-the-back routing creates maximum lateral delt stretch",
+      "Do not use momentum or lean torso",
+      "Lower with smooth 3-second negative"
+    ],
+    "contraindications": [
+      "Shoulder anterior capsule stiffness"
+    ]
+  },
+  {
+    "canonicalName": "Incline Dumbbell Y-Raise",
+    "aliases": [
+      "Prone Y-Raise",
+      "Lower Trap Y-Raise"
+    ],
+    "movementPattern": "ISOLATION",
+    "primaryMuscle": "Lower Trapezius",
+    "secondaryMuscles": [
+      "Lateral Deltoids",
+      "Posterior Deltoids"
+    ],
+    "equipmentRequired": "DUMBBELLS",
+    "skillLevel": "BEGINNER",
+    "instructions": [
+      "Lie face down on a 30-degree incline bench with light dumbbells.",
+      "Raise arms diagonally forward and outward in a 'Y' shape with thumbs pointing up.",
+      "Squeeze lower trapezius at top for 2 seconds.",
+      "Lower slowly to start position."
+    ],
+    "coachingCues": [
+      "Thumbs pointed to ceiling throughout raise",
+      "Drive movement from lower shoulder blades",
+      "Crucial for scapular upward rotation health"
+    ],
+    "contraindications": [
+      "None significant"
+    ]
+  },
+  {
+    "canonicalName": "Prone Incline Rear Delt Raise",
+    "aliases": [
+      "Incline Bench Rear Delt Fly",
+      "Prone DB Reverse Fly"
+    ],
+    "movementPattern": "ISOLATION",
+    "primaryMuscle": "Posterior Deltoids",
+    "secondaryMuscles": [
+      "Rhomboids",
+      "Middle Trapezius"
+    ],
+    "equipmentRequired": "DUMBBELLS",
+    "skillLevel": "BEGINNER",
+    "instructions": [
+      "Lie chest down on a 30-degree incline bench holding light dumbbells.",
+      "With slight elbow bend, sweep arms laterally outward and back.",
+      "Squeeze posterior deltoids at peak height.",
+      "Lower under control without swinging weights."
+    ],
+    "coachingCues": [
+      "Bench eliminates body english and lower back strain",
+      "Lead with elbows slightly behind shoulder line",
+      "Focus purely on rear deltoid contraction"
+    ],
+    "contraindications": [
+      "None significant"
+    ]
+  },
+  {
+    "canonicalName": "Barbell Upright Row",
+    "aliases": [
+      "BB Upright Row",
+      "Barbell Shoulder Pull"
+    ],
+    "movementPattern": "PULL_VERTICAL",
+    "primaryMuscle": "Lateral Deltoids",
+    "secondaryMuscles": [
+      "Upper Trapezius",
+      "Biceps Brachii"
+    ],
+    "equipmentRequired": "BARBELL",
+    "skillLevel": "INTERMEDIATE",
+    "instructions": [
+      "Grip barbell with shoulder-width overhand grip standing tall.",
+      "Pull bar vertically along torso by driving elbows high and wide.",
+      "Lift only until elbows reach shoulder level, keeping bar close.",
+      "Lower with control back to thighs."
+    ],
+    "coachingCues": [
+      "Use shoulder-width grip rather than narrow grip to spare wrists and subacromial space",
+      "Elbows always stay higher than wrists",
+      "Stop when upper arms become parallel to ground"
+    ],
+    "contraindications": [
+      "Shoulder subacromial impingement"
+    ]
+  },
+  {
+    "canonicalName": "Dumbbell Upright Row",
+    "aliases": [
+      "DB Upright Row",
+      "Dumbbell High Pull"
+    ],
+    "movementPattern": "PULL_VERTICAL",
+    "primaryMuscle": "Lateral Deltoids",
+    "secondaryMuscles": [
+      "Upper Trapezius",
+      "Biceps Brachii"
+    ],
+    "equipmentRequired": "DUMBBELLS",
+    "skillLevel": "BEGINNER",
+    "instructions": [
+      "Hold dumbbells in front of thighs with palms facing you.",
+      "Pull dumbbells upward along chest line leading with elbows out to sides.",
+      "Pause when elbows reach shoulder height.",
+      "Lower smoothly back to start."
+    ],
+    "coachingCues": [
+      "Independent dumbbells allow natural wrist freedom",
+      "Lead with elbows flared wide",
+      "Feel the burn across lateral delts and traps"
+    ],
+    "contraindications": [
+      "Shoulder impingement"
+    ]
   }
 ];
-
-module.exports = exercisesData;

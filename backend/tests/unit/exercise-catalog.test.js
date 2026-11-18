@@ -1,15 +1,12 @@
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const { ExerciseModel } = require('../../src/models/exercise.model');
-const curatedExercises = require('../../src/seeds/exercises.seed.data');
-const sourcedExercises = require('../../src/seeds/exercises.seed.sourced');
+const allExercises = require('../../src/seeds/exercises.seed.data');
 const { queryExercisesSchema } = require('../../src/validators/exercise.validator');
 const { ExerciseSubstitutionModel } = require('../../src/models/exerciseSubstitution.model');
 const { getExerciseById } = require('../../src/services/exercise.service');
 
 describe('Exercise catalog seed data', () => {
-  const allExercises = [...curatedExercises, ...sourcedExercises];
-
   test('contains exactly 200 unique exercises with complete movement data', () => {
     assert.equal(allExercises.length, 200);
     assert.equal(
@@ -26,21 +23,10 @@ describe('Exercise catalog seed data', () => {
     }
   });
 
-  test('sourced records retain per-exercise attribution and compatible license metadata', () => {
-    assert.equal(sourcedExercises.length, 63);
-    for (const exercise of sourcedExercises) {
-      assert.equal(exercise.source.provider, 'wger Exercise Database');
-      assert.ok(exercise.source.recordId);
-      assert.ok(exercise.source.attribution);
-      assert.ok(exercise.source.url.startsWith('https://wger.de/en/exercise/'));
-      assert.equal(exercise.source.license, 'CC BY-SA 4.0');
-    }
-  });
-
-  test('exercise schema accepts persisted source attribution', async () => {
-    const exercise = new ExerciseModel(sourcedExercises[0]);
+  test('exercise schema validates canonical exercise records', async () => {
+    const exercise = new ExerciseModel(allExercises[0]);
     await exercise.validate();
-    assert.equal(exercise.source.recordId, 43);
+    assert.equal(exercise.canonicalName, allExercises[0].canonicalName);
   });
 
   test('catalog search accepts normal queries and rejects excessively long input', () => {
@@ -74,6 +60,56 @@ describe('Exercise catalog seed data', () => {
       });
       assert.deepEqual(detailFilter.isPublished, { $ne: false });
       assert.equal(substitutionsRequested, false);
+    } finally {
+      ExerciseModel.findOne = originalFindOne;
+      ExerciseSubstitutionModel.find = originalFindSubstitutions;
+    }
+  });
+
+  test('exercise details include both outgoing and incoming substitutions for the selected exercise', async () => {
+    const originalFindOne = ExerciseModel.findOne;
+    const originalFindSubstitutions = ExerciseSubstitutionModel.find;
+    const exerciseId = '507f1f77bcf86cd799439011';
+    const targetId = '507f1f77bcf86cd799439012';
+    const sourceId = '507f1f77bcf86cd799439013';
+
+    ExerciseModel.findOne = () => ({
+      lean: async () => ({
+        _id: exerciseId,
+        canonicalName: 'Barbell Back Squat',
+        isPublished: true,
+      }),
+    });
+    const substitutionQuery = {
+      populate: () => substitutionQuery,
+      lean: async () => [
+        {
+          _id: 'sub-out',
+          sourceExerciseId: exerciseId,
+          targetExerciseId: { _id: targetId, canonicalName: 'Goblet Squat' },
+          equivalenceType: 'DIRECT_EQUIVALENT',
+          rationale: 'Equivalent squat pattern',
+        },
+        {
+          _id: 'sub-in',
+          sourceExerciseId: { _id: sourceId, canonicalName: 'Box Squat' },
+          targetExerciseId: exerciseId,
+          equivalenceType: 'REGRESSION',
+          rationale: 'Easier version',
+        },
+      ],
+    };
+    ExerciseSubstitutionModel.find = () => substitutionQuery;
+
+    try {
+      const exercise = await getExerciseById(exerciseId);
+      assert.equal(exercise.substitutions.length, 2);
+      assert.deepEqual(
+        exercise.substitutions.map((entry) => entry.direction).sort(),
+        ['INCOMING', 'OUTGOING']
+      );
+      assert.equal(exercise.substitutions.find((entry) => entry.direction === 'OUTGOING').targetExercise.canonicalName, 'Goblet Squat');
+      assert.equal(exercise.substitutions.find((entry) => entry.direction === 'INCOMING').sourceExercise.canonicalName, 'Box Squat');
     } finally {
       ExerciseModel.findOne = originalFindOne;
       ExerciseSubstitutionModel.find = originalFindSubstitutions;

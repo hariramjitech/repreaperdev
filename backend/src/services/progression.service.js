@@ -1,5 +1,6 @@
 const { ProgressionLedgerModel } = require('../models/progressionLedger.model');
 const { ProfileModel } = require('../models/profile.model');
+const mongoose = require('mongoose');
 const {
   REAPER_RANKS,
   BLOOD_BANDS,
@@ -13,23 +14,78 @@ const {
 } = require('../constants/ranks.constants');
 const ApiError = require('../utils/ApiError');
 
+function getLocalDateKey(date = new Date(), timezone) {
+  const safeTimezone = timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
+  try {
+    const formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone: safeTimezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    const parts = formatter.formatToParts(date).reduce((acc, part) => {
+      if (part.type !== 'literal') acc[part.type] = part.value;
+      return acc;
+    }, {});
+    const year = Number(parts.year);
+    const month = Number(parts.month);
+    const day = Number(parts.day);
+    return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  } catch {
+    const localDate = new Date(date);
+    const year = localDate.getFullYear();
+    const month = localDate.getMonth() + 1;
+    const day = localDate.getDate();
+    return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  }
+}
+
 /**
  * Grants XP or Blood to an athlete, writes an immutable ledger entry,
  * checks daily caps, updates profile balances, and detects level/rank/blood ups.
  */
-async function awardProgressionXp({
+function bindSession(query, session) {
+  return session && query && typeof query.session === 'function'
+    ? query.session(session)
+    : query;
+}
+
+async function awardProgressionXp(input) {
+  const ownsSession = !input.session;
+  const session = input.session || await mongoose.startSession();
+  let result;
+
+  try {
+    if (ownsSession) {
+      await session.withTransaction(async () => {
+        result = await awardProgressionXpInTransaction({ ...input, session });
+      });
+    } else {
+      result = await awardProgressionXpInTransaction({ ...input, session });
+    }
+    return result;
+  } finally {
+    if (ownsSession) await session.endSession();
+  }
+}
+
+async function awardProgressionXpInTransaction({
   userId,
   sourceType,
   sourceId,
   xpDelta,
   metadata = {},
+  session,
+  timezone,
 }) {
   const eventKey = `evt_${sourceType}_${sourceId}`;
 
   // 1. Idempotency check: prevent duplicate awards for the same event
-  const existingTx = await ProgressionLedgerModel.findOne({ eventKey });
+  const existingTx = await bindSession(ProgressionLedgerModel.findOne({ eventKey }), session);
   if (existingTx) {
-    const profile = await ProfileModel.findOne({ userId }).lean();
+    const profileQuery = bindSession(ProfileModel.findOne({ userId }), session);
+    const profile = await (profileQuery.lean ? profileQuery.lean() : profileQuery);
     return {
       xpGranted: existingTx.xpDelta || 0,
       bloodGranted: existingTx.bloodDelta || 0,
@@ -48,7 +104,7 @@ async function awardProgressionXp({
     };
   }
 
-  const profile = await ProfileModel.findOne({ userId });
+  const profile = await bindSession(ProfileModel.findOne({ userId }), session);
   if (!profile) {
     throw ApiError.notFound('Profile record not found for user');
   }
@@ -57,19 +113,18 @@ async function awardProgressionXp({
   const isAlreadyMaxed = prevXp >= MAX_XP || profile.isXpMaxed;
 
   // 2. Daily cap check
-  const startOfDay = new Date();
-  startOfDay.setUTCHours(0, 0, 0, 0);
+  const activeDate = new Date();
+  const todayKey = getLocalDateKey(activeDate, timezone);
 
-  const todayTxs = await ProgressionLedgerModel.find({
-    userId,
-    createdAt: { $gte: startOfDay },
-  }).lean();
+  const todayTxQuery = bindSession(ProgressionLedgerModel.find({ userId }), session);
+  const todayTxs = await (todayTxQuery.lean ? todayTxQuery.lean() : todayTxQuery);
 
   let todayWorkout = 0;
   let todayQuest = 0;
   let todayTotal = 0;
 
   for (const tx of todayTxs) {
+    if (!tx.createdAt || getLocalDateKey(tx.createdAt, timezone) !== todayKey) continue;
     const amount = isAlreadyMaxed ? (tx.bloodDelta || 0) : (tx.xpDelta || 0);
     todayTotal += amount;
     if (tx.sourceType === 'WORKOUT_COMPLETE' || tx.sourceType === 'PR_ACHIEVED' || tx.sourceType === 'BLOOD_GAIN') {
@@ -118,13 +173,13 @@ async function awardProgressionXp({
         uncappedRequestedXp: xpDelta,
         dailyCapReached: finalDelta < xpDelta,
       },
-    });
+    }, { session });
 
     profile.blood = newBlood;
     profile.bloodLevel = bloodData.bloodLevel;
     profile.bloodRank = bloodData.bloodRankId;
     profile.isXpMaxed = true;
-    await profile.save();
+    await profile.save({ session });
 
     const isBloodLevelUp = bloodData.bloodLevel > prevBloodLevel;
     const isBloodRankUp = bloodData.bloodRankId !== prevBloodRank;
@@ -195,7 +250,7 @@ async function awardProgressionXp({
       dailyCapReached: finalDelta < xpDelta,
       spilledBlood,
     },
-  });
+  }, { session });
 
   // Update profile
   profile.totalXp = newTotalXp;
@@ -206,7 +261,7 @@ async function awardProgressionXp({
     profile.bloodLevel = bloodData.bloodLevel;
     profile.bloodRank = bloodData.bloodRankId;
   }
-  await profile.save();
+  await profile.save({ session });
 
   const isLevelUp = newLevelData.level > prevLevel;
   const isRankUp = newRank.id !== prevRank;
@@ -241,17 +296,16 @@ async function awardProgressionXp({
  * Claims the daily Sanctuary of Rest (+5 XP or Blood) on a scheduled recovery day.
  * Protected against multiple claims within the same calendar day.
  */
-async function claimSanctuaryOfRest(userId) {
+async function claimSanctuaryOfRest(userId, timezone) {
   const profile = await ProfileModel.findOne({ userId });
   if (!profile) {
     throw ApiError.notFound('Profile not found');
   }
 
   const now = new Date();
-  const startOfToday = new Date();
-  startOfToday.setUTCHours(0, 0, 0, 0);
+  const todayKey = getLocalDateKey(now, timezone);
 
-  if (profile.recoveryXpClaimedAt && profile.recoveryXpClaimedAt >= startOfToday) {
+  if (profile.recoveryXpClaimedAt && getLocalDateKey(profile.recoveryXpClaimedAt, timezone) === todayKey) {
     throw ApiError.badRequest('Sanctuary of Rest recovery progression has already been claimed today.');
   }
 
@@ -261,6 +315,7 @@ async function claimSanctuaryOfRest(userId) {
     sourceType: 'REST_DAY_ADHERENCE',
     sourceId: fakeId,
     xpDelta: XP_CONSTANTS.REST_DAY_XP,
+    timezone,
     metadata: {
       claimDate: now.toISOString(),
       action: 'SANCTUARY_OF_REST_CLAIM',

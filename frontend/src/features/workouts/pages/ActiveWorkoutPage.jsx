@@ -91,9 +91,12 @@ export const ActiveWorkoutPage = () => {
   const [saveStatus, setSaveStatus] = useState('saved'); // 'saved' | 'saving' | 'error'
   const [isCompleting, setIsCompleting] = useState(false);
   const saveTimerRef = useRef(null);
+  const revisionRef = useRef(1);
 
   // Timer & Session state
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [isWorkoutPaused, setIsWorkoutPaused] = useState(false);
+  const [isPausePending, setIsPausePending] = useState(false);
   const [isFinishing, setIsFinishing] = useState(false);
   const [effortMultiplier, setEffortMultiplier] = useState(1.1); // 1.0 to 1.2
   const [workoutNotes, setWorkoutNotes] = useState('');
@@ -328,11 +331,12 @@ export const ActiveWorkoutPage = () => {
 
   // Session elapsed timer
   useEffect(() => {
+    if (!workoutLoaded || isWorkoutPaused) return undefined;
     const timer = setInterval(() => {
       setElapsedSeconds((prev) => prev + 1);
     }, 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [workoutLoaded, isWorkoutPaused]);
 
   // Rest countdown timer
   useEffect(() => {
@@ -384,9 +388,14 @@ export const ActiveWorkoutPage = () => {
         setWorkoutTitle(session.title || 'Crucible Session');
         setWorkoutNotes(session.notes || '');
         setExercises(formatWorkoutExercises(session));
+        revisionRef.current = session.revision || 1;
         if (session.startedAt) {
-          setElapsedSeconds(Math.max(0, Math.floor((Date.now() - new Date(session.startedAt).getTime()) / 1000)));
+          const startedAt = new Date(session.startedAt).getTime();
+          const timerEnd = session.pausedAt ? new Date(session.pausedAt).getTime() : Date.now();
+          const totalPausedSeconds = Math.max(0, Number(session.totalPausedSeconds) || 0);
+          setElapsedSeconds(Math.max(0, Math.floor((timerEnd - startedAt) / 1000) - totalPausedSeconds));
         }
+        setIsWorkoutPaused(Boolean(session.pausedAt));
         setWorkoutLoaded(true);
       } catch (err) {
         if (!cancelled) {
@@ -408,7 +417,13 @@ export const ActiveWorkoutPage = () => {
     saveTimerRef.current = setTimeout(async () => {
       setSaveStatus('saving');
       try {
-        await workoutService.syncSets(workoutId, getWorkoutSetPayload(exercises));
+        const response = await workoutService.syncSets(
+          workoutId,
+          getWorkoutSetPayload(exercises),
+          revisionRef.current
+        );
+        const savedWorkout = response?.data?.workout || response?.workout;
+        if (savedWorkout?.revision) revisionRef.current = savedWorkout.revision;
         setSaveStatus('saved');
         setWorkoutError('');
       } catch (err) {
@@ -421,6 +436,35 @@ export const ActiveWorkoutPage = () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
   }, [workoutId, workoutLoaded, exercises, isCompleting]);
+
+  const handleToggleWorkoutPause = async () => {
+    if (!/^[a-f\d]{24}$/i.test(workoutId)) {
+      setWorkoutError('Workout session is not ready to pause. Reload this page and try again.');
+      return;
+    }
+
+    try {
+      setIsPausePending(true);
+      setWorkoutError('');
+      const response = isWorkoutPaused
+        ? await workoutService.resume(workoutId)
+        : await workoutService.pause(workoutId);
+      const session = response?.data?.workout || response?.workout;
+      if (!session) throw new Error('The server did not confirm the workout timer update.');
+
+      setIsWorkoutPaused(Boolean(session.pausedAt));
+      if (session.startedAt) {
+        const startedAt = new Date(session.startedAt).getTime();
+        const timerEnd = session.pausedAt ? new Date(session.pausedAt).getTime() : Date.now();
+        const totalPausedSeconds = Math.max(0, Number(session.totalPausedSeconds) || 0);
+        setElapsedSeconds(Math.max(0, Math.floor((timerEnd - startedAt) / 1000) - totalPausedSeconds));
+      }
+    } catch (err) {
+      setWorkoutError(err?.message || 'Could not update the workout timer.');
+    } finally {
+      setIsPausePending(false);
+    }
+  };
 
   // Discard / Delete Session Handler
   const handleDiscardActiveWorkout = async () => {
@@ -677,7 +721,7 @@ export const ActiveWorkoutPage = () => {
     <div className="min-h-screen bg-[#0B0B0B] text-white pb-36 font-sans select-none">
       
       {/* ── STICKY GYM FLOOR HUD (Tactile, High-Utility Top Bar) ── */}
-      <header className="sticky top-16 z-30 bg-[#0B0B0B]/95 backdrop-blur-xl border-b border-white/[0.08] px-3.5 sm:px-6 py-2.5 shadow-2xl">
+      <header className="sticky top-16 z-30 w-full bg-[#0B0B0B]/98 backdrop-blur-md border-b border-white/[0.08] px-3.5 sm:px-6 py-2.5 shadow-2xl">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
           
           {/* Left: Telemetry Meters (Duration, Volume, Sets) */}
@@ -690,7 +734,7 @@ export const ActiveWorkoutPage = () => {
               </span>
               <div>
                 <div className="text-[9px] uppercase font-mono tracking-wider text-neutral-400">
-                  Duration
+                  {isWorkoutPaused ? 'Paused' : 'Duration'}
                 </div>
                 <div className="text-sm sm:text-base font-bold font-mono text-white tabular-nums">
                   {formatTimer(elapsedSeconds)}
@@ -728,6 +772,20 @@ export const ActiveWorkoutPage = () => {
           {/* Right: Quick Finish & Discard */}
           <div className="flex items-center gap-2">
             <button
+              onClick={handleToggleWorkoutPause}
+              disabled={!workoutLoaded || isPausePending || isCompleting}
+              title={isWorkoutPaused ? 'Resume workout' : 'Pause workout'}
+              aria-label={isWorkoutPaused ? 'Resume workout' : 'Pause workout'}
+              className="min-h-[40px] px-2.5 sm:px-3 rounded-xl bg-[#141414] hover:bg-white/10 border border-white/10 text-white transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 disabled:opacity-50"
+            >
+              {isWorkoutPaused
+                ? <Play className="w-4 h-4 fill-current" />
+                : <Pause className="w-4 h-4" />}
+              <span className="hidden sm:inline text-xs font-bold uppercase">
+                {isPausePending ? 'Saving...' : isWorkoutPaused ? 'Resume' : 'Pause'}
+              </span>
+            </button>
+            <button
               onClick={handleDiscardActiveWorkout}
               title="Discard Workout"
               aria-label="Discard Workout Session"
@@ -738,6 +796,7 @@ export const ActiveWorkoutPage = () => {
 
             <button
               onClick={() => setIsFinishing(true)}
+              disabled={isPausePending}
               className="min-h-[40px] px-4 sm:px-5 rounded-xl bg-gradient-to-r from-[#E10600] to-[#B80500] hover:from-[#F00E07] hover:to-[#D00500] text-white text-xs font-bold uppercase tracking-wider shadow-lg shadow-red-950/60 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer border border-red-500/30"
             >
               <Trophy className="w-3.5 h-3.5 fill-white" />
@@ -758,7 +817,7 @@ export const ActiveWorkoutPage = () => {
       )}
 
       {/* ── WORKSPACE CONTENT ── */}
-      <main className="max-w-4xl mx-auto px-3.5 sm:px-6 pt-5 space-y-6">
+      <div className="max-w-4xl mx-auto px-3.5 sm:px-6 pt-5 space-y-6">
         
         {/* Workout Header & Minimalist Crucible Audio Bar */}
         <div className="bg-[#141414] border border-white/[0.08] hover:border-white/[0.12] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xl transition-all">
@@ -1030,16 +1089,16 @@ export const ActiveWorkoutPage = () => {
               </div>
 
               {/* Set Table (Gym Floor Ergonomics) */}
-              <div className="overflow-x-auto -mx-1 sm:mx-0">
-                <table className="w-full text-left text-xs min-w-[420px]">
+              <div className="overflow-x-auto -mx-1 sm:mx-0 scroll-touch">
+                <table className="w-full text-left text-xs min-w-0">
                   <thead>
-                    <tr className="border-b border-white/[0.08] text-neutral-400 font-mono uppercase text-[10px]">
-                      <th className="py-2 px-2 text-center w-12">SET</th>
-                      <th className="py-2 px-3 text-left w-24">PREV</th>
-                      <th className="py-2 px-2 text-center">LOAD (KG)</th>
-                      <th className="py-2 px-2 text-center">REPS</th>
-                      <th className="py-2 px-2 text-center w-16">RPE</th>
-                      <th className="py-2 px-2 text-center w-16">LOG</th>
+                    <tr className="border-b border-white/[0.08] text-neutral-400 font-mono uppercase text-[9px] sm:text-[10px]">
+                      <th className="py-2 px-1 sm:px-2 text-center w-10 sm:w-16">SET</th>
+                      <th className="hidden xs:table-cell py-2 px-1 sm:px-3 text-left w-16 sm:w-28">PREV</th>
+                      <th className="py-2 px-1 sm:px-2 text-center w-auto sm:w-48">LOAD (KG)</th>
+                      <th className="py-2 px-1 sm:px-2 text-center w-auto sm:w-44">REPS</th>
+                      <th className="py-2 px-1 sm:px-2 text-center w-14 sm:w-24">RPE</th>
+                      <th className="py-2 px-1 sm:px-2 text-center w-12 sm:w-20">LOG</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/[0.04]">
@@ -1051,9 +1110,9 @@ export const ActiveWorkoutPage = () => {
                         }`}
                       >
                         {/* Set Number */}
-                        <td className="py-3 px-2 text-center font-mono font-bold">
+                        <td className="py-2.5 sm:py-3 px-1 sm:px-2 text-center font-mono font-bold">
                           <span
-                            className={`w-7 h-7 rounded-full inline-flex items-center justify-center text-xs ${
+                            className={`w-6 h-6 sm:w-7 sm:h-7 rounded-full inline-flex items-center justify-center text-[11px] sm:text-xs ${
                               set.isCompleted
                                 ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
                                 : 'bg-[#0B0B0B] border border-white/10 text-white'
@@ -1064,17 +1123,17 @@ export const ActiveWorkoutPage = () => {
                         </td>
 
                         {/* Prev Record */}
-                        <td className="py-3 px-3 text-left font-mono text-neutral-400 text-xs truncate max-w-[100px]">
+                        <td className="hidden xs:table-cell py-2.5 sm:py-3 px-1 sm:px-3 text-left font-mono text-neutral-400 text-[10px] sm:text-xs truncate max-w-[65px] sm:max-w-[100px]">
                           {set.prev || '—'}
                         </td>
 
                         {/* Weight Stepper */}
-                        <td className="py-3 px-2">
-                          <div className="flex items-center justify-center gap-1">
+                        <td className="py-2.5 sm:py-3 px-0.5 sm:px-2 text-center">
+                          <div className="flex items-center justify-center gap-0.5 sm:gap-1.5 max-w-[130px] sm:max-w-[170px] mx-auto">
                             <button
                               type="button"
                               onClick={() => handleWeightDelta(exIndex, setIndex, -2.5)}
-                              className="w-8 h-9 rounded-lg bg-[#0B0B0B] hover:bg-[#222222] border border-white/10 font-bold text-white flex items-center justify-center transition-colors cursor-pointer active:scale-90"
+                              className="w-6.5 sm:w-8 h-8 sm:h-9 rounded-lg bg-[#0B0B0B] hover:bg-[#222222] border border-white/10 font-bold text-white flex items-center justify-center transition-colors cursor-pointer active:scale-90 text-xs sm:text-sm shrink-0"
                             >
                               -
                             </button>
@@ -1087,12 +1146,12 @@ export const ActiveWorkoutPage = () => {
                                   weightKg: Math.min(500, Math.max(0, parseFloat(e.target.value) || 0)),
                                 })
                               }
-                              className="w-16 h-9 bg-[#0B0B0B] border border-white/10 focus:border-[#E10600] rounded-lg text-center font-mono text-sm font-bold text-white focus:outline-none tabular-nums"
+                              className="w-11 sm:w-16 h-8 sm:h-9 bg-[#0B0B0B] border border-white/10 focus:border-[#E10600] rounded-lg text-center font-mono text-xs sm:text-sm font-bold text-white focus:outline-none tabular-nums px-0.5"
                             />
                             <button
                               type="button"
                               onClick={() => handleWeightDelta(exIndex, setIndex, 2.5)}
-                              className="w-8 h-9 rounded-lg bg-[#0B0B0B] hover:bg-[#222222] border border-white/10 font-bold text-white flex items-center justify-center transition-colors cursor-pointer active:scale-90"
+                              className="w-6.5 sm:w-8 h-8 sm:h-9 rounded-lg bg-[#0B0B0B] hover:bg-[#222222] border border-white/10 font-bold text-white flex items-center justify-center transition-colors cursor-pointer active:scale-90 text-xs sm:text-sm shrink-0"
                             >
                               +
                             </button>
@@ -1100,12 +1159,12 @@ export const ActiveWorkoutPage = () => {
                         </td>
 
                         {/* Reps Stepper */}
-                        <td className="py-3 px-2">
-                          <div className="flex items-center justify-center gap-1">
+                        <td className="py-2.5 sm:py-3 px-0.5 sm:px-2 text-center">
+                          <div className="flex items-center justify-center gap-0.5 sm:gap-1.5 max-w-[120px] sm:max-w-[150px] mx-auto">
                             <button
                               type="button"
                               onClick={() => handleRepsDelta(exIndex, setIndex, -1)}
-                              className="w-8 h-9 rounded-lg bg-[#0B0B0B] hover:bg-[#222222] border border-white/10 font-bold text-white flex items-center justify-center transition-colors cursor-pointer active:scale-90"
+                              className="w-6.5 sm:w-8 h-8 sm:h-9 rounded-lg bg-[#0B0B0B] hover:bg-[#222222] border border-white/10 font-bold text-white flex items-center justify-center transition-colors cursor-pointer active:scale-90 text-xs sm:text-sm shrink-0"
                             >
                               -
                             </button>
@@ -1117,12 +1176,12 @@ export const ActiveWorkoutPage = () => {
                                   reps: Math.min(100, Math.max(1, parseInt(e.target.value, 10) || 1)),
                                 })
                               }
-                              className="w-14 h-9 bg-[#0B0B0B] border border-white/10 focus:border-[#E10600] rounded-lg text-center font-mono text-sm font-bold text-white focus:outline-none tabular-nums"
+                              className="w-9 sm:w-14 h-8 sm:h-9 bg-[#0B0B0B] border border-white/10 focus:border-[#E10600] rounded-lg text-center font-mono text-xs sm:text-sm font-bold text-white focus:outline-none tabular-nums px-0.5"
                             />
                             <button
                               type="button"
                               onClick={() => handleRepsDelta(exIndex, setIndex, 1)}
-                              className="w-8 h-9 rounded-lg bg-[#0B0B0B] hover:bg-[#222222] border border-white/10 font-bold text-white flex items-center justify-center transition-colors cursor-pointer active:scale-90"
+                              className="w-6.5 sm:w-8 h-8 sm:h-9 rounded-lg bg-[#0B0B0B] hover:bg-[#222222] border border-white/10 font-bold text-white flex items-center justify-center transition-colors cursor-pointer active:scale-90 text-xs sm:text-sm shrink-0"
                             >
                               +
                             </button>
@@ -1130,7 +1189,7 @@ export const ActiveWorkoutPage = () => {
                         </td>
 
                         {/* RPE Selector */}
-                        <td className="py-3 px-2 text-center">
+                        <td className="py-2.5 sm:py-3 px-0.5 sm:px-2 text-center">
                           <select
                             value={set.rpe || 8}
                             onChange={(e) =>
@@ -1138,7 +1197,7 @@ export const ActiveWorkoutPage = () => {
                                 rpe: parseFloat(e.target.value),
                               })
                             }
-                            className="h-9 bg-[#0B0B0B] border border-white/10 focus:border-[#E10600] rounded-lg px-1.5 text-xs font-mono text-white text-center focus:outline-none cursor-pointer"
+                            className="h-8 sm:h-9 bg-[#0B0B0B] border border-white/10 focus:border-[#E10600] rounded-lg px-0.5 sm:px-1.5 text-[11px] sm:text-xs font-mono text-white text-center focus:outline-none cursor-pointer"
                           >
                             <option value="6">6</option>
                             <option value="7">7</option>
@@ -1152,18 +1211,18 @@ export const ActiveWorkoutPage = () => {
                         </td>
 
                         {/* 44x44 Checkmark Button */}
-                        <td className="py-3 px-2 text-center">
+                        <td className="py-2.5 sm:py-3 px-1 sm:px-2 text-center">
                           <button
                             type="button"
                             onClick={() => handleToggleSetComplete(exIndex, setIndex)}
                             aria-label={`Mark Set ${set.setNumber} Complete`}
-                            className={`w-11 h-11 rounded-xl mx-auto flex items-center justify-center transition-all cursor-pointer ${
+                            className={`w-9 h-9 sm:w-11 sm:h-11 rounded-xl mx-auto flex items-center justify-center transition-all cursor-pointer ${
                               set.isCompleted
                                 ? 'bg-emerald-500 text-black shadow-lg shadow-emerald-950/80 scale-105'
                                 : 'bg-[#0B0B0B] border border-white/10 text-neutral-400 hover:text-white hover:border-[#E10600] active:scale-90'
                             }`}
                           >
-                            <Check className={`w-5 h-5 ${set.isCompleted ? 'stroke-[3]' : 'stroke-2'}`} />
+                            <Check className={`w-4 h-4 sm:w-5 sm:h-5 ${set.isCompleted ? 'stroke-[3]' : 'stroke-2'}`} />
                           </button>
                         </td>
                       </tr>
@@ -1207,40 +1266,40 @@ export const ActiveWorkoutPage = () => {
             <span>Add Movement to Session</span>
           </button>
         </div>
-      </main>
+      </div>
 
-      {/* ── FLOATING REST TIMER DRAWER ── */}
+      {/* ── FLOATING REST TIMER DRAWER / DOCKED HUD ── */}
       {isRestActive && (
         <aside
           aria-label="Rest Timer Interval"
-          className="fixed bottom-0 inset-x-0 z-50 bg-[#121212]/95 border-t-2 border-[#E10600] p-4 shadow-2xl backdrop-blur-2xl animate-in slide-in-from-bottom-4 duration-200"
+          className="fixed bottom-0 inset-x-0 z-50 bg-[#121212]/98 border-t-2 border-[#E10600] px-3.5 sm:px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom,12px))] shadow-2xl backdrop-blur-2xl animate-in slide-in-from-bottom-4 duration-200 sm:bottom-6 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-md sm:rounded-2xl sm:border sm:border-[#E10600] sm:shadow-[0_10px_35px_rgba(225,6,0,0.4)] sm:pb-3"
         >
-          <div className="max-w-2xl mx-auto flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 sm:gap-4">
-              <div className="relative w-12 h-12 rounded-full bg-[#0B0B0B] border-2 border-emerald-500 flex items-center justify-center font-mono font-bold text-base text-emerald-400 tabular-nums shadow-lg shadow-emerald-950/50">
+          <div className="max-w-2xl mx-auto flex items-center justify-between gap-3 sm:gap-4">
+            <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
+              <div className="relative w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#0B0B0B] border-2 border-emerald-500 flex items-center justify-center font-mono font-bold text-sm sm:text-base text-emerald-400 tabular-nums shadow-lg shadow-emerald-950/50 shrink-0">
                 {restRemaining}s
               </div>
-              <div>
-                <div className="text-xs uppercase font-mono font-semibold text-white flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[#E10600]" />
-                  <span>Sanctuary Rest Interval</span>
+              <div className="min-w-0">
+                <div className="text-xs uppercase font-mono font-semibold text-white flex items-center gap-1.5 truncate">
+                  <Sparkles className="w-3.5 h-3.5 text-[#E10600] shrink-0" />
+                  <span>Sanctuary Rest</span>
                 </div>
-                <div className="text-[11px] text-neutral-400">
-                  Recovery heart rate stabilizing for next set
+                <div className="text-[10px] sm:text-[11px] text-neutral-400 truncate">
+                  Stabilizing for next set
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <button
                 onClick={() => setRestRemaining((prev) => prev + 30)}
-                className="min-h-[44px] px-3.5 py-2 bg-[#1F1F1F] hover:bg-[#2A2A2A] border border-white/10 rounded-xl text-xs font-mono font-bold text-white transition-colors cursor-pointer active:scale-95"
+                className="min-h-[42px] px-3 sm:px-3.5 py-1.5 bg-[#1F1F1F] hover:bg-[#2A2A2A] border border-white/10 rounded-xl text-xs font-mono font-bold text-white transition-colors cursor-pointer active:scale-95"
               >
                 +30s
               </button>
               <button
                 onClick={() => setIsRestActive(false)}
-                className="min-h-[44px] px-4 py-2 bg-[#E10600] hover:bg-[#C00500] rounded-xl text-xs font-bold uppercase text-white shadow-md shadow-red-950 transition-colors cursor-pointer active:scale-95"
+                className="min-h-[42px] px-3.5 sm:px-4 py-1.5 bg-[#E10600] hover:bg-[#C00500] rounded-xl text-xs font-bold uppercase text-white shadow-md shadow-red-950 transition-colors cursor-pointer active:scale-95"
               >
                 Skip
               </button>
@@ -1251,8 +1310,8 @@ export const ActiveWorkoutPage = () => {
 
       {/* ── ADD EXERCISE MODAL ── */}
       {isAddExerciseOpen && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3.5 sm:p-4 animate-in fade-in duration-200">
-          <div className="bg-[#141414] border border-white/10 rounded-3xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200">
+          <div className="bg-[#141414] border border-white/10 rounded-2xl sm:rounded-3xl w-full max-w-lg max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
             {/* Modal Header */}
             <div className="p-4 sm:p-5 border-b border-white/[0.08] flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -1364,11 +1423,11 @@ export const ActiveWorkoutPage = () => {
 
       {/* ── FINISH WORKOUT DIALOG MODAL ── */}
       {isFinishing && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-[#141414] border border-white/10 rounded-3xl w-full max-w-md p-6 space-y-6 shadow-2xl">
-            <div className="flex items-center gap-3">
-              <Trophy className="w-6 h-6 text-[#E10600]" />
-              <h2 className="text-xl font-bold text-white font-brand">Conclude Battle Session</h2>
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200">
+          <div className="bg-[#141414] border border-white/10 rounded-2xl sm:rounded-3xl w-full max-w-md p-4 sm:p-6 space-y-4 sm:space-y-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center gap-2.5 sm:gap-3">
+              <Trophy className="w-5 h-5 sm:w-6 sm:h-6 text-[#E10600]" />
+              <h2 className="text-lg sm:text-xl font-bold text-white font-brand">Conclude Battle Session</h2>
             </div>
 
             <div className="space-y-4">
@@ -1446,13 +1505,13 @@ export const ActiveWorkoutPage = () => {
 
       {/* ── CELEBRATION MODAL (VICTORY ASCENSION) ── */}
       {celebration && (
-        <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-300">
-          <div className="bg-[#141414] border-2 border-[#E10600] rounded-3xl w-full max-w-lg p-8 text-center space-y-6 shadow-2xl relative overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-300">
+          <div className="bg-[#141414] border-2 border-[#E10600] rounded-2xl sm:rounded-3xl w-full max-w-lg p-5 sm:p-8 text-center space-y-4 sm:space-y-6 shadow-2xl relative overflow-hidden max-h-[92vh] overflow-y-auto">
             {/* Ambient Red Glow */}
             <div className="absolute -top-24 -left-24 w-48 h-48 bg-[#E10600]/20 rounded-full blur-3xl pointer-events-none" />
 
-            <div className="w-20 h-20 mx-auto rounded-full bg-[#E10600]/10 border-2 border-[#E10600] flex items-center justify-center animate-bounce">
-              <Flame className="w-10 h-10 text-[#E10600]" />
+            <div className="w-16 h-16 sm:w-20 sm:h-20 mx-auto rounded-full bg-[#E10600]/10 border-2 border-[#E10600] flex items-center justify-center animate-bounce">
+              <Flame className="w-8 h-8 sm:w-10 sm:h-10 text-[#E10600]" />
             </div>
 
             <div>

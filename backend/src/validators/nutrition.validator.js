@@ -1,0 +1,115 @@
+const { z } = require('zod');
+const { NutritionFoodCategories } = require('../models/nutritionFood.model');
+
+const dateKeySchema = z.string().refine((value) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}, 'Date must be a valid YYYY-MM-DD date');
+
+const phaseSchema = z.enum(['DAWN', 'MIDDAY', 'PRE_WORKOUT', 'POST_WORKOUT', 'TWILIGHT']);
+const nutritionTargetsSchema = z.object({
+  calories: z.number().int().min(500).max(15000),
+  protein: z.number().min(0).max(1000),
+  carbs: z.number().min(0).max(2000),
+  fat: z.number().min(0).max(1000),
+  waterMl: z.number().int().min(500).max(20000),
+}).strict();
+
+const foodsQuerySchema = z.object({
+  query: z.object({
+    search: z.string().trim().max(80).optional(),
+    category: z.enum(['PROTEIN', 'CARBS', 'FATS', 'DAIRY', 'FRUIT', 'VEGETABLE', 'MEALS', 'DRINKS']).optional(),
+  }),
+});
+
+const adminFoodsQuerySchema = z.object({
+  query: z.object({
+    search: z.string().trim().max(80).optional(),
+    category: z.enum(NutritionFoodCategories).optional(),
+  }),
+});
+
+const nutritionFoodFields = {
+  slug: z.string().trim().min(1).max(140).optional(),
+  name: z.string().trim().min(1).max(120),
+  portion: z.string().trim().min(1).max(80),
+  calories: z.number().min(0).max(20000),
+  protein: z.number().min(0).max(2000),
+  carbs: z.number().min(0).max(2000),
+  fat: z.number().min(0).max(2000),
+  category: z.enum(NutritionFoodCategories),
+  cuisine: z.string().trim().max(60).optional(),
+  isPublished: z.boolean().optional(),
+};
+
+const createFoodSchema = z.object({
+  body: z.object(nutritionFoodFields).strict(),
+});
+
+const updateFoodSchema = z.object({
+  params: z.object({ foodId: z.string().regex(/^[0-9a-fA-F]{24}$/) }),
+  body: z.object(nutritionFoodFields).partial().strict().refine(
+    (body) => Object.keys(body).length > 0,
+    'At least one food field must be provided'
+  ),
+});
+
+const foodIdParamSchema = z.object({
+  params: z.object({ foodId: z.string().regex(/^[0-9a-fA-F]{24}$/) }),
+});
+
+const dailyQuerySchema = z.object({
+  query: z.object({ date: dateKeySchema }),
+});
+
+const createEntrySchema = z.object({
+  body: z.object({
+    dateKey: dateKeySchema,
+    phase: phaseSchema,
+    quantity: z.number().min(0.25).max(10).default(1),
+    foodId: z.string().trim().min(1).max(80).optional(),
+    customFood: z.object({
+      name: z.string().trim().min(1).max(120),
+      portion: z.string().trim().min(1).max(80),
+      calories: z.number().min(0).max(20000).optional(),
+      protein: z.number().min(0).max(2000),
+      carbs: z.number().min(0).max(2000),
+      fat: z.number().min(0).max(2000),
+    }).strict().optional(),
+  }).strict().refine((body) => Boolean(body.foodId) !== Boolean(body.customFood), {
+    message: 'Provide either a catalogue foodId or customFood details',
+  }),
+});
+
+const updateWaterSchema = z.object({
+  body: z.object({
+    dateKey: dateKeySchema,
+    waterConsumedMl: z.number().int().min(0).max(100000),
+  }).strict(),
+});
+
+const updateTargetsSchema = z.object({
+  body: z.object({
+    dateKey: dateKeySchema,
+    targets: nutritionTargetsSchema,
+  }).strict(),
+});
+
+const deleteEntrySchema = z.object({
+  params: z.object({ entryId: z.string().regex(/^[0-9a-fA-F]{24}$/) }),
+  query: z.object({ date: dateKeySchema }),
+});
+
+module.exports = {
+  foodsQuerySchema,
+  adminFoodsQuerySchema,
+  createFoodSchema,
+  updateFoodSchema,
+  foodIdParamSchema,
+  dailyQuerySchema,
+  createEntrySchema,
+  updateWaterSchema,
+  updateTargetsSchema,
+  deleteEntrySchema,
+};

@@ -1,11 +1,6 @@
 const { ExerciseModel } = require('../models/exercise.model');
 const { ExerciseSubstitutionModel } = require('../models/exerciseSubstitution.model');
-const { WorkoutRoutineModel } = require('../models/workoutRoutine.model');
-const exercisesData = [
-  ...require('./exercises.seed.data'),
-  ...require('./exercises.seed.sourced'),
-];
-const routinesSeedData = require('./routines.seed.data');
+const exercisesData = require('./exercises.seed.data');
 const { connectDatabase, disconnectDatabase } = require('../config/database');
 const { ensureExerciseSubstitutionsSeeded } = require('../services/exercise.service');
 
@@ -13,20 +8,12 @@ async function seedExercises() {
   console.log('🌱 [Seed] Seeding exercise catalogue into MongoDB...');
   await connectDatabase();
 
-  let insertedCount = 0;
-  let updatedCount = 0;
-
   for (const ex of exercisesData) {
-    const res = await ExerciseModel.findOneAndUpdate(
+    await ExerciseModel.findOneAndUpdate(
       { canonicalName: ex.canonicalName },
-      { $set: ex },
+      { $setOnInsert: ex },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
-    if (res.isNew) {
-      insertedCount++;
-    } else {
-      updatedCount++;
-    }
   }
 
   console.log(`✅ [Seed] Exercises processed: ${exercisesData.length} total.`);
@@ -130,13 +117,7 @@ async function seedExercises() {
       rationale: 'Floor-based unweighted glute hinge for lower fatigue or warm-ups.',
     },
     {
-      source: 'Lying Leg Curl',
-      target: 'Seated Leg Curl',
-      equivalenceType: 'DIRECT_EQUIVALENT',
-      rationale: 'Seated hip flexion position places hamstrings in optimal stretch for hypertrophy.',
-    },
-    {
-      source: 'Lying Leg Curl',
+      source: 'Seated Leg Curl',
       target: 'Nordic Hamstring Curl',
       equivalenceType: 'PROGRESSION',
       rationale: 'High-intensity eccentric bodyweight knee flexion.',
@@ -348,10 +329,10 @@ async function seedExercises() {
     if (sourceId && targetId) {
       await ExerciseSubstitutionModel.findOneAndUpdate(
         { sourceExerciseId: sourceId, targetExerciseId: targetId },
-        {
+        { $setOnInsert: {
           equivalenceType: pair.equivalenceType,
           rationale: pair.rationale,
-        },
+        } },
         { upsert: true, new: true, setDefaultsOnInsert: true }
       );
       subCount++;
@@ -360,39 +341,6 @@ async function seedExercises() {
 
   await ensureExerciseSubstitutionsSeeded();
   console.log(`✅ [Seed] Successfully mapped ${subCount} substitution relationships.`);
-
-  // ── SEED WORKOUT ROUTINE TEMPLATES ──
-  console.log('🌱 [Seed] Seeding global workout routine templates...');
-  let routineCount = 0;
-  for (const routine of routinesSeedData) {
-    const populatedSchedule = (routine.schedule || []).map((day) => ({
-      ...day,
-      exercises: (day.exercises || []).map((ex) => {
-        const exerciseId = byName[ex.exerciseName];
-        if (!exerciseId) {
-          throw new Error(
-            `Cannot seed routine "${routine.name}": exercise "${ex.exerciseName}" is missing from the exercise catalogue.`
-          );
-        }
-        return { ...ex, exerciseId };
-      }),
-    }));
-
-    await WorkoutRoutineModel.findOneAndUpdate(
-      { name: routine.name, isTemplate: true },
-      {
-        $set: {
-          ...routine,
-          schedule: populatedSchedule,
-          isArchived: false,
-        },
-      },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
-    );
-    routineCount++;
-  }
-
-  console.log(`✅ [Seed] Successfully seeded ${routineCount} global workout routines.`);
 
   await disconnectDatabase();
 }

@@ -1,8 +1,8 @@
 const mongoose = require('mongoose');
 const { WorkoutRoutineModel } = require('../models/workoutRoutine.model');
-const { ExerciseModel } = require('../models/exercise.model');
+const { ExerciseModel, EquipmentTypes } = require('../models/exercise.model');
 const { ProfileModel } = require('../models/profile.model');
-const { ensureExercisesSeeded } = require('./exercise.service');
+const { generateAiRoutine } = require('./gemini.service');
 const ApiError = require('../utils/ApiError');
 
 function formatRoutine(routine) {
@@ -14,89 +14,13 @@ function formatRoutine(routine) {
   return r;
 }
 
-const routinesSeedData = require('../seeds/routines.seed.data');
-
-async function ensureRoutinesSeeded() {
-  if (mongoose.connection.readyState !== 1) {
-    throw ApiError.serviceUnavailable('Workout routines are unavailable while the database is disconnected.');
-  }
-
-  const existingTemplates = await WorkoutRoutineModel.find({
-    isTemplate: true,
-    isArchived: false,
-  }).select('name schedule').lean();
-  if (!Array.isArray(routinesSeedData) || routinesSeedData.length === 0) {
-    return;
-  }
-
-  const exerciseNames = [
-    ...new Set(
-      routinesSeedData.flatMap((routine) =>
-        (routine.schedule || []).flatMap((day) =>
-          (day.exercises || []).map((exercise) => exercise.exerciseName)
-        )
-      )
-    ),
-  ];
-  await ensureExercisesSeeded(exerciseNames);
-  const exercises = await ExerciseModel.find({ canonicalName: { $in: exerciseNames } })
-    .select('canonicalName')
-    .lean();
-  const exerciseIdsByName = new Map(
-    exercises.map((exercise) => [exercise.canonicalName, exercise._id])
-  );
-
-  const existingTemplatesByName = new Map(
-    existingTemplates.map((routine) => [routine.name, routine])
-  );
-  const routinesToSeed = [];
-  for (const routine of routinesSeedData) {
-    const schedule = (routine.schedule || []).map((day) => ({
-      ...day,
-      exercises: (day.exercises || []).map((exercise) => {
-        const exerciseId = exerciseIdsByName.get(exercise.exerciseName);
-        if (!exerciseId) {
-          throw ApiError.internal(
-            `Cannot seed routine "${routine.name}": exercise "${exercise.exerciseName}" is missing from the exercise catalogue.`
-          );
-        }
-        return { ...exercise, exerciseId };
-      }),
-    }));
-    const existing = existingTemplatesByName.get(routine.name);
-    const referencesAreCurrent = existing && schedule.every((day) => {
-      const existingDay = existing.schedule?.find((item) => item.dayNumber === day.dayNumber);
-      return day.exercises.every((exercise) =>
-        existingDay?.exercises?.some(
-          (stored) =>
-            stored.exerciseName === exercise.exerciseName &&
-            stored.exerciseId?.toString() === exercise.exerciseId.toString()
-        )
-      );
-    });
-    if (!referencesAreCurrent) {
-      routinesToSeed.push({ ...routine, schedule });
-    }
-  }
-
-  if (routinesToSeed.length === 0) return;
-
-  console.log('🌱 [Routine Service] Ensuring global routine templates are persisted...');
-  for (const routine of routinesToSeed) {
-    await WorkoutRoutineModel.findOneAndUpdate(
-      { name: routine.name, isTemplate: true },
-      { $set: { ...routine, isArchived: false } },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
-    );
-  }
-}
-
 /**
  * Lists active routines for a user, including pre-built system templates.
  */
 async function getUserRoutines(userId) {
-  await ensureRoutinesSeeded();
-
+  if (mongoose.connection.readyState !== 1) {
+    throw ApiError.serviceUnavailable('Workout routines are unavailable while the database is disconnected.');
+  }
   const routines = await WorkoutRoutineModel.find({
     $or: [{ userId }, { isTemplate: true }],
     isArchived: false,
@@ -182,13 +106,105 @@ async function deleteRoutine(id, userId) {
     throw ApiError.notFound('Workout routine not found');
   }
 
-  if (routine.userId.toString() !== userId.toString()) {
+  if (routine.isTemplate || !routine.userId || routine.userId.toString() !== userId.toString()) {
     throw ApiError.forbidden('You are not authorized to delete this routine');
   }
 
   routine.isArchived = true;
   await routine.save();
   return { success: true, message: 'Routine archived successfully' };
+}
+
+async function listAdminTemplates() {
+  if (mongoose.connection.readyState !== 1) {
+    throw ApiError.serviceUnavailable('Workout routines are unavailable while the database is disconnected.');
+  }
+  const templates = await WorkoutRoutineModel.find({ isTemplate: true })
+    .sort({ isArchived: 1, name: 1 })
+    .lean();
+  return templates.map(formatRoutine);
+}
+
+async function createAdminTemplate(data) {
+  const schedule = await normalizeTemplateSchedule(data.schedule, data.daysPerWeek);
+  const duplicate = await WorkoutRoutineModel.exists({
+    isTemplate: true,
+    isArchived: false,
+    name: { $regex: new RegExp(`^${escapeRegex(data.name)}$`, 'i') },
+  });
+  if (duplicate) throw ApiError.conflict('An active routine template with this name already exists.');
+  const template = await WorkoutRoutineModel.create({
+    ...data,
+    schedule,
+    isTemplate: true,
+    isArchived: false,
+  });
+  return formatRoutine(template);
+}
+
+async function updateAdminTemplate(id, data) {
+  const template = await WorkoutRoutineModel.findOne({ _id: id, isTemplate: true });
+  if (!template) throw ApiError.notFound('Routine template not found.');
+  const duplicate = await WorkoutRoutineModel.exists({
+    _id: { $ne: id },
+    isTemplate: true,
+    isArchived: false,
+    name: { $regex: new RegExp(`^${escapeRegex(data.name)}$`, 'i') },
+  });
+  if (duplicate) throw ApiError.conflict('An active routine template with this name already exists.');
+  const schedule = await normalizeTemplateSchedule(data.schedule, data.daysPerWeek);
+  Object.assign(template, data, { schedule, isArchived: false });
+  await template.save();
+  return formatRoutine(template);
+}
+
+async function archiveAdminTemplate(id) {
+  const template = await WorkoutRoutineModel.findOne({ _id: id, isTemplate: true });
+  if (!template) throw ApiError.notFound('Routine template not found.');
+  template.isArchived = true;
+  await template.save();
+  return { success: true, message: 'Routine template archived successfully.' };
+}
+
+async function normalizeTemplateSchedule(schedule, daysPerWeek) {
+  if (schedule.length !== daysPerWeek) {
+    throw ApiError.badRequest('The number of scheduled days must match daysPerWeek.');
+  }
+  if (schedule.some((day) => day.exercises.length === 0)) {
+    throw ApiError.badRequest('Every routine-template day must include at least one exercise.');
+  }
+  if (new Set(schedule.map((day) => day.dayNumber)).size !== schedule.length) {
+    throw ApiError.badRequest('Routine-template day numbers must be unique.');
+  }
+  const exerciseIds = [...new Set(
+    schedule.flatMap((day) => day.exercises.map((exercise) => exercise.exerciseId))
+  )];
+  if (exerciseIds.some((id) => !mongoose.isValidObjectId(id))) {
+    throw ApiError.badRequest('Every routine-template exercise must reference an exercise from the catalogue.');
+  }
+  const exercises = await ExerciseModel.find({
+    _id: { $in: exerciseIds },
+    isPublished: { $ne: false },
+  }).select('canonicalName').lean();
+  if (exercises.length !== exerciseIds.length) {
+    throw ApiError.badRequest('A routine-template exercise is missing or unpublished.');
+  }
+  const exercisesById = new Map(exercises.map((exercise) => [String(exercise._id), exercise]));
+  return schedule.map((day) => ({
+    ...day,
+    exercises: day.exercises.map((exercise) => {
+      const catalogExercise = exercisesById.get(String(exercise.exerciseId));
+      return {
+        ...exercise,
+        exerciseId: catalogExercise._id,
+        exerciseName: catalogExercise.canonicalName,
+      };
+    }),
+  }));
+}
+
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /**
@@ -199,38 +215,172 @@ async function deleteRoutine(id, userId) {
  *   5-6 days -> PUSH_PULL_LEGS
  */
 async function generateAutoRoutine(userId, overrides = {}) {
+  const draft = await buildAutoRoutineDraft(userId, overrides);
+  return WorkoutRoutineModel.create({
+    ...draft,
+    userId,
+    isTemplate: false,
+  });
+}
+
+async function buildAutoRoutineDraft(userId, overrides = {}) {
+  if (mongoose.connection.readyState !== 1) {
+    throw ApiError.serviceUnavailable('Workout routines are unavailable while the database is disconnected.');
+  }
   const profile = await ProfileModel.findOne({ userId }).lean();
 
-  const days = overrides.daysPerWeek || profile?.trainingDaysPerWeek || 4;
+  const rawRequestedDays = Number(overrides.daysPerWeek || profile?.trainingDaysPerWeek || 4);
+  const requestedDays = Number.isFinite(rawRequestedDays) ? rawRequestedDays : 4;
   const goal = overrides.primaryGoal || profile?.primaryGoal || 'STRENGTH';
   let split = overrides.splitType;
 
   if (!split) {
-    if (days <= 3) split = 'FULL_BODY';
-    else if (days === 4) split = 'UPPER_LOWER';
+    if (requestedDays <= 3) split = 'FULL_BODY';
+    else if (requestedDays === 4) split = 'UPPER_LOWER';
     else split = 'PUSH_PULL_LEGS';
   }
+  const splitMaximumDays = split === 'FULL_BODY' ? 3 : split === 'UPPER_LOWER' ? 4 : 6;
+  const days = Math.min(splitMaximumDays, 6, Math.max(2, requestedDays));
 
   // Query available exercises from catalog
-  const equipment = profile?.equipmentAccess || ['BODYWEIGHT', 'BARBELL', 'DUMBBELLS'];
-  const allExercises = await ExerciseModel.find({
-    isPublished: true,
-    equipmentRequired: { $in: equipment },
-  }).lean();
+  const requestedEquipment = Array.isArray(overrides.equipment) && overrides.equipment.length
+    ? overrides.equipment
+    : profile?.equipmentAccess;
+  const equipment = Array.isArray(requestedEquipment)
+    ? requestedEquipment.filter((item) => EquipmentTypes.includes(item))
+    : [];
+  if (equipment.length === 0) equipment.push('BODYWEIGHT', 'BARBELL', 'DUMBBELLS');
+  const exerciseFilter = { isPublished: true };
+  if (!equipment.includes('FULL_GYM')) {
+    exerciseFilter.equipmentRequired = { $in: equipment };
+  }
+  const allExercises = await ExerciseModel.find(exerciseFilter).lean();
+  if (allExercises.length === 0) {
+    throw ApiError.serviceUnavailable(
+      'No published exercises match the available equipment. Check the exercise catalogue and profile equipment settings.'
+    );
+  }
 
   const schedule = buildSplitSchedule(split, days, allExercises, goal);
 
-  const routine = await WorkoutRoutineModel.create({
-    userId,
+  return {
     name: `Personalized ${formatSplitName(split)} (${days}-Day)`,
     description: `Auto-generated training program optimized for ${goal.toLowerCase()} with ${days} sessions per week.`,
     splitType: split,
     daysPerWeek: days,
     isTemplate: false,
     schedule,
-  });
+  };
+}
 
-  return routine;
+async function previewAutoRoutine(userId, overrides = {}) {
+  return buildAutoRoutineDraft(userId, overrides);
+}
+
+async function generateAiRoutineDraft(userId, options = {}) {
+  if (mongoose.connection.readyState !== 1) {
+    throw ApiError.serviceUnavailable('Workout routines are unavailable while the database is disconnected.');
+  }
+
+  const profile = await ProfileModel.findOne({ userId }).lean();
+  const daysPerWeek = Math.min(6, Math.max(2, Number(options.daysPerWeek || profile?.trainingDaysPerWeek || 4)));
+  const goal = options.goal || profile?.primaryGoal || 'STRENGTH';
+  const experience = options.experience || profile?.experienceLevel || 'INTERMEDIATE';
+  const profileEquipment = Array.isArray(profile?.equipmentAccess) ? profile.equipmentAccess : [];
+  const requestedEquipment = Array.isArray(options.equipment) && options.equipment.length
+    ? options.equipment
+    : profileEquipment;
+  const equipment = [...new Set(requestedEquipment.filter((item) => EquipmentTypes.includes(item)))];
+  if (equipment.length === 0) equipment.push('BODYWEIGHT', 'BARBELL', 'DUMBBELLS');
+
+  const exerciseFilter = { isPublished: { $ne: false } };
+  if (!equipment.includes('FULL_GYM')) {
+    exerciseFilter.equipmentRequired = { $in: equipment };
+  }
+  const exercises = await ExerciseModel.find(exerciseFilter)
+    .select('canonicalName aliases movementPattern primaryMuscle secondaryMuscles equipmentRequired')
+    .sort({ canonicalName: 1 })
+    .lean();
+  if (exercises.length === 0) {
+    throw ApiError.serviceUnavailable(
+      'No published exercises match the available equipment. Check the exercise catalogue and profile equipment settings.'
+    );
+  }
+
+  const aiRoutine = await generateAiRoutine({
+    goal,
+    daysPerWeek,
+    equipment,
+    experience,
+    availableExercises: exercises.map((exercise) => exercise.canonicalName),
+  });
+  const schedule = mapAiRoutineToSchedule(aiRoutine, exercises, daysPerWeek);
+  if (!schedule) {
+    throw ApiError.serviceUnavailable(
+      'AI routine generation is unavailable or returned an invalid plan. Try again or use Auto Split.'
+    );
+  }
+  const splitType = daysPerWeek <= 3 ? 'FULL_BODY' : daysPerWeek === 4 ? 'UPPER_LOWER' : 'PUSH_PULL_LEGS';
+
+  return {
+    name: typeof aiRoutine?.name === 'string' && aiRoutine.name.trim()
+      ? aiRoutine.name.trim().slice(0, 80)
+      : `Personalized ${formatSplitName(splitType)} (${daysPerWeek}-Day)`,
+    description: typeof aiRoutine?.description === 'string'
+      ? aiRoutine.description.trim().slice(0, 500)
+      : `A ${goal.toLowerCase()} plan generated for ${daysPerWeek} training days per week.`,
+    splitType,
+    daysPerWeek,
+    schedule,
+    generationSource: 'AI',
+  };
+}
+
+function mapAiRoutineToSchedule(aiRoutine, exercises, daysPerWeek) {
+  if (!aiRoutine || !Array.isArray(aiRoutine.days) || aiRoutine.days.length !== daysPerWeek) return null;
+  const exerciseByName = new Map(
+    exercises.map((exercise) => [exercise.canonicalName.toLowerCase(), exercise])
+  );
+  const schedule = aiRoutine.days.map((day, dayIndex) => {
+    if (!day || typeof day !== 'object') return null;
+    const dayExercises = Array.isArray(day.exercises) ? day.exercises : [];
+    const mappedExercises = dayExercises.slice(0, 6).flatMap((item, index) => {
+      if (!item || typeof item !== 'object') return [];
+      const name = typeof item.name === 'string' ? item.name.trim().toLowerCase() : '';
+      const exercise = exerciseByName.get(name);
+      if (!exercise) return [];
+      const repsMin = clampRoutineValue(item.repsMin, 8, 1, 100);
+      const repsMax = Math.max(repsMin, clampRoutineValue(item.repsMax, 12, 1, 100));
+      return [{
+        exerciseId: exercise._id,
+        exerciseName: exercise.canonicalName,
+        orderIndex: index,
+        targetSets: clampRoutineValue(item.sets, 3, 1, 12),
+        targetRepsMin: repsMin,
+        targetRepsMax: repsMax,
+        targetRpe: clampRoutineValue(item.rpe, 8, 1, 10),
+        restSeconds: clampRoutineValue(item.restSeconds, 90, 15, 600),
+      }];
+    });
+    if (mappedExercises.length < 3) return null;
+    return {
+      dayNumber: dayIndex + 1,
+      dayName: typeof day.name === 'string' && day.name.trim()
+        ? day.name.trim().slice(0, 60)
+        : `Day ${dayIndex + 1}`,
+      targetMuscleGroups: Array.isArray(day.muscles)
+        ? day.muscles.filter((muscle) => typeof muscle === 'string').map((muscle) => muscle.slice(0, 60)).slice(0, 8)
+        : [],
+      isRestDay: false,
+      exercises: mappedExercises,
+    };
+  });
+  return schedule.every(Boolean) ? schedule : null;
+}
+
+function clampRoutineValue(value, fallback, min, max) {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.min(max, Math.max(min, Math.round(number))) : fallback;
 }
 
 // ───────────────────── Split Builders ─────────────────────
@@ -380,5 +530,12 @@ module.exports = {
   createRoutine,
   updateRoutine,
   deleteRoutine,
+  listAdminTemplates,
+  createAdminTemplate,
+  updateAdminTemplate,
+  archiveAdminTemplate,
   generateAutoRoutine,
+  previewAutoRoutine,
+  generateAiRoutineDraft,
+  mapAiRoutineToSchedule,
 };

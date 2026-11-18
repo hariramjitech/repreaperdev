@@ -12,6 +12,11 @@ const listExercises = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, result, 'Exercises retrieved successfully');
 });
 
+const listAdminExercises = asyncHandler(async (req, res) => {
+  const result = await exerciseService.listExercises(req.query, true);
+  return ApiResponse.success(res, result, 'Exercise catalogue retrieved successfully');
+});
+
 /**
  * @desc    Get exercise details with substitutions
  * @route   GET /api/v1/exercises/:id
@@ -66,7 +71,7 @@ const addSubstitution = asyncHandler(async (req, res) => {
 const deleteExercise = asyncHandler(async (req, res) => {
   const { id } = req.params;
   await exerciseService.deleteExercise(id);
-  return ApiResponse.success(res, null, 'Exercise deleted successfully');
+  return ApiResponse.success(res, null, 'Exercise unpublished successfully');
 });
 
 /**
@@ -82,6 +87,7 @@ const bulkImportExercises = asyncHandler(async (req, res) => {
 
 module.exports = {
   listExercises,
+  listAdminExercises,
   getExerciseById,
   createExercise,
   updateExercise,

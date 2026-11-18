@@ -321,7 +321,7 @@ export const DashboardPage = () => {
                 <div className="flex items-center gap-2 w-full sm:w-auto">
                   <button
                     onClick={() => navigate(`/workouts/active?id=${activeWorkout._id}`)}
-                    className="flex-1 sm:flex-initial min-h-[44px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-black font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/50 transition-all cursor-pointer active:scale-95"
+                    className="flex-1 sm:flex-initial min-h-[46px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-black font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/50 transition-all cursor-pointer active:scale-95"
                   >
                     <Play className="w-4 h-4 fill-current shrink-0" />
                     <span className="truncate">Resume ({activeWorkout.title || 'Crucible'})</span>
@@ -330,7 +330,7 @@ export const DashboardPage = () => {
                     onClick={handleDiscardActiveWorkout}
                     title="Discard Active Session"
                     aria-label="Discard Active Session"
-                    className="min-h-[44px] min-w-[44px] p-2.5 rounded-xl bg-[#0B0B0B] hover:bg-red-950/50 border border-white/10 hover:border-red-500/50 text-neutral-400 hover:text-red-400 transition-colors flex items-center justify-center shrink-0 cursor-pointer active:scale-95"
+                    className="min-h-[46px] min-w-[46px] p-2.5 rounded-xl bg-[#0B0B0B] hover:bg-red-950/50 border border-white/10 hover:border-red-500/50 text-neutral-400 hover:text-red-400 transition-colors flex items-center justify-center shrink-0 cursor-pointer active:scale-95"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -338,28 +338,30 @@ export const DashboardPage = () => {
               ) : (
                 <button
                   onClick={handleStartWorkout}
-                  className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#E10600] hover:bg-[#C40500] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-red-950/60 transition-all cursor-pointer active:scale-95 border border-red-500/30"
+                  className="w-full sm:w-auto min-h-[46px] px-5 py-2.5 rounded-xl bg-[#E10600] hover:bg-[#C40500] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-red-950/60 transition-all cursor-pointer active:scale-95 border border-red-500/30"
                 >
                   <Play className="w-4 h-4 fill-current" />
                   <span>Start New Session</span>
                 </button>
               )}
 
-              <button
-                onClick={openAiCoach}
-                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#1A1A1A] hover:bg-[#222222] border border-[#E10600]/50 hover:border-[#E10600] text-xs font-bold uppercase tracking-wider text-red-200 hover:text-white transition-all flex items-center justify-center gap-2 shadow-md cursor-pointer active:scale-95"
-              >
-                <Skull className="w-4 h-4 text-[#E10600]" />
-                <span>Reaper AI</span>
-              </button>
+              <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+                <button
+                  onClick={openAiCoach}
+                  className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#1A1A1A] hover:bg-[#222222] border border-[#E10600]/50 hover:border-[#E10600] text-xs font-bold uppercase tracking-wider text-red-200 hover:text-white transition-all flex items-center justify-center gap-2 shadow-md cursor-pointer active:scale-95"
+                >
+                  <Skull className="w-4 h-4 text-[#E10600]" />
+                  <span>Reaper AI</span>
+                </button>
 
-              <Link
-                to="/workouts"
-                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#0B0B0B] border border-white/10 hover:border-white/20 text-xs font-semibold uppercase tracking-wider text-white transition-colors flex items-center justify-center gap-2 active:scale-95"
-              >
-                <Calendar className="w-4 h-4 text-neutral-400" />
-                <span>History</span>
-              </Link>
+                <Link
+                  to="/workouts"
+                  className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#0B0B0B] border border-white/10 hover:border-white/20 text-xs font-semibold uppercase tracking-wider text-white transition-colors flex items-center justify-center gap-2 active:scale-95"
+                >
+                  <Calendar className="w-4 h-4 text-neutral-400" />
+                  <span>History</span>
+                </Link>
+              </div>
             </div>
           </div>
 
@@ -483,7 +485,7 @@ export const DashboardPage = () => {
                         <p className="text-xs text-neutral-400">{q.description}</p>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                      <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end sm:justify-start">
                         {q.isClaimed ? (
                           <span className="text-xs font-bold text-neutral-400 flex items-center gap-1.5 px-3 py-1.5">
                             <CheckCircle2 className="w-4 h-4 text-emerald-400" />
@@ -493,7 +495,7 @@ export const DashboardPage = () => {
                           <button
                             onClick={() => handleClaimQuest(q._id)}
                             disabled={isClaiming}
-                            className="min-h-[40px] px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-black uppercase tracking-wider transition-all shadow-md flex items-center gap-1.5 cursor-pointer active:scale-95"
+                            className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-black uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
                           >
                             {isClaiming ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
                             Claim Reward

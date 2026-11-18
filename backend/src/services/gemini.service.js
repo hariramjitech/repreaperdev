@@ -19,7 +19,7 @@ Tone & Persona:
 /**
  * Makes an HTTPS request to Gemini API or returns a smart fallback response if network is unavailable.
  */
-async function callGeminiApi(prompt, systemInstruction = REAPER_SYSTEM_INSTRUCTION) {
+async function callGeminiApi(prompt, systemInstruction = REAPER_SYSTEM_INSTRUCTION, options = {}) {
   const apiKey = env.GEMINI_API_KEY;
 
   if (apiKey) {
@@ -43,8 +43,9 @@ async function callGeminiApi(prompt, systemInstruction = REAPER_SYSTEM_INSTRUCTI
             },
           ],
           generationConfig: {
-            temperature: 0.7,
-            maxOutputTokens: 800,
+            temperature: options.temperature ?? 0.7,
+            maxOutputTokens: options.maxOutputTokens ?? 800,
+            ...(options.responseMimeType ? { responseMimeType: options.responseMimeType } : {}),
           },
         }),
       });
@@ -141,17 +142,36 @@ Provide a 2-3 paragraph post-workout verdict as the Grim Reaper. Critique volume
 /**
  * Dynamic AI Routine Generator
  */
-async function generateAiRoutine({ goal = 'STRENGTH', daysPerWeek = 4, equipment = ['BARBELL', 'DUMBBELLS'], experience = 'INTERMEDIATE' }) {
+async function generateAiRoutine({
+  goal = 'STRENGTH',
+  daysPerWeek = 4,
+  equipment = ['BARBELL', 'DUMBBELLS'],
+  experience = 'INTERMEDIATE',
+  availableExercises = [],
+}) {
   const prompt = `
-Generate a structured, high-yield ${daysPerWeek}-day training split tailored for an ${experience} lifter focusing on ${goal}. Available equipment: ${equipment.join(', ')}.
-Format as markdown with Day-by-Day exercises, sets (3-4 sets), rep ranges (5-8 for strength, 8-12 for hypertrophy), and RPE guidance.
+Create a safe, balanced ${daysPerWeek}-day ${goal} routine for an ${experience} lifter.
+Available equipment: ${equipment.join(', ')}.
+Only use exact exercise names from this database catalogue: ${JSON.stringify(availableExercises)}.
+Return only valid JSON with this shape:
+{"name":"string","description":"string","days":[{"name":"string","muscles":["string"],"exercises":[{"name":"exact catalogue name","sets":3,"repsMin":8,"repsMax":12,"rpe":8,"restSeconds":90}]}]}
+Return exactly ${daysPerWeek} training days, with 3-6 exercises per day. Do not invent exercise names or include markdown.
 `;
 
-  const aiText = await callGeminiApi(prompt);
-  if (aiText) return aiText;
+  const aiText = await callGeminiApi(
+    prompt,
+    'Return only valid JSON. Follow the requested schema and use only the provided exercise catalogue.',
+    { maxOutputTokens: 3000, responseMimeType: 'application/json' }
+  );
+  if (!aiText) return null;
 
-  // Fallback structured routine
-  return `### **Reaper's Crucible Routine (${daysPerWeek}-Day Split)**\n\n#### **Day 1: Heavy Anterior (Squat & Press)**\n- Barbell Back Squat: 4 sets x 6 reps (RPE 8, 3 min rest)\n- Overhead Press: 3 sets x 8 reps (RPE 8, 2 min rest)\n- Romanian Deadlift: 3 sets x 10 reps (RPE 7, 2 min rest)\n- Standing Calf Raises: 3 sets x 15 reps (RPE 9, 90s rest)\n\n#### **Day 2: Posterior & Horizontal Pull**\n- Conventional Deadlift: 3 sets x 5 reps (RPE 8.5, 3 min rest)\n- Barbell Bent-Over Row: 4 sets x 8 reps (RPE 8, 2 min rest)\n- Incline Dumbbell Bench Press: 3 sets x 10 reps (RPE 8, 2 min rest)\n- Hanging Leg Raises: 3 sets x 12 reps (RPE 8, 60s rest)`;
+  try {
+    const jsonText = aiText.replace(/^```(?:json)?\s*|\s*```$/gi, '').trim();
+    return JSON.parse(jsonText);
+  } catch (error) {
+    console.warn('[Gemini Service] AI routine response was not valid JSON:', error.message);
+    return null;
+  }
 }
 
 module.exports = {

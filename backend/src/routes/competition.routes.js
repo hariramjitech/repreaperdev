@@ -49,14 +49,14 @@ router.post(
   competitionController.submitEntry
 );
 
-// ───────────── Organizer / Referee Actions (Private) ─────────────
+// ───────────── Organizer / Coach / Referee Actions (Private) ─────────────
 
 // POST /api/v1/competitions — Create competition
 router.post(
   '/',
   requireApiAuth,
   authenticateAndSyncUser,
-  requireRole(UserRoles.ORGANIZER, UserRoles.ADMIN, UserRoles.SUPER_ADMIN),
+  requireRole(UserRoles.COACH, UserRoles.ORGANIZER, UserRoles.ADMIN, UserRoles.SUPER_ADMIN),
   validate(createCompetitionSchema),
   competitionController.createCompetition
 );
@@ -66,7 +66,7 @@ router.get(
   '/:id/review-queue',
   requireApiAuth,
   authenticateAndSyncUser,
-  requireRole(UserRoles.ORGANIZER, UserRoles.ADMIN, UserRoles.SUPER_ADMIN),
+  requireRole(UserRoles.COACH, UserRoles.ORGANIZER, UserRoles.ADMIN, UserRoles.SUPER_ADMIN),
   validate(competitionIdParamSchema),
   competitionController.getReviewQueue
 );
@@ -76,7 +76,7 @@ router.patch(
   '/:id/submissions/:submissionId/review',
   requireApiAuth,
   authenticateAndSyncUser,
-  requireRole(UserRoles.ORGANIZER, UserRoles.ADMIN, UserRoles.SUPER_ADMIN),
+  requireRole(UserRoles.COACH, UserRoles.ORGANIZER, UserRoles.ADMIN, UserRoles.SUPER_ADMIN),
   validate(submissionIdParamSchema),
   validate(reviewSubmissionSchema),
   competitionController.reviewSubmission

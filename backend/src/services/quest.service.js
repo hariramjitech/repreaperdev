@@ -114,31 +114,33 @@ async function getDailyQuests(userId) {
 /**
  * Automatically updates quest progress following a completed workout.
  */
-async function evaluateQuestsFromWorkout(userId, workout) {
+async function evaluateQuestsFromWorkout(userId, workout, session) {
   const dateKey = getCurrentUtcDateKey();
-  const quests = await UserQuestProgressModel.find({
+  let query = UserQuestProgressModel.find({
     userId,
     dateKey,
     isCompleted: false,
   });
+  if (session && typeof query.session === 'function') query = query.session(session);
+  const quests = await query;
 
   for (const quest of quests) {
     if (quest.targetMetric === 'SESSION_COMPLETED') {
       quest.currentValue = 1;
       quest.isCompleted = true;
-      await quest.save();
+      await quest.save({ session });
     } else if (quest.targetMetric === 'VOLUME_KG') {
       quest.currentValue = workout.totalVolumeKg || 0;
       if (quest.currentValue >= quest.targetValue) {
         quest.isCompleted = true;
       }
-      await quest.save();
+      await quest.save({ session });
     } else if (quest.targetMetric === 'SETS_COUNT') {
       quest.currentValue = workout.totalSetsCount || 0;
       if (quest.currentValue >= quest.targetValue) {
         quest.isCompleted = true;
       }
-      await quest.save();
+      await quest.save({ session });
     } else if (quest.targetMetric === 'RIR_THRESHOLD') {
       const hasRirThreshold = workout.sets.some(
         (s) => s.isCompleted && s.rir !== null && s.rir <= quest.targetValue
@@ -146,7 +148,7 @@ async function evaluateQuestsFromWorkout(userId, workout) {
       if (hasRirThreshold) {
         quest.currentValue = 1;
         quest.isCompleted = true;
-        await quest.save();
+        await quest.save({ session });
       }
     }
   }

@@ -47,9 +47,10 @@ const startWorkoutSchema = z.object({
 const syncSetsSchema = z.object({
   body: z
     .object({
+      expectedRevision: z.number().int().min(1),
       sets: z.array(workoutSetInputSchema),
     })
-    .passthrough(),
+    .strict(),
 });
 
 const completeWorkoutSchema = z.object({

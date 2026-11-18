@@ -7,8 +7,10 @@
     "test": "node --test tests/unit/*.test.js",
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "seed:exercises": "node src/seeds/seedExerciseCatalog.js",
-    "seed:csv": "node src/seeds/importExercisesFromCsv.js"
+    "seed:exercises": "node src/seeds/seedExercises.js",
+    "seed:catalogs": "node src/seeds/seedAllCatalogs.js",
+    "seed:csv": "node src/seeds/importExercisesFromCsv.js",
+    "migrate:workout-indexes": "node src/scripts/migrateWorkoutIndexes.js"
   },
   "keywords": [],
   "author": "",

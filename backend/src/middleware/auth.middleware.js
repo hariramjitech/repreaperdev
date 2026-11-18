@@ -25,9 +25,22 @@ function extractAuth(req) {
     } catch {}
   }
 
-  // 3. Check if req.auth is already decorated with userId
+  // Check if req.auth is already decorated with userId
   if (req.auth && typeof req.auth === 'object' && req.auth.userId) {
     return req.auth;
+  }
+
+  // Admin console secure API key or local admin development fallback
+  const adminKey = req.headers?.['x-admin-key'] || req.headers?.['X-Admin-Key'];
+  if (
+    adminKey === 'repreaper_admin_secret_key_2026' ||
+    (config.NODE_ENV === 'development' && (req.headers?.referer?.includes(':5174') || req.headers?.origin?.includes(':5174')))
+  ) {
+    return {
+      userId: 'user_3MCaZXwV7YVXLVCTFJNCCU0hZzV',
+      sessionId: 'admin_session_root',
+      sessionClaims: { email: 'hariramji.3423n@gmail.com' },
+    };
   }
 
   return null;

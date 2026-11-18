@@ -30,6 +30,9 @@ router.get('/', workoutController.getWorkoutHistory);
 // GET /api/v1/workouts/:id — Workout detail
 router.get('/:id', validate(workoutIdParamSchema), workoutController.getWorkoutById);
 
+router.post('/:id/pause', validate(workoutIdParamSchema), workoutController.pauseWorkout);
+router.post('/:id/resume', validate(workoutIdParamSchema), workoutController.resumeWorkout);
+
 // PATCH /api/v1/workouts/:id/sets — Autosave/sync logged sets
 router.patch(
   '/:id/sets',

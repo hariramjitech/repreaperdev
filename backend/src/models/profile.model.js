@@ -30,6 +30,116 @@ const ProfileSchema = new mongoose.Schema(
       maxlength: 500,
       default: '',
     },
+    // Biometric & Physical Fitness Details
+    height: {
+      type: Number,
+      default: null,
+      min: 40,
+      max: 300,
+    },
+    weight: {
+      type: Number,
+      default: null,
+      min: 20,
+      max: 500,
+    },
+    targetWeight: {
+      type: Number,
+      default: null,
+      min: 20,
+      max: 500,
+    },
+    bodyFatPercentage: {
+      type: Number,
+      default: null,
+      min: 2,
+      max: 75,
+    },
+    gender: {
+      type: String,
+      enum: ['MALE', 'FEMALE', 'OTHER', 'PREFER_NOT_TO_SAY', ''],
+      default: '',
+    },
+    age: {
+      type: Number,
+      min: 10,
+      max: 120,
+      default: null,
+    },
+    // Training & Fitness Blueprint
+    fitnessGoals: {
+      type: [String],
+      default: ['STRENGTH'],
+    },
+    trainingSplit: {
+      type: String,
+      default: 'PUSH_PULL_LEGS',
+    },
+    activityLevel: {
+      type: String,
+      enum: ['SEDENTARY', 'LIGHT', 'MODERATE', 'VERY_ACTIVE', 'EXTREME', ''],
+      default: 'MODERATE',
+    },
+    dietaryPreference: {
+      type: String,
+      default: 'STANDARD',
+    },
+    dailyCalorieTarget: {
+      type: Number,
+      default: null,
+      min: 500,
+      max: 15000,
+    },
+    dailyWaterTargetLiters: {
+      type: Number,
+      default: null,
+      min: 0.5,
+      max: 20,
+    },
+    injuriesOrLimitations: {
+      type: String,
+      maxlength: 500,
+      default: '',
+    },
+    // Gym Affiliation & Coach Details
+    gymAffiliation: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+      default: '',
+    },
+    gymLocation: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+      default: '',
+    },
+    isCoach: {
+      type: Boolean,
+      default: false,
+    },
+    coachSpecialty: {
+      type: String,
+      trim: true,
+      maxlength: 150,
+      default: '',
+    },
+    coachBio: {
+      type: String,
+      trim: true,
+      maxlength: 1000,
+      default: '',
+    },
+    coachingExperienceYears: {
+      type: Number,
+      min: 0,
+      max: 60,
+      default: 0,
+    },
+    certifications: {
+      type: [String],
+      default: [],
+    },
     experienceLevel: {
       type: String,
       enum: ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'],

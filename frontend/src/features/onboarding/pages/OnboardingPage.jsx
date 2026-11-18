@@ -204,7 +204,7 @@ export const OnboardingPage = () => {
         )}
 
         {/* Card Container */}
-        <div className="p-5 sm:p-8 rounded-3xl bg-[#141414] border border-white/[0.08] shadow-2xl space-y-6">
+        <div className="p-4 xs:p-6 sm:p-8 rounded-3xl bg-[#141414] border border-white/[0.08] shadow-2xl space-y-6">
           
           {/* STEP 1: PRIMARY FITNESS GOAL */}
           {step === 1 && (
@@ -352,7 +352,7 @@ export const OnboardingPage = () => {
                 <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
                   Preferred Weight Units
                 </label>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 xs:grid-cols-2 gap-2.5 sm:gap-3">
                   {[
                     { id: 'METRIC_KG', label: 'Metric (Kilograms - kg)' },
                     { id: 'IMPERIAL_LBS', label: 'Imperial (Pounds - lbs)' },
@@ -361,7 +361,7 @@ export const OnboardingPage = () => {
                       key={unit.id}
                       type="button"
                       onClick={() => setFormData({ ...formData, preferredUnits: unit.id })}
-                      className={`min-h-[44px] p-3 rounded-xl border text-center text-xs font-bold transition-all cursor-pointer ${
+                      className={`min-h-[48px] p-3 rounded-xl border text-center text-xs font-bold transition-all cursor-pointer ${
                         formData.preferredUnits === unit.id
                           ? 'border-[#E10600] bg-[#0B0B0B] text-white shadow-md'
                           : 'border-white/10 bg-[#0B0B0B] text-neutral-400 hover:border-white/20'
@@ -384,14 +384,14 @@ export const OnboardingPage = () => {
                   onChange={(e) => setFormData({ ...formData, displayName: e.target.value })}
                   placeholder="e.g. IronReaper_07"
                   maxLength={50}
-                  className="w-full min-h-[44px] px-4 py-2.5 bg-[#0B0B0B] border border-white/10 focus:border-[#E10600] rounded-xl text-white text-xs sm:text-sm outline-none transition-colors"
+                  className="w-full min-h-[44px] px-4 py-2.5 bg-[#0B0B0B] border border-white/10 focus:border-[#E10600] rounded-xl text-white text-base sm:text-sm outline-none transition-colors"
                 />
               </div>
             </div>
           )}
 
           {/* Navigation Controls */}
-          <div className="flex items-center justify-between pt-6 border-t border-white/[0.08]">
+          <div className="flex items-center justify-between gap-3 pt-6 border-t border-white/[0.08]">
             <button
               type="button"
               onClick={handlePrev}

@@ -1,5 +1,6 @@
 const { z } = require('zod');
 const { SplitTypes } = require('../models/workoutRoutine.model');
+const { EquipmentTypes } = require('../models/exercise.model');
 
 const routineExerciseSchema = z.object({
   exerciseId: z.string().min(1, 'Invalid exercise ID'),
@@ -60,9 +61,31 @@ const generateRoutineSchema = z.object({
       splitType: z.enum(SplitTypes).optional(),
       daysPerWeek: z.number().int().min(2).max(6).optional(),
       primaryGoal: z.enum(['STRENGTH', 'HYPERTROPHY', 'ENDURANCE', 'HEALTH']).optional(),
+      equipment: z.array(z.enum(EquipmentTypes)).max(EquipmentTypes.length).optional(),
     })
     .strict()
     .optional(),
+});
+
+const adminRoutineTemplateBody = z.object({
+  name: z.string().trim().min(2).max(80),
+  description: z.string().trim().max(500).default(''),
+  splitType: z.enum(SplitTypes),
+  daysPerWeek: z.number().int().min(1).max(7),
+  schedule: z.array(routineDaySchema).min(1).max(7),
+}).strict();
+
+const createAdminRoutineTemplateSchema = z.object({
+  body: adminRoutineTemplateBody,
+});
+
+const updateAdminRoutineTemplateSchema = z.object({
+  params: z.object({ id: z.string().regex(/^[0-9a-fA-F]{24}$/) }),
+  body: adminRoutineTemplateBody,
+});
+
+const adminRoutineTemplateIdParamSchema = z.object({
+  params: z.object({ id: z.string().regex(/^[0-9a-fA-F]{24}$/) }),
 });
 
 module.exports = {
@@ -70,4 +93,7 @@ module.exports = {
   updateRoutineSchema,
   routineIdParamSchema,
   generateRoutineSchema,
+  createAdminRoutineTemplateSchema,
+  updateAdminRoutineTemplateSchema,
+  adminRoutineTemplateIdParamSchema,
 };

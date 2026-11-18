@@ -101,6 +101,7 @@ export const WorkoutSummaryPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [aiVerdict, setAiVerdict] = useState(null);
+  const [aiVerdictUnavailable, setAiVerdictUnavailable] = useState(false);
   const [loadingVerdict, setLoadingVerdict] = useState(false);
 
   // Edit Modal State
@@ -122,15 +123,20 @@ export const WorkoutSummaryPage = () => {
 
   const fetchVerdict = useCallback(async (sessionData) => {
     setLoadingVerdict(true);
+    setAiVerdictUnavailable(false);
     try {
       const vRes = await aiService.analyzeWorkout(sessionData);
       const text = vRes?.data?.verdict || vRes?.verdict;
-      if (text) setAiVerdict(text);
+      if (text) {
+        setAiVerdict(text);
+      } else {
+        setAiVerdict(null);
+        setAiVerdictUnavailable(true);
+      }
     } catch (vErr) {
-      console.warn('AI verdict fallback:', vErr);
-      setAiVerdict(
-        `### **The Reaper's Verdict**\n\n**Tonnage Acknowledged:** You moved **${formatKg(sessionData.totalVolumeKg)}** with unwavering discipline.\n\nYour tribute has been recorded into the immutable ledger. Muscle fibers have broken; hydrate, consume nutrients, and rest in the sanctuary of recovery.`
-      );
+      console.warn('Workout AI feedback unavailable:', vErr);
+      setAiVerdict(null);
+      setAiVerdictUnavailable(true);
     } finally {
       setLoadingVerdict(false);
     }
@@ -321,16 +327,16 @@ export const WorkoutSummaryPage = () => {
       <div className="max-w-4xl mx-auto space-y-6">
         
         {/* Navigation Breadcrumb & Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-4">
+        <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-3 border-b border-white/[0.08] pb-4">
           <button
             onClick={() => navigate('/workouts')}
-            className="min-h-[40px] px-2 text-xs font-semibold uppercase text-neutral-400 hover:text-white flex items-center gap-2 transition-colors cursor-pointer"
+            className="min-h-[44px] px-2 text-xs font-semibold uppercase text-neutral-400 hover:text-white flex items-center gap-2 transition-colors cursor-pointer self-start"
           >
             <ArrowLeft className="w-4 h-4 text-[#E10600]" />
             <span>Back to Armory</span>
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs font-mono text-neutral-400 mr-2 hidden sm:inline">
               {formatDate(workout.startedAt || workout.createdAt)}
             </span>
@@ -338,7 +344,7 @@ export const WorkoutSummaryPage = () => {
             {isInProgress && (
               <button
                 onClick={() => navigate(`/workouts/active?id=${workout._id}`)}
-                className="min-h-[40px] px-3.5 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-black rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-md shadow-emerald-950/40 cursor-pointer active:scale-95"
+                className="min-h-[44px] px-3.5 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-black rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-md shadow-emerald-950/40 cursor-pointer active:scale-95"
               >
                 <Play className="w-3.5 h-3.5 fill-current" />
                 <span>Resume Session</span>
@@ -348,7 +354,7 @@ export const WorkoutSummaryPage = () => {
             {!isDiscarded && (
               <button
                 onClick={handleOpenEditModal}
-                className="min-h-[40px] px-3.5 py-1.5 bg-[#141414] hover:bg-[#1E1E1E] border border-white/10 hover:border-white/20 text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer active:scale-95"
+                className="min-h-[44px] px-3.5 py-1.5 bg-[#141414] hover:bg-[#1E1E1E] border border-white/10 hover:border-white/20 text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer active:scale-95"
               >
                 <Edit3 className="w-3.5 h-3.5 text-[#E10600]" />
                 <span>Edit</span>
@@ -358,7 +364,7 @@ export const WorkoutSummaryPage = () => {
             <button
               onClick={() => setIsDeleteModalOpen(true)}
               aria-label="Delete Session"
-              className="min-h-[40px] px-3.5 py-1.5 bg-red-950/30 hover:bg-red-950/60 border border-red-900/40 hover:border-red-500/50 text-red-300 hover:text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer active:scale-95"
+              className="min-h-[44px] px-3.5 py-1.5 bg-red-950/30 hover:bg-red-950/60 border border-red-900/40 hover:border-red-500/50 text-red-300 hover:text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer active:scale-95"
             >
               <Trash2 className="w-3.5 h-3.5 text-red-400" />
               <span>Delete</span>
@@ -479,12 +485,12 @@ export const WorkoutSummaryPage = () => {
                   The Reaper's Verdict
                 </h3>
                 <p className="text-[10px] font-mono text-neutral-400">
-                  Powered by Gemini AI • Biomechanical Intensity Audit
+                  AI-generated workout feedback; not a biomechanical or medical assessment
                 </p>
               </div>
             </div>
             <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#E10600]/20 text-[#E10600] border border-[#E10600]/40 font-bold uppercase shrink-0">
-              AI AUDIT
+              AI FEEDBACK
             </span>
           </div>
 
@@ -492,6 +498,17 @@ export const WorkoutSummaryPage = () => {
             <div className="py-6 flex items-center gap-3 text-xs sm:text-sm text-neutral-400 font-mono">
               <Loader2 className="w-5 h-5 animate-spin text-[#E10600]" />
               <span>The Harbinger weighs your volume and intensity in the crucible...</span>
+            </div>
+          ) : aiVerdictUnavailable ? (
+            <div className="py-4 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm text-neutral-300">
+              <p role="status">AI feedback is currently unavailable. No AI assessment was generated.</p>
+              <button
+                type="button"
+                onClick={() => fetchVerdict(workout)}
+                className="min-h-10 rounded-lg border border-white/15 px-3 text-white hover:bg-white/5"
+              >
+                Try again
+              </button>
             </div>
           ) : (
             <div className="text-neutral-300 text-xs sm:text-sm">
@@ -569,21 +586,22 @@ export const WorkoutSummaryPage = () => {
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6 animate-in fade-in duration-200">
           <div className="bg-[#141414] border border-white/[0.08] rounded-3xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
             {/* Modal Header */}
-            <div className="p-4 sm:p-5 border-b border-white/[0.08] flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Edit3 className="w-5 h-5 text-[#E10600]" />
-                <h2 className="text-base sm:text-lg font-bold text-white font-brand">Edit Workout Session</h2>
+            <div className="p-4 sm:p-5 border-b border-white/[0.08] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Edit3 className="w-5 h-5 text-[#E10600] shrink-0" />
+                <h2 className="text-base sm:text-lg font-bold text-white font-brand truncate">Edit Workout Session</h2>
               </div>
               <button
                 onClick={() => setIsEditModalOpen(false)}
-                className="text-neutral-400 hover:text-white p-1 rounded-lg transition-colors cursor-pointer"
+                aria-label="Close modal"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-neutral-400 hover:text-white rounded-lg transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Modal Form */}
-            <form onSubmit={handleSaveEdit} className="p-4 sm:p-6 space-y-5 overflow-y-auto flex-1">
+            <form onSubmit={handleSaveEdit} className="p-4 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto scroll-touch flex-1">
               {editError && (
                 <div className="p-3 bg-red-950/40 border border-red-500/40 rounded-xl text-xs text-red-200 flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 text-[#E10600] shrink-0" />
@@ -669,14 +687,14 @@ export const WorkoutSummaryPage = () => {
                   editForm.exercises.map((ex, exIdx) => (
                     <div
                       key={exIdx}
-                      className="bg-[#0B0B0B] border border-white/10 rounded-2xl p-4 space-y-3"
+                      className="bg-[#0B0B0B] border border-white/10 rounded-2xl p-3.5 sm:p-4 space-y-3"
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-xs sm:text-sm text-white">{ex.exerciseName}</span>
                         <button
                           type="button"
                           onClick={() => handleAddSet(exIdx)}
-                          className="text-xs font-mono text-emerald-400 hover:text-emerald-300 flex items-center gap-1 font-bold cursor-pointer"
+                          className="min-h-[36px] px-2 text-xs font-mono text-emerald-400 hover:text-emerald-300 flex items-center gap-1 font-bold cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span>Add Set</span>
@@ -701,7 +719,7 @@ export const WorkoutSummaryPage = () => {
                                 step="0.5"
                                 value={set.weightKg}
                                 onChange={(e) => handleUpdateSet(exIdx, sIdx, 'weightKg', e.target.value)}
-                                className="w-20 bg-[#0B0B0B] border border-white/10 rounded-lg px-2 py-1 text-xs text-white text-center font-mono"
+                                className="w-20 min-h-[36px] bg-[#0B0B0B] border border-white/10 rounded-lg px-2 py-1 text-xs text-white text-center font-mono"
                               />
                               <span className="text-[11px] text-neutral-400">kg</span>
                             </div>
@@ -713,7 +731,7 @@ export const WorkoutSummaryPage = () => {
                                 max="100"
                                 value={set.repsCompleted}
                                 onChange={(e) => handleUpdateSet(exIdx, sIdx, 'repsCompleted', e.target.value)}
-                                className="w-16 bg-[#0B0B0B] border border-white/10 rounded-lg px-2 py-1 text-xs text-white text-center font-mono"
+                                className="w-16 min-h-[36px] bg-[#0B0B0B] border border-white/10 rounded-lg px-2 py-1 text-xs text-white text-center font-mono"
                               />
                               <span className="text-[11px] text-neutral-400">reps</span>
                             </div>
@@ -722,7 +740,7 @@ export const WorkoutSummaryPage = () => {
                               <select
                                 value={set.rpe ?? 8}
                                 onChange={(e) => handleUpdateSet(exIdx, sIdx, 'rpe', e.target.value)}
-                                className="bg-[#0B0B0B] border border-white/10 rounded-lg px-2 py-1 text-xs text-white font-mono"
+                                className="min-h-[36px] bg-[#0B0B0B] border border-white/10 rounded-lg px-2 py-1 text-xs text-white font-mono"
                               >
                                 {[6, 7, 8, 9, 10].map((r) => (
                                   <option key={r} value={r}>
@@ -732,12 +750,12 @@ export const WorkoutSummaryPage = () => {
                               </select>
                             </div>
 
-                            <label className="flex items-center gap-1.5 text-xs text-neutral-400 cursor-pointer ml-auto">
+                            <label className="flex items-center gap-1.5 text-xs text-neutral-400 cursor-pointer ml-auto min-h-[36px] px-1">
                               <input
                                 type="checkbox"
                                 checked={set.isCompleted}
                                 onChange={(e) => handleUpdateSet(exIdx, sIdx, 'isCompleted', e.target.checked)}
-                                className="accent-emerald-500 rounded"
+                                className="accent-emerald-500 rounded w-4 h-4"
                               />
                               <span>Done</span>
                             </label>
@@ -745,7 +763,7 @@ export const WorkoutSummaryPage = () => {
                             <button
                               type="button"
                               onClick={() => handleRemoveSet(exIdx, sIdx)}
-                              className="text-neutral-400 hover:text-red-400 p-1 cursor-pointer"
+                              className="min-h-[36px] min-w-[36px] flex items-center justify-center text-neutral-400 hover:text-red-400 p-1 cursor-pointer"
                               title="Remove set"
                             >
                               <X className="w-3.5 h-3.5" />
@@ -759,18 +777,18 @@ export const WorkoutSummaryPage = () => {
               </div>
 
               {/* Modal Actions */}
-              <div className="pt-4 border-t border-white/[0.08] flex items-center justify-end gap-3">
+              <div className="pt-4 border-t border-white/[0.08] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3">
                 <button
                   type="button"
                   onClick={() => setIsEditModalOpen(false)}
-                  className="min-h-[44px] px-4 py-2 bg-[#0B0B0B] hover:bg-[#1E1E1E] border border-white/10 rounded-xl text-xs font-bold uppercase text-neutral-300 hover:text-white transition-colors cursor-pointer"
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-[#0B0B0B] hover:bg-[#1E1E1E] border border-white/10 rounded-xl text-xs font-bold uppercase text-neutral-300 hover:text-white transition-colors cursor-pointer text-center"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingEdit}
-                  className="min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-[#C40500] disabled:opacity-50 text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2 shadow-lg shadow-red-950/50 transition-all cursor-pointer active:scale-95"
+                  className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-[#C40500] disabled:opacity-50 text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-red-950/50 transition-all cursor-pointer active:scale-95"
                 >
                   {savingEdit ? (
                     <>
@@ -793,7 +811,7 @@ export const WorkoutSummaryPage = () => {
       {/* ── DELETE WORKOUT CONFIRMATION MODAL ── */}
       {isDeleteModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6 animate-in fade-in duration-200">
-          <div className="bg-[#141414] border border-red-500/40 rounded-3xl w-full max-w-md p-6 space-y-5 shadow-2xl">
+          <div className="bg-[#141414] border border-red-500/40 rounded-3xl w-full max-w-md p-5 sm:p-6 space-y-4 sm:space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto scroll-touch">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-red-950/60 border border-red-500/50 flex items-center justify-center shrink-0">
                 <Trash2 className="w-5 h-5 text-[#E10600]" />
@@ -827,12 +845,12 @@ export const WorkoutSummaryPage = () => {
               </p>
             )}
 
-            <div className="flex items-center justify-end gap-3 pt-2">
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3 pt-2">
               <button
                 type="button"
                 onClick={() => setIsDeleteModalOpen(false)}
                 disabled={deleting}
-                className="min-h-[44px] px-4 py-2.5 bg-[#0B0B0B] hover:bg-[#1E1E1E] border border-white/10 rounded-xl text-xs font-bold uppercase text-white transition-colors cursor-pointer"
+                className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 bg-[#0B0B0B] hover:bg-[#1E1E1E] border border-white/10 rounded-xl text-xs font-bold uppercase text-white transition-colors cursor-pointer text-center"
               >
                 Cancel
               </button>
@@ -840,7 +858,7 @@ export const WorkoutSummaryPage = () => {
                 type="button"
                 onClick={handleDeleteWorkout}
                 disabled={deleting}
-                className="min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-red-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-2 shadow-lg shadow-red-950/50 transition-all cursor-pointer active:scale-95"
+                className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-red-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-red-950/50 transition-all cursor-pointer active:scale-95"
               >
                 {deleting ? (
                   <>
