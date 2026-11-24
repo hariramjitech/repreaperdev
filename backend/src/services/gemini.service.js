@@ -24,50 +24,54 @@ async function callGeminiApi(prompt, systemInstruction = REAPER_SYSTEM_INSTRUCTI
   const apiKey = env.GEMINI_API_KEY;
 
   if (apiKey) {
-    try {
-      const model = options.model || 'gemini-1.5-flash';
-      const url = `${GEMINI_API_ENDPOINT}/${model}:generateContent?key=${apiKey}`;
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), options.timeoutMs ?? 6000);
+    const candidateModels = options.model
+      ? [options.model, 'gemini-3.1-flash-lite', 'gemini-3.5-flash-lite']
+      : ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'];
 
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: systemInstruction }],
-          },
-          contents: [
-            {
-              role: 'user',
-              parts: [{ text: prompt }],
+    for (const model of candidateModels) {
+      try {
+        const url = `${GEMINI_API_ENDPOINT}/${model}:generateContent?key=${apiKey}`;
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), options.timeoutMs ?? 7000);
+
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: systemInstruction }],
             },
-          ],
-          generationConfig: {
-            temperature: options.temperature ?? 0.7,
-            maxOutputTokens: options.maxOutputTokens ?? 800,
-            ...(options.responseMimeType ? { responseMimeType: options.responseMimeType } : {}),
-          },
-        }),
-      });
+            contents: [
+              {
+                role: 'user',
+                parts: [{ text: prompt }],
+              },
+            ],
+            generationConfig: {
+              temperature: options.temperature ?? 0.4,
+              maxOutputTokens: options.maxOutputTokens ?? 1000,
+              ...(options.responseMimeType ? { responseMimeType: options.responseMimeType } : {}),
+            },
+          }),
+        });
 
-      clearTimeout(timeoutId);
+        clearTimeout(timeoutId);
 
-      if (!response.ok) {
-        console.warn(`[Gemini Service] API request failed with status ${response.status}.`);
-        return null;
+        if (!response.ok) {
+          console.warn(`[Gemini Service] Model ${model} returned status ${response.status}.`);
+          continue; // Try next candidate model
+        }
+
+        const data = await response.json();
+        const candidateText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (candidateText) {
+          return candidateText.trim();
+        }
+        console.warn(`[Gemini Service] Model ${model} returned empty content.`);
+      } catch (err) {
+        console.warn(`[Gemini Service] Model ${model} attempt failed:`, err.message);
       }
-
-      const data = await response.json();
-      const candidateText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (candidateText) {
-        return candidateText.trim();
-      }
-      console.warn('[Gemini Service] API response did not contain generated text.');
-    } catch (err) {
-      // Graceful fallback for offline sandbox or network interruptions
-      console.warn('[Gemini Service] Falling back to heuristic response due to network/API status:', err.message);
     }
   }
 
@@ -191,9 +195,139 @@ Return exactly ${daysPerWeek} training days, with 3-6 exercises per day. Do not 
   }
 }
 
+/**
+ * Smart Search: Interprets lifter shorthand, slang, typos, symptoms, and compound queries
+ * (e.g. "tri", "trice", "bice and back", "tight chest", "winged lats", "sqaut") using Gemini AI,
+ * with resilient offline heuristic fallback.
+ */
+async function smartSearchExercises({ query, availableExercises = [], limit = 10 }) {
+  if (!query || !query.trim()) {
+    return { matches: [], interpretedBy: 'EMPTY' };
+  }
+
+  const cleanQuery = query.trim();
+  const catalogNames = availableExercises.map((e) => (typeof e === 'string' ? e : e.canonicalName || e.name)).filter(Boolean);
+
+  const prompt = `
+Lifter Search Query: "${cleanQuery}"
+
+Target Catalogue Exercises (sample of up to 120 valid names):
+${JSON.stringify(catalogNames.slice(0, 120))}
+
+Interpret what movement, muscle groups, anatomy, or biomechanical relief the lifter is searching for:
+- Shorthand / Slang: "tri" or "trice" = Triceps; "bi" or "bice" = Biceps; "delts" = Shoulders/Deltoids; "abs" = Core/Abdominals; "quads" = Quadriceps; "hams" = Hamstrings; "glutes" = Glutes.
+- Multi-muscle / Split: "bice and back" = Biceps curls + Lat/Upper back pulling; "chest trice" = Pectoral presses/flyes + Tricep extensions.
+- Symptoms / Needs: "tight chest" = Chest stretches, mobility openers, deep ROM flyes, and upper-back scapular retractors (e.g. Face Pull, Doorway Stretch).
+- Common typos: "sqaut" = Squat, "benc" = Bench Press, "rdl" = Romanian Deadlift.
+
+Select up to ${limit} exercises from the target catalogue that best satisfy this search.
+For each exercise, provide a crisp 1-sentence reason explaining why it matches what the lifter is asking for.
+Return ONLY valid JSON in this format:
+[
+  { "canonicalName": "exact name from catalogue", "reason": "1-sentence reason" }
+]
+`;
+
+  const aiText = await callGeminiApi(
+    prompt,
+    'You are an expert exercise physiologist and AI search engine for a gym app. Return only valid JSON array.',
+    {
+      model: 'gemini-3.1-flash-lite',
+      timeoutMs: 8000,
+      maxOutputTokens: 1000,
+      responseMimeType: 'application/json',
+    }
+  );
+
+  if (aiText) {
+    try {
+      const cleanJson = aiText.replace(/^```(?:json)?\s*|\s*```$/gi, '').trim();
+      const parsed = JSON.parse(cleanJson);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return {
+          matches: parsed.slice(0, limit),
+          interpretedBy: 'GEMINI_AI',
+        };
+      }
+    } catch (err) {
+      console.warn('[Gemini Service] Failed to parse smart search JSON response:', err.message);
+    }
+  }
+
+  // Resilient heuristic fallback
+  return {
+    matches: fallbackHeuristicSearch(cleanQuery, catalogNames, limit),
+    interpretedBy: 'HEURISTIC_AI',
+  };
+}
+
+function fallbackHeuristicSearch(query, catalogNames, limit = 10) {
+  const q = query.toLowerCase();
+  const STOP_WORDS = new Set(['and', 'with', 'for', 'the', 'a', 'to', 'in', 'of', 'workout', 'exercises', 'day']);
+  const tokens = q.split(/[\s,+/&]+/).filter((t) => t.length > 0 && !STOP_WORDS.has(t));
+
+  const SYNONYMS = {
+    tri: ['tricep', 'triceps', 'skull crusher', 'pushdown', 'dip'],
+    tris: ['tricep', 'triceps', 'skull crusher', 'pushdown', 'dip'],
+    trice: ['tricep', 'triceps', 'skull crusher', 'pushdown', 'dip'],
+    tricep: ['tricep', 'triceps', 'dip', 'pushdown'],
+    triceps: ['tricep', 'triceps', 'dip', 'pushdown'],
+    bi: ['bicep', 'biceps', 'curl', 'chin-up'],
+    bis: ['bicep', 'biceps', 'curl', 'chin-up'],
+    bice: ['bicep', 'biceps', 'curl', 'chin-up'],
+    bicep: ['bicep', 'biceps', 'curl', 'chin-up'],
+    biceps: ['bicep', 'biceps', 'curl', 'chin-up'],
+    back: ['lat', 'row', 'pull', 'deadlift', 'rhomboid'],
+    chest: ['bench', 'fly', 'press', 'push-up', 'dip', 'pectoral'],
+    tight: ['stretch', 'mobility', 'face pull', 'fly', 'foam roll'],
+    delts: ['shoulder', 'overhead', 'lateral raise', 'face pull'],
+    quads: ['squat', 'leg extension', 'lunge', 'leg press'],
+    hams: ['deadlift', 'leg curl', 'rdl', 'good morning'],
+    abs: ['plank', 'crunch', 'leg raise', 'ab wheel'],
+  };
+
+  const results = [];
+  for (const name of catalogNames) {
+    const lowerName = name.toLowerCase();
+    let score = 0;
+    const reasons = [];
+
+    for (const token of tokens) {
+      if (lowerName.includes(token)) {
+        score += 15;
+        reasons.push(`Direct match for "${token}"`);
+      }
+      const syns = SYNONYMS[token] || [];
+      for (const s of syns) {
+        if (lowerName.includes(s)) {
+          score += 10;
+          reasons.push(`Targets ${s} (synonym for "${token}")`);
+          break;
+        }
+      }
+    }
+
+    if (score > 0) {
+      results.push({
+        canonicalName: name,
+        score,
+        reason: reasons[0] || `Recommended match for "${query}"`,
+      });
+    }
+  }
+
+  results.sort((a, b) => b.score - a.score);
+  return results.slice(0, limit).map((r) => ({
+    canonicalName: r.canonicalName,
+    reason: r.reason,
+  }));
+}
+
 module.exports = {
   callGeminiApi,
   getReaperCoachAdvice,
   analyzeWorkoutSession,
   generateAiRoutine,
+  smartSearchExercises,
+  fallbackHeuristicSearch,
 };

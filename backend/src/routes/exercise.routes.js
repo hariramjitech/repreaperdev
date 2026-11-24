@@ -22,6 +22,10 @@ const router = express.Router();
 // GET /api/v1/exercises — search, filter, paginate
 router.get('/', validate(queryExercisesSchema), exerciseController.listExercises);
 
+// GET & POST /api/v1/exercises/smart-search — AI smart search for exercises (Gemini + Heuristic)
+router.get('/smart-search', exerciseController.smartSearchExercises);
+router.post('/smart-search', exerciseController.smartSearchExercises);
+
 router.get(
   '/admin/catalog',
   requireApiAuth,
@@ -29,6 +33,15 @@ router.get(
   requireRole(UserRoles.ADMIN, UserRoles.SUPER_ADMIN),
   validate(queryExercisesSchema),
   exerciseController.listAdminExercises
+);
+
+// GET /api/v1/exercises/:id/last-performance — ghost value retrieval
+router.get(
+  '/:id/last-performance',
+  requireApiAuth,
+  authenticateAndSyncUser,
+  validate(exerciseIdParamSchema),
+  exerciseController.getLastPerformance
 );
 
 // GET /api/v1/exercises/:id — exercise detail with substitutions

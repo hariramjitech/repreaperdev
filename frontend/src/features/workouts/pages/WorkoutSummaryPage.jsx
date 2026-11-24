@@ -405,7 +405,7 @@ export const WorkoutSummaryPage = () => {
 
         {/* Hero Card */}
         <div className="bg-[#141414] border border-white/[0.08] rounded-3xl p-5 sm:p-7 space-y-6 shadow-xl relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-72 h-72 bg-[#E10600]/8 rounded-full blur-[100px] pointer-events-none" />
+          <div className="absolute top-0 right-0 w-72 h-72 pointer-events-none bg-[radial-gradient(circle_at_top_right,rgba(225,6,0,0.06),transparent_70%)]" />
 
           <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
@@ -428,12 +428,18 @@ export const WorkoutSummaryPage = () => {
               )}
             </div>
 
-            <div className="flex items-center gap-2.5 bg-[#0B0B0B] border border-emerald-500/40 px-4 py-2.5 rounded-2xl shrink-0 shadow-lg">
-              <Trophy className="w-5 h-5 text-emerald-400" />
+            <div className={`flex items-center gap-2.5 bg-[#0B0B0B] px-4 py-2.5 rounded-2xl shrink-0 shadow-lg border ${
+              (workout.bloodAwarded > 0 || workout.completionResult?.bloodAwarded > 0)
+                ? 'border-red-500/50 shadow-red-950/40'
+                : 'border-emerald-500/40'
+            }`}>
+              <Trophy className={`w-5 h-5 ${(workout.bloodAwarded > 0 || workout.completionResult?.bloodAwarded > 0) ? 'text-[#E10600]' : 'text-emerald-400'}`} />
               <div>
                 <div className="text-[10px] uppercase font-mono text-neutral-400">Tribute Awarded</div>
-                <div className="text-base sm:text-lg font-bold font-mono text-emerald-400 tabular-nums">
-                  +{formatNumber(workout.xpAwarded ?? 0)} XP
+                <div className={`text-base sm:text-lg font-bold font-mono tabular-nums ${(workout.bloodAwarded > 0 || workout.completionResult?.bloodAwarded > 0) ? 'text-[#E10600]' : 'text-emerald-400'}`}>
+                  {(workout.bloodAwarded > 0 || workout.completionResult?.bloodAwarded > 0)
+                    ? `+${formatNumber(workout.bloodAwarded || workout.completionResult?.bloodAwarded)} Blood`
+                    : `+${formatNumber(workout.xpAwarded ?? 0)} XP`}
                 </div>
               </div>
             </div>
@@ -473,7 +479,7 @@ export const WorkoutSummaryPage = () => {
 
         {/* ── THE GRIM REAPER'S VERDICT (GEMINI AI AUDIT) ── */}
         <div className="relative bg-[#141414] border-2 border-[#E10600]/40 rounded-3xl p-5 sm:p-7 space-y-4 shadow-2xl overflow-hidden">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-[#E10600]/10 rounded-full blur-[80px] pointer-events-none" />
+          <div className="absolute top-0 right-0 w-64 h-64 pointer-events-none bg-[radial-gradient(circle_at_top_right,rgba(225,6,0,0.08),transparent_70%)]" />
 
           <div className="flex items-center justify-between border-b border-white/[0.06] pb-3.5">
             <div className="flex items-center gap-3">

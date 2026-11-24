@@ -1,6 +1,16 @@
 @import "tailwindcss";
 
 @theme {
+  --color-obsidian-950: #080808;
+  --color-obsidian-900: #0e0e0e;
+  --color-obsidian-800: #161616;
+  --color-steel-700:    #262626;
+  --color-steel-600:    #383838;
+  --color-steel-400:    #8e8e93;
+  --color-crimson-600:  #c40500;
+  --color-crimson-500:  #e10600;
+  --color-crimson-glow: rgba(225, 6, 0, 0.12);
+
   --color-obsidian: #0b0b0b;
   --color-steel: #1f1f1f;
   --color-steel-hover: #292929;
@@ -34,6 +44,12 @@ body {
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.font-tabular {
+  font-feature-settings: 'tnum' 1;
+  font-variant-numeric: tabular-nums;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 /* Ergonomic touch targets per Section 1.3 */

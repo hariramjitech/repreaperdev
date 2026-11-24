@@ -66,6 +66,18 @@ const updateTargets = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, { daily }, 'Nutrition targets updated');
 });
 
+const getNutritionHistory = asyncHandler(async (req, res) => {
+  const { days = 14 } = req.validated?.query || req.query;
+  const result = await nutritionService.getNutritionHistory(req.user._id, days);
+  return ApiResponse.success(res, result, 'Nutrition history retrieved successfully');
+});
+
+const copyDayEntries = asyncHandler(async (req, res) => {
+  const { fromDateKey, toDateKey, phase } = req.validated?.body || req.body;
+  const daily = await nutritionService.copyDayEntries(req.user._id, fromDateKey, toDateKey, phase);
+  return ApiResponse.success(res, { daily }, 'Meals copied successfully');
+});
+
 module.exports = {
   listFoods,
   listAdminFoods,
@@ -73,6 +85,8 @@ module.exports = {
   updateFood,
   archiveFood,
   getDailyLog,
+  getNutritionHistory,
+  copyDayEntries,
   addEntry,
   removeEntry,
   clearDailyEntries,

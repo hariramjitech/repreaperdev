@@ -6,7 +6,9 @@ import { AdminAuthProvider } from './context/AdminAuthContext';
 import App from './App.jsx';
 import './index.css';
 
-const CLERK_PUBLISHABLE_KEY = import.meta.env.VITE_ADMIN_CLERK_PUBLISHABLE_KEY;
+const CLERK_PUBLISHABLE_KEY =
+  import.meta.env.VITE_ADMIN_CLERK_PUBLISHABLE_KEY ||
+  import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
 if (!CLERK_PUBLISHABLE_KEY) {
   console.error('FATAL: VITE_ADMIN_CLERK_PUBLISHABLE_KEY is missing.');

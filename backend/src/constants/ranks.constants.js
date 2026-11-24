@@ -264,8 +264,8 @@ const XP_CONSTANTS = Object.freeze({
   PR_BONUS_XP: 2,
 
   EFFORT_LIGHT: 1.0,   // RPE <= 6
-  EFFORT_OPTIMAL: 1.2, // RPE 7-9
-  EFFORT_MAXIMAL: 1.1, // RPE 10 (discourages ego lifting)
+  EFFORT_OPTIMAL: 1.5, // RPE 7-9
+  EFFORT_MAXIMAL: 2.0, // RPE 10 (2x XP / 2xp Max Effort)
 
   DAILY_WORKOUT_XP_CAP: 8,
   DAILY_QUEST_XP_CAP: 2,
@@ -392,9 +392,17 @@ function getEffortMultiplier(rpe) {
 }
 
 /**
- * Calibrated daily session XP calculation (~10 XP/day maximum pacing).
+ * Calibrated daily session XP calculation.
+ * Standard baseline: ~8-10 XP/day (~4 months to 990 XP level boundary).
+ * Intense training (intensityNumber / effortMultiplier >= 2.0): ~16.5-22 XP/session (~2 months to 990 XP level boundary).
  */
-function calculateSessionXp({ completedWorkingSets = 0, avgRpe = 8, newPrCount = 0 }) {
+function calculateSessionXp({
+  completedWorkingSets = 0,
+  avgRpe = 8,
+  newPrCount = 0,
+  effortMultiplier = null,
+  intensityNumber = null,
+}) {
   if (completedWorkingSets < XP_CONSTANTS.MIN_WORKING_SETS_FOR_BASE) {
     return 0; // Needs at least 3 valid working sets for base session XP
   }
@@ -403,10 +411,28 @@ function calculateSessionXp({ completedWorkingSets = 0, avgRpe = 8, newPrCount =
   const prBonus = Math.min(1, newPrCount) * XP_CONSTANTS.PR_BONUS_XP;
 
   const rawXp = XP_CONSTANTS.BASE_SESSION_XP + setBonus + prBonus;
-  const multiplier = getEffortMultiplier(avgRpe);
+
+  // Explicit intensity number or effort multiplier takes precedence; otherwise falls back to RPE curve
+  const explicitMultiplier = (typeof intensityNumber === 'number' && intensityNumber > 0)
+    ? intensityNumber
+    : (typeof effortMultiplier === 'number' && effortMultiplier > 0)
+      ? effortMultiplier
+      : null;
+
+  const multiplier = explicitMultiplier !== null
+    ? explicitMultiplier
+    : getEffortMultiplier(avgRpe);
+
   const totalXp = Math.floor(rawXp * multiplier);
 
-  return Math.min(totalXp, XP_CONSTANTS.DAILY_WORKOUT_XP_CAP);
+  // If explicit intense multiplier (> 1.0) is chosen, allow cap to rise up to 22 XP
+  // so 990 XP takes ~2 months of intense training (60 days * 16.5 XP = 990 XP).
+  // Baseline (intensity == 1.0 or standard RPE) stays capped at DAILY_WORKOUT_XP_CAP (8 XP).
+  const dynamicCap = explicitMultiplier !== null && explicitMultiplier > 1.0
+    ? 22
+    : XP_CONSTANTS.DAILY_WORKOUT_XP_CAP;
+
+  return Math.min(totalXp, dynamicCap);
 }
 
 module.exports = {

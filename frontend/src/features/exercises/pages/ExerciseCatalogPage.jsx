@@ -1,6 +1,5 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { exerciseService } from '../../../services/api';
-import { matchesExerciseSearch } from '../../../utils/exerciseSearch';
 import {
   Search,
   Dumbbell,
@@ -31,31 +30,57 @@ export const ExerciseCatalogPage = () => {
   const [detailError, setDetailError] = useState(null);
   const detailRequestRef = useRef(0);
 
+  // Pagination state
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  // Debounce search input by 300ms
   useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedSearch(searchQuery.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(handler);
+  }, [searchQuery]);
+
+  // Reset page when category / filters change
+  const handleMuscleChange = (val) => { setSelectedMuscle(val); setPage(1); };
+  const handleEquipmentChange = (val) => { setSelectedEquipment(val); setPage(1); };
+  const handleMovementChange = (val) => { setSelectedMovement(val); setPage(1); };
+  const handleSkillLevelChange = (val) => { setSelectedSkillLevel(val); setPage(1); };
+
+  // Server-side paginated & indexed search
+  useEffect(() => {
+    let isCurrent = true;
     async function fetchExercises() {
       try {
         setLoading(true);
         setError(null);
-        const allExercises = [];
-        let page = 1;
-        let total = 0;
-        let hasMore = true;
-        while (hasMore) {
-          const res = await exerciseService.list({ limit: 500, page });
-          const payload = res?.data || res;
-          if (!Array.isArray(payload?.exercises)) {
-            throw new Error('The server returned an invalid exercise catalogue.');
-          }
-          allExercises.push(...payload.exercises);
-          total = payload.pagination?.total ?? allExercises.length;
-          hasMore = Boolean(payload.pagination?.hasMore);
-          if (hasMore && payload.exercises.length === 0) {
-            throw new Error('The server returned an incomplete exercise catalogue page.');
-          }
-          page += 1;
+
+        const params = {
+          limit: 24,
+          page,
+        };
+        if (debouncedSearch) params.search = debouncedSearch;
+        if (selectedMuscle !== 'ALL') params.primaryMuscle = selectedMuscle;
+        if (selectedEquipment !== 'ALL') params.equipmentRequired = selectedEquipment;
+        if (selectedMovement !== 'ALL') params.movementPattern = selectedMovement;
+        if (selectedSkillLevel !== 'ALL') params.skillLevel = selectedSkillLevel;
+
+        const res = await exerciseService.list(params);
+        const payload = res?.data || res;
+        if (!Array.isArray(payload?.exercises)) {
+          throw new Error('The server returned an invalid exercise catalogue.');
         }
-        setCatalogTotal(total);
-        setExercises(allExercises.map((exercise) => {
+
+        const rawExercises = payload.exercises;
+        const total = payload.pagination?.total ?? (rawExercises.length);
+        const more = Boolean(payload.pagination?.hasMore);
+
+        if (!isCurrent) return;
+
+        const formatted = rawExercises.map((exercise) => {
           const muscleGroups = [
             exercise.primaryMuscle,
             ...(exercise.secondaryMuscles || []),
@@ -83,16 +108,29 @@ export const ExerciseCatalogPage = () => {
               ? exercise.targetMuscleGroups
               : muscleGroups,
           };
-        }));
+        });
+
+        setCatalogTotal(total);
+        setHasMore(more);
+        if (page === 1) {
+          setExercises(formatted);
+        } else {
+          setExercises((prev) => [...prev, ...formatted]);
+        }
       } catch (err) {
-        setExercises([]);
+        if (!isCurrent) return;
+        if (page === 1) setExercises([]);
         setError(err?.response?.data?.message || err?.message || 'Failed to load exercises.');
       } finally {
-        setLoading(false);
+        if (isCurrent) setLoading(false);
       }
     }
+
     fetchExercises();
-  }, []);
+    return () => {
+      isCurrent = false;
+    };
+  }, [debouncedSearch, selectedMuscle, selectedEquipment, selectedMovement, selectedSkillLevel, page]);
 
   const openExerciseDetails = async (exercise) => {
     const requestId = ++detailRequestRef.current;
@@ -124,34 +162,8 @@ export const ExerciseCatalogPage = () => {
     }
   };
 
-  // Filtered exercises computation
-  const filteredExercises = useMemo(() => {
-    return exercises.filter((ex) => {
-      // Query filter
-      if (!matchesExerciseSearch(ex, searchQuery)) return false;
-      // Muscle filter
-      if (selectedMuscle !== 'ALL') {
-        const cat = ex.category?.toUpperCase();
-        if (cat !== selectedMuscle) return false;
-      }
-      // Equipment filter
-      if (selectedEquipment !== 'ALL') {
-        const eq = (ex.equipmentRequired || ex.equipment || '').toUpperCase();
-        const selEq = selectedEquipment.toUpperCase();
-        if (selEq === 'DUMBBELLS' && !eq.includes('DUMBBELL')) return false;
-        else if (selEq === 'CABLES' && !eq.includes('CABLE')) return false;
-        else if (selEq === 'MACHINES' && !eq.includes('MACHINE')) return false;
-        else if (selEq !== 'DUMBBELLS' && selEq !== 'CABLES' && selEq !== 'MACHINES' && !eq.includes(selEq)) return false;
-      }
-      // Movement filter
-      if (selectedMovement !== 'ALL') {
-        const mov = (ex.movementPattern || '').toUpperCase();
-        if (mov !== selectedMovement) return false;
-      }
-      if (selectedSkillLevel !== 'ALL' && ex.skillLevel !== selectedSkillLevel) return false;
-      return true;
-    });
-  }, [exercises, searchQuery, selectedMuscle, selectedEquipment, selectedMovement, selectedSkillLevel]);
+  // Exercises are filtered and paginated server-side via text indexing & MongoDB query parameters
+  const filteredExercises = exercises;
 
   const muscleCategories = ['ALL', 'CHEST', 'BACK', 'LEGS', 'SHOULDERS', 'ARMS', 'CORE', 'OTHER'];
   const equipmentTypes = ['ALL', 'BARBELL', 'DUMBBELLS', 'CABLES', 'MACHINES', 'BODYWEIGHT', 'KETTLEBELL', 'PULL_UP_BAR', 'RESISTANCE_BANDS', 'FULL_GYM'];
@@ -210,7 +222,7 @@ export const ExerciseCatalogPage = () => {
                 {muscleCategories.map((cat) => (
                   <button
                     key={cat}
-                    onClick={() => setSelectedMuscle(cat)}
+                    onClick={() => handleMuscleChange(cat)}
                     className={`min-h-[32px] px-3 rounded-lg text-[10px] font-mono font-bold uppercase tracking-wider transition-all cursor-pointer ${
                       selectedMuscle === cat
                         ? 'bg-[#E10600] text-white shadow-md shadow-red-950/60'
@@ -230,7 +242,7 @@ export const ExerciseCatalogPage = () => {
                 {equipmentTypes.map((eq) => (
                   <button
                     key={eq}
-                    onClick={() => setSelectedEquipment(eq)}
+                    onClick={() => handleEquipmentChange(eq)}
                     className={`min-h-[32px] px-3 rounded-lg text-[10px] font-mono font-bold uppercase tracking-wider transition-all cursor-pointer ${
                       selectedEquipment === eq
                         ? 'bg-[#E10600] text-white shadow-md shadow-red-950/60'
@@ -250,7 +262,7 @@ export const ExerciseCatalogPage = () => {
                 {movementPatterns.map((pat) => (
                   <button
                     key={pat}
-                    onClick={() => setSelectedMovement(pat)}
+                    onClick={() => handleMovementChange(pat)}
                     className={`min-h-[32px] px-3 rounded-lg text-[10px] font-mono font-bold uppercase tracking-wider transition-all cursor-pointer ${
                       selectedMovement === pat
                         ? 'bg-[#E10600] text-white shadow-md shadow-red-950/60'
@@ -268,7 +280,7 @@ export const ExerciseCatalogPage = () => {
                   {skillLevels.map((level) => (
                     <button
                       key={level}
-                      onClick={() => setSelectedSkillLevel(level)}
+                      onClick={() => handleSkillLevelChange(level)}
                       className={`min-h-[32px] px-3 rounded-lg text-[10px] font-mono font-bold uppercase tracking-wider transition-all cursor-pointer ${
                         selectedSkillLevel === level
                           ? 'bg-[#E10600] text-white shadow-md shadow-red-950/60'
@@ -329,6 +341,7 @@ export const ExerciseCatalogPage = () => {
                 setSelectedEquipment('ALL');
                 setSelectedMovement('ALL');
                 setSelectedSkillLevel('ALL');
+                setPage(1);
               }}
               className="min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-bold uppercase rounded-xl transition-all cursor-pointer shadow-lg shadow-red-950/50 active:scale-95"
             >
@@ -336,62 +349,79 @@ export const ExerciseCatalogPage = () => {
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-            {filteredExercises.map((ex) => (
-              <button
-                type="button"
-                key={ex._id}
-                onClick={() => openExerciseDetails(ex)}
-                aria-label={`View details for ${ex.canonicalName || ex.name}`}
-                className="text-left w-full bg-[#141414] border border-white/[0.08] hover:border-[#E10600]/50 rounded-2xl p-5 flex flex-col justify-between cursor-pointer transition-all hover:scale-[1.01] group shadow-xl active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E10600]"
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-2 mb-2">
-                    <h3 className="text-sm sm:text-base font-bold text-white group-hover:text-[#E10600] transition-colors leading-snug">
-                      {ex.canonicalName || ex.name}
-                    </h3>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#0B0B0B] border border-white/10 text-neutral-400 uppercase shrink-0">
-                      {ex.equipmentRequired || ex.equipment}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-2 mb-3">
-                    <span className="text-[11px] font-mono text-[#E10600] font-semibold uppercase">
-                      {(ex.movementPattern || 'COMPOUND').replace('_', ' ')}
-                    </span>
-                    <span className="text-neutral-600">•</span>
-                    <span className="text-[11px] text-neutral-400 font-mono">
-                      {ex.category}
-                    </span>
-                    <span className="text-[11px] text-neutral-400 font-mono">
-                      {ex.skillLevel || 'Skill level not specified'}
-                    </span>
-                  </div>
-
-                  {/* Muscle tags */}
-                  <div className="flex flex-wrap gap-1.5 mb-4">
-                    {ex.targetMuscleGroups?.slice(0, 3).map((m, idx) => (
-                      <span
-                        key={idx}
-                        className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#0B0B0B] border border-white/5 text-neutral-400"
-                      >
-                        {m}
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+              {filteredExercises.map((ex) => (
+                <button
+                  type="button"
+                  key={ex._id}
+                  onClick={() => openExerciseDetails(ex)}
+                  aria-label={`View details for ${ex.canonicalName || ex.name}`}
+                  className="text-left w-full bg-[#141414] border border-white/[0.08] hover:border-[#E10600]/50 rounded-2xl p-5 flex flex-col justify-between cursor-pointer transition-all hover:scale-[1.01] group shadow-xl active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E10600]"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2 mb-2">
+                      <h3 className="text-sm sm:text-base font-bold text-white group-hover:text-[#E10600] transition-colors leading-snug">
+                        {ex.canonicalName || ex.name}
+                      </h3>
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#0B0B0B] border border-white/10 text-neutral-400 uppercase shrink-0">
+                        {ex.equipmentRequired || ex.equipment}
                       </span>
-                    ))}
-                    {(ex.targetMuscleGroups?.length || 0) > 3 && (
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#0B0B0B] border border-white/5 text-neutral-400">
-                        +{ex.targetMuscleGroups.length - 3}
-                      </span>
-                    )}
-                  </div>
-                </div>
+                    </div>
 
-                <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between text-xs font-semibold text-neutral-400 group-hover:text-white transition-colors">
-                  <span>View Cues & Subs</span>
+                    <div className="flex items-center gap-2 mb-3">
+                      <span className="text-[11px] font-mono text-[#E10600] font-semibold uppercase">
+                        {(ex.movementPattern || 'COMPOUND').replace('_', ' ')}
+                      </span>
+                      <span className="text-neutral-600">•</span>
+                      <span className="text-[11px] text-neutral-400 font-mono">
+                        {ex.category}
+                      </span>
+                      <span className="text-[11px] text-neutral-400 font-mono">
+                        {ex.skillLevel || 'Skill level not specified'}
+                      </span>
+                    </div>
+
+                    {/* Muscle tags */}
+                    <div className="flex flex-wrap gap-1.5 mb-4">
+                      {ex.targetMuscleGroups?.slice(0, 3).map((m, idx) => (
+                        <span
+                          key={idx}
+                          className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#0B0B0B] border border-white/5 text-neutral-400"
+                        >
+                          {m}
+                        </span>
+                      ))}
+                      {(ex.targetMuscleGroups?.length || 0) > 3 && (
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#0B0B0B] border border-white/5 text-neutral-400">
+                          +{ex.targetMuscleGroups.length - 3}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between text-xs font-semibold text-neutral-400 group-hover:text-white transition-colors">
+                    <span>View Cues & Subs</span>
+                    <ArrowRight className="w-4 h-4 text-[#E10600]" />
+                  </div>
+                </button>
+              ))}
+            </div>
+
+            {/* Load More Pagination */}
+            {hasMore && (
+              <div className="flex justify-center pt-4">
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => setPage((p) => p + 1)}
+                  className="min-h-[44px] px-6 py-2.5 bg-[#141414] hover:bg-[#1E1E1E] border border-white/10 hover:border-[#E10600]/60 text-white text-xs font-mono font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer shadow-lg active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                >
+                  <span>{loading ? 'Retrieving movements...' : 'Load More Movements'}</span>
                   <ArrowRight className="w-4 h-4 text-[#E10600]" />
-                </div>
-              </button>
-            ))}
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

@@ -47,7 +47,7 @@ export const AuthLayout = ({
         <div className="absolute inset-0 tactical-grid pointer-events-none opacity-25" />
 
         {/* Ambient Crimson Aura Glow */}
-        <div className="absolute -left-12 top-1/3 w-80 h-80 bg-[#E10600]/12 rounded-full blur-[100px] pointer-events-none" />
+        <div className="absolute -left-12 top-1/3 w-80 h-80 pointer-events-none bg-[radial-gradient(circle,rgba(225,6,0,0.1),transparent_70%)]" />
 
         {/* Top: Logo Lockup */}
         <div className="relative z-10">
@@ -131,7 +131,7 @@ export const AuthLayout = ({
           ========================================================================= */}
       <div className="w-full lg:w-1/2 h-full min-h-screen lg:min-h-0 flex flex-col justify-between p-4 sm:p-6 lg:p-8 xl:p-10 relative overflow-y-auto lg:overflow-hidden bg-[#0B0B0B]">
         {/* Soft Ambient Crimson Light */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[420px] h-[420px] bg-[#E10600]/8 rounded-full blur-[120px] pointer-events-none" />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[420px] h-[420px] pointer-events-none bg-[radial-gradient(circle,rgba(225,6,0,0.06),transparent_70%)]" />
 
         {/* Top Bar Navigation */}
         <div className="flex items-center justify-between relative z-10 shrink-0 mb-2">

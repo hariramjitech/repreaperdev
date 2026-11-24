@@ -136,16 +136,29 @@ async function awardProgressionXpInTransaction({
 
   let finalDelta = xpDelta;
 
+  const sessionIntensity = Math.max(
+    1.0,
+    Number(metadata?.intensityNumber || metadata?.effortMultiplier || 1.0)
+  );
+
+  const effectiveWorkoutCap = sessionIntensity > 1.0
+    ? Math.min(22, Math.round(XP_CONSTANTS.DAILY_WORKOUT_XP_CAP * sessionIntensity))
+    : XP_CONSTANTS.DAILY_WORKOUT_XP_CAP;
+
+  const effectiveTotalCap = sessionIntensity > 1.0
+    ? Math.min(26, Math.round(XP_CONSTANTS.DAILY_TOTAL_XP_CAP * sessionIntensity))
+    : XP_CONSTANTS.DAILY_TOTAL_XP_CAP;
+
   if (sourceType === 'WORKOUT_COMPLETE' || sourceType === 'PR_ACHIEVED') {
-    const remainingWorkoutCap = Math.max(0, XP_CONSTANTS.DAILY_WORKOUT_XP_CAP - todayWorkout);
+    const remainingWorkoutCap = Math.max(0, effectiveWorkoutCap - todayWorkout);
     finalDelta = Math.min(finalDelta, remainingWorkoutCap);
   } else if (sourceType === 'QUEST_COMPLETE') {
     const remainingQuestCap = Math.max(0, XP_CONSTANTS.DAILY_QUEST_XP_CAP - todayQuest);
     finalDelta = Math.min(finalDelta, remainingQuestCap);
   }
 
-  // Check global 10 XP / Blood daily cap
-  const remainingTotalCap = Math.max(0, XP_CONSTANTS.DAILY_TOTAL_XP_CAP - todayTotal);
+  // Check global daily cap (scaled when intense training is active)
+  const remainingTotalCap = Math.max(0, effectiveTotalCap - todayTotal);
   finalDelta = Math.min(finalDelta, remainingTotalCap);
 
   // If already at Max XP (7,440 XP), athlete earns BLOOD instead!

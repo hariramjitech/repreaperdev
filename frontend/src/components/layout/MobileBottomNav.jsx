@@ -1,18 +1,16 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuthContext } from '../../features/auth/context/AuthContext';
-import { useAiCoach } from '../../features/ai/context/AiCoachContext';
 import {
   Flame,
   Dumbbell,
   Trophy,
   Utensils,
-  Skull
+  BookOpen,
 } from 'lucide-react';
 
 export const MobileBottomNav = () => {
   const { isSignedIn } = useAuthContext();
-  const { openAiCoach } = useAiCoach();
   const location = useLocation();
 
   // Only display for signed-in athletes inside the application
@@ -33,7 +31,7 @@ export const MobileBottomNav = () => {
   const navItems = [
     { label: 'Home', path: '/dashboard', icon: Flame },
     { label: 'Workouts', path: '/workouts', icon: Dumbbell },
-    { label: 'Coach', action: openAiCoach, isAction: true },
+    { label: 'Codex', path: '/exercises', icon: BookOpen },
     { label: 'Nutrition', path: '/nutrition', icon: Utensils },
     { label: 'Ranks', path: '/leaderboards', icon: Trophy },
   ];
@@ -44,26 +42,6 @@ export const MobileBottomNav = () => {
       className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0B0B0B]/95 backdrop-blur-2xl border-t border-white/[0.08] px-2 pt-1.5 pb-[max(0.75rem,env(safe-area-inset-bottom,12px))] shadow-[0_-12px_36px_rgba(0,0,0,0.85)] flex items-center justify-around select-none"
     >
       {navItems.map((item) => {
-        if (item.isAction) {
-          return (
-            <button
-              key="action-coach"
-              onClick={item.action}
-              aria-label="Summon Grim Reaper AI Coach"
-              className="flex-1 min-h-[48px] flex flex-col items-center justify-center gap-0.5 group active:scale-90 transition-transform cursor-pointer"
-            >
-              <div className="relative -mt-3.5 w-11 h-11 rounded-full bg-gradient-to-b from-[#E10600] to-[#7A0400] border-2 border-red-500/60 shadow-lg shadow-red-950/80 flex items-center justify-center group-hover:scale-105 group-active:scale-95 transition-all">
-                {/* Subtle pulse aura */}
-                <span className="absolute inset-0 rounded-full bg-red-600/30 animate-ping -z-10" />
-                <Skull className="w-5 h-5 text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]" />
-              </div>
-              <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-red-200 mt-0.5">
-                Coach
-              </span>
-            </button>
-          );
-        }
-
         const Icon = item.icon;
         const active = isActive(item.path);
 

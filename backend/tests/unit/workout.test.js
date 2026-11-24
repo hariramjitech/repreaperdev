@@ -7,6 +7,7 @@ const {
   workoutIdParamSchema,
 } = require('../../src/validators/workout.validator');
 const {
+  startWorkout,
   updateWorkout,
   deleteWorkout,
   validateSetCountLimits,
@@ -17,6 +18,8 @@ const {
   pauseWorkout,
   resumeWorkout,
   syncWorkoutSets,
+  getExerciseLastPerformance,
+  getProgressiveOverloadAnalytics,
 } = require('../../src/services/workout.service');
 const { WorkoutSessionModel } = require('../../src/models/workoutSession.model');
 const { ExerciseModel } = require('../../src/models/exercise.model');
@@ -284,6 +287,50 @@ describe('Workout Edit and Delete Suite', () => {
     } finally {
       WorkoutSessionModel.findOne = originalFindOne;
       WorkoutSessionModel.findOneAndUpdate = originalFindOneAndUpdate;
+    }
+  });
+
+  test('syncWorkoutSets gracefully merges sets when client expectedRevision is behind server revision', async () => {
+    const originalFindOne = WorkoutSessionModel.findOne;
+    const originalFindOneAndUpdate = WorkoutSessionModel.findOneAndUpdate;
+    const originalExerciseFind = ExerciseModel.find;
+    const exerciseId = '507f1f77bcf86cd799439011';
+
+    ExerciseModel.find = () => ({
+      select: () => ({
+        lean: async () => [{ _id: exerciseId, canonicalName: 'Barbell Squat' }],
+      }),
+    });
+
+    WorkoutSessionModel.findOne = async () => ({
+      status: 'IN_PROGRESS',
+      revision: 3,
+      sets: [
+        { setId: 'set-1', exerciseId, exerciseName: 'Barbell Squat', setNumber: 1, weightKg: 100, repsCompleted: 8, isCompleted: true },
+      ],
+    });
+
+    let savedRevision;
+    let savedSets;
+    WorkoutSessionModel.findOneAndUpdate = async (filter, update) => {
+      savedRevision = update.$set.revision;
+      savedSets = update.$set.sets;
+      return { revision: savedRevision, sets: savedSets };
+    };
+
+    try {
+      const result = await syncWorkoutSets('workout-id', 'user-id', [
+        { setId: 'set-1', exerciseId, exerciseName: 'Barbell Squat', setNumber: 1, weightKg: 100, repsCompleted: 8, isCompleted: true },
+        { setId: 'set-2', exerciseId, exerciseName: 'Barbell Squat', setNumber: 2, weightKg: 105, repsCompleted: 6, isCompleted: true },
+      ], 2);
+
+      assert.ok(result);
+      assert.equal(savedRevision, 4);
+      assert.equal(savedSets.length, 2);
+    } finally {
+      WorkoutSessionModel.findOne = originalFindOne;
+      WorkoutSessionModel.findOneAndUpdate = originalFindOneAndUpdate;
+      ExerciseModel.find = originalExerciseFind;
     }
   });
 
@@ -630,5 +677,167 @@ describe('Workout Edit and Delete Suite', () => {
   test('Workout service exposes updateWorkout and deleteWorkout functions', () => {
     assert.equal(typeof updateWorkout, 'function');
     assert.equal(typeof deleteWorkout, 'function');
+  });
+
+  test('startWorkout creates an in-progress workout session without routineId without throwing ReferenceError', async () => {
+    const originalFindOne = WorkoutSessionModel.findOne;
+    const originalCreate = WorkoutSessionModel.create;
+
+    WorkoutSessionModel.findOne = () => Promise.resolve(null);
+    WorkoutSessionModel.create = async (doc) => ({
+      _id: new mongoose.Types.ObjectId(),
+      ...doc,
+      toObject: () => doc,
+    });
+
+    try {
+      const result = await startWorkout('user-1', {
+        title: 'Crucible Session',
+      });
+      assert.ok(result);
+      assert.equal(result.title, 'Crucible Session');
+      assert.equal(result.intensityNumber, 1.0);
+    } finally {
+      WorkoutSessionModel.findOne = originalFindOne;
+      WorkoutSessionModel.create = originalCreate;
+    }
+  });
+
+  test('getExerciseLastPerformance returns previous completed sets and estimated 1RM', async () => {
+    const originalFindOne = WorkoutSessionModel.findOne;
+    const exerciseId = '65f1a2b3c4d5e6f7a8b9c0d1';
+
+    WorkoutSessionModel.findOne = () => ({
+      sort: () => ({
+        lean: async () => ({
+          _id: new mongoose.Types.ObjectId(),
+          title: 'Lower Body Strength',
+          endedAt: new Date('2026-11-20T10:00:00.000Z'),
+          sets: [
+            {
+              setId: 's-1',
+              exerciseId,
+              exerciseName: 'Barbell Back Squat',
+              setNumber: 1,
+              setType: 'WARMUP',
+              weightKg: 60,
+              repsCompleted: 10,
+              isCompleted: true,
+            },
+            {
+              setId: 's-2',
+              exerciseId,
+              exerciseName: 'Barbell Back Squat',
+              setNumber: 2,
+              setType: 'WORKING',
+              weightKg: 140,
+              repsCompleted: 8,
+              isCompleted: true,
+            },
+            {
+              setId: 's-other',
+              exerciseId: 'other-exercise',
+              exerciseName: 'Leg Press',
+              setNumber: 1,
+              setType: 'WORKING',
+              weightKg: 200,
+              repsCompleted: 10,
+              isCompleted: true,
+            },
+          ],
+        }),
+      }),
+    });
+
+    try {
+      const res = await getExerciseLastPerformance(exerciseId, 'user-1');
+      assert.ok(res);
+      assert.equal(res.exerciseName, 'Barbell Back Squat');
+      assert.equal(res.sets.length, 2);
+      assert.equal(res.sets[1].weightKg, 140);
+      assert.equal(res.sets[1].repsCompleted, 8);
+      // Epley: 140 * (1 + 8/30) = 177.3
+      assert.equal(res.estimated1RMKg, 177.3);
+    } finally {
+      WorkoutSessionModel.findOne = originalFindOne;
+    }
+  });
+
+  test('getExerciseLastPerformance returns empty sets when no completed session exists', async () => {
+    const originalFindOne = WorkoutSessionModel.findOne;
+    WorkoutSessionModel.findOne = () => ({
+      sort: () => ({
+        lean: async () => null,
+      }),
+    });
+
+    try {
+      const res = await getExerciseLastPerformance('new-exercise-id', 'user-1');
+      assert.ok(res);
+      assert.equal(res.sets.length, 0);
+      assert.equal(res.estimated1RMKg, 0);
+    } finally {
+      WorkoutSessionModel.findOne = originalFindOne;
+    }
+  });
+
+  test('getProgressiveOverloadAnalytics aggregates volume, 1RM and micro-loading targets', async () => {
+    const originalFind = WorkoutSessionModel.find;
+    WorkoutSessionModel.find = () => ({
+      sort: () => ({
+        lean: async () => [
+          {
+            _id: new mongoose.Types.ObjectId(),
+            title: 'Push Day 1',
+            status: 'COMPLETED',
+            startedAt: new Date('2026-11-10T10:00:00.000Z'),
+            endedAt: new Date('2026-11-10T11:00:00.000Z'),
+            totalVolumeKg: 3000,
+            sets: [
+              {
+                exerciseId: 'bench-1',
+                exerciseName: 'Barbell Bench Press',
+                setNumber: 1,
+                weightKg: 100,
+                repsCompleted: 5,
+                isCompleted: true,
+              },
+            ],
+          },
+          {
+            _id: new mongoose.Types.ObjectId(),
+            title: 'Push Day 2',
+            status: 'COMPLETED',
+            startedAt: new Date('2026-11-17T10:00:00.000Z'),
+            endedAt: new Date('2026-11-17T11:00:00.000Z'),
+            totalVolumeKg: 3200,
+            sets: [
+              {
+                exerciseId: 'bench-1',
+                exerciseName: 'Barbell Bench Press',
+                setNumber: 1,
+                weightKg: 102.5,
+                repsCompleted: 5,
+                isCompleted: true,
+              },
+            ],
+          },
+        ],
+      }),
+    });
+
+    try {
+      const res = await getProgressiveOverloadAnalytics('user-1', { exerciseId: 'bench-1' });
+      assert.ok(res);
+      assert.equal(res.totalWorkoutsCompleted, 2);
+      assert.equal(res.trackedExercisesCount, 1);
+      assert.equal(res.selectedExercise.exerciseName, 'Barbell Bench Press');
+      assert.equal(res.selectedExercise.history.length, 2);
+      assert.equal(res.selectedExercise.history[1].overloadStatus, 'OVERLOADED');
+      assert.ok(res.nextSessionTarget);
+      assert.equal(res.nextSessionTarget.loadProgression.targetWeightKg, 105);
+    } finally {
+      WorkoutSessionModel.find = originalFind;
+    }
   });
 });

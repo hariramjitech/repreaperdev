@@ -14,6 +14,7 @@ const updateProfileSchema = z.object({
     primaryGoal: z.enum(['STRENGTH', 'HYPERTROPHY', 'ENDURANCE', 'HEALTH']).optional(),
     equipmentAccess: z.array(z.string()).optional(),
     trainingDaysPerWeek: z.number().int().min(1).max(7).optional(),
+    timezone: z.string().trim().max(100).optional(),
     preferredUnits: z.enum(['METRIC_KG', 'IMPERIAL_LBS']).optional(),
     privacyVisibility: z.enum(['PUBLIC', 'FRIENDS_ONLY', 'PRIVATE']).optional(),
   }),

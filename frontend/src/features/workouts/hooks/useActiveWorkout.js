@@ -1,0 +1,564 @@
+import { useReducer, useEffect, useRef, useCallback } from 'react';
+import { workoutService, exerciseService } from '../../../services/api';
+
+const BACKUP_PREFIX = 'repreaper_active_session_backup_';
+
+function getBackupKey(workoutId) {
+  return `${BACKUP_PREFIX}${workoutId}`;
+}
+
+export function saveLocalBackup(workoutId, state) {
+  if (!workoutId || typeof window === 'undefined') return;
+  try {
+    const backupData = {
+      timestamp: Date.now(),
+      workoutId,
+      workoutTitle: state.workoutTitle,
+      effortMultiplier: state.effortMultiplier,
+      workoutIntensity: state.workoutIntensity,
+      workoutNotes: state.workoutNotes,
+      elapsedSeconds: state.elapsedSeconds,
+      exercises: state.exercises,
+      revision: state.revision,
+    };
+    localStorage.setItem(getBackupKey(workoutId), JSON.stringify(backupData));
+  } catch (err) {
+    console.warn('Failed to save workout session backup to localStorage:', err);
+  }
+}
+
+export function loadLocalBackup(workoutId) {
+  if (!workoutId || typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(getBackupKey(workoutId));
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch (err) {
+    console.warn('Failed to read workout session backup from localStorage:', err);
+    return null;
+  }
+}
+
+export function clearLocalBackup(workoutId) {
+  if (!workoutId || typeof window === 'undefined') return;
+  try {
+    localStorage.removeItem(getBackupKey(workoutId));
+  } catch (err) {
+    console.warn('Failed to clear workout session backup:', err);
+  }
+}
+
+export function getWorkoutSetPayload(exercises = []) {
+  return exercises.flatMap((exercise) =>
+    (exercise.sets || []).map((set) => ({
+      setId: set.id,
+      exerciseId: exercise.id,
+      exerciseName: exercise.name,
+      setNumber: Number(set.setNumber) || 1,
+      setType: set.type === 'WARMUP' ? 'WARMUP' : set.type === 'DROP' ? 'DROP' : 'WORKING',
+      weightKg: Number(set.weightKg) || 0,
+      repsCompleted: Number(set.reps) || 0,
+      rpe: Number(set.rpe) || 8,
+      isCompleted: Boolean(set.isCompleted),
+      completedAt: set.completedAt || (set.isCompleted ? new Date().toISOString() : null),
+    }))
+  );
+}
+
+export function formatWorkoutExercises(session) {
+  const groupedExercises = session?.exercises?.length
+    ? session.exercises
+    : (session?.sets || []).reduce((groups, set) => {
+        const key = String(set.exerciseId);
+        let exercise = groups.find((item) => item.id === key);
+        if (!exercise) {
+          exercise = {
+            id: key,
+            name: set.exerciseName || 'Exercise',
+            sets: [],
+          };
+          groups.push(exercise);
+        }
+        exercise.sets.push(set);
+        return groups;
+      }, []);
+
+  return groupedExercises.map((exercise) => ({
+    id: String(exercise.exerciseId || exercise.id),
+    name: exercise.exerciseName || exercise.name || 'Exercise',
+    equipment: exercise.equipmentRequired || exercise.equipment || 'BARBELL',
+    movementPattern: exercise.movementPattern || 'COMPOUND',
+    sets: (exercise.sets || []).map((set, index) => ({
+      id: set.setId || set._id || `set-${index}-${Date.now()}`,
+      setNumber: Number(set.setNumber) || index + 1,
+      type: set.setType || set.type || 'WORKING',
+      prev: set.prev || '—',
+      weightKg: Number(set.weightKg) || 0,
+      reps: Number(set.repsCompleted ?? set.reps) || 0,
+      rpe: Number(set.rpe) || 8,
+      isCompleted: Boolean(set.isCompleted),
+      completedAt: set.completedAt || null,
+    })),
+  }));
+}
+
+const initialState = {
+  workoutId: null,
+  workoutTitle: 'Crucible Session',
+  isEditingTitle: false,
+  effortMultiplier: 1.0,
+  workoutIntensity: 1.0,
+  workoutNotes: '',
+  elapsedSeconds: 0,
+  isPaused: false,
+  exercises: [],
+  revision: 1,
+  workoutLoaded: false,
+  workoutError: '',
+  saveStatus: 'saved', // 'saved' | 'saving' | 'error'
+  lastSavedAt: null,
+};
+
+function activeWorkoutReducer(state, action) {
+  switch (action.type) {
+    case 'INIT_WORKOUT': {
+      const { session, backup } = action.payload;
+      const baseExercises = formatWorkoutExercises(session);
+
+      // If a local backup exists and is newer or has matching sets, restore user's unsynced edits
+      let exercises = baseExercises;
+      let workoutTitle = session?.title || state.workoutTitle;
+      let effortMultiplier = Number(session?.effortMultiplier) || state.effortMultiplier;
+      let workoutIntensity = Number(session?.intensityNumber) || state.workoutIntensity;
+      let workoutNotes = session?.notes || state.workoutNotes;
+      let elapsedSeconds = Number(session?.durationSeconds) || state.elapsedSeconds;
+      let revision = session?.revision || 1;
+
+      if (backup && Array.isArray(backup.exercises) && backup.exercises.length > 0) {
+        // Restore sets from backup
+        exercises = backup.exercises;
+        if (backup.workoutTitle) workoutTitle = backup.workoutTitle;
+        if (backup.effortMultiplier) effortMultiplier = backup.effortMultiplier;
+        if (backup.workoutIntensity) workoutIntensity = backup.workoutIntensity;
+        if (backup.workoutNotes !== undefined) workoutNotes = backup.workoutNotes;
+        if (backup.elapsedSeconds) elapsedSeconds = Math.max(elapsedSeconds, backup.elapsedSeconds);
+        if (backup.revision) revision = Math.max(revision, backup.revision);
+      }
+
+      return {
+        ...state,
+        workoutId: session?._id || session?.id || state.workoutId,
+        workoutTitle,
+        effortMultiplier,
+        workoutIntensity,
+        workoutNotes,
+        elapsedSeconds,
+        exercises,
+        revision,
+        workoutLoaded: true,
+        workoutError: '',
+        saveStatus: 'saved',
+      };
+    }
+
+    case 'UPDATE_TITLE':
+      return { ...state, workoutTitle: action.payload, isEditingTitle: false };
+
+    case 'SET_EDITING_TITLE':
+      return { ...state, isEditingTitle: Boolean(action.payload) };
+
+    case 'UPDATE_NOTES':
+      return { ...state, workoutNotes: action.payload };
+
+    case 'SET_EFFORT':
+      return { ...state, effortMultiplier: Number(action.payload) || 1.0 };
+
+    case 'SET_INTENSITY':
+      return { ...state, workoutIntensity: Number(action.payload) || 1.0 };
+
+    case 'TICK_TIMER':
+      if (state.isPaused) return state;
+      return { ...state, elapsedSeconds: state.elapsedSeconds + 1 };
+
+    case 'TOGGLE_PAUSE':
+      return { ...state, isPaused: !state.isPaused };
+
+    case 'SET_PAUSED':
+      return { ...state, isPaused: Boolean(action.payload) };
+
+    case 'UPDATE_SET': {
+      const { exerciseIndex, setIndex, field, value } = action.payload;
+      const updatedExercises = state.exercises.map((exercise, eIdx) => {
+        if (eIdx !== exerciseIndex) return exercise;
+        const updatedSets = exercise.sets.map((set, sIdx) => {
+          if (sIdx !== setIndex) return set;
+          return { ...set, [field]: value };
+        });
+        return { ...exercise, sets: updatedSets };
+      });
+      return { ...state, exercises: updatedExercises };
+    }
+
+    case 'TOGGLE_SET_COMPLETE': {
+      const { exerciseIndex, setIndex, autoFillFromGhost = false } = action.payload;
+      const updatedExercises = state.exercises.map((exercise, eIdx) => {
+        if (eIdx !== exerciseIndex) return exercise;
+        const updatedSets = exercise.sets.map((set, sIdx) => {
+          if (sIdx !== setIndex) return set;
+          const nextCompleted = !set.isCompleted;
+          let weightKg = set.weightKg;
+          let reps = set.reps;
+
+          // If autoFillFromGhost is enabled and values are 0, try to parse from ghost prev (e.g. "80kg × 8")
+          if (autoFillFromGhost && nextCompleted && (!weightKg || !reps) && set.prev && set.prev !== '—') {
+            const match = set.prev.match(/([\d.]+)\s*kg\s*[×x*]\s*(\d+)/i);
+            if (match) {
+              if (!weightKg) weightKg = parseFloat(match[1]);
+              if (!reps) reps = parseInt(match[2], 10);
+            }
+          }
+
+          return {
+            ...set,
+            weightKg,
+            reps,
+            isCompleted: nextCompleted,
+            completedAt: nextCompleted ? new Date().toISOString() : null,
+          };
+        });
+        return { ...exercise, sets: updatedSets };
+      });
+      return { ...state, exercises: updatedExercises };
+    }
+
+    case 'ADD_SET': {
+      const { exerciseIndex, defaultSet } = action.payload;
+      const updatedExercises = state.exercises.map((exercise, eIdx) => {
+        if (eIdx !== exerciseIndex) return exercise;
+        const lastSet = exercise.sets[exercise.sets.length - 1];
+        const newSetNumber = (exercise.sets.length || 0) + 1;
+        const newSet = defaultSet || {
+          id: `set-${Date.now()}-${newSetNumber}`,
+          setNumber: newSetNumber,
+          type: 'WORKING',
+          prev: lastSet?.prev || '—',
+          weightKg: lastSet?.weightKg || 0,
+          reps: lastSet?.reps || 10,
+          rpe: lastSet?.rpe || 8,
+          isCompleted: false,
+          completedAt: null,
+        };
+        return { ...exercise, sets: [...exercise.sets, newSet] };
+      });
+      return { ...state, exercises: updatedExercises };
+    }
+
+    case 'REMOVE_SET': {
+      const { exerciseIndex, setIndex } = action.payload;
+      const updatedExercises = state.exercises.map((exercise, eIdx) => {
+        if (eIdx !== exerciseIndex) return exercise;
+        const filteredSets = exercise.sets
+          .filter((_, sIdx) => sIdx !== setIndex)
+          .map((s, idx) => ({ ...s, setNumber: idx + 1 }));
+        return { ...exercise, sets: filteredSets };
+      });
+      return { ...state, exercises: updatedExercises };
+    }
+
+    case 'ADD_EXERCISE': {
+      const { exercise, ghostPerformance } = action.payload;
+      const newExerciseId = String(exercise._id || exercise.id);
+
+      // Build default 3 sets, using ghost history if available
+      const ghostSets = ghostPerformance?.sets || [];
+      const defaultSets = [1, 2, 3].map((num, idx) => {
+        const ghost = ghostSets[idx];
+        const prevText = ghost ? `${ghost.weightKg}kg × ${ghost.repsCompleted}` : '—';
+        return {
+          id: `set-${Date.now()}-${idx + 1}`,
+          setNumber: num,
+          type: ghost?.setType || 'WORKING',
+          prev: prevText,
+          weightKg: ghost ? ghost.weightKg : 0,
+          reps: ghost ? ghost.repsCompleted : 10,
+          rpe: ghost ? (ghost.rpe || 8) : 8,
+          isCompleted: false,
+          completedAt: null,
+        };
+      });
+
+      const newExercise = {
+        id: newExerciseId,
+        name: exercise.canonicalName || exercise.name || 'Exercise',
+        equipment: exercise.equipmentRequired || exercise.equipment || 'BARBELL',
+        movementPattern: exercise.movementPattern || 'COMPOUND',
+        sets: defaultSets,
+      };
+
+      return {
+        ...state,
+        exercises: [...state.exercises, newExercise],
+      };
+    }
+
+    case 'REMOVE_EXERCISE': {
+      const { exerciseIndex } = action.payload;
+      const updatedExercises = state.exercises.filter((_, idx) => idx !== exerciseIndex);
+      return { ...state, exercises: updatedExercises };
+    }
+
+    case 'REORDER_EXERCISES': {
+      const { fromIndex, toIndex } = action.payload;
+      const exercises = [...state.exercises];
+      const [moved] = exercises.splice(fromIndex, 1);
+      exercises.splice(toIndex, 0, moved);
+      return { ...state, exercises };
+    }
+
+    case 'APPLY_GHOST_PERFORMANCE': {
+      const { exerciseId, ghostPerformance } = action.payload;
+      if (!ghostPerformance?.sets?.length) return state;
+
+      const updatedExercises = state.exercises.map((ex) => {
+        if (String(ex.id) !== String(exerciseId)) return ex;
+        const updatedSets = ex.sets.map((set, idx) => {
+          const ghost = ghostPerformance.sets[idx];
+          if (!ghost) return set;
+          const prevStr = `${ghost.weightKg}kg × ${ghost.repsCompleted}`;
+          return {
+            ...set,
+            prev: prevStr,
+            weightKg: set.weightKg === 0 ? ghost.weightKg : set.weightKg,
+            reps: set.reps === 0 ? ghost.repsCompleted : set.reps,
+          };
+        });
+        return { ...ex, sets: updatedSets };
+      });
+      return { ...state, exercises: updatedExercises };
+    }
+
+    case 'SET_SAVE_STATUS':
+      return {
+        ...state,
+        saveStatus: action.payload,
+        lastSavedAt: action.payload === 'saved' ? Date.now() : state.lastSavedAt,
+      };
+
+    case 'SET_ERROR':
+      return { ...state, workoutError: action.payload };
+
+    case 'BUMP_REVISION':
+      return { ...state, revision: (state.revision || 1) + 1 };
+
+    case 'SET_REVISION':
+      return { ...state, revision: action.payload };
+
+    default:
+      return state;
+  }
+}
+
+export function useActiveWorkout(workoutId) {
+  const [state, dispatch] = useReducer(activeWorkoutReducer, initialState);
+  const saveTimeoutRef = useRef(null);
+  const isFirstRender = useRef(true);
+
+  // Load active session from server and merge with any existing local backup
+  useEffect(() => {
+    let isMounted = true;
+    async function loadSession() {
+      if (!workoutId) return;
+      try {
+        let session = null;
+        if (/^[a-f\d]{24}$/i.test(workoutId)) {
+          const res = await workoutService.getById(workoutId);
+          session = res?.data?.workout || res?.data || res?.workout || res;
+        } else {
+          const res = await workoutService.getActiveSession();
+          session = res?.data?.workout || res?.data || res?.workout || res;
+        }
+
+        if (!session) {
+          throw new Error('Workout session not found on server.');
+        }
+
+        const backup = loadLocalBackup(session._id || workoutId);
+        if (isMounted) {
+          dispatch({
+            type: 'INIT_WORKOUT',
+            payload: { session, backup },
+          });
+
+          // Fetch ghost performance for all exercises asynchronously
+          const exerciseList = session?.exercises?.length
+            ? session.exercises
+            : formatWorkoutExercises(session);
+          for (const ex of exerciseList) {
+            const exId = String(ex.exerciseId || ex.id);
+            if (/^[a-f\d]{24}$/i.test(exId)) {
+              exerciseService.getLastPerformance(exId)
+                .then((perfRes) => {
+                  const data = perfRes?.data || perfRes;
+                  if (data?.sets?.length && isMounted) {
+                    dispatch({
+                      type: 'APPLY_GHOST_PERFORMANCE',
+                      payload: { exerciseId: exId, ghostPerformance: data },
+                    });
+                  }
+                })
+                .catch(() => {
+                  // Silently ignore ghost performance fetch errors
+                });
+            }
+          }
+        }
+      } catch (err) {
+        if (isMounted) {
+          // If network failed, attempt to boot completely from local backup
+          const backup = loadLocalBackup(workoutId);
+          if (backup) {
+            dispatch({
+              type: 'INIT_WORKOUT',
+              payload: { session: { _id: workoutId }, backup },
+            });
+          } else {
+            dispatch({
+              type: 'SET_ERROR',
+              payload: err?.message || 'Failed to load workout session.',
+            });
+          }
+        }
+      }
+    }
+
+    loadSession();
+    return () => {
+      isMounted = false;
+    };
+  }, [workoutId]);
+
+  // Save to LocalStorage immediately on every state modification
+  useEffect(() => {
+    if (!state.workoutLoaded || !state.workoutId) return;
+    saveLocalBackup(state.workoutId, state);
+  }, [
+    state.workoutLoaded,
+    state.workoutId,
+    state.workoutTitle,
+    state.effortMultiplier,
+    state.workoutIntensity,
+    state.workoutNotes,
+    state.elapsedSeconds,
+    state.exercises,
+    state.revision,
+  ]);
+
+  // Debounced network autosave to backend
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
+    if (!state.workoutLoaded || !state.workoutId || !/^[a-f\d]{24}$/i.test(state.workoutId)) {
+      return;
+    }
+
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current);
+    }
+
+    saveTimeoutRef.current = setTimeout(async () => {
+      dispatch({ type: 'SET_SAVE_STATUS', payload: 'saving' });
+      try {
+        const payload = getWorkoutSetPayload(state.exercises);
+        const res = await workoutService.syncSets(state.workoutId, payload, state.revision);
+        const serverRevision = res?.data?.workout?.revision || res?.workout?.revision;
+        if (serverRevision) {
+          dispatch({ type: 'SET_REVISION', payload: serverRevision });
+        } else {
+          dispatch({ type: 'BUMP_REVISION' });
+        }
+        dispatch({ type: 'SET_SAVE_STATUS', payload: 'saved' });
+      } catch (err) {
+        console.warn('Autosave sync failed:', err);
+        dispatch({ type: 'SET_SAVE_STATUS', payload: 'error' });
+      }
+    }, 800);
+
+    return () => {
+      if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+    };
+  }, [state.exercises, state.workoutTitle, state.workoutNotes, state.workoutLoaded, state.workoutId]);
+
+  // Elapsed timer tick interval
+  useEffect(() => {
+    if (!state.workoutLoaded || state.isPaused) return;
+    const interval = setInterval(() => {
+      dispatch({ type: 'TICK_TIMER' });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [state.workoutLoaded, state.isPaused]);
+
+  // Action Creators
+  const updateTitle = useCallback((title) => dispatch({ type: 'UPDATE_TITLE', payload: title }), []);
+  const setEditingTitle = useCallback((isEditing) => dispatch({ type: 'SET_EDITING_TITLE', payload: isEditing }), []);
+  const updateNotes = useCallback((notes) => dispatch({ type: 'UPDATE_NOTES', payload: notes }), []);
+  const setEffort = useCallback((effort) => dispatch({ type: 'SET_EFFORT', payload: effort }), []);
+  const setIntensity = useCallback((intensity) => dispatch({ type: 'SET_INTENSITY', payload: intensity }), []);
+  const togglePause = useCallback(() => dispatch({ type: 'TOGGLE_PAUSE' }), []);
+  
+  const updateSet = useCallback((exerciseIndex, setIndex, field, value) => {
+    dispatch({ type: 'UPDATE_SET', payload: { exerciseIndex, setIndex, field, value } });
+  }, []);
+
+  const toggleSetComplete = useCallback((exerciseIndex, setIndex, autoFillFromGhost = true) => {
+    dispatch({ type: 'TOGGLE_SET_COMPLETE', payload: { exerciseIndex, setIndex, autoFillFromGhost } });
+  }, []);
+
+  const addSet = useCallback((exerciseIndex, defaultSet) => {
+    dispatch({ type: 'ADD_SET', payload: { exerciseIndex, defaultSet } });
+  }, []);
+
+  const removeSet = useCallback((exerciseIndex, setIndex) => {
+    dispatch({ type: 'REMOVE_SET', payload: { exerciseIndex, setIndex } });
+  }, []);
+
+  const addExercise = useCallback((exercise, ghostPerformance) => {
+    dispatch({ type: 'ADD_EXERCISE', payload: { exercise, ghostPerformance } });
+  }, []);
+
+  const removeExercise = useCallback((exerciseIndex) => {
+    dispatch({ type: 'REMOVE_EXERCISE', payload: { exerciseIndex } });
+  }, []);
+
+  const reorderExercises = useCallback((fromIndex, toIndex) => {
+    dispatch({ type: 'REORDER_EXERCISES', payload: { fromIndex, toIndex } });
+  }, []);
+
+  const clearSessionBackup = useCallback(() => {
+    if (state.workoutId) {
+      clearLocalBackup(state.workoutId);
+    }
+  }, [state.workoutId]);
+
+  return {
+    state,
+    dispatch,
+    actions: {
+      updateTitle,
+      setEditingTitle,
+      updateNotes,
+      setEffort,
+      setIntensity,
+      togglePause,
+      updateSet,
+      toggleSetComplete,
+      addSet,
+      removeSet,
+      addExercise,
+      removeExercise,
+      reorderExercises,
+      clearSessionBackup,
+    },
+  };
+}

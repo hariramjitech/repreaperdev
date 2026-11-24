@@ -7,11 +7,11 @@ const { ExerciseSubstitutionModel } = require('../../src/models/exerciseSubstitu
 const { getExerciseById } = require('../../src/services/exercise.service');
 
 describe('Exercise catalog seed data', () => {
-  test('contains exactly 200 unique exercises with complete movement data', () => {
-    assert.equal(allExercises.length, 200);
+  test('contains at least 200 unique exercises with complete movement data', () => {
+    assert.ok(allExercises.length >= 200, `Expected at least 200 exercises, found ${allExercises.length}`);
     assert.equal(
       new Set(allExercises.map((exercise) => exercise.canonicalName.toLocaleLowerCase())).size,
-      200
+      allExercises.length
     );
 
     for (const exercise of allExercises) {
@@ -24,9 +24,11 @@ describe('Exercise catalog seed data', () => {
   });
 
   test('exercise schema validates canonical exercise records', async () => {
-    const exercise = new ExerciseModel(allExercises[0]);
-    await exercise.validate();
-    assert.equal(exercise.canonicalName, allExercises[0].canonicalName);
+    for (const exerciseData of allExercises) {
+      const exercise = new ExerciseModel(exerciseData);
+      await exercise.validate();
+      assert.equal(exercise.canonicalName, exerciseData.canonicalName);
+    }
   });
 
   test('catalog search accepts normal queries and rejects excessively long input', () => {

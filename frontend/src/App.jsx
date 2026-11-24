@@ -3,7 +3,6 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import Navbar from './components/layout/Navbar';
 import MobileBottomNav from './components/layout/MobileBottomNav';
 import ErrorBoundary from './components/shared/ErrorBoundary';
-import { AiCoachProvider } from './features/ai/context/AiCoachContext';
 import LandingPage from './features/landing/pages/LandingPage';
 import LoginPage from './features/auth/pages/LoginPage';
 import RegisterPage from './features/auth/pages/RegisterPage';
@@ -21,13 +20,17 @@ import CompetitionDetailsPage from './features/competitions/pages/CompetitionDet
 import LeaderboardPage from './features/leaderboard/pages/LeaderboardPage';
 import SocialFeedPage from './features/social/pages/SocialFeedPage';
 import ProfilePage from './features/profile/pages/ProfilePage';
+import ProgressiveOverloadPage from './features/workouts/pages/ProgressiveOverloadPage';
+import NutritionAnalyticsPage from './features/nutrition/pages/NutritionAnalyticsPage';
+import TermsPage from './features/legal/pages/TermsPage';
+import PrivacyPage from './features/legal/pages/PrivacyPage';
+import AboutPage from './features/legal/pages/AboutPage';
 import ProtectedRoute from './routes/ProtectedRoute';
 import PublicOnlyRoute from './routes/PublicOnlyRoute';
 
 export function App() {
   return (
-    <AiCoachProvider>
-      <div className="min-h-screen bg-[#0B0B0B] text-[#FFFFFF] flex flex-col font-sans selection:bg-[#E10600] selection:text-white relative">
+    <div className="min-h-screen bg-[#0B0B0B] text-[#FFFFFF] flex flex-col font-sans selection:bg-[#E10600] selection:text-white relative">
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2.5 focus:bg-[#E10600] focus:text-white focus:rounded-lg focus:font-bold focus:shadow-2xl focus:ring-2 focus:ring-white transition-all"
@@ -40,6 +43,11 @@ export function App() {
             <Routes>
           {/* Public Landing Page */}
           <Route path="/" element={<LandingPage />} />
+          <Route path="/terms" element={<TermsPage />} />
+          <Route path="/privacy-policy" element={<PrivacyPage />} />
+          <Route path="/privacy" element={<Navigate to="/privacy-policy" replace />} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/history" element={<Navigate to="/workouts?tab=history" replace />} />
 
           {/* Public Auth Routes */}
           <Route
@@ -113,6 +121,16 @@ export function App() {
             }
           />
 
+          {/* Protected Progressive Overload Analytics */}
+          <Route
+            path="/overload"
+            element={
+              <ProtectedRoute>
+                <ProgressiveOverloadPage />
+              </ProtectedRoute>
+            }
+          />
+
           {/* Protected Exercise Codex */}
           <Route
             path="/exercises"
@@ -129,6 +147,14 @@ export function App() {
             element={
               <ProtectedRoute>
                 <NutritionPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/nutrition/analytics"
+            element={
+              <ProtectedRoute>
+                <NutritionAnalyticsPage />
               </ProtectedRoute>
             }
           />
@@ -204,7 +230,6 @@ export function App() {
     </main>
     <MobileBottomNav />
     </div>
-  </AiCoachProvider>
   );
 }
 

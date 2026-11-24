@@ -4,7 +4,7 @@ export const BrandLoadingScreen = ({ statusMessage = 'Forging Iron...' }) => {
   return (
     <div className="min-h-screen w-full bg-[#090A0F] flex flex-col items-center justify-center relative overflow-hidden select-none">
       {/* Background radial crimson aura */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[420px] h-[420px] bg-[#E63946]/10 rounded-full blur-[100px] pointer-events-none" />
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[420px] h-[420px] pointer-events-none bg-[radial-gradient(circle,rgba(230,57,70,0.08),transparent_70%)]" />
 
       {/* Brand Icon with Pulsing Effect */}
       <div className="relative z-10 flex flex-col items-center">

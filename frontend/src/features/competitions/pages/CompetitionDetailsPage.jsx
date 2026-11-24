@@ -58,24 +58,21 @@ export const CompetitionDetailsPage = () => {
           );
         }
 
-        const bData = boardRes.value?.data?.rankings || boardRes.value?.rankings || boardRes.value?.data;
-        if (boardRes.status === 'fulfilled' && Array.isArray(bData)) {
-          setLeaderboard(bData.map((item, idx) => ({
-            id: item.userId || `rank-${item.rankPosition || idx + 1}`,
-            rank: item.rankPosition || idx + 1,
-            handle: item.displayName || 'Athlete',
-            reaperRank: item.reaperRank || item.rankInfo?.name || 'Trainee',
-            score: item.score || 0,
-            verified: item.approvedSubmissionsCount > 0,
-          })));
-        } else {
-          setLeaderboard([]);
-          if (boardRes.status === 'rejected') {
-            setError(boardRes.reason?.message || 'Could not load tournament rankings.');
-          } else {
-            setError('Tournament rankings were not returned in the expected format.');
-          }
-        }
+        const bData = Array.isArray(boardRes.value?.data?.rankings)
+          ? boardRes.value.data.rankings
+          : Array.isArray(boardRes.value?.rankings)
+            ? boardRes.value.rankings
+            : Array.isArray(boardRes.value?.data)
+              ? boardRes.value.data
+              : [];
+        setLeaderboard(bData.map((item, idx) => ({
+          id: item.userId || `rank-${item.rankPosition || idx + 1}`,
+          rank: item.rankPosition || idx + 1,
+          handle: item.displayName || 'Athlete',
+          reaperRank: item.reaperRank || item.rankInfo?.name || 'Trainee',
+          score: item.score || 0,
+          verified: Boolean(item.approvedSubmissionsCount && item.approvedSubmissionsCount > 0),
+        })));
       } catch (err) {
         setError(err?.message || 'Could not load tournament details.');
       } finally {

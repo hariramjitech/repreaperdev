@@ -10,6 +10,7 @@ const {
   findUserByClerkIdentity,
   linkClerkIdentity,
   resolveClerkProvider,
+  requireRole,
 } = require('../../src/middleware/auth.middleware');
 
 test('reuses a profile created by a concurrent auth request', async () => {
@@ -53,18 +54,25 @@ test('recognizes configured super-admin identities by Clerk ID or email', () => 
 });
 
 test('selects the Clerk application assigned to the portal request', () => {
-  assert.equal(
-    resolveClerkProvider({ headers: { 'x-repreaper-app': 'admin' } }),
-    'admin'
-  );
-  assert.equal(
-    resolveClerkProvider({ headers: { origin: 'http://localhost:5174' } }),
-    'admin'
-  );
-  assert.equal(
-    resolveClerkProvider({ headers: { origin: 'http://localhost:5173' } }),
-    'athlete'
-  );
+  const originalAdminOrigin = config.ADMIN_CLIENT_ORIGIN;
+  config.ADMIN_CLIENT_ORIGIN = 'http://localhost:5174';
+
+  try {
+    assert.equal(
+      resolveClerkProvider({ headers: { 'x-repreaper-app': 'admin' } }),
+      'admin'
+    );
+    assert.equal(
+      resolveClerkProvider({ headers: { origin: 'http://localhost:5174' } }),
+      'admin'
+    );
+    assert.equal(
+      resolveClerkProvider({ headers: { origin: 'http://localhost:5173' } }),
+      'athlete'
+    );
+  } finally {
+    config.ADMIN_CLIENT_ORIGIN = originalAdminOrigin;
+  }
 });
 
 test('finds an account linked to the requested Clerk application identity', async () => {
@@ -205,5 +213,51 @@ test.describe('Auth Middleware Verification', () => {
 
     assert.equal(errorPassed?.statusCode, 401);
     assert.equal(req.userId, undefined);
+  });
+
+  test('requireRole rejects athlete even with spoofed x-repreaper-app admin header (RR-505)', () => {
+    const req = {
+      headers: {
+        'x-repreaper-app': 'admin',
+      },
+      user: {
+        _id: 'user_athlete_123',
+        role: 'ATHLETE',
+      },
+    };
+
+    const adminGuard = requireRole('ADMIN', 'SUPER_ADMIN');
+    let errorPassed = null;
+
+    try {
+      adminGuard(req, {}, (err) => {
+        errorPassed = err;
+      });
+    } catch (err) {
+      errorPassed = err;
+    }
+
+    assert.ok(errorPassed, 'Expected error for athlete accessing admin route');
+    assert.equal(errorPassed.statusCode, 403);
+    assert.match(errorPassed.message, /Access denied/);
+  });
+
+  test('requireRole strictly checks database user role and allows verified admin', () => {
+    const req = {
+      headers: {},
+      user: {
+        _id: 'user_admin_123',
+        role: 'ADMIN',
+      },
+    };
+
+    const adminGuard = requireRole('ADMIN', 'SUPER_ADMIN');
+    let nextCalled = false;
+
+    adminGuard(req, {}, () => {
+      nextCalled = true;
+    });
+
+    assert.equal(nextCalled, true);
   });
 });

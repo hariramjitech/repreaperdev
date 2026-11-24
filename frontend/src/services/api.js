@@ -113,6 +113,7 @@ export const profileService = {
 export const exerciseService = {
   list: (params = {}) => apiClient.get('/exercises', { params }),
   getById: (id) => apiClient.get(`/exercises/${id}`),
+  getLastPerformance: (id) => apiClient.get(`/exercises/${id}/last-performance`),
   adminList: (params = {}) => apiClient.get('/exercises/admin/catalog', { params }),
   create: (data) => apiClient.post('/exercises', data),
   update: (id, data) => apiClient.put(`/exercises/${id}`, data),
@@ -146,6 +147,8 @@ export const workoutService = {
   delete: (id) => apiClient.delete(`/workouts/${id}`),
   getHistory: (params = {}) => apiClient.get('/workouts', { params }),
   getById: (id) => apiClient.get(`/workouts/${id}`),
+  getProgressiveOverload: (params = {}) =>
+    apiClient.get('/workouts/analytics/progressive-overload', { params }),
 };
 
 export const progressionService = {
@@ -215,6 +218,8 @@ export const nutritionService = {
   removeEntry: (entryId, date) =>
     apiClient.delete(`/nutrition/entries/${entryId}`, { params: { date } }),
   clearDaily: (date) => apiClient.delete('/nutrition/daily/clear', { params: { date } }),
+  getHistory: (days = 14) => apiClient.get('/nutrition/history', { params: { days } }),
+  copyDay: (data) => apiClient.post('/nutrition/copy-day', data),
   updateWater: (data) => apiClient.patch('/nutrition/daily/water', data),
   updateTargets: (data) => apiClient.patch('/nutrition/daily/targets', data),
 };

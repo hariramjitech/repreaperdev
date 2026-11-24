@@ -32,7 +32,6 @@ import {
   ArrowRight,
   ExternalLink,
   Zap,
-  Clock,
   UserCheck
 } from 'lucide-react';
 
@@ -70,7 +69,6 @@ export const ProfilePage = () => {
   const {
     clerkUser,
     backendUser,
-    profile: authProfile,
     role: authRole,
     refetchProfile
   } = useAuthContext();
@@ -123,6 +121,7 @@ export const ProfilePage = () => {
     injuriesOrLimitations: '',
     privacyVisibility: 'PRIVATE',
     preferredUnits: 'METRIC_KG',
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
   });
 
   // Load profile details
@@ -175,6 +174,7 @@ export const ProfilePage = () => {
             injuriesOrLimitations: profile.injuriesOrLimitations || '',
             privacyVisibility: profile.privacyVisibility || 'PRIVATE',
             preferredUnits: profile.preferredUnits || 'METRIC_KG',
+            timezone: profile.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
           });
         }
       } catch (err) {
@@ -259,6 +259,7 @@ export const ProfilePage = () => {
         injuriesOrLimitations: editForm.injuriesOrLimitations.slice(0, 500),
         privacyVisibility: editForm.privacyVisibility,
         preferredUnits: editForm.preferredUnits,
+        timezone: editForm.timezone ? editForm.timezone.trim() : undefined,
       };
 
       const res = await profileService.updateProfile(payload);
@@ -289,13 +290,6 @@ export const ProfilePage = () => {
     const feet = Math.floor(totalInches / 12);
     const inches = Math.round(totalInches % 12);
     return `${cm} cm (${feet}'${inches}")`;
-  };
-
-  // Helper: Format Weight (kg and lbs)
-  const formatWeight = (kg) => {
-    if (!kg) return '--';
-    const lbs = Math.round(kg * 2.20462 * 10) / 10;
-    return `${kg} kg (${lbs} lbs)`;
   };
 
   // Helper: Calculate BMI
@@ -1528,6 +1522,46 @@ export const ProfilePage = () => {
                     onChange={(e) => setEditForm({ ...editForm, injuriesOrLimitations: e.target.value })}
                     className="w-full bg-[#181818] border border-white/[0.1] focus:border-[#E10600] rounded-xl px-3.5 py-2.5 text-white text-xs outline-none"
                   />
+                </div>
+              </div>
+
+              {/* SECTION: Regional Timezone & Units */}
+              <div className="space-y-4 pt-4 border-t border-white/[0.08]">
+                <h4 className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#E10600] flex items-center gap-1.5">
+                  <Globe className="w-3.5 h-3.5" />
+                  5. Regional Timezone & Units
+                </h4>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-[11px] font-mono font-bold uppercase text-neutral-300 mb-1.5">
+                      IANA Timezone (Daily Caps & Routine Split Sync)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Asia/Kolkata, America/New_York, Europe/London"
+                      value={editForm.timezone}
+                      onChange={(e) => setEditForm({ ...editForm, timezone: e.target.value })}
+                      className="w-full bg-[#181818] border border-white/[0.1] focus:border-[#E10600] rounded-xl px-3.5 py-2.5 text-white text-xs font-mono outline-none"
+                    />
+                    <span className="text-[10px] text-neutral-400 mt-1 block">
+                      Local device detected: {Intl.DateTimeFormat().resolvedOptions().timeZone}
+                    </span>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-mono font-bold uppercase text-neutral-300 mb-1.5">
+                      Measurement System
+                    </label>
+                    <select
+                      value={editForm.preferredUnits}
+                      onChange={(e) => setEditForm({ ...editForm, preferredUnits: e.target.value })}
+                      className="w-full bg-[#181818] border border-white/[0.1] focus:border-[#E10600] rounded-xl px-3 py-2.5 text-white text-xs outline-none"
+                    >
+                      <option value="METRIC_KG">Metric System (kg, cm)</option>
+                      <option value="IMPERIAL_LBS">Imperial System (lbs, inches)</option>
+                    </select>
+                  </div>
                 </div>
               </div>
 

@@ -44,13 +44,23 @@ const queryExercisesSchema = z.object({
   query: z
     .object({
       search: z.string().trim().max(100).optional(),
+      query: z.string().trim().max(100).optional(),
+      q: z.string().trim().max(100).optional(),
       movementPattern: z.enum(MovementPatterns).optional(),
       equipmentRequired: z.enum(EquipmentTypes).optional(),
+      equipment: z.string().trim().optional(),
       primaryMuscle: z.string().trim().optional(),
+      muscle: z.string().trim().optional(),
       skillLevel: z.enum(SkillLevels).optional(),
       limit: z.coerce.number().int().min(1).max(500).default(50),
       page: z.coerce.number().int().min(1).default(1),
     })
+    .transform((data) => ({
+      ...data,
+      search: data.search || data.query || data.q || undefined,
+      equipmentRequired: data.equipmentRequired || (data.equipment ? data.equipment.toUpperCase() : undefined),
+      primaryMuscle: data.primaryMuscle || data.muscle || undefined,
+    }))
     .optional(),
 });
 

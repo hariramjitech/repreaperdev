@@ -132,6 +132,21 @@ const WorkoutSessionSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    bloodAwarded: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    effortMultiplier: {
+      type: Number,
+      default: 1.0,
+    },
+    intensityNumber: {
+      type: Number,
+      default: 1.0,
+      min: 0.5,
+      max: 5.0,
+    },
     idempotencyKey: {
       type: String,
       trim: true,

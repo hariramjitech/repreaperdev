@@ -46,6 +46,7 @@ export const AuthProvider = ({ children }) => {
     }
 
     setIsLoadingBackend(true);
+    const clientTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
     try {
       // 1. Fetch current profile from backend
@@ -53,6 +54,17 @@ export const AuthProvider = ({ children }) => {
       if (syncRequestId.current === requestId && res?.data) {
         setBackendUser(res.data.user);
         setProfile(res.data.profile);
+
+        // If backend profile is missing a timezone or is on fallback UTC, sync client timezone
+        if ((!res.data.profile?.timezone || res.data.profile?.timezone === 'UTC') && clientTimezone !== 'UTC') {
+          authService.syncUser({ timezone: clientTimezone })
+            .then((syncRes) => {
+              if (syncRes?.data?.profile && syncRequestId.current === requestId) {
+                setProfile(syncRes.data.profile);
+              }
+            })
+            .catch(() => {});
+        }
       }
     } catch (err) {
       console.warn('[AuthContext] Backend sync initial fetch failed, attempting explicit sync...', err);
@@ -63,6 +75,7 @@ export const AuthProvider = ({ children }) => {
           firstName: clerkUser.firstName,
           lastName: clerkUser.lastName,
           imageUrl: clerkUser.imageUrl,
+          timezone: clientTimezone,
         });
         if (syncRequestId.current === requestId && syncRes?.data) {
           setBackendUser(syncRes.data.user);

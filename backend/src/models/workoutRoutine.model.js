@@ -91,6 +91,12 @@ const RoutineDaySchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    intensityNumber: {
+      type: Number,
+      min: 0.5,
+      max: 5.0,
+      default: 1.0,
+    },
     exercises: {
       type: [RoutineExerciseSchema],
       default: [],
@@ -146,6 +152,12 @@ const WorkoutRoutineSchema = new mongoose.Schema(
     schedule: {
       type: [RoutineDaySchema],
       default: [],
+    },
+    intensityNumber: {
+      type: Number,
+      min: 0.5,
+      max: 5.0,
+      default: 1.0,
     },
   },
   {

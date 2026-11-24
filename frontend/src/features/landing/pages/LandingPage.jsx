@@ -162,7 +162,7 @@ export const LandingPage = () => {
       {/* Hero Section with Tactical Engineering Grid */}
       <section className="relative z-10 max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-8 sm:pt-20 pb-12 sm:pb-16 tactical-grid">
         {/* Ambient Crimson Aura */}
-        <div className="absolute top-16 left-1/2 -translate-x-1/2 w-[550px] max-w-full h-[320px] bg-[#E10600]/12 rounded-full blur-[140px] pointer-events-none -z-10" />
+        <div className="absolute top-16 left-1/2 -translate-x-1/2 w-[550px] max-w-full h-[320px] pointer-events-none -z-10 bg-[radial-gradient(ellipse_at_center,rgba(225,6,0,0.1),transparent_70%)]" />
 
         <div className="max-w-4xl mx-auto text-center flex flex-col items-center">
           

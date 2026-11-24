@@ -1,6 +1,7 @@
 const asyncHandler = require('../utils/asyncHandler');
 const ApiResponse = require('../utils/ApiResponse');
 const exerciseService = require('../services/exercise.service');
+const workoutService = require('../services/workout.service');
 
 /**
  * @desc    List and search exercises with filtering
@@ -85,10 +86,37 @@ const bulkImportExercises = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, result, 'Exercises bulk import completed');
 });
 
+/**
+ * @desc    AI Smart Search: Semantic and colloquial exercise search
+ * @route   GET /api/v1/exercises/smart-search
+ * @route   POST /api/v1/exercises/smart-search
+ * @access  Public
+ */
+const smartSearchExercises = asyncHandler(async (req, res) => {
+  const query = req.query.q || req.query.search || req.body?.query || req.body?.q || '';
+  const limit = req.query.limit || req.body?.limit || 10;
+  const result = await exerciseService.smartSearchExercises(query, limit);
+  return ApiResponse.success(res, result, 'Smart search executed successfully');
+});
+
+/**
+ * @desc    Get athlete's last performance for an exercise (ghost values)
+ * @route   GET /api/v1/exercises/:id/last-performance
+ * @access  Private
+ */
+const getLastPerformance = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const userId = req.userId || req.user?._id;
+  const data = await workoutService.getExerciseLastPerformance(id, userId);
+  return ApiResponse.success(res, data, 'Last exercise performance retrieved successfully');
+});
+
 module.exports = {
   listExercises,
   listAdminExercises,
+  smartSearchExercises,
   getExerciseById,
+  getLastPerformance,
   createExercise,
   updateExercise,
   deleteExercise,

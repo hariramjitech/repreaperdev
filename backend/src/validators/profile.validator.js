@@ -35,6 +35,7 @@ const updateProfileSchema = z.object({
       .min(1, 'Select at least one equipment type')
       .optional(),
     trainingDaysPerWeek: z.number().int().min(1).max(7).optional(),
+    timezone: z.string().trim().max(100).optional(),
     preferredUnits: z.enum(['METRIC_KG', 'IMPERIAL_LBS']).optional(),
     privacyVisibility: z.enum(['PUBLIC', 'FRIENDS_ONLY', 'PRIVATE']).optional(),
     // Biometric & Fitness Metrics
@@ -84,6 +85,7 @@ const onboardingSchema = z.object({
       .min(1, 'Select at least one equipment type')
       .default(['BODYWEIGHT']),
     trainingDaysPerWeek: z.number().int().min(1).max(7).default(4),
+    timezone: z.string().trim().max(100).optional(),
     preferredUnits: z.enum(['METRIC_KG', 'IMPERIAL_LBS']).default('METRIC_KG'),
   }).strict(),
 });

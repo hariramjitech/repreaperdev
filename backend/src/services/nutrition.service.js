@@ -12,10 +12,10 @@ function ensureNutritionDatabaseAvailable() {
   }
 }
 
-async function listFoods({ search, category } = {}) {
+async function listFoods({ search, category, limit } = {}) {
   ensureNutritionDatabaseAvailable();
   const filter = { isPublished: true };
-  if (category) filter.category = category;
+  if (category && category !== 'ALL') filter.category = category;
   if (search) {
     const escaped = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     filter.$or = [
@@ -25,7 +25,11 @@ async function listFoods({ search, category } = {}) {
       { portion: { $regex: escaped, $options: 'i' } },
     ];
   }
-  return NutritionFoodModel.find(filter).sort({ cuisine: 1, name: 1 }).lean();
+  let query = NutritionFoodModel.find(filter).sort({ cuisine: 1, name: 1 });
+  if (limit) {
+    query = query.limit(Math.min(500, Math.max(1, Number(limit))));
+  }
+  return query.lean();
 }
 
 async function listAdminFoods({ search, category } = {}) {
@@ -269,6 +273,138 @@ async function updateTargets(userId, dateKey, targets) {
   return getDailyLog(userId, dateKey);
 }
 
+async function getNutritionHistory(userId, days = 14) {
+  const limitDays = Math.min(90, Math.max(1, Number(days) || 14));
+  const endDate = new Date();
+  const startDate = new Date();
+  startDate.setDate(endDate.getDate() - (limitDays - 1));
+
+  const formatKey = (d) => {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
+  const startDateKey = formatKey(startDate);
+  const endDateKey = formatKey(endDate);
+
+  const [logs, profile, savedSettings] = await Promise.all([
+    NutritionLogModel.find({
+      userId,
+      dateKey: { $gte: startDateKey, $lte: endDateKey },
+    }).sort({ dateKey: -1 }).lean(),
+    ProfileModel.findOne({ userId }).select('weight height age gender activityLevel dailyCalorieTarget dailyWaterTargetLiters').lean(),
+    NutritionSettingsModel.findOne({ userId }).lean(),
+  ]);
+
+  const defaultRecommendation = calculateNutritionRecommendation(profile || {}, false);
+  const baseTarget = savedSettings?.targets || defaultRecommendation || { calories: 2000, protein: 120, carbs: 250, fat: 65, waterMl: 2500 };
+
+  const logMap = new Map();
+  logs.forEach((l) => logMap.set(l.dateKey, l));
+
+  const history = [];
+  const curr = new Date(endDate);
+  for (let i = 0; i < limitDays; i++) {
+    const key = formatKey(curr);
+    const existingLog = logMap.get(key);
+
+    let totalCalories = 0;
+    let totalProtein = 0;
+    let totalCarbs = 0;
+    let totalFat = 0;
+
+    if (existingLog && Array.isArray(existingLog.entries)) {
+      existingLog.entries.forEach((e) => {
+        totalCalories += Number(e.calories) || 0;
+        totalProtein += Number(e.protein) || 0;
+        totalCarbs += Number(e.carbs) || 0;
+        totalFat += Number(e.fat) || 0;
+      });
+    }
+
+    const dayTargets = existingLog?.targets || baseTarget;
+    history.push({
+      dateKey: key,
+      hasEntries: Boolean(existingLog && existingLog.entries?.length > 0),
+      entriesCount: existingLog?.entries?.length || 0,
+      totalCalories: Math.round(totalCalories),
+      totalProtein: Math.round(totalProtein * 10) / 10,
+      totalCarbs: Math.round(totalCarbs * 10) / 10,
+      totalFat: Math.round(totalFat * 10) / 10,
+      waterConsumedMl: existingLog?.waterConsumedMl || 0,
+      targetCalories: dayTargets?.calories || 2000,
+      targetProtein: dayTargets?.protein || 120,
+      targetWaterMl: dayTargets?.waterMl || 2500,
+      entries: (existingLog?.entries || []).map((e) => ({
+        _id: e._id,
+        foodId: e.foodId || null,
+        name: e.name,
+        portion: e.portion,
+        quantity: e.quantity || 1,
+        calories: e.calories,
+        protein: e.protein,
+        carbs: e.carbs,
+        fat: e.fat,
+        category: e.category,
+        phase: e.phase,
+      })),
+    });
+
+    curr.setDate(curr.getDate() - 1);
+  }
+
+  const trackedDays = history.filter((h) => h.hasEntries);
+
+  return {
+    history,
+    summary: {
+      daysTracked: trackedDays.length,
+      averageCalories: trackedDays.length > 0
+        ? Math.round(trackedDays.reduce((sum, h) => sum + h.totalCalories, 0) / trackedDays.length)
+        : 0,
+      averageProtein: trackedDays.length > 0
+        ? Math.round(trackedDays.reduce((sum, h) => sum + h.totalProtein, 0) / trackedDays.length)
+        : 0,
+    },
+  };
+}
+
+async function copyDayEntries(userId, fromDateKey, toDateKey, phase = null) {
+  const sourceLog = await NutritionLogModel.findOne({ userId, dateKey: fromDateKey });
+  if (!sourceLog || !Array.isArray(sourceLog.entries) || sourceLog.entries.length === 0) {
+    throw ApiError.notFound(`No food entries were logged for ${fromDateKey} to copy.`);
+  }
+
+  const entriesToCopy = phase
+    ? sourceLog.entries.filter((e) => e.phase === phase)
+    : sourceLog.entries;
+
+  if (entriesToCopy.length === 0) {
+    throw ApiError.notFound(`No entries found in ${phase} phase on ${fromDateKey}.`);
+  }
+
+  const targetLog = await getOrCreateLog(userId, toDateKey);
+  entriesToCopy.forEach((e) => {
+    targetLog.entries.push({
+      foodId: e.foodId || null,
+      name: e.name,
+      portion: e.portion,
+      quantity: e.quantity || 1,
+      calories: e.calories,
+      protein: e.protein,
+      carbs: e.carbs,
+      fat: e.fat,
+      category: e.category,
+      phase: e.phase,
+    });
+  });
+
+  await targetLog.save();
+  return getDailyLog(userId, toDateKey);
+}
+
 module.exports = {
   listFoods,
   listAdminFoods,
@@ -277,6 +413,8 @@ module.exports = {
   archiveFood,
   calculateNutritionRecommendation,
   getDailyLog,
+  getNutritionHistory,
+  copyDayEntries,
   addEntry,
   removeEntry,
   clearDailyEntries,

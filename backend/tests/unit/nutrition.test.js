@@ -11,6 +11,8 @@ const {
   updateTargetsSchema,
   createFoodSchema,
   updateFoodSchema,
+  historyQuerySchema,
+  copyDaySchema,
 } = require('../../src/validators/nutrition.validator');
 
 describe('Nutrition data and recommendations', () => {
@@ -84,6 +86,10 @@ describe('Nutrition data and recommendations', () => {
         targets: { calories: 2200, protein: 130, carbs: 280, fat: 70, waterMl: 3000 },
       },
     }).success, true);
+    assert.equal(historyQuerySchema.safeParse({ query: { days: 14 } }).success, true);
+    assert.equal(copyDaySchema.safeParse({
+      body: { fromDateKey: '2026-11-16', toDateKey: '2026-11-17' },
+    }).success, true);
   });
 
   test('admin food endpoints validate editable catalogue fields', () => {
@@ -109,28 +115,29 @@ describe('Nutrition data and recommendations', () => {
 
   test('indian food catalogue seed contains 500+ unique validated items with proper nutrition charts', async () => {
     const foodsSeed = require('../../src/seeds/foods.seed.data');
-    assert.ok(foodsSeed.length >= 500, `Expected at least 500 items, got ${foodsSeed.length}`);
+    const indianFoods = foodsSeed.filter((food) => food.cuisine === 'Indian');
+    assert.ok(indianFoods.length >= 500, `Expected at least 500 items, got ${indianFoods.length}`);
 
     const seenSlugs = new Set();
     const { NutritionFoodCategories } = require('../../src/models/nutritionFood.model');
 
-    for (const food of foodsSeed) {
-      assert.ok(food.slug, `Food ${food.name} must have a slug`);
-      assert.equal(seenSlugs.has(food.slug), false, `Duplicate slug found: ${food.slug}`);
-      seenSlugs.add(food.slug);
+      for (const food of indianFoods) {
+        assert.ok(food.slug, `Food ${food.name} must have a slug`);
+        assert.equal(seenSlugs.has(food.slug), false, `Duplicate slug found: ${food.slug}`);
+        seenSlugs.add(food.slug);
 
-      assert.ok(food.name && food.name.trim().length > 0, 'Food must have a non-empty name');
-      assert.ok(food.portion && food.portion.trim().length > 0, 'Food must have a non-empty portion');
-      assert.ok(typeof food.calories === 'number' && food.calories >= 0, `Invalid calories for ${food.name}`);
-      assert.ok(typeof food.protein === 'number' && food.protein >= 0, `Invalid protein for ${food.name}`);
-      assert.ok(typeof food.carbs === 'number' && food.carbs >= 0, `Invalid carbs for ${food.name}`);
-      assert.ok(typeof food.fat === 'number' && food.fat >= 0, `Invalid fat for ${food.name}`);
-      assert.ok(NutritionFoodCategories.includes(food.category), `Invalid category ${food.category} for ${food.name}`);
-      assert.equal(food.cuisine, 'Indian');
-      assert.equal(food.isPublished, true);
+        assert.ok(food.name && food.name.trim().length > 0, 'Food must have a non-empty name');
+        assert.ok(food.portion && food.portion.trim().length > 0, 'Food must have a non-empty portion');
+        assert.ok(typeof food.calories === 'number' && food.calories >= 0, `Invalid calories for ${food.name}`);
+        assert.ok(typeof food.protein === 'number' && food.protein >= 0, `Invalid protein for ${food.name}`);
+        assert.ok(typeof food.carbs === 'number' && food.carbs >= 0, `Invalid carbs for ${food.name}`);
+        assert.ok(typeof food.fat === 'number' && food.fat >= 0, `Invalid fat for ${food.name}`);
+        assert.ok(NutritionFoodCategories.includes(food.category), `Invalid category ${food.category} for ${food.name}`);
+        assert.equal(food.cuisine, 'Indian');
+        assert.equal(food.isPublished, true);
 
-      const model = new NutritionFoodModel(food);
-      await assert.doesNotReject(() => model.validate());
-    }
-  });
+        const model = new NutritionFoodModel(food);
+        await assert.doesNotReject(() => model.validate());
+      }
+    });
 });

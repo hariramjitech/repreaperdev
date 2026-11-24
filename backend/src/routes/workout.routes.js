@@ -21,6 +21,9 @@ router.use(requireApiAuth, authenticateAndSyncUser);
 // GET /api/v1/workouts/active — Current active in-progress workout
 router.get('/active', workoutController.getActiveWorkout);
 
+// GET /api/v1/workouts/analytics/progressive-overload — Athlete Progressive Overload telemetry
+router.get('/analytics/progressive-overload', workoutController.getProgressiveOverload);
+
 // POST /api/v1/workouts — Start new workout
 router.post('/', validate(startWorkoutSchema), workoutController.startWorkout);
 

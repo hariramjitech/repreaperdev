@@ -12,8 +12,7 @@ import {
   AlertCircle,
   Building2,
   Dumbbell,
-  CheckCircle2,
-  Info
+  CheckCircle2
 } from 'lucide-react';
 
 const SCORING_MODES = [

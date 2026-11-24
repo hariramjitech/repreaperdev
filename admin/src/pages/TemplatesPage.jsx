@@ -35,6 +35,7 @@ const DEFAULT_FORM = {
   description: '',
   splitType: 'PUSH_PULL_LEGS',
   daysPerWeek: 3,
+  intensityNumber: 2.0,
   schedule: JSON.stringify(DEFAULT_SCHEDULE, null, 2),
 };
 
@@ -89,6 +90,7 @@ export const TemplatesPage = () => {
       description: tpl.description || '',
       splitType: tpl.splitType || 'CUSTOM',
       daysPerWeek: tpl.daysPerWeek || 3,
+      intensityNumber: typeof tpl.intensityNumber === 'number' ? tpl.intensityNumber : 2.0,
       schedule: JSON.stringify(tpl.schedule || [], null, 2),
     });
     setIsModalOpen(true);
@@ -114,6 +116,7 @@ export const TemplatesPage = () => {
         description: form.description.trim(),
         splitType: form.splitType,
         daysPerWeek: Number(form.daysPerWeek) || 1,
+        intensityNumber: Number(form.intensityNumber) || 1.0,
         schedule: scheduleData,
       };
 
@@ -258,8 +261,11 @@ export const TemplatesPage = () => {
                 <h3 className="font-bold text-sm text-white line-clamp-1">{tpl.name}</h3>
                 <p className="text-xs text-zinc-400 mt-1 line-clamp-2">{tpl.description || 'No description provided.'}</p>
 
-                <div className="mt-3 pt-3 border-t border-zinc-800/60 text-[11px] font-mono text-zinc-400">
+                <div className="mt-3 pt-3 border-t border-zinc-800/60 flex items-center justify-between text-[11px] font-mono text-zinc-400">
                   <span>{(tpl.schedule || []).length} scheduled training days</span>
+                  <span className="px-2 py-0.5 rounded bg-red-950/50 border border-red-500/30 text-red-400 font-bold">
+                    ⚡ INTENSITY: {tpl.intensityNumber ?? 1.0}x
+                  </span>
                 </div>
               </div>
 
@@ -348,6 +354,29 @@ export const TemplatesPage = () => {
                   className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-750 text-white focus:outline-none focus:border-red-500 font-mono"
                 />
               </div>
+            </div>
+
+            <div className="p-3 rounded-lg bg-zinc-950/60 border border-zinc-800/80 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className="text-zinc-200 font-semibold text-xs flex items-center gap-1.5">
+                  <span className="text-red-400">⚡</span> Intensity Number (Admin Only)
+                </label>
+                <span className="font-mono text-red-400 font-bold text-xs bg-red-950/50 px-2 py-0.5 rounded border border-red-500/30">
+                  {Number(form.intensityNumber || 1.0).toFixed(1)}x XP Multiplier
+                </span>
+              </div>
+              <input
+                type="number"
+                step="0.1"
+                min="0.5"
+                max="5.0"
+                value={form.intensityNumber}
+                onChange={(e) => setForm({ ...form, intensityNumber: e.target.value })}
+                className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-750 text-white focus:outline-none focus:border-red-500 font-mono"
+              />
+              <p className="text-[10px] text-zinc-400 leading-relaxed">
+                Hidden from regular web app. Calibrated so ~2.0x intense workouts award up to 22 XP, taking ~2 months of intense training to reach 990 XP (1 rank tier).
+              </p>
             </div>
 
             <div>

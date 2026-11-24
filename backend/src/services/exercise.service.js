@@ -4,30 +4,82 @@ const { ExerciseSubstitutionModel } = require('../models/exerciseSubstitution.mo
 const { WorkoutRoutineModel } = require('../models/workoutRoutine.model');
 const ApiError = require('../utils/ApiError');
 const { validateExerciseQuality } = require('../utils/exerciseQualityGate');
+const geminiService = require('./gemini.service');
 
 let substitutionsSeeded = false;
 
+const STOP_WORDS = new Set([
+  'and', 'or', 'with', 'for', 'the', 'a', 'an', 'to', 'in', 'on', 'at', 'of', 'by',
+  'tight', 'sore', 'pump', 'burn', 'stiff', 'hurts', 'workout', 'workouts',
+  'exercise', 'exercises', 'movement', 'movements', 'day', 'routine', 'training',
+  'session', 'good', 'best', 'heavy', 'light',
+]);
+
 const exerciseSearchSynonyms = {
-  chest: ['pectoralis', 'pecs', 'pectoral'],
-  pec: ['chest', 'pectoralis', 'pectoral'],
-  pecs: ['chest', 'pectoralis', 'pectoral'],
-  pectoralis: ['chest', 'pecs'],
-  back: ['latissimus', 'lats', 'rhomboids', 'trapezius'],
-  lats: ['back', 'latissimus'],
+  // Triceps & shorthand
+  tri: ['tricep', 'triceps', 'skull crusher', 'pushdown', 'dip', 'close grip'],
+  tris: ['tricep', 'triceps', 'skull crusher', 'pushdown', 'dip'],
+  trice: ['tricep', 'triceps', 'skull crusher', 'pushdown', 'dip'],
+  tricep: ['triceps', 'pushdown', 'skull crusher'],
+  triceps: ['tricep', 'pushdown', 'dip'],
+
+  // Biceps & shorthand
+  bi: ['bicep', 'biceps', 'curl', 'chin-up', 'hammer'],
+  bis: ['bicep', 'biceps', 'curl', 'chin-up', 'hammer'],
+  bice: ['bicep', 'biceps', 'curl', 'chin-up', 'preacher'],
+  bicep: ['biceps', 'curl', 'preacher', 'hammer'],
+  biceps: ['bicep', 'curl'],
+
+  // Chest & shorthand
+  chest: ['pectoralis', 'pecs', 'pectoral', 'bench', 'fly', 'press', 'push-up', 'dip'],
+  pec: ['chest', 'pectoralis', 'pectoral', 'bench', 'fly'],
+  pecs: ['chest', 'pectoralis', 'pectoral', 'bench', 'fly'],
+  pectoralis: ['chest', 'pecs', 'bench'],
+
+  // Back & Lats
+  back: ['latissimus', 'lats', 'rhomboids', 'trapezius', 'row', 'pull', 'deadlift'],
+  lat: ['back', 'latissimus', 'pulldown', 'pull-up'],
+  lats: ['back', 'latissimus', 'pulldown', 'pull-up', 'row'],
   latissimus: ['back', 'lats'],
-  legs: ['quadriceps', 'quads', 'hamstrings', 'glutes', 'calves'],
-  quads: ['quadriceps'],
-  quadriceps: ['quads'],
-  glutes: ['gluteus'],
-  glute: ['glutes', 'gluteus'],
-  hamstrings: ['biceps femoris'],
-  shoulders: ['deltoids', 'deltoid'],
-  shoulder: ['deltoids', 'deltoid'],
-  deltoids: ['shoulders'],
-  biceps: ['bicep'],
-  triceps: ['tricep'],
-  abs: ['abdominals', 'rectus abdominis', 'core'],
-  core: ['abs', 'abdominals'],
+  traps: ['trapezius', 'shrug', 'upper back'],
+  trapezius: ['traps', 'shrug'],
+
+  // Legs & Lower Body
+  legs: ['quadriceps', 'quads', 'hamstrings', 'glutes', 'calves', 'squat', 'leg press'],
+  quad: ['quadriceps', 'quads', 'squat', 'leg extension', 'lunge'],
+  quads: ['quadriceps', 'squat', 'leg extension', 'lunge', 'leg press'],
+  quadriceps: ['quads', 'squat'],
+  glute: ['glutes', 'gluteus', 'hip thrust', 'deadlift', 'squat'],
+  glutes: ['gluteus', 'glute', 'hip thrust', 'bridge'],
+  ham: ['hamstrings', 'biceps femoris', 'rdl', 'deadlift', 'leg curl'],
+  hams: ['hamstrings', 'biceps femoris', 'leg curl', 'rdl'],
+  hamstring: ['hamstrings', 'biceps femoris', 'leg curl', 'rdl'],
+  hamstrings: ['biceps femoris', 'leg curl', 'rdl', 'good morning'],
+  calves: ['calf', 'gastrocnemius', 'soleus', 'calf raise'],
+  calf: ['calves', 'gastrocnemius', 'soleus', 'calf raise'],
+
+  // Shoulders & Delts
+  shoulder: ['deltoids', 'deltoid', 'delts', 'overhead press', 'lateral raise'],
+  shoulders: ['deltoids', 'deltoid', 'delts', 'overhead press', 'lateral raise'],
+  delt: ['deltoids', 'deltoid', 'shoulders', 'lateral raise', 'face pull'],
+  delts: ['deltoids', 'deltoid', 'shoulders', 'lateral raise', 'face pull'],
+  deltoids: ['shoulders', 'delts'],
+
+  // Core & Abs
+  ab: ['abs', 'abdominals', 'core', 'plank', 'crunch'],
+  abs: ['abdominals', 'rectus abdominis', 'core', 'plank', 'crunch', 'leg raise'],
+  core: ['abs', 'abdominals', 'plank'],
+
+  // Common Typos & Vernacular
+  sqaut: ['squat'],
+  sqauts: ['squat'],
+  benc: ['bench', 'bench press'],
+  deadtlift: ['deadlift'],
+  rdl: ['romanian deadlift'],
+  ohp: ['overhead press'],
+  pullup: ['pull up', 'pull-up'],
+  chinup: ['chin up', 'chin-up'],
+  pushup: ['push up', 'push-up'],
 };
 
 // Issue #17: canonical equipment normalization map
@@ -213,8 +265,11 @@ async function listExercises(query = {}, includeUnpublished = false) {
       'coachingCues',
       'contraindications',
     ];
-    const searchTerms = search.trim().toLowerCase().split(/\s+/);
-    filter.$and = searchTerms.map((term) => {
+    const rawTerms = search.trim().toLowerCase().split(/[\s,+/&]+/);
+    const nonStopTerms = rawTerms.filter((term) => term.length > 0 && !STOP_WORDS.has(term));
+    const searchTerms = nonStopTerms.length > 0 ? nonStopTerms : rawTerms.filter((t) => t.length > 0);
+
+    const termConditions = searchTerms.map((term) => {
       const candidates = [term, ...(exerciseSearchSynonyms[term] || [])];
       return {
         $or: candidates.flatMap((candidate) =>
@@ -224,6 +279,20 @@ async function listExercises(query = {}, includeUnpublished = false) {
         ),
       };
     });
+
+    if (termConditions.length === 1) {
+      filter.$and = termConditions;
+    } else if (termConditions.length > 1) {
+      // First try strict $and. If that finds no matches (e.g. for split combinations like "bice and back"),
+      // fallback to $or so lifters receive matches for all requested target areas.
+      const andFilter = { ...filter, $and: termConditions };
+      const andCount = await ExerciseModel.countDocuments(andFilter);
+      if (andCount > 0) {
+        filter.$and = termConditions;
+      } else {
+        filter.$or = termConditions;
+      }
+    }
   }
 
   if (movementPattern) {
@@ -325,9 +394,16 @@ async function getExerciseById(id) {
     }
   }
 
+  const combinedSubstitutions = [
+    ...outgoing.map((entry) => ({ ...entry, direction: 'OUTGOING' })),
+    ...incoming.map((entry) => ({ ...entry, direction: 'INCOMING' })),
+  ];
+  combinedSubstitutions.outgoing = outgoing;
+  combinedSubstitutions.incoming = incoming;
+
   return {
     ...exercise,
-    substitutions: { outgoing, incoming },
+    substitutions: combinedSubstitutions,
   };
 }
 
@@ -543,9 +619,87 @@ function escapeRegex(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/**
+ * Smart AI Search: Combines Gemini 3.1 Flash with offline heuristic ranking
+ * to interpret lifter intent, symptoms, slang, and split pairings.
+ */
+async function smartSearchExercises(query, limit = 10) {
+  if (!query || !query.trim()) {
+    return { exercises: [], query: '', total: 0, interpretedBy: 'EMPTY' };
+  }
+
+  const cleanQuery = query.trim();
+  const take = Math.min(50, Math.max(1, Number(limit) || 10));
+
+  if (mongoose.connection.readyState !== 1) {
+    throw ApiError.serviceUnavailable('Exercise catalogue is currently unavailable. Please try again shortly.');
+  }
+
+  // Fetch published catalogue
+  const allExercises = await ExerciseModel.find({ isPublished: { $ne: false } })
+    .select('canonicalName aliases primaryMuscle secondaryMuscles movementPattern equipmentRequired instructions coachingCues contraindications')
+    .lean();
+
+  if (!allExercises || allExercises.length === 0) {
+    return { exercises: [], query: cleanQuery, total: 0, interpretedBy: 'EMPTY_CATALOGUE' };
+  }
+
+  // Call Gemini service for semantic understanding
+  const aiResult = await geminiService.smartSearchExercises({
+    query: cleanQuery,
+    availableExercises: allExercises,
+    limit: take,
+  });
+
+  const nameToDocMap = new Map();
+  for (const ex of allExercises) {
+    nameToDocMap.set((ex.canonicalName || '').toLowerCase(), ex);
+  }
+
+  const matches = aiResult?.matches || [];
+  const selectedDocs = [];
+  const addedIds = new Set();
+
+  for (const match of matches) {
+    const doc = nameToDocMap.get((match.canonicalName || '').toLowerCase());
+    if (doc && !addedIds.has(String(doc._id))) {
+      selectedDocs.push({
+        ...formatExercise(doc),
+        aiReason: match.reason || `Targeted match for "${cleanQuery}"`,
+      });
+      addedIds.add(String(doc._id));
+    }
+  }
+
+  // If we need more items to satisfy limit, supplement with heuristic scoring
+  if (selectedDocs.length < take) {
+    const candidateNames = allExercises.map((e) => e.canonicalName);
+    const heuristics = geminiService.fallbackHeuristicSearch(cleanQuery, candidateNames, take);
+    for (const h of heuristics) {
+      const doc = nameToDocMap.get((h.canonicalName || '').toLowerCase());
+      if (doc && !addedIds.has(String(doc._id))) {
+        selectedDocs.push({
+          ...formatExercise(doc),
+          aiReason: h.reason || `Biomechanical match for "${cleanQuery}"`,
+        });
+        addedIds.add(String(doc._id));
+        if (selectedDocs.length >= take) break;
+      }
+    }
+  }
+
+  return {
+    exercises: selectedDocs,
+    query: cleanQuery,
+    total: selectedDocs.length,
+    interpretedBy: aiResult?.interpretedBy || 'GEMINI_AI',
+  };
+}
+
 module.exports = {
   ensureExerciseSubstitutionsSeeded,
   listExercises,
+  smartSearchExercises,
   getExerciseById,
   createExercise,
   updateExercise,

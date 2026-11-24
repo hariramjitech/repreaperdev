@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { UserButton } from '@clerk/react';
 import { useAuthContext } from '../../features/auth/context/AuthContext';
-import { useAiCoach } from '../../features/ai/context/AiCoachContext';
 import {
   Flame,
   Trophy,
@@ -13,15 +12,14 @@ import {
   LogOut,
   Menu,
   X,
-  Skull,
   Utensils,
+  TrendingUp,
   Droplets,
   User,
 } from 'lucide-react';
 
 export const Navbar = () => {
   const { isSignedIn, rank, level, signOut, profile, role } = useAuthContext();
-  const { openAiCoach } = useAiCoach();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -34,6 +32,7 @@ export const Navbar = () => {
   const navLinks = [
     { label: 'Dashboard', path: '/dashboard', icon: Flame, authOnly: true },
     { label: 'Workouts', path: '/workouts', icon: Dumbbell, authOnly: true },
+    { label: 'Overload', path: '/overload', icon: TrendingUp, authOnly: true },
     { label: 'Nutrition', path: '/nutrition', icon: Utensils, authOnly: true },
     { label: 'Codex', path: '/exercises', icon: BookOpen, authOnly: true },
     { label: 'Arena', path: '/competitions', icon: Shield, authOnly: true },
@@ -43,6 +42,7 @@ export const Navbar = () => {
 
   const isActive = (path) => {
     if (path === '/workouts' && location.pathname.startsWith('/workouts')) return true;
+    if (path === '/overload' && location.pathname.startsWith('/overload')) return true;
     if (path === '/competitions' && location.pathname.startsWith('/competitions')) return true;
     if (path === '/exercises' && location.pathname.startsWith('/exercises')) return true;
     if (path === '/nutrition' && location.pathname.startsWith('/nutrition')) return true;
@@ -122,33 +122,6 @@ export const Navbar = () => {
                   <span>Admin Portal</span>
                 </a>
               )}
-
-              {/* Reaper AI Coach Summon Trigger (Desktop/Tablet) */}
-              <button
-                onClick={openAiCoach}
-                title="Consult Grim Reaper AI Coach"
-                aria-label="Consult Grim Reaper AI Coach"
-                className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-gradient-to-r from-red-950/35 to-neutral-900/50 hover:from-red-950/60 hover:to-neutral-900/80 border border-red-500/30 hover:border-red-500/60 transition-all text-xs font-semibold text-red-200 hover:text-white shadow-[0_0_12px_rgba(225,6,0,0.15)] hover:shadow-[0_0_18px_rgba(225,6,0,0.3)] active:scale-95 cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <span className="relative flex h-2 w-2 shrink-0">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-[#E10600]" />
-                </span>
-                <Skull className="w-3.5 h-3.5 text-[#E10600] shrink-0" />
-                <span className="font-mono text-[11px] uppercase tracking-wider font-bold">
-                  AI Coach
-                </span>
-              </button>
-
-              {/* Mobile AI Coach Quick Icon */}
-              <button
-                onClick={openAiCoach}
-                title="Consult Grim Reaper AI Coach"
-                aria-label="Consult Grim Reaper AI Coach"
-                className="sm:hidden w-9 h-9 rounded-full flex items-center justify-center text-[#E10600] hover:bg-red-950/30 active:scale-95 transition-all border border-red-500/30 bg-red-950/20 shadow-[0_0_8px_rgba(225,6,0,0.2)] shrink-0 cursor-pointer"
-              >
-                <Skull className="w-4.5 h-4.5 text-[#E10600]" />
-              </button>
 
               {/* Unified Athlete Profile & Progression Capsule */}
               <div className="flex items-center gap-1.5 sm:gap-2.5 px-1.5 sm:pl-3 sm:pr-1 py-1 rounded-full bg-[#131313]/90 border border-white/[0.08] hover:border-white/[0.16] transition-all shadow-sm shrink-0">
@@ -268,16 +241,6 @@ export const Navbar = () => {
                     </div>
                   </div>
                 </Link>
-                <button
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    openAiCoach();
-                  }}
-                  className="px-3 py-1.5 rounded-full bg-red-950/40 border border-red-500/40 text-red-200 text-xs font-mono font-bold flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer shadow-[0_0_10px_rgba(225,6,0,0.2)]"
-                >
-                  <Skull className="w-3.5 h-3.5 text-[#E10600]" />
-                  <span>AI Coach</span>
-                </button>
               </div>
 
               {/* Mobile Profile Link */}

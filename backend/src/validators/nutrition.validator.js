@@ -20,6 +20,7 @@ const foodsQuerySchema = z.object({
   query: z.object({
     search: z.string().trim().max(80).optional(),
     category: z.enum(['PROTEIN', 'CARBS', 'FATS', 'DAIRY', 'FRUIT', 'VEGETABLE', 'MEALS', 'DRINKS']).optional(),
+    limit: z.coerce.number().int().min(1).max(500).optional(),
   }),
 });
 
@@ -101,6 +102,20 @@ const deleteEntrySchema = z.object({
   query: z.object({ date: dateKeySchema }),
 });
 
+const historyQuerySchema = z.object({
+  query: z.object({
+    days: z.coerce.number().int().min(1).max(90).default(14),
+  }),
+});
+
+const copyDaySchema = z.object({
+  body: z.object({
+    fromDateKey: dateKeySchema,
+    toDateKey: dateKeySchema,
+    phase: phaseSchema.optional(),
+  }).strict(),
+});
+
 module.exports = {
   foodsQuerySchema,
   adminFoodsQuerySchema,
@@ -112,4 +127,6 @@ module.exports = {
   updateWaterSchema,
   updateTargetsSchema,
   deleteEntrySchema,
+  historyQuerySchema,
+  copyDaySchema,
 };

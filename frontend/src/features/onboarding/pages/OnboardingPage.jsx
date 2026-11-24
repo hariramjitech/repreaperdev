@@ -137,6 +137,7 @@ export const OnboardingPage = () => {
         equipmentAccess: formData.equipmentAccess,
         trainingDaysPerWeek: formData.trainingDaysPerWeek,
         preferredUnits: formData.preferredUnits,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
       });
 
       // 2. Auto-generate recommended initial routine template
@@ -168,8 +169,8 @@ export const OnboardingPage = () => {
   return (
     <div className="min-h-screen bg-[#0B0B0B] text-[#FFFFFF] flex flex-col justify-center items-center px-3.5 sm:px-6 py-8 sm:py-12 pb-36 relative overflow-hidden font-sans">
       {/* Dark fantasy backdrop glow */}
-      <div className="absolute top-1/4 -left-32 w-96 h-96 bg-[#E10600]/10 rounded-full blur-[140px] pointer-events-none" />
-      <div className="absolute bottom-10 -right-32 w-96 h-96 bg-red-900/10 rounded-full blur-[140px] pointer-events-none" />
+      <div className="absolute top-1/4 -left-32 w-96 h-96 pointer-events-none bg-[radial-gradient(circle,rgba(225,6,0,0.08),transparent_70%)]" />
+      <div className="absolute bottom-10 -right-32 w-96 h-96 pointer-events-none bg-[radial-gradient(circle,rgba(153,27,27,0.08),transparent_70%)]" />
 
       <div className="w-full max-w-2xl relative z-10 space-y-6">
         

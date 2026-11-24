@@ -112,6 +112,16 @@ const deleteWorkout = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, result, result.message);
 });
 
+/**
+ * @desc    Get progressive overload tracking and analytics
+ * @route   GET /api/v1/workouts/analytics/progressive-overload
+ * @access  Private
+ */
+const getProgressiveOverload = asyncHandler(async (req, res) => {
+  const result = await workoutService.getProgressiveOverloadAnalytics(req.user._id, req.query);
+  return ApiResponse.success(res, result, 'Progressive overload analytics retrieved successfully');
+});
+
 module.exports = {
   startWorkout,
   getActiveWorkout,
@@ -124,4 +134,5 @@ module.exports = {
   getWorkoutById,
   updateWorkout,
   deleteWorkout,
+  getProgressiveOverload,
 };

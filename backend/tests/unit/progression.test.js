@@ -98,6 +98,41 @@ describe('Calibrated Session XP & Daily Pacing (~10 XP/day max)', () => {
     // High volume session still capped at daily workout cap
     assert.equal(calculateSessionXp({ completedWorkingSets: 30, avgRpe: 9, newPrCount: 5 }), 8);
   });
+
+  test('Intense workout (intensityNumber >= 2.0) scales XP for ~2-month 990 XP progression', () => {
+    // 6 working sets with 2.0x intense multiplier -> (6 base + 2 set bonus) * 2.0 = 16 XP
+    const intenseSessionXp = calculateSessionXp({
+      completedWorkingSets: 6,
+      intensityNumber: 2.0,
+      newPrCount: 0,
+    });
+    assert.equal(intenseSessionXp, 16);
+
+    // 6 working sets with 1 PR and 2.0x intense multiplier -> (6 + 2 + 2) * 2.0 = 20 XP
+    const intenseSessionWithPrXp = calculateSessionXp({
+      completedWorkingSets: 6,
+      intensityNumber: 2.0,
+      newPrCount: 1,
+    });
+    assert.equal(intenseSessionWithPrXp, 20);
+
+    // Hard ceiling for intense sessions is 22 XP
+    const maxIntenseXp = calculateSessionXp({
+      completedWorkingSets: 20,
+      intensityNumber: 2.5,
+      newPrCount: 5,
+    });
+    assert.equal(maxIntenseXp, 22);
+
+    // Progression Pacing Verification:
+    // 990 XP per level / ~16.5 XP per intense workout = ~60 days (2 months)
+    const daysAtBaselineIntense = 990 / intenseSessionXp; // 990 / 16 = 61.8 days (~2 months)
+    assert.ok(daysAtBaselineIntense >= 55 && daysAtBaselineIntense <= 65);
+
+    // At peak 22 XP per intense workout: 990 / 22 = 45 workouts (~2 months on a 5-day training split)
+    const workoutsAtPeakIntense = 990 / maxIntenseXp;
+    assert.equal(workoutsAtPeakIntense, 45);
+  });
 });
 
 describe('Sports Science Calculations', () => {

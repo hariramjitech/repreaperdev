@@ -154,13 +154,31 @@ const syncUser = asyncHandler(async (req, res) => {
       clerkId,
       displayName: defaultDisplayName,
       avatarUrl: imageUrl,
+      timezone: (body.timezone && typeof body.timezone === 'string') ? body.timezone.trim() : 'UTC',
       reaperRank: 'TRAINEE',
       currentLevel: 1,
       totalXp: 0,
     });
-  } else if (!profile.avatarUrl && imageUrl) {
-    profile.avatarUrl = imageUrl;
-    await profile.save();
+  } else {
+    let profileModified = false;
+    if (!profile.avatarUrl && imageUrl) {
+      profile.avatarUrl = imageUrl;
+      profileModified = true;
+    }
+    if (body.timezone && typeof body.timezone === 'string') {
+      try {
+        Intl.DateTimeFormat(undefined, { timeZone: body.timezone.trim() });
+        if (profile.timezone !== body.timezone.trim()) {
+          profile.timezone = body.timezone.trim();
+          profileModified = true;
+        }
+      } catch {
+        // ignore invalid timezone
+      }
+    }
+    if (profileModified) {
+      await profile.save();
+    }
   }
 
   return ApiResponse.success(res, {

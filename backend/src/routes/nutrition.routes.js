@@ -18,6 +18,8 @@ const {
   updateWaterSchema,
   updateTargetsSchema,
   deleteEntrySchema,
+  historyQuerySchema,
+  copyDaySchema,
 } = require('../validators/nutrition.validator');
 
 const router = express.Router();
@@ -49,6 +51,8 @@ router.delete(
 );
 
 router.get('/foods', validate(foodsQuerySchema), nutritionController.listFoods);
+router.get('/history', validate(historyQuerySchema), nutritionController.getNutritionHistory);
+router.post('/copy-day', validate(copyDaySchema), nutritionController.copyDayEntries);
 router.get('/daily', validate(dailyQuerySchema), nutritionController.getDailyLog);
 router.post('/entries', validate(createEntrySchema), nutritionController.addEntry);
 router.delete('/entries/:entryId', validate(deleteEntrySchema), nutritionController.removeEntry);

@@ -130,6 +130,15 @@ async function updateProfile(userId, updates, isMinor) {
     profile.preferredUnits = updates.preferredUnits;
   }
 
+  if (updates.timezone !== undefined) {
+    try {
+      Intl.DateTimeFormat(undefined, { timeZone: updates.timezone });
+      profile.timezone = updates.timezone;
+    } catch {
+      profile.timezone = 'UTC';
+    }
+  }
+
   if (isMinor) {
     profile.privacyVisibility = 'PRIVATE';
   } else if (updates.privacyVisibility !== undefined) {
@@ -232,6 +241,15 @@ async function completeOnboarding(userId, data, isMinor) {
 
   if (data.preferredUnits) {
     profile.preferredUnits = data.preferredUnits;
+  }
+
+  if (data.timezone) {
+    try {
+      Intl.DateTimeFormat(undefined, { timeZone: data.timezone });
+      profile.timezone = data.timezone;
+    } catch {
+      profile.timezone = 'UTC';
+    }
   }
 
   // Minor safety: force PRIVATE

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { routineService, workoutService, exerciseService, aiService } from '../../../services/api';
 import { useAuthContext } from '../../auth/context/AuthContext';
 import { EQUIPMENT_FILTERS } from '../../../constants/equipmentFilters';
@@ -72,10 +72,19 @@ function getRoutineDraft(response) {
 
 export const RoutinesPage = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
   const { refetchProfile, profile } = useAuthContext();
   const [routines, setRoutines] = useState([]);
   const [history, setHistory] = useState([]);
-  const [activeTab, setActiveTab] = useState('myRoutines');
+  const [activeTab, setActiveTab] = useState(() => (tabParam === 'history' ? 'history' : tabParam === 'suggestions' ? 'suggestions' : 'myRoutines'));
+  const [activeWorkout, setActiveWorkout] = useState(null);
+
+  useEffect(() => {
+    if (tabParam && ['myRoutines', 'suggestions', 'history'].includes(tabParam)) {
+      setActiveTab(tabParam);
+    }
+  }, [tabParam]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [routineDraft, setRoutineDraft] = useState(null);
@@ -145,13 +154,84 @@ export const RoutinesPage = () => {
     }
   };
 
+  const activeSessionDateInfo = useMemo(() => {
+    if (!activeWorkout) return null;
+    const sessionDate = new Date(activeWorkout.startedAt || activeWorkout.createdAt || Date.now());
+    const today = new Date();
+
+    const isToday =
+      sessionDate.getFullYear() === today.getFullYear() &&
+      sessionDate.getMonth() === today.getMonth() &&
+      sessionDate.getDate() === today.getDate();
+
+    const yesterday = new Date(today);
+    yesterday.setDate(today.getDate() - 1);
+    const isYesterday =
+      sessionDate.getFullYear() === yesterday.getFullYear() &&
+      sessionDate.getMonth() === yesterday.getMonth() &&
+      sessionDate.getDate() === yesterday.getDate();
+
+    const cleanTitle = activeWorkout.title
+      ? activeWorkout.title.replace(/\s*•\s*[A-Za-z]+,\s*[A-Za-z]+\s*\d+/g, '').trim()
+      : 'Crucible Session';
+
+    if (isToday) {
+      return {
+        isToday: true,
+        tag: 'Today',
+        label: 'Resume Workout',
+        sessionName: cleanTitle,
+        notice: null,
+      };
+    }
+
+    if (isYesterday) {
+      const yesterdayLabel = sessionDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+      return {
+        isYesterday: true,
+        tag: 'Yesterday',
+        label: "Resume Yesterday's Workout",
+        sessionName: cleanTitle,
+        dateLabel: yesterdayLabel,
+        notice: `Unfinished workout from yesterday (${yesterdayLabel}). Complete it, or discard to start fresh today.`,
+      };
+    }
+
+    const daysAgo = Math.max(2, Math.floor((today - sessionDate) / (1000 * 60 * 60 * 24)));
+    const dateLabel = sessionDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    return {
+      isOld: true,
+      tag: `${daysAgo}d ago`,
+      label: `Resume Session (${dateLabel})`,
+      sessionName: cleanTitle,
+      dateLabel,
+      notice: `Unfinished workout from ${dateLabel} (${daysAgo} days ago). Resume to complete or discard to start fresh.`,
+    };
+  }, [activeWorkout]);
+
+  const handleDiscardActiveWorkout = async () => {
+    if (!activeWorkout?._id) return;
+    if (!window.confirm(`Discard active session "${activeWorkout.title}"? This cannot be undone.`)) {
+      return;
+    }
+    try {
+      await workoutService.delete(activeWorkout._id);
+      setActiveWorkout(null);
+      fetchRoutinesAndHistory();
+      if (refetchProfile) refetchProfile();
+    } catch (err) {
+      setError(err?.message || 'Failed to discard active session');
+    }
+  };
+
   const fetchRoutinesAndHistory = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
-      const [routinesRes, historyRes] = await Promise.allSettled([
+      const [routinesRes, historyRes, activeRes] = await Promise.allSettled([
         routineService.list(),
-        workoutService.getHistory({ limit: 15 })
+        workoutService.getHistory({ limit: 15 }),
+        workoutService.getActive(),
       ]);
 
       const errors = [];
@@ -178,6 +258,12 @@ export const RoutinesPage = () => {
           ? historyRes.reason?.message || 'Unable to load workout history.'
           : 'The server returned invalid workout history.');
       }
+
+      if (activeRes.status === 'fulfilled') {
+        const wObj = activeRes.value?.data?.workout || activeRes.value?.workout;
+        setActiveWorkout(wObj || null);
+      }
+
       setError(errors.length ? errors.join(' ') : null);
     } catch (err) {
       setError(err?.message || 'Unable to retrieve routine data.');
@@ -192,14 +278,31 @@ export const RoutinesPage = () => {
     });
   }, [fetchRoutinesAndHistory]);
 
-  const handleStartWorkout = async (routine = null) => {
+  const handleStartWorkout = async (routine = null, specificDayNumber = null) => {
     try {
       setLoading(true);
       setError(null);
+
+      let dayNum = specificDayNumber;
+      if (!dayNum && routine?.schedule?.length) {
+        const todayIsoWeekday = new Date().getDay() || 7;
+        const matchingScheduleDay = routine.schedule.find(
+          (s) => s.dayNumber === todayIsoWeekday && !s.isRestDay
+        );
+        if (matchingScheduleDay) {
+          dayNum = todayIsoWeekday;
+        } else {
+          const firstWorkingDay = routine.schedule.find((s) => !s.isRestDay);
+          dayNum = firstWorkingDay?.dayNumber || 1;
+        }
+      } else if (!dayNum) {
+        dayNum = new Date().getDay() || 7;
+      }
+
       const payload = {
-        title: routine ? routine.name : `Crucible Session • ${new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`,
+        title: routine ? routine.name : 'Crucible Session',
         routineId: routine?._id,
-        routineDayNumber: new Date().getDay() || 7,
+        routineDayNumber: dayNum,
       };
 
       const res = await workoutService.start(payload);
@@ -637,10 +740,74 @@ export const RoutinesPage = () => {
           </div>
         </div>
 
+        {/* Active Workout Status Banner */}
+        {activeWorkout && (
+          <div
+            className={`p-4 sm:p-5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-xl transition-all ${
+              activeSessionDateInfo?.isYesterday || activeSessionDateInfo?.isOld
+                ? 'bg-amber-950/30 border-amber-500/40 text-amber-100'
+                : 'bg-emerald-950/30 border-emerald-500/40 text-emerald-100'
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <div
+                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
+                  activeSessionDateInfo?.isYesterday || activeSessionDateInfo?.isOld
+                    ? 'bg-amber-900/40 border-amber-500/40 text-amber-400'
+                    : 'bg-emerald-900/40 border-emerald-500/40 text-emerald-400'
+                }`}
+              >
+                <Play className="w-5 h-5 fill-current" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="font-bold text-white text-sm sm:text-base">
+                    {activeSessionDateInfo?.sessionName || 'Active Workout Session'}
+                  </h3>
+                  <span
+                    className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold uppercase ${
+                      activeSessionDateInfo?.isYesterday || activeSessionDateInfo?.isOld
+                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                        : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                    }`}
+                  >
+                    {activeSessionDateInfo?.tag || 'In Progress'}
+                  </span>
+                </div>
+                <p className="text-xs text-neutral-400 mt-0.5">
+                  {activeSessionDateInfo?.notice ||
+                    'You have an unfinished workout session currently in progress.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+              <button
+                onClick={() => navigate(`/workouts/active?id=${activeWorkout._id}`)}
+                className={`min-h-[40px] px-4 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 shadow-md ${
+                  activeSessionDateInfo?.isYesterday || activeSessionDateInfo?.isOld
+                    ? 'bg-amber-500 hover:bg-amber-400 text-black'
+                    : 'bg-emerald-500 hover:bg-emerald-400 text-black'
+                }`}
+              >
+                <Play className="w-3.5 h-3.5 fill-current" />
+                <span>{activeSessionDateInfo?.label || 'Resume'}</span>
+              </button>
+              <button
+                onClick={handleDiscardActiveWorkout}
+                title="Discard Active Session"
+                className="min-h-[40px] px-3 rounded-xl bg-black/40 hover:bg-red-950/60 border border-white/10 hover:border-red-500/50 text-neutral-400 hover:text-red-300 text-xs font-mono transition-colors cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Tab Selection */}
         <div className="flex gap-2 sm:gap-4 border-b border-white/[0.08] overflow-x-auto scrollbar-none scroll-touch pb-0.5">
           <button
-            onClick={() => setActiveTab('myRoutines')}
+            onClick={() => { setActiveTab('myRoutines'); setSearchParams({ tab: 'myRoutines' }); }}
             className={`min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border-b-2 transition-all shrink-0 cursor-pointer ${
               activeTab === 'myRoutines'
                 ? 'border-[#E10600] text-white'
@@ -650,7 +817,7 @@ export const RoutinesPage = () => {
             My Routines ({myRoutines.length})
           </button>
           <button
-            onClick={() => setActiveTab('suggestions')}
+            onClick={() => { setActiveTab('suggestions'); setSearchParams({ tab: 'suggestions' }); }}
             className={`min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border-b-2 transition-all shrink-0 cursor-pointer ${
               activeTab === 'suggestions'
                 ? 'border-[#E10600] text-white'
@@ -660,7 +827,7 @@ export const RoutinesPage = () => {
             Suggestions ({suggestedRoutines.length + (routineDraft ? 1 : 0)})
           </button>
           <button
-            onClick={() => setActiveTab('history')}
+            onClick={() => { setActiveTab('history'); setSearchParams({ tab: 'history' }); }}
             className={`min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border-b-2 transition-all shrink-0 cursor-pointer ${
               activeTab === 'history'
                 ? 'border-[#E10600] text-white'
@@ -928,6 +1095,29 @@ export const RoutinesPage = () => {
                       )}
                     </div>
                   </div>
+
+                    {Array.isArray(routine.schedule) && routine.schedule.filter((d) => !d.isRestDay).length > 1 && (
+                      <div className="mb-3 space-y-1">
+                        <div className="text-[10px] uppercase font-mono tracking-wider text-neutral-400 font-semibold">
+                          Split Days:
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {routine.schedule.filter((d) => !d.isRestDay).map((day) => (
+                            <button
+                              key={day.dayNumber}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleStartWorkout(routine, day.dayNumber);
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-neutral-900 hover:bg-[#E10600] border border-white/10 text-neutral-300 hover:text-white font-mono text-[10px] font-bold transition-all cursor-pointer active:scale-95"
+                            >
+                              Day {day.dayNumber}: {day.dayName || `Split ${day.dayNumber}`}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
 
                   <button
                     onClick={() => handleStartWorkout(routine)}

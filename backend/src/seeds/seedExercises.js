@@ -8,15 +8,16 @@ async function seedExercises() {
   console.log('🌱 [Seed] Seeding exercise catalogue into MongoDB...');
   await connectDatabase();
 
-  for (const ex of exercisesData) {
-    await ExerciseModel.findOneAndUpdate(
-      { canonicalName: ex.canonicalName },
-      { $setOnInsert: ex },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
-    );
-  }
+  const operations = exercisesData.map((ex) => ({
+    updateOne: {
+      filter: { canonicalName: ex.canonicalName },
+      update: { $set: ex },
+      upsert: true,
+    },
+  }));
 
-  console.log(`✅ [Seed] Exercises processed: ${exercisesData.length} total.`);
+  const result = await ExerciseModel.bulkWrite(operations, { ordered: false });
+  console.log(`✅ [Seed] Exercises processed: ${exercisesData.length} total. Upserted: ${result.upsertedCount}, Modified: ${result.modifiedCount}`);
 
   // ── SEED BIOMECHANICAL SUBSTITUTIONS ──
   console.log('🌱 [Seed] Mapping standard biomechanical substitutions...');

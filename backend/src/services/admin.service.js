@@ -370,7 +370,7 @@ async function getSystemStatus() {
  */
 async function getUserDetails(targetUserId) {
   const mongoose = require('mongoose');
-  const [user, profile, workoutStats, prCount] = await Promise.all([
+  const [user, profile, workoutStats, prCount, recentWorkouts] = await Promise.all([
     UserModel.findById(targetUserId).lean(),
     ProfileModel.findOne({ userId: targetUserId }).lean(),
     WorkoutSessionModel.aggregate([
@@ -378,6 +378,11 @@ async function getUserDetails(targetUserId) {
       { $group: { _id: null, count: { $sum: 1 }, totalTonnage: { $sum: '$totalVolumeKg' }, lastSession: { $max: '$completedAt' } } },
     ]),
     PersonalRecordModel.countDocuments({ userId: targetUserId }),
+    WorkoutSessionModel.find({ userId: targetUserId, status: 'COMPLETED' })
+      .sort({ endedAt: -1 })
+      .limit(5)
+      .select('title totalVolumeKg durationSeconds xpAwarded bloodAwarded effortMultiplier intensityNumber endedAt')
+      .lean(),
   ]);
 
   if (!user) throw ApiError.notFound('User not found');
@@ -391,6 +396,7 @@ async function getUserDetails(targetUserId) {
       lastSessionAt: workoutStats[0]?.lastSession || null,
       personalRecordsCount: prCount,
     },
+    recentWorkouts: recentWorkouts || [],
   };
 }
 

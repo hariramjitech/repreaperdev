@@ -19,6 +19,13 @@ import {
   Target,
   X,
   ExternalLink,
+  Calendar,
+  Copy,
+  History,
+  AlertCircle,
+  CheckCircle2,
+  ChevronDown,
+  TrendingUp,
 } from 'lucide-react';
 
 const FOOD_CATEGORIES = ['ALL', 'PROTEIN', 'CARBS', 'FATS', 'DAIRY', 'FRUIT', 'VEGETABLE', 'MEALS', 'DRINKS'];
@@ -42,7 +49,18 @@ const MEAL_PHASES = [
 export const NutritionPage = () => {
   const { role } = useAuthContext();
   const todayIsoDate = useMemo(() => getLocalDateKey(), []);
+  const yesterdayIsoDate = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    return getLocalDateKey(d);
+  }, []);
   const [selectedDate, setSelectedDate] = useState(() => getLocalDateKey());
+  const [pageView, setPageView] = useState('LOG'); // 'LOG' | 'HISTORY'
+  const [historyData, setHistoryData] = useState(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [copyingMeals, setCopyingMeals] = useState(false);
+  const [copyFeedback, setCopyFeedback] = useState('');
+  const [expandedHistoryDays, setExpandedHistoryDays] = useState(new Set());
   const [targets, setTargets] = useState(BASE_TARGETS);
   const [recommendedTargets, setRecommendedTargets] = useState(null);
   const [hasProfileWeight, setHasProfileWeight] = useState(false);
@@ -118,20 +136,29 @@ export const NutritionPage = () => {
 
   useEffect(() => {
     let active = true;
-    nutritionService.listFoods()
-      .then((response) => {
-        if (active) setFoods(response?.data?.foods || []);
-      })
-      .catch((error) => {
-        if (active) setNutritionError(error?.message || 'Could not load the food catalogue.');
-      })
-      .finally(() => {
-        if (active) setIsFoodsLoading(false);
-      });
+    setIsFoodsLoading(true);
+    const params = { limit: 120 };
+    if (foodCategory && foodCategory !== 'ALL') params.category = foodCategory;
+    if (searchQuery.trim()) params.search = searchQuery.trim();
+
+    const timer = setTimeout(() => {
+      nutritionService.listFoods(params)
+        .then((response) => {
+          if (active) setFoods(response?.data?.foods || []);
+        })
+        .catch((error) => {
+          if (active) setNutritionError(error?.message || 'Could not load the food catalogue.');
+        })
+        .finally(() => {
+          if (active) setIsFoodsLoading(false);
+        });
+    }, searchQuery ? 300 : 0);
+
     return () => {
       active = false;
+      clearTimeout(timer);
     };
-  }, []);
+  }, [foodCategory, searchQuery]);
 
   const applyDailyResponse = (response) => {
     const daily = response?.data?.daily;
@@ -323,6 +350,100 @@ export const NutritionPage = () => {
   };
 
   const isToday = selectedDate === todayIsoDate;
+  const isYesterday = selectedDate === yesterdayIsoDate;
+
+  const fetchHistory = async () => {
+    setHistoryLoading(true);
+    try {
+      const res = await nutritionService.getHistory(14);
+      setHistoryData(res?.data || res);
+    } catch (err) {
+      console.error('[Nutrition History Error]:', err);
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (pageView === 'HISTORY') {
+      fetchHistory();
+    }
+  }, [pageView]);
+
+  const toggleExpandHistoryDay = (dateKey) => {
+    setExpandedHistoryDays((prev) => {
+      const next = new Set(prev);
+      if (next.has(dateKey)) {
+        next.delete(dateKey);
+      } else {
+        next.add(dateKey);
+      }
+      return next;
+    });
+  };
+
+  const handleCopyHistoryDayMeals = async (sourceDateKey) => {
+    setCopyingMeals(true);
+    setCopyFeedback('');
+    setNutritionError('');
+    try {
+      const response = await nutritionService.copyDay({
+        fromDateKey: sourceDateKey,
+        toDateKey: todayIsoDate,
+      });
+      applyDailyResponse(response);
+      setSelectedDate(todayIsoDate);
+      setPageView('LOG');
+      setCopyFeedback(`Successfully duplicated meals from ${formatSelectedDate(sourceDateKey)} into today's log!`);
+      setTimeout(() => setCopyFeedback(''), 4500);
+    } catch (err) {
+      setNutritionError(err?.message || `Could not copy meals from ${sourceDateKey}.`);
+    } finally {
+      setCopyingMeals(false);
+    }
+  };
+
+  const quickDateStrip = useMemo(() => {
+    const list = [];
+    const base = new Date();
+    for (let i = 4; i >= -2; i--) {
+      const d = new Date(base);
+      d.setDate(base.getDate() - i);
+      const iso = getLocalDateKey(d);
+      const isDayToday = iso === todayIsoDate;
+      const isDayYesterday = iso === yesterdayIsoDate;
+      const dayName = isDayToday ? 'Today' : isDayYesterday ? 'Yest' : d.toLocaleDateString('en-US', { weekday: 'short' });
+      const dayNum = d.getDate();
+      list.push({
+        iso,
+        dayName,
+        dayNum,
+        isToday: isDayToday,
+        isYesterday: isDayYesterday,
+      });
+    }
+    return list;
+  }, [todayIsoDate, yesterdayIsoDate]);
+
+  const handleCopyYesterdayMeals = async () => {
+    setCopyingMeals(true);
+    setCopyFeedback('');
+    setNutritionError('');
+    try {
+      const response = await nutritionService.copyDay({
+        fromDateKey: yesterdayIsoDate,
+        toDateKey: selectedDate,
+      });
+      applyDailyResponse(response);
+      setCopyFeedback(`Successfully duplicated yesterday's logged food into ${isToday ? 'today' : formatSelectedDate(selectedDate)}!`);
+      setTimeout(() => setCopyFeedback(''), 4000);
+    } catch (err) {
+      setNutritionError(err?.message || 'Could not copy meals from yesterday. Ensure meals were logged yesterday.');
+    } finally {
+      setCopyingMeals(false);
+    }
+  };
+
   const formatSelectedDate = (dateKey) => {
     const date = new Date(`${dateKey}T12:00:00`);
     return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).format(date);
@@ -331,7 +452,7 @@ export const NutritionPage = () => {
   return (
     <div className="min-h-screen bg-[#0B0B0B] text-white py-6 sm:py-8 px-3.5 sm:px-6 lg:px-8 pb-36 font-sans selection:bg-[#E10600] selection:text-white">
       {/* Background Ambience */}
-      <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-[#E10600]/8 rounded-full blur-[140px] pointer-events-none" />
+      <div className="absolute top-0 right-0 w-[500px] h-[500px] pointer-events-none bg-[radial-gradient(circle_at_top_right,rgba(225,6,0,0.06),transparent_70%)]" />
 
       <div className="max-w-6xl mx-auto space-y-6 sm:space-y-8 relative z-10">
         
@@ -419,8 +540,191 @@ export const NutritionPage = () => {
               <Target className="w-4 h-4 text-[#E10600]" />
               <span>Targets</span>
             </button>
+
+            <Link
+              to="/nutrition/analytics"
+              className="min-h-[44px] px-3.5 py-2 bg-[#141414] hover:bg-[#1E1E1E] border border-emerald-500/30 hover:border-emerald-500/60 rounded-2xl text-xs font-mono text-emerald-400 hover:text-emerald-300 transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+            >
+              <TrendingUp className="w-4 h-4 text-emerald-400" />
+              <span>Analytics & Targets</span>
+            </Link>
           </div>
         </div>
+
+        {/* Navigation & Mode Toggle */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setPageView('LOG')}
+              className={`min-h-[40px] px-4 py-2 text-xs font-bold uppercase tracking-wider border-b-2 transition-all cursor-pointer ${
+                pageView === 'LOG'
+                  ? 'border-[#E10600] text-white'
+                  : 'border-transparent text-neutral-400 hover:text-white'
+              }`}
+            >
+              Daily Meals & Water
+            </button>
+            <button
+              onClick={() => setPageView('HISTORY')}
+              className={`min-h-[40px] px-4 py-2 text-xs font-bold uppercase tracking-wider border-b-2 transition-all cursor-pointer ${
+                pageView === 'HISTORY'
+                  ? 'border-[#E10600] text-white'
+                  : 'border-transparent text-neutral-400 hover:text-white'
+              }`}
+            >
+              14-Day History & Trends
+            </button>
+          </div>
+
+          {/* Quick Date Pills (When in Daily Log view) */}
+          {pageView === 'LOG' && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => {
+                  setIsLoading(true);
+                  setMeals({});
+                  setSelectedDate(yesterdayIsoDate);
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-mono font-semibold transition-all cursor-pointer border ${
+                  isYesterday
+                    ? 'bg-amber-500/20 border-amber-500/40 text-amber-300 font-bold'
+                    : 'bg-[#141414] border-white/10 text-neutral-400 hover:text-white'
+                }`}
+              >
+                Yesterday
+              </button>
+              <button
+                onClick={() => {
+                  setIsLoading(true);
+                  setMeals({});
+                  setSelectedDate(todayIsoDate);
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-mono font-semibold transition-all cursor-pointer border ${
+                  isToday
+                    ? 'bg-[#E10600]/20 border-[#E10600]/40 text-white font-bold'
+                    : 'bg-[#141414] border-white/10 text-neutral-400 hover:text-white'
+                }`}
+              >
+                Today
+              </button>
+              {isToday && (
+                <button
+                  onClick={handleCopyYesterdayMeals}
+                  disabled={copyingMeals}
+                  title="Copy meals from yesterday into today's log"
+                  className="px-3 py-1.5 rounded-xl bg-[#141414] hover:bg-[#1E1E1E] border border-white/10 hover:border-white/20 text-xs font-mono text-neutral-300 hover:text-white flex items-center gap-1.5 transition-all cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5 text-neutral-400" />
+                  <span>{copyingMeals ? 'Copying...' : "Duplicate Yesterday's Meals"}</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* ── 7-DAY INTERACTIVE QUICK STRIP ── */}
+        {pageView === 'LOG' && (
+          <div className="bg-[#141414] border border-white/[0.08] rounded-2xl p-2.5 flex items-center justify-between gap-1.5 sm:gap-2 shadow-xl overflow-x-auto">
+            <button
+              onClick={() => shiftDate(-1)}
+              title="Previous Day"
+              aria-label="Previous Day"
+              className="min-h-[42px] min-w-[36px] flex items-center justify-center text-neutral-400 hover:text-white rounded-xl hover:bg-white/5 transition-colors cursor-pointer shrink-0"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-1 justify-around">
+              {quickDateStrip.map((item) => {
+                const isSelected = item.iso === selectedDate;
+                return (
+                  <button
+                    key={item.iso}
+                    onClick={() => {
+                      if (item.iso !== selectedDate) {
+                        setIsLoading(true);
+                        setMeals({});
+                        setSelectedDate(item.iso);
+                      }
+                    }}
+                    className={`flex-1 min-w-[48px] max-w-[120px] py-1.5 px-1 rounded-xl text-center flex flex-col items-center justify-center transition-all cursor-pointer active:scale-95 ${
+                      isSelected
+                        ? item.isYesterday
+                          ? 'bg-amber-500/25 border border-amber-500/60 text-amber-200 shadow-md shadow-amber-950/40'
+                          : item.isToday
+                          ? 'bg-[#E10600]/25 border border-[#E10600]/60 text-white shadow-md shadow-red-950/40'
+                          : 'bg-white/15 border border-white/30 text-white'
+                        : 'bg-[#0B0B0B] border border-white/5 hover:border-white/15 text-neutral-400 hover:text-white'
+                    }`}
+                  >
+                    <span className="text-[10px] font-mono uppercase font-bold tracking-wider">
+                      {item.dayName}
+                    </span>
+                    <span className="text-sm font-bold font-mono text-white mt-0.5">
+                      {item.dayNum}
+                    </span>
+                    {item.isToday && (
+                      <span className="w-1 h-1 rounded-full bg-[#E10600] mt-0.5" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              onClick={() => shiftDate(1)}
+              title="Next Day"
+              aria-label="Next Day"
+              className="min-h-[42px] min-w-[36px] flex items-center justify-center text-neutral-400 hover:text-white rounded-xl hover:bg-white/5 transition-colors cursor-pointer shrink-0"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        {/* Contextual Banners */}
+        {copyFeedback && (
+          <div className="p-3.5 rounded-2xl bg-emerald-950/40 border border-emerald-500/40 text-xs text-emerald-300 flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>{copyFeedback}</span>
+          </div>
+        )}
+
+        {pageView === 'LOG' && isYesterday && (
+          <div className="p-3.5 rounded-2xl bg-amber-950/40 border border-amber-500/40 text-xs text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>You are viewing yesterday&apos;s log ({formatSelectedDate(selectedDate)}). Any items logged or edited will apply to yesterday.</span>
+            </div>
+            <button
+              onClick={() => {
+                setIsLoading(true);
+                setMeals({});
+                setSelectedDate(todayIsoDate);
+              }}
+              className="px-3 py-1 rounded-lg bg-[#E10600] hover:bg-[#C40500] text-white font-bold text-[10px] font-mono uppercase shrink-0 cursor-pointer"
+            >
+              Jump to Today
+            </button>
+          </div>
+        )}
+
+        {pageView === 'LOG' && !isToday && !isYesterday && (
+          <div className="p-3.5 rounded-2xl bg-blue-950/40 border border-blue-500/40 text-xs text-blue-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-blue-400 shrink-0" />
+              <span>Viewing historical nutrition record: <strong>{formatSelectedDate(selectedDate)}</strong>.</span>
+            </div>
+            <button
+              onClick={() => {
+                setIsLoading(true);
+                setMeals({});
+                setSelectedDate(todayIsoDate);
+              }}
+              className="px-3 py-1 rounded-lg bg-[#E10600] hover:bg-[#C40500] text-white font-bold text-[10px] font-mono uppercase shrink-0 cursor-pointer"
+            >
+              Jump to Today
+            </button>
+          </div>
+        )}
 
         {nutritionError && (
           <div role="alert" className="rounded-xl border border-red-500/30 bg-red-950/30 px-4 py-3 text-sm text-red-200">
@@ -433,9 +737,12 @@ export const NutritionPage = () => {
           </div>
         )}
 
-        {/* ── MACRO & CALORIC TELEMETRY HUD ── */}
-        <section className="bg-[#141414] border border-white/[0.08] rounded-3xl p-5 sm:p-7 shadow-2xl space-y-6 relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-72 h-72 bg-[#E10600]/8 rounded-full blur-[100px] pointer-events-none" />
+        {/* ── CONDITIONAL VIEW: LOG VS HISTORY ── */}
+        {pageView === 'LOG' ? (
+          <>
+            {/* ── MACRO & CALORIC TELEMETRY HUD ── */}
+            <section className="bg-[#141414] border border-white/[0.08] rounded-3xl p-5 sm:p-7 shadow-2xl space-y-6 relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-72 h-72 pointer-events-none bg-[radial-gradient(circle_at_top_right,rgba(225,6,0,0.06),transparent_70%)]" />
 
           {/* Calorie Dial Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -789,7 +1096,230 @@ export const NutritionPage = () => {
             </p>
           </div>
         </div>
+      </>
+    ) : (
+      /* ── 14-DAY NUTRITION HISTORY & TRENDS VIEW ── */
+      <div className="space-y-6">
+        {/* Summary Telemetry */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+          <div className="bg-[#141414] border border-white/[0.08] p-4 sm:p-5 rounded-2xl space-y-1">
+            <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5 text-[#E10600]" />
+              Days Tracked
+            </div>
+            <div className="text-2xl sm:text-3xl font-brand font-black text-white tabular-nums">
+              {historyData?.summary?.daysTracked || 0} / 14
+            </div>
+            <div className="text-[11px] text-neutral-500">Days with logged food</div>
+          </div>
+
+          <div className="bg-[#141414] border border-white/[0.08] p-4 sm:p-5 rounded-2xl space-y-1">
+            <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
+              <Flame className="w-3.5 h-3.5 text-amber-400" />
+              Average Calories
+            </div>
+            <div className="text-2xl sm:text-3xl font-brand font-black text-amber-400 tabular-nums">
+              {formatNumber(historyData?.summary?.averageCalories || 0)} kcal
+            </div>
+            <div className="text-[11px] text-neutral-500">Avg daily caloric intake</div>
+          </div>
+
+          <div className="bg-[#141414] border border-white/[0.08] p-4 sm:p-5 rounded-2xl space-y-1">
+            <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
+              <Zap className="w-3.5 h-3.5 text-emerald-400" />
+              Average Protein
+            </div>
+            <div className="text-2xl sm:text-3xl font-brand font-black text-emerald-400 tabular-nums">
+              {historyData?.summary?.averageProtein || 0} g
+            </div>
+            <div className="text-[11px] text-neutral-500">Avg daily protein synthesis</div>
+          </div>
+        </div>
+
+        {/* Daily History List */}
+        <div className="bg-[#141414] border border-white/[0.08] rounded-3xl p-5 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold uppercase tracking-wider text-white font-mono flex items-center gap-2">
+              <History className="w-4 h-4 text-[#E10600]" />
+              14-Day Nutrition Log Records
+            </h3>
+            <span className="text-xs font-mono text-neutral-400">
+              Select any day to inspect or log meals
+            </span>
+          </div>
+
+          {historyLoading ? (
+            <div className="py-12 flex items-center justify-center text-neutral-400 gap-2 text-xs">
+              <RotateCcw className="w-4 h-4 animate-spin text-[#E10600]" />
+              <span>Loading nutrition history...</span>
+            </div>
+          ) : !historyData?.history || historyData.history.length === 0 ? (
+            <div className="py-12 text-center text-xs text-neutral-500">
+              No historical nutrition records found.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {historyData.history.map((day) => {
+                const isDayToday = day.dateKey === todayIsoDate;
+                const isDayYesterday = day.dateKey === yesterdayIsoDate;
+                const dateFormatted = formatSelectedDate(day.dateKey);
+                const calRatio = Math.min(100, Math.round((day.totalCalories / (day.targetCalories || 2000)) * 100));
+
+                const isExpanded = expandedHistoryDays.has(day.dateKey);
+
+                return (
+                  <div
+                    key={day.dateKey}
+                    className={`p-4 sm:p-5 rounded-2xl border transition-all ${
+                      day.hasEntries
+                        ? 'bg-[#0B0B0B] border-white/10 hover:border-white/20'
+                        : 'bg-black/40 border-white/5 opacity-75'
+                    }`}
+                  >
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                      <div
+                        onClick={() => toggleExpandHistoryDay(day.dateKey)}
+                        className="space-y-1.5 cursor-pointer flex-1"
+                      >
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-bold text-sm sm:text-base text-white">
+                            {isDayToday ? 'Today' : isDayYesterday ? 'Yesterday' : dateFormatted}
+                          </span>
+                          <span className="text-[11px] font-mono text-neutral-500">
+                            ({day.dateKey})
+                          </span>
+                          {day.hasEntries ? (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-emerald-950/50 text-emerald-400 border border-emerald-500/30">
+                              {day.entriesCount} items logged
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-neutral-900 text-neutral-500 border border-neutral-800">
+                              No entries
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs text-neutral-400 font-mono">
+                          <span>
+                            Calories: <strong className="text-white">{day.totalCalories}</strong> / {day.targetCalories} kcal ({calRatio}%)
+                          </span>
+                          <span>•</span>
+                          <span>
+                            Protein: <strong className="text-emerald-400">{day.totalProtein}g</strong> / {day.targetProtein}g
+                          </span>
+                          <span>•</span>
+                          <span>
+                            Carbs: <strong className="text-amber-300">{day.totalCarbs}g</strong>
+                          </span>
+                          <span>•</span>
+                          <span>
+                            Fat: <strong className="text-sky-300">{day.totalFat}g</strong>
+                          </span>
+                          {day.waterConsumedMl > 0 && (
+                            <>
+                              <span>•</span>
+                              <span>
+                                Water: <strong className="text-blue-400">{day.waterConsumedMl}ml</strong>
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
+                        {day.hasEntries && !isDayToday && (
+                          <button
+                            onClick={() => handleCopyHistoryDayMeals(day.dateKey)}
+                            disabled={copyingMeals}
+                            title={`Copy all meals from ${dateFormatted} to today's log`}
+                            className="min-h-[38px] px-3 py-1.5 rounded-xl bg-emerald-950/40 hover:bg-emerald-900/60 border border-emerald-500/40 text-xs font-mono font-bold text-emerald-300 hover:text-white transition-all cursor-pointer flex items-center gap-1.5 active:scale-95"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">Copy to Today</span>
+                          </button>
+                        )}
+                        <button
+                          onClick={() => toggleExpandHistoryDay(day.dateKey)}
+                          title={isExpanded ? 'Collapse items' : 'View logged items'}
+                          className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#141414] hover:bg-[#1E1E1E] border border-white/10 text-xs font-mono text-neutral-300 hover:text-white transition-all cursor-pointer flex items-center gap-1.5 active:scale-95"
+                        >
+                          <span>{isExpanded ? 'Hide Items' : 'View Items'}</span>
+                          {isExpanded ? (
+                            <ChevronDown className="w-3.5 h-3.5 text-neutral-400" />
+                          ) : (
+                            <ChevronRight className="w-3.5 h-3.5 text-neutral-400" />
+                          )}
+                        </button>
+                        <button
+                          onClick={() => {
+                            setIsLoading(true);
+                            setMeals({});
+                            setSelectedDate(day.dateKey);
+                            setPageView('LOG');
+                          }}
+                          className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#E10600]/20 hover:bg-[#E10600]/30 border border-[#E10600]/40 text-xs font-semibold text-white transition-all cursor-pointer flex items-center gap-1.5 active:scale-95"
+                        >
+                          <span>Log / Edit</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Expandable Meal Breakdown for this History Day */}
+                    {isExpanded && (
+                      <div className="mt-4 pt-4 border-t border-white/[0.08] space-y-3">
+                        {(!day.entries || day.entries.length === 0) ? (
+                          <div className="text-center py-4 text-xs font-mono text-neutral-500 bg-[#141414] rounded-xl border border-white/5">
+                            No meals were recorded on this day.
+                          </div>
+                        ) : (
+                          <div className="space-y-3">
+                            {MEAL_PHASES.map((phase) => {
+                              const phaseItems = (day.entries || []).filter((e) => e.phase === phase.id);
+                              if (phaseItems.length === 0) return null;
+                              const pCalories = phaseItems.reduce((acc, i) => acc + Number(i.calories || 0), 0);
+                              const pProtein = phaseItems.reduce((acc, i) => acc + Number(i.protein || 0), 0);
+                              return (
+                                <div key={phase.id} className="bg-[#141414] rounded-xl p-3 sm:p-3.5 border border-white/5 space-y-2">
+                                  <div className="flex items-center justify-between text-[11px] font-mono uppercase font-bold text-neutral-400 border-b border-white/5 pb-1.5">
+                                    <span className="text-white">{phase.name}</span>
+                                    <span>
+                                      {pCalories} kcal • <strong className="text-emerald-400">{pProtein}g P</strong>
+                                    </span>
+                                  </div>
+                                  <div className="divide-y divide-white/[0.04]">
+                                    {phaseItems.map((item, idx) => (
+                                      <div key={item._id || `${item.name}-${idx}`} className="py-2 flex items-center justify-between text-xs">
+                                        <div className="min-w-0 pr-2">
+                                          <div className="font-semibold text-white truncate">{item.name}</div>
+                                          <div className="text-[10px] font-mono text-neutral-400">
+                                            {item.quantity !== 1 ? `${item.quantity} × ` : ''}{item.portion}
+                                          </div>
+                                        </div>
+                                        <div className="text-right font-mono text-[11px] text-neutral-300 shrink-0">
+                                          <span className="font-bold text-white">{item.calories} kcal</span>
+                                          <div className="text-[10px] text-neutral-400">
+                                            <span className="text-emerald-400">{item.protein}P</span> • <span className="text-amber-300">{item.carbs}C</span> • <span className="text-sky-300">{item.fat}F</span>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
+    )}
+  </div>
 
       {/* ── ADD FUEL MODAL (CODEX + CUSTOM ENTRY) ── */}
       {activePhase && (

@@ -1,7 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuthContext } from '../../auth/context/AuthContext';
-import { useAiCoach } from '../../ai/context/AiCoachContext';
 import { formatNumber, formatKg, formatXp, formatBlood } from '../../../utils/formatters';
 import {
   questService,
@@ -23,7 +22,7 @@ import {
   ChevronRight,
   TrendingUp,
   RotateCcw,
-  Skull,
+  Dumbbell,
   Droplets,
   Trash2,
 } from 'lucide-react';
@@ -54,7 +53,6 @@ export const DashboardPage = () => {
   const [isClaimingRest, setIsClaimingRest] = useState(false);
   const [claimingQuestId, setClaimingQuestId] = useState(null);
   const [feedbackMessage, setFeedbackMessage] = useState(null);
-  const { openAiCoach } = useAiCoach();
 
   // Load Dashboard Data
   useEffect(() => {
@@ -155,11 +153,69 @@ export const DashboardPage = () => {
     }
   };
 
+  // Active workout date intelligence: today vs yesterday vs older
+  const activeSessionDateInfo = useMemo(() => {
+    if (!activeWorkout) return null;
+    const sessionDate = new Date(activeWorkout.startedAt || activeWorkout.createdAt || Date.now());
+    const today = new Date();
+    
+    const isToday =
+      sessionDate.getFullYear() === today.getFullYear() &&
+      sessionDate.getMonth() === today.getMonth() &&
+      sessionDate.getDate() === today.getDate();
+      
+    const yesterday = new Date(today);
+    yesterday.setDate(today.getDate() - 1);
+    const isYesterday =
+      sessionDate.getFullYear() === yesterday.getFullYear() &&
+      sessionDate.getMonth() === yesterday.getMonth() &&
+      sessionDate.getDate() === yesterday.getDate();
+
+    const cleanTitle = activeWorkout.title
+      ? activeWorkout.title.replace(/\s*•\s*[A-Za-z]+,\s*[A-Za-z]+\s*\d+/g, '').trim()
+      : 'Crucible Session';
+
+    if (isToday) {
+      const timeStr = sessionDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return {
+        isToday: true,
+        tag: 'Today',
+        timeStr,
+        label: 'Resume Workout',
+        sessionName: cleanTitle,
+        notice: null,
+      };
+    }
+
+    if (isYesterday) {
+      const yesterdayLabel = sessionDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+      return {
+        isYesterday: true,
+        tag: 'Yesterday',
+        label: "Resume Yesterday's Workout",
+        sessionName: cleanTitle,
+        dateLabel: yesterdayLabel,
+        notice: `Unfinished workout from yesterday (${yesterdayLabel}). Resume to complete it, or discard to start fresh for today.`,
+      };
+    }
+
+    const daysAgo = Math.max(2, Math.floor((today - sessionDate) / (1000 * 60 * 60 * 24)));
+    const dateLabel = sessionDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    return {
+      isOld: true,
+      tag: `${daysAgo}d ago`,
+      label: `Resume Session (${dateLabel})`,
+      sessionName: cleanTitle,
+      dateLabel,
+      notice: `Unfinished workout from ${dateLabel} (${daysAgo} days ago). Resume to complete or discard to start fresh.`,
+    };
+  }, [activeWorkout]);
+
   // Start new empty workout
   const handleStartWorkout = async () => {
     try {
       const res = await workoutService.start({
-        title: `Crucible Session • ${new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`,
+        title: 'Crucible Session',
       });
       const wId = res?.data?.workout?._id || res?.workout?._id || res?._id;
       if (wId) {
@@ -198,9 +254,9 @@ export const DashboardPage = () => {
   const progressPercent = levelProgress?.progressPercent || 0;
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-[#FFFFFF] pb-36 selection:bg-[#E10600] selection:text-white">
+    <div className="min-h-screen bg-[#0B0B0B] text-[#FFFFFF] pb-36 selection:bg-[#E10600] selection:text-white relative">
       {/* Background Ambience */}
-      <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-[#E10600]/8 rounded-full blur-[140px] pointer-events-none" />
+      <div className="absolute top-0 right-0 w-[500px] h-[500px] pointer-events-none bg-[radial-gradient(circle_at_top_right,rgba(225,6,0,0.06),transparent_70%)]" />
 
       <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-8 space-y-6 sm:space-y-8">
         {dashboardError && (
@@ -341,15 +397,22 @@ export const DashboardPage = () => {
             </div>
 
             {/* Quick Action Buttons (Gym Ergonomic 44px) */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full md:w-auto">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
               {activeWorkout ? (
-                <div className="flex items-center gap-2 w-full sm:w-auto">
+                <div className="flex items-center gap-2">
                   <button
                     onClick={() => navigate(`/workouts/active?id=${activeWorkout._id}`)}
-                    className="flex-1 sm:flex-initial min-h-[46px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-black font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/50 transition-all cursor-pointer active:scale-95"
+                    className={`min-h-[46px] px-5 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer active:scale-95 shrink-0 ${
+                      activeSessionDateInfo?.isYesterday || activeSessionDateInfo?.isOld
+                        ? 'bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-black shadow-amber-950/50'
+                        : 'bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-black shadow-emerald-950/50'
+                    }`}
                   >
                     <Play className="w-4 h-4 fill-current shrink-0" />
-                    <span className="truncate">Resume ({activeWorkout.title || 'Crucible'})</span>
+                    <span>{activeSessionDateInfo?.label || 'Resume Workout'}</span>
+                    <span className="text-[10px] opacity-75 font-mono font-normal">
+                      • {activeSessionDateInfo?.tag || 'Active'}
+                    </span>
                   </button>
                   <button
                     onClick={handleDiscardActiveWorkout}
@@ -363,32 +426,64 @@ export const DashboardPage = () => {
               ) : (
                 <button
                   onClick={handleStartWorkout}
-                  className="w-full sm:w-auto min-h-[46px] px-5 py-2.5 rounded-xl bg-[#E10600] hover:bg-[#C40500] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-red-950/60 transition-all cursor-pointer active:scale-95 border border-red-500/30"
+                  className="w-full sm:w-auto min-h-[46px] px-5 py-2.5 rounded-xl bg-[#E10600] hover:bg-[#C40500] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-red-950/60 transition-all cursor-pointer active:scale-95 border border-red-500/30 shrink-0"
                 >
                   <Play className="w-4 h-4 fill-current" />
                   <span>Start New Session</span>
                 </button>
               )}
 
-              <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
-                <button
-                  onClick={openAiCoach}
-                  className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#1A1A1A] hover:bg-[#222222] border border-[#E10600]/50 hover:border-[#E10600] text-xs font-bold uppercase tracking-wider text-red-200 hover:text-white transition-all flex items-center justify-center gap-2 shadow-md cursor-pointer active:scale-95"
-                >
-                  <Skull className="w-4 h-4 text-[#E10600]" />
-                  <span>Reaper AI</span>
-                </button>
-
+              <div className="flex items-center gap-2 flex-nowrap overflow-x-auto">
                 <Link
                   to="/workouts"
-                  className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#0B0B0B] border border-white/10 hover:border-white/20 text-xs font-semibold uppercase tracking-wider text-white transition-colors flex items-center justify-center gap-2 active:scale-95"
+                  className="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#1A1A1A] hover:bg-[#222222] border border-white/10 hover:border-white/20 text-xs font-bold uppercase tracking-wider text-neutral-200 hover:text-white transition-all flex items-center justify-center gap-2 shadow-md cursor-pointer active:scale-95 shrink-0 whitespace-nowrap"
+                >
+                  <Dumbbell className="w-4 h-4 text-[#E10600]" />
+                  <span>Routines</span>
+                </Link>
+
+                <Link
+                  to="/workouts?tab=history"
+                  className="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#0B0B0B] border border-white/10 hover:border-white/20 text-xs font-semibold uppercase tracking-wider text-white transition-colors flex items-center justify-center gap-2 active:scale-95 shrink-0 whitespace-nowrap"
                 >
                   <Calendar className="w-4 h-4 text-neutral-400" />
                   <span>History</span>
                 </Link>
+
+                <Link
+                  to="/overload"
+                  className="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#141414] hover:bg-[#1E1E1E] border border-emerald-500/30 hover:border-emerald-500/60 text-xs font-bold uppercase tracking-wider text-emerald-400 hover:text-emerald-300 transition-all flex items-center justify-center gap-2 shadow-md cursor-pointer active:scale-95 shrink-0 whitespace-nowrap"
+                >
+                  <TrendingUp className="w-4 h-4 text-emerald-400" />
+                  <span>Overload</span>
+                </Link>
               </div>
             </div>
           </div>
+
+          {/* Unfinished Session Warning Banner */}
+          {activeSessionDateInfo?.notice && (
+            <div className="mt-4 p-3.5 rounded-2xl bg-amber-950/40 border border-amber-500/40 text-xs text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                <span>{activeSessionDateInfo.notice}</span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                <button
+                  onClick={() => navigate(`/workouts/active?id=${activeWorkout._id}`)}
+                  className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs uppercase font-mono transition-colors cursor-pointer"
+                >
+                  Resume
+                </button>
+                <button
+                  onClick={handleDiscardActiveWorkout}
+                  className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-red-950/60 text-neutral-300 hover:text-red-300 font-bold text-xs uppercase font-mono transition-colors cursor-pointer"
+                >
+                  Discard & Start Fresh
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Blood Ascendance or XP Progression Meter */}
           {profile?.isXpMaxed || xp >= 7440 ? (

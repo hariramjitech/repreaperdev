@@ -12,8 +12,10 @@ const config = {
   MONGODB_URI: process.env.MONGODB_URI || '',
   CLERK_PUBLISHABLE_KEY: process.env.CLERK_PUBLISHABLE_KEY || '',
   CLERK_SECRET_KEY: process.env.CLERK_SECRET_KEY || '',
-  ADMIN_CLERK_PUBLISHABLE_KEY: process.env.ADMIN_CLERK_PUBLISHABLE_KEY || '',
-  ADMIN_CLERK_SECRET_KEY: process.env.ADMIN_CLERK_SECRET_KEY || '',
+  ADMIN_CLERK_PUBLISHABLE_KEY:
+    process.env.ADMIN_CLERK_PUBLISHABLE_KEY || process.env.CLERK_PUBLISHABLE_KEY || '',
+  ADMIN_CLERK_SECRET_KEY:
+    process.env.ADMIN_CLERK_SECRET_KEY || process.env.CLERK_SECRET_KEY || '',
   ADMIN_CLERK_USER_IDS: (process.env.ADMIN_CLERK_USER_IDS || '')
     .split(',')
     .map((userId) => userId.trim())

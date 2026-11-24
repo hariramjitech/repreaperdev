@@ -73,6 +73,7 @@ const adminRoutineTemplateBody = z.object({
   splitType: z.enum(SplitTypes),
   daysPerWeek: z.number().int().min(1).max(7),
   schedule: z.array(routineDaySchema).min(1).max(7),
+  intensityNumber: z.number().min(0.5).max(5.0).optional().default(1.0),
 }).strict();
 
 const createAdminRoutineTemplateSchema = z.object({
