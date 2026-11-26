@@ -287,7 +287,7 @@ export default function CatalogManagementPage() {
               <button type="button" onClick={() => setFoodForm({ ...FOOD_DEFAULTS })} className="flex min-h-[42px] items-center gap-2 rounded-lg bg-[#E10600] px-3 text-xs font-bold uppercase"><Plus className="h-4 w-4" />Add food</button>
             </div>
             {foodForm && (
-              <form onSubmit={saveFood} className="grid gap-3 rounded-2xl border border-white/10 bg-[#141414] p-4 sm:grid-cols-2 lg:grid-cols-3">
+              <form onSubmit={saveFood} className="grid gap-3 rounded-2xl border border-white/10 bg-[#1F1F1F] p-4 sm:grid-cols-2 lg:grid-cols-3">
                 <Field label="Food name"><input className={inputClass} required maxLength={120} value={foodForm.name} onChange={(e) => setFoodForm({ ...foodForm, name: e.target.value })} /></Field>
                 <Field label="Slug (optional)"><input className={inputClass} maxLength={140} placeholder="Generated from name if blank" value={foodForm.slug || ''} onChange={(e) => setFoodForm({ ...foodForm, slug: e.target.value })} /></Field>
                 <Field label="Serving / portion"><input className={inputClass} required maxLength={80} value={foodForm.portion} onChange={(e) => setFoodForm({ ...foodForm, portion: e.target.value })} /></Field>
@@ -307,7 +307,7 @@ export default function CatalogManagementPage() {
             {loading ? <Loading /> : (
               <div className="overflow-x-auto rounded-2xl border border-white/10">
                 <table className="w-full min-w-[760px] text-left text-sm">
-                  <thead className="bg-[#141414] text-[10px] uppercase text-neutral-500"><tr><th className="p-3">Food</th><th className="p-3">Serving</th><th className="p-3">kcal · P · C · F</th><th className="p-3">Cuisine</th><th className="p-3">Status</th><th className="p-3">Actions</th></tr></thead>
+                  <thead className="bg-[#1F1F1F] text-[10px] uppercase text-neutral-500"><tr><th className="p-3">Food</th><th className="p-3">Serving</th><th className="p-3">kcal · P · C · F</th><th className="p-3">Cuisine</th><th className="p-3">Status</th><th className="p-3">Actions</th></tr></thead>
                   <tbody>{foods.map((food) => (
                     <tr key={food._id} className="border-t border-white/5">
                       <td className="p-3 font-semibold">{food.name}<div className="text-[10px] text-neutral-600">{food.slug}</div></td>
@@ -331,7 +331,7 @@ export default function CatalogManagementPage() {
               <button type="button" onClick={() => setExerciseForm({ ...EXERCISE_DEFAULTS })} className="flex min-h-[42px] items-center gap-2 rounded-lg bg-[#E10600] px-3 text-xs font-bold uppercase"><Plus className="h-4 w-4" />Add exercise</button>
             </div>
             {exerciseForm && (
-              <form onSubmit={saveExercise} className="grid gap-3 rounded-2xl border border-white/10 bg-[#141414] p-4 sm:grid-cols-2 lg:grid-cols-3">
+              <form onSubmit={saveExercise} className="grid gap-3 rounded-2xl border border-white/10 bg-[#1F1F1F] p-4 sm:grid-cols-2 lg:grid-cols-3">
                 <Field label="Exercise name"><input className={inputClass} required maxLength={100} value={exerciseForm.canonicalName} onChange={(e) => setExerciseForm({ ...exerciseForm, canonicalName: e.target.value })} /></Field>
                 <Field label="Aliases (comma separated)"><input className={inputClass} value={exerciseForm.aliases} onChange={(e) => setExerciseForm({ ...exerciseForm, aliases: e.target.value })} /></Field>
                 <Field label="Movement"><select className={selectClass} value={exerciseForm.movementPattern} onChange={(e) => setExerciseForm({ ...exerciseForm, movementPattern: e.target.value })}>{MOVEMENT_PATTERNS.map((item) => <option key={item}>{item}</option>)}</select></Field>
@@ -352,7 +352,7 @@ export default function CatalogManagementPage() {
             {loading ? <Loading /> : (
               <div className="overflow-x-auto rounded-2xl border border-white/10">
                 <table className="w-full min-w-[740px] text-left text-sm">
-                  <thead className="bg-[#141414] text-[10px] uppercase text-neutral-500"><tr><th className="p-3">Exercise</th><th className="p-3">Movement</th><th className="p-3">Muscle</th><th className="p-3">Equipment</th><th className="p-3">Status</th><th className="p-3">Actions</th></tr></thead>
+                  <thead className="bg-[#1F1F1F] text-[10px] uppercase text-neutral-500"><tr><th className="p-3">Exercise</th><th className="p-3">Movement</th><th className="p-3">Muscle</th><th className="p-3">Equipment</th><th className="p-3">Status</th><th className="p-3">Actions</th></tr></thead>
                   <tbody>{exercises.map((exercise) => (
                     <tr key={exercise._id} className="border-t border-white/5">
                       <td className="p-3 font-semibold">{exercise.canonicalName}<div className="max-w-56 truncate font-mono text-[9px] text-neutral-600">{exercise._id}</div></td>
@@ -383,7 +383,7 @@ export default function CatalogManagementPage() {
               <button type="button" onClick={() => setTemplateForm({ ...TEMPLATE_DEFAULTS })} className="flex min-h-[42px] items-center gap-2 rounded-lg bg-[#E10600] px-3 text-xs font-bold uppercase"><Plus className="h-4 w-4" />Add template</button>
             </div>
             {templateForm && (
-              <form onSubmit={saveTemplate} className="space-y-3 rounded-2xl border border-white/10 bg-[#141414] p-4">
+              <form onSubmit={saveTemplate} className="space-y-3 rounded-2xl border border-white/10 bg-[#1F1F1F] p-4">
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <Field label="Template name"><input className={inputClass} required maxLength={80} value={templateForm.name} onChange={(e) => setTemplateForm({ ...templateForm, name: e.target.value })} /></Field>
                   <Field label="Split type"><select className={selectClass} value={templateForm.splitType} onChange={(e) => setTemplateForm({ ...templateForm, splitType: e.target.value })}>{SPLIT_TYPES.map((item) => <option key={item}>{item}</option>)}</select></Field>
@@ -403,7 +403,7 @@ export default function CatalogManagementPage() {
             {loading ? <Loading /> : (
               <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {templates.map((template) => (
-                  <article key={template._id} className="rounded-2xl border border-white/10 bg-[#141414] p-4">
+                  <article key={template._id} className="rounded-2xl border border-white/10 bg-[#1F1F1F] p-4">
                     <div className="flex items-start justify-between gap-3">
                       <div><h3 className="font-bold">{template.name}</h3><p className="mt-1 text-xs text-neutral-500">{template.splitType} · {template.daysPerWeek} days</p></div>
                       <span className={`rounded px-2 py-1 text-[10px] uppercase ${template.isArchived ? 'bg-neutral-800 text-neutral-500' : 'bg-emerald-950 text-emerald-300'}`}>{template.isArchived ? 'Archived' : 'Active'}</span>

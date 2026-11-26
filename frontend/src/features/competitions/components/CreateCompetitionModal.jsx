@@ -189,9 +189,9 @@ export const CreateCompetitionModal = ({ isOpen, onClose, onSuccess, defaultGym 
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md overflow-y-auto animate-in fade-in duration-200">
-      <div className="relative w-full max-w-2xl bg-[#111111] border border-white/[0.12] rounded-3xl shadow-[0_20px_60px_rgba(0,0,0,0.85)] p-4 xs:p-5 sm:p-7 my-auto sm:my-8 max-h-[92vh] flex flex-col">
+      <div className="relative w-full max-w-2xl bg-[#111111] border border-white/[0.12] rounded-[12px] shadow-[0_20px_60px_rgba(0,0,0,0.85)] p-4 xs:p-5 sm:p-7 my-auto sm:my-8 max-h-[92vh] flex flex-col">
         {/* Header */}
-        <div className="flex items-start justify-between pb-4 border-b border-white/[0.08] shrink-0 gap-2">
+        <div className="flex items-start justify-between pb-4 border-b border-[#2E2E2E] shrink-0 gap-2">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#E10600] to-red-950 flex items-center justify-center border border-red-500/40 shadow-[0_0_15px_rgba(225,6,0,0.35)] shrink-0">
               <Shield className="w-5 h-5 text-white" />
@@ -300,7 +300,7 @@ export const CreateCompetitionModal = ({ isOpen, onClose, onSuccess, defaultGym 
                     className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
                       selected
                         ? 'bg-[#E10600]/10 border-[#E10600] shadow-[0_0_12px_rgba(225,6,0,0.2)]'
-                        : 'bg-[#161616] border-white/[0.08] hover:border-white/20'
+                        : 'bg-[#161616] border-[#2E2E2E] hover:border-white/20'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
@@ -365,7 +365,7 @@ export const CreateCompetitionModal = ({ isOpen, onClose, onSuccess, defaultGym 
           </div>
 
           {/* Privacy & Passcode */}
-          <div className="p-3.5 rounded-2xl bg-[#161616] border border-white/[0.08] space-y-3">
+          <div className="p-3.5 rounded-2xl bg-[#161616] border border-[#2E2E2E] space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Lock className="w-4 h-4 text-neutral-400" />
@@ -419,7 +419,7 @@ export const CreateCompetitionModal = ({ isOpen, onClose, onSuccess, defaultGym 
             {loadingExercises ? (
               <div className="text-xs text-neutral-500 py-2">Loading exercises...</div>
             ) : (
-              <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto scroll-touch p-2 rounded-xl bg-[#161616] border border-white/[0.08]">
+              <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto scroll-touch p-2 rounded-xl bg-[#161616] border border-[#2E2E2E]">
                 {exercises.slice(0, 40).map((ex) => {
                   const active = formData.targetExerciseIds.includes(ex._id);
                   return (
@@ -490,7 +490,7 @@ export const CreateCompetitionModal = ({ isOpen, onClose, onSuccess, defaultGym 
           </div>
 
           {/* Submit Actions */}
-          <div className="pt-4 border-t border-white/[0.08] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3 shrink-0">
+          <div className="pt-4 border-t border-[#2E2E2E] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3 shrink-0">
             <button
               type="button"
               onClick={onClose}

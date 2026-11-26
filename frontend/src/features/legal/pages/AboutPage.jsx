@@ -18,7 +18,7 @@ export default function AboutPage() {
       <div className="max-w-4xl mx-auto space-y-8 relative z-10">
         
         {/* Navigation Breadcrumb */}
-        <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
+        <div className="flex items-center justify-between border-b border-[#2E2E2E] pb-4">
           <Link
             to="/"
             className="text-xs font-semibold uppercase text-neutral-400 hover:text-white flex items-center gap-2 transition-colors"
@@ -48,7 +48,7 @@ export default function AboutPage() {
 
         {/* 3 Core Pillars */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 pt-4">
-          <div className="bg-[#141414] border border-white/[0.08] p-5 sm:p-6 rounded-3xl space-y-3 shadow-xl">
+          <div className="bg-[#1F1F1F] border border-[#2E2E2E] p-5 sm:p-6 rounded-[12px] space-y-3 shadow-xl">
             <div className="w-12 h-12 rounded-2xl bg-red-950/60 border border-red-500/30 flex items-center justify-center text-[#E10600]">
               <TrendingUp className="w-6 h-6" />
             </div>
@@ -60,7 +60,7 @@ export default function AboutPage() {
             </p>
           </div>
 
-          <div className="bg-[#141414] border border-white/[0.08] p-5 sm:p-6 rounded-3xl space-y-3 shadow-xl">
+          <div className="bg-[#1F1F1F] border border-[#2E2E2E] p-5 sm:p-6 rounded-[12px] space-y-3 shadow-xl">
             <div className="w-12 h-12 rounded-2xl bg-amber-950/60 border border-amber-500/30 flex items-center justify-center text-amber-400">
               <Trophy className="w-6 h-6" />
             </div>
@@ -72,7 +72,7 @@ export default function AboutPage() {
             </p>
           </div>
 
-          <div className="bg-[#141414] border border-white/[0.08] p-5 sm:p-6 rounded-3xl space-y-3 shadow-xl">
+          <div className="bg-[#1F1F1F] border border-[#2E2E2E] p-5 sm:p-6 rounded-[12px] space-y-3 shadow-xl">
             <div className="w-12 h-12 rounded-2xl bg-emerald-950/60 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
               <Shield className="w-6 h-6" />
             </div>
@@ -86,8 +86,8 @@ export default function AboutPage() {
         </div>
 
         {/* The RepReaper Standard Comparison */}
-        <section className="bg-[#141414] border border-white/[0.08] rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
-          <div className="border-b border-white/[0.08] pb-4">
+        <section className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-6 sm:p-8 shadow-2xl space-y-6">
+          <div className="border-b border-[#2E2E2E] pb-4">
             <h2 className="text-lg sm:text-xl font-bold font-brand text-white uppercase tracking-wider flex items-center gap-2">
               <Flame className="w-5 h-5 text-[#E10600]" />
               The RepReaper Standard vs Mass Market Trackers
@@ -128,7 +128,7 @@ export default function AboutPage() {
         </section>
 
         {/* Action CTA */}
-        <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-red-950/50 via-[#181818] to-[#121212] border border-[#E10600]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl">
+        <div className="p-6 sm:p-8 rounded-[12px] bg-gradient-to-r from-red-950/50 via-[#181818] to-[#121212] border border-[#E10600]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl">
           <div>
             <h3 className="font-bold text-white text-lg font-brand uppercase tracking-wider">
               Ready to enter the Crucible?

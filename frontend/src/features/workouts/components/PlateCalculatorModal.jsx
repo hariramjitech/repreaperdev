@@ -75,7 +75,7 @@ export function PlateCalculatorModal({ isOpen, onClose, initialWeight = 100 }) {
         <div className="p-4 sm:p-6 space-y-6 overflow-y-auto">
           {/* Target Weight & Bar Selection Controls */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="bg-[#141414] border border-white/10 rounded-xl p-3.5 space-y-2">
+            <div className="bg-[#1F1F1F] border border-white/10 rounded-xl p-3.5 space-y-2">
               <label className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 block">
                 Target Total Weight
               </label>
@@ -104,7 +104,7 @@ export function PlateCalculatorModal({ isOpen, onClose, initialWeight = 100 }) {
               </div>
             </div>
 
-            <div className="bg-[#141414] border border-white/10 rounded-xl p-3.5 space-y-2">
+            <div className="bg-[#1F1F1F] border border-white/10 rounded-xl p-3.5 space-y-2">
               <label className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 block">
                 Olympic Bar Weight
               </label>
@@ -190,7 +190,7 @@ export function PlateCalculatorModal({ isOpen, onClose, initialWeight = 100 }) {
               {plates.map((plate) => (
                 <div
                   key={plate.weight}
-                  className="bg-[#141414] border border-white/5 rounded-xl p-2.5 flex items-center justify-between font-mono"
+                  className="bg-[#1F1F1F] border border-white/5 rounded-xl p-2.5 flex items-center justify-between font-mono"
                 >
                   <div className="flex items-center gap-2">
                     <div

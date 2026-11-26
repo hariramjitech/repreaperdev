@@ -31,7 +31,7 @@ export function ToastContainer() {
         <div
           key={toast.id}
           role="alert"
-          className={`pointer-events-auto flex items-start gap-3 px-4 py-3 rounded-2xl bg-[#141414]/95 backdrop-blur-xl border ${BORDER[toast.type] || 'border-white/10'} shadow-2xl shadow-black/70 animate-in slide-in-from-right-5 fade-in duration-300`}
+          className={`pointer-events-auto flex items-start gap-3 px-4 py-3 rounded-2xl bg-[#1F1F1F]/95 backdrop-blur-xl border ${BORDER[toast.type] || 'border-white/10'} shadow-2xl shadow-black/70 animate-in slide-in-from-right-5 fade-in duration-300`}
         >
           <span className="mt-0.5">{ICONS[toast.type] || ICONS.info}</span>
           <div className="flex-1 min-w-0">

@@ -463,7 +463,7 @@ export const NutritionPage = () => {
       <div className="max-w-6xl mx-auto space-y-6 sm:space-y-8 relative z-10">
         
         {/* Header Hero & Date Switcher */}
-        <div className="border-b border-white/[0.08] pb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="border-b border-[#2E2E2E] pb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1.5">
               <Utensils className="w-5 h-5 text-[#E10600]" />
@@ -493,7 +493,7 @@ export const NutritionPage = () => {
                 <ExternalLink className="w-3.5 h-3.5 text-red-400" />
               </a>
             )}
-            <div className="flex items-center bg-[#141414] border border-white/10 rounded-2xl p-1 gap-1">
+            <div className="flex items-center bg-[#1F1F1F] border border-white/10 rounded-2xl p-1 gap-1">
               <button
                 onClick={() => shiftDate(-1)}
                 aria-label="Previous Day"
@@ -541,7 +541,7 @@ export const NutritionPage = () => {
                 setTempTargets(targets);
                 setIsEditingTargets(true);
               }}
-              className="min-h-[44px] px-3.5 py-2 bg-[#141414] hover:bg-[#1E1E1E] border border-white/10 rounded-2xl text-xs font-mono text-neutral-300 hover:text-white transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+              className="min-h-[44px] px-3.5 py-2 bg-[#1F1F1F] hover:bg-[#1E1E1E] border border-white/10 rounded-2xl text-xs font-mono text-neutral-300 hover:text-white transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
             >
               <Target className="w-4 h-4 text-[#E10600]" />
               <span>Targets</span>
@@ -549,7 +549,7 @@ export const NutritionPage = () => {
 
             <Link
               to="/nutrition/analytics"
-              className="min-h-[44px] px-3.5 py-2 bg-[#141414] hover:bg-[#1E1E1E] border border-emerald-500/30 hover:border-emerald-500/60 rounded-2xl text-xs font-mono text-emerald-400 hover:text-emerald-300 transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+              className="min-h-[44px] px-3.5 py-2 bg-[#1F1F1F] hover:bg-[#1E1E1E] border border-emerald-500/30 hover:border-emerald-500/60 rounded-2xl text-xs font-mono text-emerald-400 hover:text-emerald-300 transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
             >
               <TrendingUp className="w-4 h-4 text-emerald-400" />
               <span>Analytics & Targets</span>
@@ -558,7 +558,7 @@ export const NutritionPage = () => {
         </div>
 
         {/* Navigation & Mode Toggle */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#2E2E2E] pb-3">
           <div className="flex items-center gap-2">
             <button
               onClick={() => setPageView('LOG')}
@@ -594,7 +594,7 @@ export const NutritionPage = () => {
                 className={`px-3 py-1.5 rounded-xl text-xs font-mono font-semibold transition-all cursor-pointer border ${
                   isYesterday
                     ? 'bg-amber-500/20 border-amber-500/40 text-amber-300 font-bold'
-                    : 'bg-[#141414] border-white/10 text-neutral-400 hover:text-white'
+                    : 'bg-[#1F1F1F] border-white/10 text-neutral-400 hover:text-white'
                 }`}
               >
                 Yesterday
@@ -608,7 +608,7 @@ export const NutritionPage = () => {
                 className={`px-3 py-1.5 rounded-xl text-xs font-mono font-semibold transition-all cursor-pointer border ${
                   isToday
                     ? 'bg-[#E10600]/20 border-[#E10600]/40 text-white font-bold'
-                    : 'bg-[#141414] border-white/10 text-neutral-400 hover:text-white'
+                    : 'bg-[#1F1F1F] border-white/10 text-neutral-400 hover:text-white'
                 }`}
               >
                 Today
@@ -618,7 +618,7 @@ export const NutritionPage = () => {
                   onClick={handleCopyYesterdayMeals}
                   disabled={copyingMeals}
                   title="Copy meals from yesterday into today's log"
-                  className="px-3 py-1.5 rounded-xl bg-[#141414] hover:bg-[#1E1E1E] border border-white/10 hover:border-white/20 text-xs font-mono text-neutral-300 hover:text-white flex items-center gap-1.5 transition-all cursor-pointer"
+                  className="px-3 py-1.5 rounded-xl bg-[#1F1F1F] hover:bg-[#1E1E1E] border border-white/10 hover:border-white/20 text-xs font-mono text-neutral-300 hover:text-white flex items-center gap-1.5 transition-all cursor-pointer"
                 >
                   <Copy className="w-3.5 h-3.5 text-neutral-400" />
                   <span>{copyingMeals ? 'Copying...' : "Duplicate Yesterday's Meals"}</span>
@@ -630,7 +630,7 @@ export const NutritionPage = () => {
 
         {/* ── 7-DAY INTERACTIVE QUICK STRIP ── */}
         {pageView === 'LOG' && (
-          <div className="bg-[#141414] border border-white/[0.08] rounded-2xl p-2.5 flex items-center justify-between gap-1.5 sm:gap-2 shadow-xl overflow-x-auto">
+          <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-2xl p-2.5 flex items-center justify-between gap-1.5 sm:gap-2 shadow-xl overflow-x-auto">
             <button
               onClick={() => shiftDate(-1)}
               title="Previous Day"
@@ -738,7 +738,7 @@ export const NutritionPage = () => {
           </div>
         )}
         {isLoading && (
-          <div className="rounded-xl border border-white/10 bg-[#141414] px-4 py-3 text-sm text-neutral-300" role="status">
+          <div className="rounded-xl border border-white/10 bg-[#1F1F1F] px-4 py-3 text-sm text-neutral-300" role="status">
             Loading your nutrition log…
           </div>
         )}
@@ -747,7 +747,7 @@ export const NutritionPage = () => {
         {pageView === 'LOG' ? (
           <>
             {/* ── MACRO & CALORIC TELEMETRY HUD ── */}
-            <section className="bg-[#141414] border border-white/[0.08] rounded-3xl p-5 sm:p-7 shadow-2xl space-y-6 relative overflow-hidden">
+            <section className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-5 sm:p-7 shadow-2xl space-y-6 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-72 h-72 pointer-events-none bg-[radial-gradient(circle_at_top_right,rgba(225,6,0,0.06),transparent_70%)]" />
 
           {/* Calorie Dial Bar */}
@@ -808,7 +808,7 @@ export const NutritionPage = () => {
                   target {targets.protein}g
                 </div>
               </div>
-              <div className="w-full h-1.5 sm:h-2 bg-[#141414] rounded-full overflow-hidden border border-white/5">
+              <div className="w-full h-1.5 sm:h-2 bg-[#1F1F1F] rounded-full overflow-hidden border border-white/5">
                 <div
                   className="h-full bg-emerald-500 transition-all duration-300"
                   style={{ width: `${proteinPercent}%` }}
@@ -835,7 +835,7 @@ export const NutritionPage = () => {
                   target {targets.carbs}g
                 </div>
               </div>
-              <div className="w-full h-1.5 sm:h-2 bg-[#141414] rounded-full overflow-hidden border border-white/5">
+              <div className="w-full h-1.5 sm:h-2 bg-[#1F1F1F] rounded-full overflow-hidden border border-white/5">
                 <div
                   className="h-full bg-amber-500 transition-all duration-300"
                   style={{ width: `${carbsPercent}%` }}
@@ -862,7 +862,7 @@ export const NutritionPage = () => {
                   target {targets.fat}g
                 </div>
               </div>
-              <div className="w-full h-1.5 sm:h-2 bg-[#141414] rounded-full overflow-hidden border border-white/5">
+              <div className="w-full h-1.5 sm:h-2 bg-[#1F1F1F] rounded-full overflow-hidden border border-white/5">
                 <div
                   className="h-full bg-sky-500 transition-all duration-300"
                   style={{ width: `${fatPercent}%` }}
@@ -883,7 +883,7 @@ export const NutritionPage = () => {
                   {waterConsumed} / {targets.waterMl} ml ({waterPercent}%)
                 </span>
               </div>
-              <div className="w-full sm:w-80 h-2 bg-[#141414] rounded-full overflow-hidden border border-white/5 mt-1">
+              <div className="w-full sm:w-80 h-2 bg-[#1F1F1F] rounded-full overflow-hidden border border-white/5 mt-1">
                 <div
                   className="h-full bg-gradient-to-r from-sky-600 to-sky-400 transition-all duration-300"
                   style={{ width: `${waterPercent}%` }}
@@ -896,14 +896,14 @@ export const NutritionPage = () => {
               <button
                 onClick={() => saveWater(waterConsumed + 250)}
                 disabled={isSaving}
-                className="min-h-[38px] px-3 bg-[#141414] hover:bg-[#1E1E1E] border border-white/10 rounded-xl text-xs font-mono text-neutral-300 hover:text-white transition-all cursor-pointer active:scale-95"
+                className="min-h-[38px] px-3 bg-[#1F1F1F] hover:bg-[#1E1E1E] border border-white/10 rounded-xl text-xs font-mono text-neutral-300 hover:text-white transition-all cursor-pointer active:scale-95"
               >
                 +250 ml (Glass)
               </button>
               <button
                 onClick={() => saveWater(waterConsumed + 500)}
                 disabled={isSaving}
-                className="min-h-[38px] px-3 bg-[#141414] hover:bg-[#1E1E1E] border border-white/10 rounded-xl text-xs font-mono text-neutral-300 hover:text-white transition-all cursor-pointer active:scale-95"
+                className="min-h-[38px] px-3 bg-[#1F1F1F] hover:bg-[#1E1E1E] border border-white/10 rounded-xl text-xs font-mono text-neutral-300 hover:text-white transition-all cursor-pointer active:scale-95"
               >
                 +500 ml (Shaker)
               </button>
@@ -911,7 +911,7 @@ export const NutritionPage = () => {
                 onClick={() => saveWater(0)}
                 disabled={isSaving}
                 title="Reset Water Counter"
-                className="min-h-[38px] px-2.5 bg-[#141414] hover:bg-red-950/40 border border-white/10 hover:border-red-500/40 rounded-xl text-neutral-500 hover:text-red-400 transition-colors cursor-pointer"
+                className="min-h-[38px] px-2.5 bg-[#1F1F1F] hover:bg-red-950/40 border border-white/10 hover:border-red-500/40 rounded-xl text-neutral-500 hover:text-red-400 transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
               </button>
@@ -920,7 +920,7 @@ export const NutritionPage = () => {
         </section>
 
         {recommendedTargets && (
-          <section className="bg-[#141414] border border-white/[0.08] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <section className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h2 className="text-sm font-bold text-white flex items-center gap-2">
                 <Target className="w-4 h-4 text-[#E10600]" />
@@ -969,12 +969,12 @@ export const NutritionPage = () => {
           </section>
         )}
         {isMinor && (
-          <section className="bg-[#141414] border border-white/[0.08] rounded-2xl p-4 text-sm text-neutral-300">
+          <section className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-2xl p-4 text-sm text-neutral-300">
             Personalized calorie suggestions are disabled for athletes under 18. Ask a parent or qualified health professional for nutrition guidance.
           </section>
         )}
         {!hasProfileWeight && !isMinor && (
-          <section className="bg-[#141414] border border-white/[0.08] rounded-2xl p-4 text-sm text-neutral-300">
+          <section className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-2xl p-4 text-sm text-neutral-300">
             Add your current weight to get a personalized calorie, protein, and hydration suggestion.{' '}
             <Link to="/profile" className="font-semibold text-red-400 hover:text-red-300 underline underline-offset-2">
               Update your profile
@@ -1016,7 +1016,7 @@ export const NutritionPage = () => {
               return (
                 <div
                   key={phase.id}
-                  className="bg-[#141414] border border-white/[0.08] rounded-2xl p-4 sm:p-5 shadow-xl space-y-3"
+                  className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-2xl p-4 sm:p-5 shadow-xl space-y-3"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/[0.06] pb-3">
                     <div>
@@ -1089,7 +1089,7 @@ export const NutritionPage = () => {
         </section>
 
         {/* ── BIOMECHANICAL NUTRITION WISDOM CARD ── */}
-        <div className="bg-[#141414] border border-white/[0.08] rounded-3xl p-5 sm:p-6 shadow-xl flex items-start gap-3.5">
+        <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-5 sm:p-6 shadow-xl flex items-start gap-3.5">
           <div className="w-10 h-10 rounded-2xl bg-red-950/60 border border-red-500/40 flex items-center justify-center shrink-0">
             <Sparkles className="w-5 h-5 text-[#E10600]" />
           </div>
@@ -1108,7 +1108,7 @@ export const NutritionPage = () => {
       <div className="space-y-6">
         {/* Summary Telemetry */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-          <div className="bg-[#141414] border border-white/[0.08] p-4 sm:p-5 rounded-2xl space-y-1">
+          <div className="bg-[#1F1F1F] border border-[#2E2E2E] p-4 sm:p-5 rounded-2xl space-y-1">
             <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5 text-[#E10600]" />
               Days Tracked
@@ -1119,7 +1119,7 @@ export const NutritionPage = () => {
             <div className="text-[11px] text-neutral-500">Days with logged food</div>
           </div>
 
-          <div className="bg-[#141414] border border-white/[0.08] p-4 sm:p-5 rounded-2xl space-y-1">
+          <div className="bg-[#1F1F1F] border border-[#2E2E2E] p-4 sm:p-5 rounded-2xl space-y-1">
             <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
               <Flame className="w-3.5 h-3.5 text-amber-400" />
               Average Calories
@@ -1130,7 +1130,7 @@ export const NutritionPage = () => {
             <div className="text-[11px] text-neutral-500">Avg daily caloric intake</div>
           </div>
 
-          <div className="bg-[#141414] border border-white/[0.08] p-4 sm:p-5 rounded-2xl space-y-1">
+          <div className="bg-[#1F1F1F] border border-[#2E2E2E] p-4 sm:p-5 rounded-2xl space-y-1">
             <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
               <Zap className="w-3.5 h-3.5 text-emerald-400" />
               Average Protein
@@ -1143,7 +1143,7 @@ export const NutritionPage = () => {
         </div>
 
         {/* Daily History List */}
-        <div className="bg-[#141414] border border-white/[0.08] rounded-3xl p-5 sm:p-6 space-y-4">
+        <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold uppercase tracking-wider text-white font-mono flex items-center gap-2">
               <History className="w-4 h-4 text-[#E10600]" />
@@ -1247,7 +1247,7 @@ export const NutritionPage = () => {
                         <button
                           onClick={() => toggleExpandHistoryDay(day.dateKey)}
                           title={isExpanded ? 'Collapse items' : 'View logged items'}
-                          className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#141414] hover:bg-[#1E1E1E] border border-white/10 text-xs font-mono text-neutral-300 hover:text-white transition-all cursor-pointer flex items-center gap-1.5 active:scale-95"
+                          className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#1F1F1F] hover:bg-[#1E1E1E] border border-white/10 text-xs font-mono text-neutral-300 hover:text-white transition-all cursor-pointer flex items-center gap-1.5 active:scale-95"
                         >
                           <span>{isExpanded ? 'Hide Items' : 'View Items'}</span>
                           {isExpanded ? (
@@ -1272,9 +1272,9 @@ export const NutritionPage = () => {
 
                     {/* Expandable Meal Breakdown for this History Day */}
                     {isExpanded && (
-                      <div className="mt-4 pt-4 border-t border-white/[0.08] space-y-3">
+                      <div className="mt-4 pt-4 border-t border-[#2E2E2E] space-y-3">
                         {(!day.entries || day.entries.length === 0) ? (
-                          <div className="text-center py-4 text-xs font-mono text-neutral-500 bg-[#141414] rounded-xl border border-white/5">
+                          <div className="text-center py-4 text-xs font-mono text-neutral-500 bg-[#1F1F1F] rounded-xl border border-white/5">
                             No meals were recorded on this day.
                           </div>
                         ) : (
@@ -1285,7 +1285,7 @@ export const NutritionPage = () => {
                               const pCalories = phaseItems.reduce((acc, i) => acc + Number(i.calories || 0), 0);
                               const pProtein = phaseItems.reduce((acc, i) => acc + Number(i.protein || 0), 0);
                               return (
-                                <div key={phase.id} className="bg-[#141414] rounded-xl p-3 sm:p-3.5 border border-white/5 space-y-2">
+                                <div key={phase.id} className="bg-[#1F1F1F] rounded-xl p-3 sm:p-3.5 border border-white/5 space-y-2">
                                   <div className="flex items-center justify-between text-[11px] font-mono uppercase font-bold text-neutral-400 border-b border-white/5 pb-1.5">
                                     <span className="text-white">{phase.name}</span>
                                     <span>
@@ -1330,9 +1330,9 @@ export const NutritionPage = () => {
       {/* ── ADD FUEL MODAL (CODEX + CUSTOM ENTRY) ── */}
       {activePhase && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6 animate-in fade-in duration-200">
-          <div className="bg-[#141414] border border-white/[0.08] rounded-3xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+          <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
             {/* Modal Header */}
-            <div className="p-4 sm:p-5 border-b border-white/[0.08] flex items-center justify-between">
+            <div className="p-4 sm:p-5 border-b border-[#2E2E2E] flex items-center justify-between">
               <div>
                 <span className="text-[10px] font-mono uppercase tracking-widest text-[#E10600] font-bold">
                   {MEAL_PHASES.find((p) => p.id === activePhase)?.name}
@@ -1351,7 +1351,7 @@ export const NutritionPage = () => {
             </div>
 
             {/* Modal Tabs */}
-            <div className="flex border-b border-white/[0.08] px-4 pt-2">
+            <div className="flex border-b border-[#2E2E2E] px-4 pt-2">
               <button
                 onClick={() => setActiveTab('CODEX')}
                 className={`min-h-[38px] px-4 text-xs font-bold uppercase tracking-wider border-b-2 transition-all cursor-pointer ${
@@ -1565,8 +1565,8 @@ export const NutritionPage = () => {
       {/* ── TARGETS CALIBRATION MODAL ── */}
       {isEditingTargets && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6 animate-in fade-in duration-200">
-          <div className="bg-[#141414] border border-white/[0.08] rounded-3xl w-full max-w-md p-6 space-y-5 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-white/[0.08] pb-3.5">
+          <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] w-full max-w-md p-6 space-y-5 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#2E2E2E] pb-3.5">
               <div className="flex items-center gap-2">
                 <Target className="w-5 h-5 text-[#E10600]" />
                 <h3 className="text-base font-bold text-white font-brand">Calibrate Daily Targets</h3>
@@ -1659,7 +1659,7 @@ export const NutritionPage = () => {
                 />
               </div>
 
-              <div className="flex gap-3 pt-2 border-t border-white/[0.08]">
+              <div className="flex gap-3 pt-2 border-t border-[#2E2E2E]">
                 <button
                   type="button"
                   onClick={() => setIsEditingTargets(false)}

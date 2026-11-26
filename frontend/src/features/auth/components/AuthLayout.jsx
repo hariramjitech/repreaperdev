@@ -42,78 +42,72 @@ export const AuthLayout = ({
       {/* =========================================================================
           Left Column: Brand Hero Presentation (Desktop — Zero Scroll)
           ========================================================================= */}
-      <div className="hidden lg:flex lg:w-1/2 h-full flex-col justify-between p-6 xl:p-10 2xl:p-14 relative border-r border-white/[0.08] bg-gradient-to-b from-[#161616] via-[#101010] to-[#0B0B0B] overflow-hidden select-none">
-        {/* Tactical Cyberpunk Grid Backdrop */}
-        <div className="absolute inset-0 tactical-grid pointer-events-none opacity-25" />
-
-        {/* Ambient Crimson Aura Glow */}
-        <div className="absolute -left-12 top-1/3 w-80 h-80 pointer-events-none bg-[radial-gradient(circle,rgba(225,6,0,0.1),transparent_70%)]" />
-
+      <div className="hidden lg:flex lg:w-1/2 h-full flex-col justify-between p-8 xl:p-12 relative border-r border-[#2E2E2E] bg-[#0B0B0B] overflow-hidden select-none">
         {/* Top: Logo Lockup */}
         <div className="relative z-10">
-          <Link to="/" className="inline-flex items-center gap-3 group">
+          <Link to="/" className="inline-flex items-center gap-2.5 group">
             <img
               src="/brand/RepReaper_Symbol_Icon_Reaper_Red_256x256.png"
               alt="RepReaper Emblem"
-              width="38"
-              height="38"
-              className="w-9 h-9 object-contain transition-transform duration-200 group-hover:scale-105 drop-shadow-[0_0_12px_rgba(225,6,0,0.45)]"
+              width="36"
+              height="36"
+              className="w-9 h-9 object-contain"
             />
             <img
               src="/brand/RepReaper_Wordmark_White_600x150.png"
               alt="RepReaper"
-              width="150"
-              height="38"
-              className="h-6 w-auto object-contain opacity-95 group-hover:opacity-100 transition-opacity"
+              width="140"
+              height="35"
+              className="h-5 w-auto object-contain opacity-95 group-hover:opacity-100 transition-opacity"
             />
           </Link>
         </div>
 
         {/* Middle: Hero Pitch & Value Pillars */}
-        <div className="relative z-10 max-w-lg my-auto py-2 xl:py-4">
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-[11px] font-mono uppercase tracking-wider text-neutral-300 mb-3 xl:mb-4 select-none">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#E10600] shadow-[0_0_8px_#E10600]" />
-            Competitive Fitness RPG
+        <div className="relative z-10 max-w-lg my-auto py-4">
+          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[4px] bg-[#1F1F1F] border border-[#2E2E2E] text-xs font-medium text-neutral-300 mb-4 select-none">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#E10600]" />
+            Competitive Fitness Platform
           </div>
 
-          <h1 className="font-brand text-3xl xl:text-4xl 2xl:text-5xl font-black tracking-tight leading-[1.12] text-white">
-            FORGE IRON.<br />
-            <span className="text-[#E10600] drop-shadow-[0_0_24px_rgba(225,6,0,0.4)]">REAP GLORY.</span>
+          <h1 className="font-brand text-3xl xl:text-4xl 2xl:text-5xl font-bold tracking-tight leading-[1.12] text-white uppercase">
+            Forge iron.<br />
+            <span className="text-[#E10600]">Reap glory.</span>
           </h1>
 
-          <p className="mt-3 text-xs xl:text-sm text-neutral-400 leading-relaxed max-w-md">
-            Step into India's premier gamified strength arena. Log raw barbell volume, complete daily grim quests, and climb through 7 lethal Reaper Ranks from Trainee to Grim Reaper.
+          <p className="mt-3 text-sm text-neutral-400 leading-relaxed max-w-md">
+            Log barbell volume, complete daily training goals, and climb through 7 Reaper Ranks from Trainee to Grim Reaper.
           </p>
 
-          {/* Feature Highlights — Compact & Sleek */}
-          <div className="mt-5 xl:mt-6 space-y-2 xl:space-y-2.5">
-            <div className="flex items-center gap-3 p-2.5 xl:p-3 rounded-xl bg-white/[0.02] hover:bg-white/[0.04] border border-white/[0.06] transition-colors">
-              <div className="p-2 rounded-lg bg-[#0B0B0B] border border-white/[0.08] text-white shrink-0">
+          {/* Feature Highlights */}
+          <div className="mt-6 space-y-2.5">
+            <div className="flex items-center gap-3 p-3.5 rounded-[12px] bg-[#1F1F1F] border border-[#2E2E2E]">
+              <div className="p-2 rounded-[8px] bg-[#0B0B0B] border border-[#2E2E2E] text-white shrink-0">
                 <Trophy className="w-4 h-4 text-white" />
               </div>
               <div>
-                <h4 className="text-xs xl:text-sm font-semibold text-white">Live Arena Competitions</h4>
-                <p className="text-[11px] xl:text-xs text-neutral-400 mt-0.5">Verified referee queues, dynamic leaderboards, and regional tournaments.</p>
+                <h4 className="text-sm font-semibold text-white">Live Arena Competitions</h4>
+                <p className="text-xs text-neutral-400 mt-0.5">Verified referee queues, dynamic leaderboards, and gym tournaments.</p>
               </div>
             </div>
 
-            <div className="flex items-center gap-3 p-2.5 xl:p-3 rounded-xl bg-white/[0.02] hover:bg-white/[0.04] border border-white/[0.06] transition-colors">
-              <div className="p-2 rounded-lg bg-[#0B0B0B] border border-red-500/30 text-[#E10600] shrink-0 shadow-[0_0_10px_rgba(225,6,0,0.2)]">
+            <div className="flex items-center gap-3 p-3.5 rounded-[12px] bg-[#1F1F1F] border border-[#2E2E2E]">
+              <div className="p-2 rounded-[8px] bg-[#0B0B0B] border border-[#E10600]/40 text-[#E10600] shrink-0">
                 <Flame className="w-4 h-4 text-[#E10600]" />
               </div>
               <div>
-                <h4 className="text-xs xl:text-sm font-semibold text-white">RPG Progression Engine</h4>
-                <p className="text-[11px] xl:text-xs text-neutral-400 mt-0.5">Every set of squats, deadlifts, and bench press earns server-validated XP.</p>
+                <h4 className="text-sm font-semibold text-white">Verified Progression</h4>
+                <p className="text-xs text-neutral-400 mt-0.5">Every set of squats, deadlifts, and bench press earns server-validated XP.</p>
               </div>
             </div>
 
-            <div className="flex items-center gap-3 p-2.5 xl:p-3 rounded-xl bg-white/[0.02] hover:bg-white/[0.04] border border-white/[0.06] transition-colors">
-              <div className="p-2 rounded-lg bg-[#0B0B0B] border border-white/[0.08] text-white shrink-0">
+            <div className="flex items-center gap-3 p-3.5 rounded-[12px] bg-[#1F1F1F] border border-[#2E2E2E]">
+              <div className="p-2 rounded-[8px] bg-[#0B0B0B] border border-[#2E2E2E] text-white shrink-0">
                 <ShieldCheck className="w-4 h-4 text-white" />
               </div>
               <div>
-                <h4 className="text-xs xl:text-sm font-semibold text-white">Ethical Athlete Progression</h4>
-                <p className="text-[11px] xl:text-xs text-neutral-400 mt-0.5">Non-punitive rest day recovery, zero streak decay, and privacy guarded by default.</p>
+                <h4 className="text-sm font-semibold text-white">Ethical Athlete Progression</h4>
+                <p className="text-xs text-neutral-400 mt-0.5">Non-punitive rest day recovery, zero streak decay, and privacy guarded by default.</p>
               </div>
             </div>
           </div>
@@ -191,7 +185,7 @@ export const AuthLayout = ({
         <div className="w-full max-w-[420px] mx-auto my-auto relative z-10 flex flex-col items-center py-2 shrink-0">
           {/* Tactical Segmented Pill Switcher (Login <-> Register) */}
           {(currentMode === 'login' || currentMode === 'register') && (
-            <div className="flex p-1 bg-[#141414] rounded-xl border border-white/[0.08] mb-3 w-full max-w-[280px] shadow-inner select-none">
+            <div className="flex p-1 bg-[#1F1F1F] rounded-xl border border-[#2E2E2E] mb-3 w-full max-w-[280px] shadow-inner select-none">
               <Link
                 to="/login"
                 className={`flex-1 py-1.5 text-center text-xs font-bold uppercase tracking-wider rounded-lg transition-all ${
@@ -216,7 +210,7 @@ export const AuthLayout = ({
           )}
 
           {/* Card Surface Container */}
-          <div className="w-full bg-[#131313]/90 backdrop-blur-xl border border-white/[0.08] rounded-2xl shadow-[0_20px_50px_-10px_rgba(0,0,0,0.9),0_0_30px_rgba(225,6,0,0.06)] p-5 sm:p-6 xl:p-7 relative overflow-hidden">
+          <div className="w-full bg-[#131313]/90 backdrop-blur-xl border border-[#2E2E2E] rounded-2xl shadow-[0_20px_50px_-10px_rgba(0,0,0,0.9),0_0_30px_rgba(225,6,0,0.06)] p-5 sm:p-6 xl:p-7 relative overflow-hidden">
             {/* Hairline Crimson Horizon Edge Accent */}
             <div className="absolute -top-[1px] left-8 right-8 h-[1.5px] bg-gradient-to-r from-transparent via-[#E10600] to-transparent opacity-80" />
 

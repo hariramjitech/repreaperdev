@@ -76,7 +76,7 @@ export function NotificationBell() {
         onClick={handleToggle}
         aria-label="Notifications"
         title="Notifications"
-        className="relative w-9 h-9 flex items-center justify-center rounded-full bg-[#131313]/90 border border-white/[0.08] hover:border-white/[0.18] text-neutral-300 hover:text-white transition-all cursor-pointer"
+        className="relative w-9 h-9 flex items-center justify-center rounded-full bg-[#131313]/90 border border-[#2E2E2E] hover:border-white/[0.18] text-neutral-300 hover:text-white transition-all cursor-pointer"
       >
         <Bell className="w-4 h-4" />
         {unreadCount > 0 && (
@@ -87,8 +87,8 @@ export function NotificationBell() {
       </button>
 
       {open && (
-        <div className="fixed sm:absolute right-3 sm:right-0 top-16 sm:top-11 w-[calc(100vw-24px)] sm:w-80 rounded-2xl bg-[#141414] border border-white/[0.1] shadow-2xl overflow-hidden z-50">
-          <div className="px-4 py-3 border-b border-white/[0.08] flex items-center justify-between">
+        <div className="fixed sm:absolute right-3 sm:right-0 top-16 sm:top-11 w-[calc(100vw-24px)] sm:w-80 rounded-2xl bg-[#1F1F1F] border border-white/[0.1] shadow-2xl overflow-hidden z-50">
+          <div className="px-4 py-3 border-b border-[#2E2E2E] flex items-center justify-between">
             <span className="text-xs font-brand font-bold uppercase tracking-wider text-white">
               Notifications
             </span>

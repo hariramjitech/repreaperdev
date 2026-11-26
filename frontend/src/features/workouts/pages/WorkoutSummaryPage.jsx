@@ -291,11 +291,11 @@ export const WorkoutSummaryPage = () => {
   if (loading) {
     return (
       <div className="min-h-screen bg-[#0B0B0B] text-white py-12 px-4 max-w-4xl mx-auto space-y-6">
-        <div className="h-6 bg-[#141414] rounded-lg w-1/4 animate-pulse" />
-        <div className="h-40 bg-[#141414] border border-white/5 rounded-3xl animate-pulse" />
+        <div className="h-6 bg-[#1F1F1F] rounded-lg w-1/4 animate-pulse" />
+        <div className="h-40 bg-[#1F1F1F] border border-white/5 rounded-[12px] animate-pulse" />
         <div className="space-y-4">
-          <div className="h-28 bg-[#141414] border border-white/5 rounded-2xl animate-pulse" />
-          <div className="h-28 bg-[#141414] border border-white/5 rounded-2xl animate-pulse" />
+          <div className="h-28 bg-[#1F1F1F] border border-white/5 rounded-2xl animate-pulse" />
+          <div className="h-28 bg-[#1F1F1F] border border-white/5 rounded-2xl animate-pulse" />
         </div>
       </div>
     );
@@ -309,7 +309,7 @@ export const WorkoutSummaryPage = () => {
         <p className="text-xs text-neutral-400">{error || 'Unable to retrieve this session from the ledger.'}</p>
         <Link
           to="/workouts"
-          className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 bg-[#141414] hover:bg-[#1E1E1E] border border-white/10 text-white rounded-xl text-xs font-bold uppercase transition-all"
+          className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 bg-[#1F1F1F] hover:bg-[#1E1E1E] border border-white/10 text-white rounded-xl text-xs font-bold uppercase transition-all"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Workouts</span>
@@ -327,7 +327,7 @@ export const WorkoutSummaryPage = () => {
       <div className="max-w-4xl mx-auto space-y-6">
         
         {/* Navigation Breadcrumb & Actions */}
-        <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-3 border-b border-white/[0.08] pb-4">
+        <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-3 border-b border-[#2E2E2E] pb-4">
           <button
             onClick={() => navigate('/workouts')}
             className="min-h-[44px] px-2 text-xs font-semibold uppercase text-neutral-400 hover:text-white flex items-center gap-2 transition-colors cursor-pointer self-start"
@@ -354,7 +354,7 @@ export const WorkoutSummaryPage = () => {
             {!isDiscarded && (
               <button
                 onClick={handleOpenEditModal}
-                className="min-h-[44px] px-3.5 py-1.5 bg-[#141414] hover:bg-[#1E1E1E] border border-white/10 hover:border-white/20 text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer active:scale-95"
+                className="min-h-[44px] px-3.5 py-1.5 bg-[#1F1F1F] hover:bg-[#1E1E1E] border border-white/10 hover:border-white/20 text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer active:scale-95"
               >
                 <Edit3 className="w-3.5 h-3.5 text-[#E10600]" />
                 <span>Edit</span>
@@ -404,7 +404,7 @@ export const WorkoutSummaryPage = () => {
         )}
 
         {/* Hero Card */}
-        <div className="bg-[#141414] border border-white/[0.08] rounded-3xl p-5 sm:p-7 space-y-6 shadow-xl relative overflow-hidden">
+        <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-5 sm:p-7 space-y-6 shadow-xl relative overflow-hidden">
           <div className="absolute top-0 right-0 w-72 h-72 pointer-events-none bg-[radial-gradient(circle_at_top_right,rgba(225,6,0,0.06),transparent_70%)]" />
 
           <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -478,7 +478,7 @@ export const WorkoutSummaryPage = () => {
         </div>
 
         {/* ── THE GRIM REAPER'S VERDICT (GEMINI AI AUDIT) ── */}
-        <div className="relative bg-[#141414] border-2 border-[#E10600]/40 rounded-3xl p-5 sm:p-7 space-y-4 shadow-2xl overflow-hidden">
+        <div className="relative bg-[#1F1F1F] border-2 border-[#E10600]/40 rounded-[12px] p-5 sm:p-7 space-y-4 shadow-2xl overflow-hidden">
           <div className="absolute top-0 right-0 w-64 h-64 pointer-events-none bg-[radial-gradient(circle_at_top_right,rgba(225,6,0,0.08),transparent_70%)]" />
 
           <div className="flex items-center justify-between border-b border-white/[0.06] pb-3.5">
@@ -543,7 +543,7 @@ export const WorkoutSummaryPage = () => {
               workout.exercises.map((ex, idx) => (
                 <div
                   key={idx}
-                  className="bg-[#141414] border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-3 shadow-md"
+                  className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-2xl p-4 sm:p-5 space-y-3 shadow-md"
                 >
                   <div className="flex items-center justify-between border-b border-white/[0.06] pb-2.5">
                     <div className="font-bold text-white text-sm sm:text-base">{ex.exerciseName}</div>
@@ -579,7 +579,7 @@ export const WorkoutSummaryPage = () => {
                 </div>
               ))
             ) : (
-              <p className="rounded-2xl border border-white/10 bg-[#141414] p-5 text-xs text-neutral-400">
+              <p className="rounded-2xl border border-white/10 bg-[#1F1F1F] p-5 text-xs text-neutral-400">
                 No sets were saved for this workout.
               </p>
             )}
@@ -590,9 +590,9 @@ export const WorkoutSummaryPage = () => {
       {/* ── EDIT WORKOUT MODAL ── */}
       {isEditModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6 animate-in fade-in duration-200">
-          <div className="bg-[#141414] border border-white/[0.08] rounded-3xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+          <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
             {/* Modal Header */}
-            <div className="p-4 sm:p-5 border-b border-white/[0.08] flex items-center justify-between gap-2">
+            <div className="p-4 sm:p-5 border-b border-[#2E2E2E] flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Edit3 className="w-5 h-5 text-[#E10600] shrink-0" />
                 <h2 className="text-base sm:text-lg font-bold text-white font-brand truncate">Edit Workout Session</h2>
@@ -679,7 +679,7 @@ export const WorkoutSummaryPage = () => {
               </div>
 
               {/* Sets List Editor */}
-              <div className="space-y-4 pt-2 border-t border-white/[0.08]">
+              <div className="space-y-4 pt-2 border-t border-[#2E2E2E]">
                 <h3 className="text-xs font-mono uppercase tracking-wider text-white font-bold flex items-center gap-2">
                   <Dumbbell className="w-4 h-4 text-[#E10600]" />
                   Exercises & Sets
@@ -711,7 +711,7 @@ export const WorkoutSummaryPage = () => {
                         {ex.sets.map((set, sIdx) => (
                           <div
                             key={sIdx}
-                            className="flex flex-wrap items-center gap-2 bg-[#141414] p-2.5 rounded-xl border border-white/5"
+                            className="flex flex-wrap items-center gap-2 bg-[#1F1F1F] p-2.5 rounded-xl border border-white/5"
                           >
                             <span className="w-6 text-center text-xs font-mono font-bold text-neutral-400">
                               #{sIdx + 1}
@@ -783,7 +783,7 @@ export const WorkoutSummaryPage = () => {
               </div>
 
               {/* Modal Actions */}
-              <div className="pt-4 border-t border-white/[0.08] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3">
+              <div className="pt-4 border-t border-[#2E2E2E] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3">
                 <button
                   type="button"
                   onClick={() => setIsEditModalOpen(false)}
@@ -817,7 +817,7 @@ export const WorkoutSummaryPage = () => {
       {/* ── DELETE WORKOUT CONFIRMATION MODAL ── */}
       {isDeleteModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6 animate-in fade-in duration-200">
-          <div className="bg-[#141414] border border-red-500/40 rounded-3xl w-full max-w-md p-5 sm:p-6 space-y-4 sm:space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto scroll-touch">
+          <div className="bg-[#1F1F1F] border border-red-500/40 rounded-[12px] w-full max-w-md p-5 sm:p-6 space-y-4 sm:space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto scroll-touch">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-red-950/60 border border-red-500/50 flex items-center justify-center shrink-0">
                 <Trash2 className="w-5 h-5 text-[#E10600]" />

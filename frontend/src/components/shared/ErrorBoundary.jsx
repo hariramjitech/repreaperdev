@@ -38,7 +38,7 @@ export class ErrorBoundary extends React.Component {
 
       return (
         <div className="min-h-[70vh] flex items-center justify-center p-4 sm:p-6 select-none">
-          <div className="w-full max-w-lg bg-[#141414] border border-[#2E2E2E] rounded-3xl p-6 sm:p-8 text-center relative overflow-hidden shadow-2xl shadow-red-950/20">
+          <div className="w-full max-w-lg bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-6 sm:p-8 text-center relative overflow-hidden shadow-2xl shadow-red-950/20">
             {/* Background Crimson Glow */}
             <div className="absolute top-0 left-1/2 -translate-x-1/2 w-48 h-48 bg-[#E10600]/10 rounded-full blur-3xl pointer-events-none" />
 

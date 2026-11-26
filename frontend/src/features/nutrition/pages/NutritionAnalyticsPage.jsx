@@ -184,7 +184,7 @@ export default function NutritionAnalyticsPage() {
       <div className="max-w-6xl mx-auto space-y-6 sm:space-y-8 relative z-10">
         
         {/* Navigation Breadcrumb */}
-        <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
+        <div className="flex items-center justify-between border-b border-[#2E2E2E] pb-4">
           <Link
             to="/nutrition"
             className="min-h-[40px] px-2 text-xs font-semibold uppercase text-neutral-400 hover:text-white flex items-center gap-2 transition-colors cursor-pointer"
@@ -242,7 +242,7 @@ export default function NutritionAnalyticsPage() {
 
         {/* Biomechanical Telemetry Dashboard */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-          <div className="bg-[#141414] border border-white/[0.08] p-4 sm:p-5 rounded-2xl space-y-1">
+          <div className="bg-[#1F1F1F] border border-[#2E2E2E] p-4 sm:p-5 rounded-2xl space-y-1">
             <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
               <Scale className="w-3.5 h-3.5 text-[#E10600]" />
               Bodyweight
@@ -260,7 +260,7 @@ export default function NutritionAnalyticsPage() {
             </div>
           </div>
 
-          <div className="bg-[#141414] border border-white/[0.08] p-4 sm:p-5 rounded-2xl space-y-1">
+          <div className="bg-[#1F1F1F] border border-[#2E2E2E] p-4 sm:p-5 rounded-2xl space-y-1">
             <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
               <Flame className="w-3.5 h-3.5 text-amber-400" />
               Basal Metabolic Rate
@@ -271,7 +271,7 @@ export default function NutritionAnalyticsPage() {
             </div>
           </div>
 
-          <div className="bg-[#141414] border border-white/[0.08] p-4 sm:p-5 rounded-2xl space-y-1">
+          <div className="bg-[#1F1F1F] border border-[#2E2E2E] p-4 sm:p-5 rounded-2xl space-y-1">
             <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
               <Zap className="w-3.5 h-3.5 text-emerald-400" />
               TDEE Maintenance
@@ -282,7 +282,7 @@ export default function NutritionAnalyticsPage() {
             </div>
           </div>
 
-          <div className="bg-[#141414] border border-white/[0.08] p-4 sm:p-5 rounded-2xl space-y-1">
+          <div className="bg-[#1F1F1F] border border-[#2E2E2E] p-4 sm:p-5 rounded-2xl space-y-1">
             <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
               <Target className="w-3.5 h-3.5 text-sky-400" />
               Current Target
@@ -311,7 +311,7 @@ export default function NutritionAnalyticsPage() {
                   className={`p-5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between space-y-3 ${
                     isSelected
                       ? 'bg-gradient-to-br from-[#181818] to-[#121212] border-[#E10600] shadow-xl shadow-red-950/30'
-                      : 'bg-[#141414] border-white/[0.08] hover:border-white/20'
+                      : 'bg-[#1F1F1F] border-[#2E2E2E] hover:border-white/20'
                   }`}
                 >
                   <div className="space-y-1">
@@ -349,8 +349,8 @@ export default function NutritionAnalyticsPage() {
         </div>
 
         {/* Calibrated Target Recommendation & 1-Click Save */}
-        <section className="bg-[#141414] border border-white/[0.08] rounded-3xl p-5 sm:p-7 shadow-2xl space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.08] pb-5">
+        <section className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-5 sm:p-7 shadow-2xl space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#2E2E2E] pb-5">
             <div>
               <span className="text-[10px] font-mono uppercase tracking-widest text-[#E10600] font-bold">
                 Computed Recommendation
@@ -451,7 +451,7 @@ export default function NutritionAnalyticsPage() {
         </section>
 
         {/* Calorie & Carbohydrate Cycling Strategy */}
-        <section className="bg-[#141414] border border-white/[0.08] rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
+        <section className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-5 sm:p-6 shadow-xl space-y-4">
           <div className="flex items-center gap-2">
             <TrendingUp className="w-5 h-5 text-emerald-400" />
             <h3 className="text-base font-bold text-white font-brand uppercase tracking-wider">

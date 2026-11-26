@@ -715,7 +715,7 @@ export const RoutinesPage = () => {
       <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8">
         
         {/* Header Hero */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/[0.08] pb-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#2E2E2E] pb-6">
           <div>
             <div className="flex items-center gap-2 mb-1.5">
               <span className="w-2 h-2 rounded-full bg-[#E10600] animate-pulse" />
@@ -743,7 +743,7 @@ export const RoutinesPage = () => {
               <button
                 onClick={() => openRoutineBuilder('AI')}
                 disabled={generating}
-                className="min-h-[44px] px-3.5 sm:px-4 py-2 bg-[#141414] hover:bg-[#1E1E1E] text-white border border-white/10 rounded-xl text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer active:scale-95"
+                className="min-h-[44px] px-3.5 sm:px-4 py-2 bg-[#1F1F1F] hover:bg-[#1E1E1E] text-white border border-white/10 rounded-xl text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer active:scale-95"
               >
                 <Sparkles className="w-4 h-4 text-[#E10600]" />
                 <span>{generating ? 'Forging...' : 'AI Routine'}</span>
@@ -751,14 +751,14 @@ export const RoutinesPage = () => {
               <button
                 onClick={() => openRoutineBuilder('AUTO')}
                 disabled={generating}
-                className="min-h-[44px] px-3.5 sm:px-4 py-2 bg-[#141414] hover:bg-[#1E1E1E] text-white border border-white/10 rounded-xl text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer active:scale-95"
+                className="min-h-[44px] px-3.5 sm:px-4 py-2 bg-[#1F1F1F] hover:bg-[#1E1E1E] text-white border border-white/10 rounded-xl text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer active:scale-95"
               >
                 <Sparkles className="w-4 h-4 text-[#E10600]" />
                 <span>{generating ? 'Forging...' : 'Auto Split'}</span>
               </button>
               <button
                 onClick={handleOpenCreateModal}
-                className="min-h-[44px] px-3.5 sm:px-4 py-2 bg-[#141414] hover:bg-[#1E1E1E] text-white border border-white/10 rounded-xl text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95"
+                className="min-h-[44px] px-3.5 sm:px-4 py-2 bg-[#1F1F1F] hover:bg-[#1E1E1E] text-white border border-white/10 rounded-xl text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95"
               >
                 <Plus className="w-4 h-4 text-[#E10600]" />
                 <span>New Routine</span>
@@ -832,7 +832,7 @@ export const RoutinesPage = () => {
         )}
 
         {/* Tab Selection */}
-        <div className="flex gap-2 sm:gap-4 border-b border-white/[0.08] overflow-x-auto scrollbar-none scroll-touch pb-0.5">
+        <div className="flex gap-2 sm:gap-4 border-b border-[#2E2E2E] overflow-x-auto scrollbar-none scroll-touch pb-0.5">
           <button
             onClick={() => { setActiveTab('myRoutines'); setSearchParams({ tab: 'myRoutines' }); }}
             className={`min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border-b-2 transition-all shrink-0 cursor-pointer ${
@@ -874,7 +874,7 @@ export const RoutinesPage = () => {
             </div>
             <button
               onClick={fetchRoutinesAndHistory}
-              className="min-h-[36px] px-3 py-1 bg-[#141414] hover:bg-[#222222] border border-white/10 rounded-lg text-xs uppercase font-mono text-white flex items-center gap-1.5 cursor-pointer ml-2"
+              className="min-h-[36px] px-3 py-1 bg-[#1F1F1F] hover:bg-[#222222] border border-white/10 rounded-lg text-xs uppercase font-mono text-white flex items-center gap-1.5 cursor-pointer ml-2"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Retry
@@ -944,7 +944,7 @@ export const RoutinesPage = () => {
             {[1, 2, 3].map((idx) => (
               <div
                 key={idx}
-                className="bg-[#141414] border border-white/[0.08] rounded-2xl p-6 space-y-4 animate-pulse"
+                className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-2xl p-6 space-y-4 animate-pulse"
               >
                 <div className="h-5 bg-white/10 rounded w-2/3" />
                 <div className="h-4 bg-white/5 rounded w-full" />
@@ -959,7 +959,7 @@ export const RoutinesPage = () => {
         ) : activeTab === 'myRoutines' || activeTab === 'suggestions' ? (
           /* Routines Grid */
           activeTab === 'myRoutines' && myRoutines.length === 0 ? (
-            <div className="text-center py-16 bg-[#141414] border border-white/[0.08] rounded-3xl p-8 max-w-lg mx-auto shadow-xl">
+            <div className="text-center py-16 bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-8 max-w-lg mx-auto shadow-xl">
               <div className="w-16 h-16 rounded-2xl bg-[#1F1F1F] border border-white/10 mx-auto flex items-center justify-center text-[#E10600] mb-4 shadow-lg shadow-red-950/40">
                 <Dumbbell className="w-8 h-8" />
               </div>
@@ -984,7 +984,7 @@ export const RoutinesPage = () => {
             </div>
           ) : activeTab === 'suggestions' ? (
             suggestedRoutines.length === 0 ? (
-              <div className="text-center py-14 bg-[#141414] border border-white/[0.08] rounded-3xl p-8 max-w-lg mx-auto shadow-xl">
+              <div className="text-center py-14 bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-8 max-w-lg mx-auto shadow-xl">
                 <div className="w-16 h-16 rounded-2xl bg-[#1F1F1F] border border-white/10 mx-auto flex items-center justify-center text-[#E10600] mb-4">
                   <Sparkles className="w-8 h-8" />
                 </div>
@@ -998,7 +998,7 @@ export const RoutinesPage = () => {
                 {suggestedRoutines.map((routine) => (
                   <div
                     key={routine._id}
-                    className="bg-[#141414] border border-white/[0.08] hover:border-[#E10600]/50 rounded-2xl p-5 sm:p-6 flex flex-col justify-between transition-all duration-200 group shadow-xl"
+                    className="bg-[#1F1F1F] border border-[#2E2E2E] hover:border-[#E10600]/50 rounded-2xl p-5 sm:p-6 flex flex-col justify-between transition-all duration-200 group shadow-xl"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2 mb-2">
@@ -1056,7 +1056,7 @@ export const RoutinesPage = () => {
               {myRoutines.map((routine) => (
                 <div
                   key={routine._id}
-                  className="bg-[#141414] border border-white/[0.08] hover:border-[#E10600]/50 rounded-2xl p-5 sm:p-6 flex flex-col justify-between transition-all duration-200 group shadow-xl"
+                  className="bg-[#1F1F1F] border border-[#2E2E2E] hover:border-[#E10600]/50 rounded-2xl p-5 sm:p-6 flex flex-col justify-between transition-all duration-200 group shadow-xl"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2 mb-2">
@@ -1160,7 +1160,7 @@ export const RoutinesPage = () => {
         ) : (
           /* History View */
           history.length === 0 ? (
-            <div className="text-center py-16 bg-[#141414] border border-white/[0.08] rounded-3xl p-8 max-w-lg mx-auto shadow-xl">
+            <div className="text-center py-16 bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-8 max-w-lg mx-auto shadow-xl">
               <div className="w-16 h-16 rounded-2xl bg-[#1F1F1F] border border-white/10 mx-auto flex items-center justify-center text-neutral-400 mb-4 shadow-lg">
                 <Calendar className="w-8 h-8" />
               </div>
@@ -1185,7 +1185,7 @@ export const RoutinesPage = () => {
                     onClick={() =>
                       navigate(isInProgress ? `/workouts/active?id=${item._id}` : `/workouts/${item._id}`)
                     }
-                    className="bg-[#141414] border border-white/[0.08] hover:border-white/20 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer transition-all shadow-lg active:scale-[0.99]"
+                    className="bg-[#1F1F1F] border border-[#2E2E2E] hover:border-white/20 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer transition-all shadow-lg active:scale-[0.99]"
                   >
                     <div className="space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2.5">
@@ -1276,9 +1276,9 @@ export const RoutinesPage = () => {
       {/* Create Routine Modal */}
       {isCreateOpen && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6 animate-in fade-in duration-200">
-          <div className="bg-[#141414] border border-white/[0.08] rounded-3xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+          <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
             {/* Modal Header */}
-            <div className="p-4 sm:p-5 border-b border-white/[0.08] flex items-center justify-between">
+            <div className="p-4 sm:p-5 border-b border-[#2E2E2E] flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#E10600]" />
                 <h2 className="text-base sm:text-lg font-bold text-white font-brand">Forge New Battle Routine</h2>
@@ -1444,7 +1444,7 @@ export const RoutinesPage = () => {
                           <div>
                             <div className="font-medium text-white">{exName}</div>
                             <div className="text-[10px] text-neutral-400 font-mono flex items-center gap-2 mt-0.5">
-                              <span className="px-1.5 py-0.5 rounded bg-[#141414] border border-white/10 uppercase">
+                              <span className="px-1.5 py-0.5 rounded bg-[#1F1F1F] border border-white/10 uppercase">
                                 {equip}
                               </span>
                               <span>{muscle}</span>
@@ -1466,7 +1466,7 @@ export const RoutinesPage = () => {
               </div>
 
               {/* Modal Footer */}
-              <div className="pt-4 border-t border-white/[0.08] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3">
+              <div className="pt-4 border-t border-[#2E2E2E] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3">
                 <button
                   type="button"
                   onClick={() => setIsCreateOpen(false)}
@@ -1489,8 +1489,8 @@ export const RoutinesPage = () => {
 
       {isRoutineBuilderOpen && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6">
-          <div className="bg-[#141414] border border-white/[0.08] rounded-3xl w-full max-w-xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
-            <div className="p-4 sm:p-5 border-b border-white/[0.08] flex items-center justify-between">
+          <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] w-full max-w-xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+            <div className="p-4 sm:p-5 border-b border-[#2E2E2E] flex items-center justify-between">
               <div>
                 <h2 className="text-base sm:text-lg font-bold text-white font-brand">
                   Personalize {routineGenerator === 'AI' ? 'AI Routine' : 'Auto Split'}
@@ -1651,7 +1651,7 @@ export const RoutinesPage = () => {
                 </p>
               </fieldset>
 
-              <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 border-t border-white/[0.08] pt-4">
+              <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 border-t border-[#2E2E2E] pt-4">
                 <button
                   type="button"
                   onClick={() => setIsRoutineBuilderOpen(false)}
@@ -1681,8 +1681,8 @@ export const RoutinesPage = () => {
 
       {editDraft && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6">
-          <div className="bg-[#141414] border border-white/[0.08] rounded-3xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
-            <div className="p-4 sm:p-5 border-b border-white/[0.08] flex items-center justify-between">
+          <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+            <div className="p-4 sm:p-5 border-b border-[#2E2E2E] flex items-center justify-between">
               <h2 className="text-base sm:text-lg font-bold text-white font-brand">Edit Saved Routine</h2>
               <button
                 type="button"
@@ -1728,7 +1728,7 @@ export const RoutinesPage = () => {
                         maxLength={60}
                         value={day.dayName}
                         onChange={(event) => updateEditDay(dayIndex, { dayName: event.target.value })}
-                        className="flex-1 min-h-[40px] bg-[#141414] border border-white/10 rounded-lg px-3 text-sm text-white focus:outline-none focus:border-[#E10600]"
+                        className="flex-1 min-h-[40px] bg-[#1F1F1F] border border-white/10 rounded-lg px-3 text-sm text-white focus:outline-none focus:border-[#E10600]"
                       />
                       <button
                         type="button"
@@ -1756,7 +1756,7 @@ export const RoutinesPage = () => {
                                 });
                               }
                             }}
-                            className="col-span-2 sm:col-span-2 min-h-[40px] bg-[#141414] border border-white/10 rounded-lg px-2 text-xs text-white"
+                            className="col-span-2 sm:col-span-2 min-h-[40px] bg-[#1F1F1F] border border-white/10 rounded-lg px-2 text-xs text-white"
                           >
                             {!exercisesList.some((item) => String(item._id) === exercise.exerciseId) && (
                               <option value={exercise.exerciseId}>{exercise.exerciseName} (unavailable)</option>
@@ -1774,7 +1774,7 @@ export const RoutinesPage = () => {
                             max="12"
                             value={exercise.targetSets}
                             onChange={(event) => updateEditExercise(dayIndex, exerciseIndex, { targetSets: Number(event.target.value) })}
-                            className="min-h-[40px] bg-[#141414] border border-white/10 rounded-lg px-2 text-xs text-white"
+                            className="min-h-[40px] bg-[#1F1F1F] border border-white/10 rounded-lg px-2 text-xs text-white"
                           />
                           <input
                             aria-label="Minimum reps"
@@ -1783,7 +1783,7 @@ export const RoutinesPage = () => {
                             max="100"
                             value={exercise.targetRepsMin}
                             onChange={(event) => updateEditExercise(dayIndex, exerciseIndex, { targetRepsMin: Number(event.target.value) })}
-                            className="min-h-[40px] bg-[#141414] border border-white/10 rounded-lg px-2 text-xs text-white"
+                            className="min-h-[40px] bg-[#1F1F1F] border border-white/10 rounded-lg px-2 text-xs text-white"
                           />
                           <input
                             aria-label="Maximum reps"
@@ -1792,7 +1792,7 @@ export const RoutinesPage = () => {
                             max="100"
                             value={exercise.targetRepsMax}
                             onChange={(event) => updateEditExercise(dayIndex, exerciseIndex, { targetRepsMax: Number(event.target.value) })}
-                            className="min-h-[40px] bg-[#141414] border border-white/10 rounded-lg px-2 text-xs text-white"
+                            className="min-h-[40px] bg-[#1F1F1F] border border-white/10 rounded-lg px-2 text-xs text-white"
                           />
                           <button
                             type="button"
@@ -1831,7 +1831,7 @@ export const RoutinesPage = () => {
                 </button>
               </div>
 
-              <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 border-t border-white/[0.08] pt-4">
+              <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 border-t border-[#2E2E2E] pt-4">
                 <button
                   type="button"
                   onClick={() => setEditDraft(null)}

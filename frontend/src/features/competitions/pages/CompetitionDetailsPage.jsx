@@ -109,9 +109,9 @@ export const CompetitionDetailsPage = () => {
   if (loading) {
     return (
       <div className="min-h-screen bg-[#0B0B0B] text-white py-12 px-4 max-w-5xl mx-auto space-y-6">
-        <div className="h-6 bg-[#141414] rounded-lg w-1/4 animate-pulse" />
-        <div className="h-44 bg-[#141414] border border-white/5 rounded-3xl animate-pulse" />
-        <div className="h-64 bg-[#141414] border border-white/5 rounded-3xl animate-pulse" />
+        <div className="h-6 bg-[#1F1F1F] rounded-lg w-1/4 animate-pulse" />
+        <div className="h-44 bg-[#1F1F1F] border border-white/5 rounded-[12px] animate-pulse" />
+        <div className="h-64 bg-[#1F1F1F] border border-white/5 rounded-[12px] animate-pulse" />
       </div>
     );
   }
@@ -145,7 +145,7 @@ export const CompetitionDetailsPage = () => {
         )}
 
         {/* Navigation Breadcrumb */}
-        <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
+        <div className="flex items-center justify-between border-b border-[#2E2E2E] pb-4">
           <button
             onClick={() => navigate('/competitions')}
             className="min-h-[40px] px-2 text-xs font-semibold uppercase text-neutral-400 hover:text-white flex items-center gap-2 transition-colors cursor-pointer"
@@ -153,13 +153,13 @@ export const CompetitionDetailsPage = () => {
             <ArrowLeft className="w-4 h-4 text-[#E10600]" />
             <span>Back to Arena</span>
           </button>
-          <span className="text-xs font-mono px-3 py-1 rounded-lg bg-[#141414] border border-white/10 text-emerald-400 font-bold">
+          <span className="text-xs font-mono px-3 py-1 rounded-lg bg-[#1F1F1F] border border-white/10 text-emerald-400 font-bold">
             • {competition?.status || 'ACTIVE'} ({daysRemaining} days left)
           </span>
         </div>
 
         {/* Hero Card */}
-        <div className="bg-[#141414] border border-white/[0.08] rounded-3xl p-5 sm:p-8 space-y-6 shadow-2xl relative overflow-hidden">
+        <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-5 sm:p-8 space-y-6 shadow-2xl relative overflow-hidden">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-2 max-w-2xl">
               <div className="flex items-center gap-2">
@@ -226,7 +226,7 @@ export const CompetitionDetailsPage = () => {
 
         {/* Live Podium Section */}
         <div className="space-y-6">
-          <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
+          <div className="flex items-center justify-between border-b border-[#2E2E2E] pb-3">
             <h2 className="text-lg sm:text-xl font-bold font-brand text-white flex items-center gap-2">
               <Trophy className="w-5 h-5 text-amber-400" />
               LIVE TOURNAMENT PODIUM
@@ -240,7 +240,7 @@ export const CompetitionDetailsPage = () => {
           {leaderboard.length >= 3 && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4 pt-2 sm:pt-4 pb-2">
               {/* Silver: Rank 2 */}
-              <div className="bg-[#141414] border border-white/10 rounded-2xl p-4 sm:p-5 text-center flex flex-col items-center justify-between order-2 sm:order-1 sm:translate-y-4 shadow-xl">
+              <div className="bg-[#1F1F1F] border border-white/10 rounded-2xl p-4 sm:p-5 text-center flex flex-col items-center justify-between order-2 sm:order-1 sm:translate-y-4 shadow-xl">
                 <div className="w-10 h-10 rounded-full bg-zinc-800 border-2 border-zinc-400 flex items-center justify-center font-bold text-white mb-2 shadow-sm">
                   2
                 </div>
@@ -254,7 +254,7 @@ export const CompetitionDetailsPage = () => {
               </div>
 
               {/* Gold: Rank 1 */}
-              <div className="bg-[#18150D] border-2 border-amber-500 rounded-3xl p-5 sm:p-6 text-center flex flex-col items-center justify-between order-1 sm:order-2 shadow-2xl shadow-amber-950/30 sm:-translate-y-2 relative overflow-hidden">
+              <div className="bg-[#18150D] border-2 border-amber-500 rounded-[12px] p-5 sm:p-6 text-center flex flex-col items-center justify-between order-1 sm:order-2 shadow-2xl shadow-amber-950/30 sm:-translate-y-2 relative overflow-hidden">
                 <div className="w-12 h-12 rounded-full bg-amber-500/20 border-2 border-amber-400 flex items-center justify-center text-amber-400 mb-2 shadow-md">
                   <Trophy className="w-6 h-6 fill-amber-400" />
                 </div>
@@ -271,7 +271,7 @@ export const CompetitionDetailsPage = () => {
               </div>
 
               {/* Bronze: Rank 3 */}
-              <div className="bg-[#141414] border border-amber-900/40 rounded-2xl p-4 sm:p-5 text-center flex flex-col items-center justify-between order-3 sm:order-3 sm:translate-y-6 shadow-xl">
+              <div className="bg-[#1F1F1F] border border-amber-900/40 rounded-2xl p-4 sm:p-5 text-center flex flex-col items-center justify-between order-3 sm:order-3 sm:translate-y-6 shadow-xl">
                 <div className="w-10 h-10 rounded-full bg-amber-950/40 border-2 border-amber-700 flex items-center justify-center font-bold text-amber-200 mb-2 shadow-sm">
                   3
                 </div>
@@ -287,10 +287,10 @@ export const CompetitionDetailsPage = () => {
           )}
 
           {/* Leaderboard Table */}
-          <div className="bg-[#141414] border border-white/[0.08] rounded-2xl sm:rounded-3xl overflow-hidden mt-6 shadow-2xl">
+          <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-2xl sm:rounded-[12px] overflow-hidden mt-6 shadow-2xl">
             <div className="overflow-x-auto w-full scroll-touch">
               <table className="w-full text-left text-xs min-w-0">
-                <thead className="bg-[#0B0B0B] border-b border-white/[0.08] font-mono uppercase text-[10px] sm:text-[11px] text-neutral-400">
+                <thead className="bg-[#0B0B0B] border-b border-[#2E2E2E] font-mono uppercase text-[10px] sm:text-[11px] text-neutral-400">
                   <tr>
                     <th className="py-3 px-2 sm:px-4 w-10 sm:w-16 text-center">RANK</th>
                     <th className="py-3 px-2 sm:px-4">ATHLETE</th>
@@ -353,8 +353,8 @@ export const CompetitionDetailsPage = () => {
       {/* Video Proof Lift Submission Modal */}
       {isSubmitOpen && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6 animate-in fade-in duration-200">
-          <div className="bg-[#141414] border border-white/[0.08] rounded-3xl w-full max-w-md p-6 space-y-5 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-white/[0.08] pb-3.5">
+          <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] w-full max-w-md p-6 space-y-5 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#2E2E2E] pb-3.5">
               <div className="flex items-center gap-2">
                 <Video className="w-5 h-5 text-[#E10600]" />
                 <h3 className="text-base font-bold text-white font-brand">Submit Verified Lift</h3>
@@ -420,7 +420,7 @@ export const CompetitionDetailsPage = () => {
                 </div>
               )}
 
-              <div className="flex gap-3 pt-3 border-t border-white/[0.08]">
+              <div className="flex gap-3 pt-3 border-t border-[#2E2E2E]">
                 <button
                   type="button"
                   onClick={() => setIsSubmitOpen(false)}

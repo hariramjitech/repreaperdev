@@ -167,29 +167,24 @@ export const OnboardingPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-[#FFFFFF] flex flex-col justify-center items-center px-3.5 sm:px-6 py-8 sm:py-12 pb-36 relative overflow-hidden font-sans">
-      {/* Dark fantasy backdrop glow */}
-      <div className="absolute top-1/4 -left-32 w-96 h-96 pointer-events-none bg-[radial-gradient(circle,rgba(225,6,0,0.08),transparent_70%)]" />
-      <div className="absolute bottom-10 -right-32 w-96 h-96 pointer-events-none bg-[radial-gradient(circle,rgba(153,27,27,0.08),transparent_70%)]" />
-
+    <div className="min-h-screen bg-[#0B0B0B] text-white flex flex-col justify-center items-center px-4 sm:px-6 py-8 sm:py-12 pb-28 relative overflow-hidden font-sans">
       <div className="w-full max-w-2xl relative z-10 space-y-6">
-        
-        {/* Header Header */}
+        {/* Header */}
         <div className="text-center">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#141414] border border-white/10 text-xs font-semibold uppercase tracking-widest text-[#E10600] mb-3">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-[4px] bg-[#1F1F1F] border border-[#2E2E2E] text-xs font-semibold uppercase tracking-wider text-[#E10600] mb-3">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Crucible Protocol • Step {step} of {totalSteps}</span>
+            <span>Step {step} of {totalSteps}</span>
           </div>
-          <h1 className="font-brand text-2xl sm:text-4xl font-black tracking-wider text-white">
-            FORGE YOUR <span className="text-[#E10600]">REAPER</span>
+          <h1 className="font-brand text-2xl sm:text-4xl font-bold tracking-tight text-white uppercase">
+            Configure your <span className="text-[#E10600]">profile</span>
           </h1>
-          <p className="text-xs sm:text-sm text-neutral-400 mt-2 max-w-md mx-auto leading-relaxed">
-            Calibrate your physical parameters. RepReaper will sculpt your progression engine.
+          <p className="text-sm text-neutral-400 mt-2 max-w-md mx-auto leading-relaxed">
+            Set your training goal, equipment, and schedule so RepReaper can tailor your routines and progression.
           </p>
         </div>
 
         {/* Step Indicator Progress Bar */}
-        <div className="w-full bg-[#141414] h-2 rounded-full overflow-hidden border border-white/10">
+        <div className="w-full bg-[#1F1F1F] h-2 rounded-[4px] overflow-hidden border border-[#2E2E2E]">
           <div
             className="bg-[#E10600] h-full transition-all duration-300 ease-out"
             style={{ width: `${(step / totalSteps) * 100}%` }}
@@ -198,21 +193,20 @@ export const OnboardingPage = () => {
 
         {/* Error Banner */}
         {errorMessage && (
-          <div className="p-4 rounded-xl bg-red-950/40 border border-red-500/40 text-red-200 text-xs sm:text-sm flex items-center gap-3">
+          <div className="p-4 rounded-[8px] bg-red-950/40 border border-red-500/40 text-red-200 text-sm flex items-center gap-3">
             <AlertCircle className="w-5 h-5 shrink-0 text-red-400" />
             <span>{errorMessage}</span>
           </div>
         )}
 
         {/* Card Container */}
-        <div className="p-4 xs:p-6 sm:p-8 rounded-3xl bg-[#141414] border border-white/[0.08] shadow-2xl space-y-6">
-          
+        <div className="p-5 sm:p-8 rounded-[12px] bg-[#1F1F1F] border border-[#2E2E2E] space-y-6">
           {/* STEP 1: PRIMARY FITNESS GOAL */}
           {step === 1 && (
             <div className="space-y-4">
               <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
                 <Target className="w-5 h-5 text-[#E10600]" />
-                What is your primary training ambition?
+                What is your primary training goal?
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 {GOALS.map((goal) => {
@@ -223,10 +217,10 @@ export const OnboardingPage = () => {
                       key={goal.id}
                       type="button"
                       onClick={() => setFormData({ ...formData, primaryGoal: goal.id })}
-                      className={`min-h-[96px] p-4 rounded-2xl border text-left transition-all flex flex-col justify-between cursor-pointer active:scale-95 ${
+                      className={`min-h-[96px] p-4 rounded-[8px] border text-left transition-colors flex flex-col justify-between cursor-pointer ${
                         isSelected
-                          ? 'border-[#E10600] bg-[#0B0B0B] shadow-lg shadow-red-950/40'
-                          : 'border-white/10 bg-[#0B0B0B] hover:border-white/20'
+                          ? 'border-[#E10600] bg-[#0B0B0B]'
+                          : 'border-[#2E2E2E] bg-[#0B0B0B] hover:border-[#424242]'
                       }`}
                     >
                       <div className="flex items-center justify-between mb-2">
@@ -234,7 +228,7 @@ export const OnboardingPage = () => {
                         {isSelected && <CheckCircle2 className="w-5 h-5 text-[#E10600]" />}
                       </div>
                       <div>
-                        <div className="font-bold text-white text-sm sm:text-base">{goal.title}</div>
+                        <div className="font-semibold text-white text-sm sm:text-base">{goal.title}</div>
                         <div className="text-xs text-neutral-400 mt-0.5 leading-relaxed">{goal.subtitle}</div>
                       </div>
                     </button>
@@ -259,14 +253,14 @@ export const OnboardingPage = () => {
                       key={exp.id}
                       type="button"
                       onClick={() => setFormData({ ...formData, experienceLevel: exp.id })}
-                      className={`w-full min-h-[64px] p-4 rounded-2xl border text-left transition-all flex items-center justify-between cursor-pointer active:scale-95 ${
+                      className={`w-full min-h-[64px] p-4 rounded-[8px] border text-left transition-colors flex items-center justify-between cursor-pointer ${
                         isSelected
-                          ? 'border-[#E10600] bg-[#0B0B0B] shadow-lg shadow-red-950/40'
-                          : 'border-white/10 bg-[#0B0B0B] hover:border-white/20'
+                          ? 'border-[#E10600] bg-[#0B0B0B]'
+                          : 'border-[#2E2E2E] bg-[#0B0B0B] hover:border-[#424242]'
                       }`}
                     >
                       <div>
-                        <div className="font-bold text-white text-sm sm:text-base">{exp.title}</div>
+                        <div className="font-semibold text-white text-sm sm:text-base">{exp.title}</div>
                         <div className="text-xs text-neutral-400 mt-0.5">{exp.description}</div>
                       </div>
                       {isSelected && <CheckCircle2 className="w-5 h-5 text-[#E10600] shrink-0 ml-3" />}
@@ -297,10 +291,10 @@ export const OnboardingPage = () => {
                       key={item.id}
                       type="button"
                       onClick={() => toggleEquipment(item.id)}
-                      className={`min-h-[48px] p-3.5 rounded-xl border text-left text-xs sm:text-sm font-semibold transition-all flex items-center justify-between cursor-pointer active:scale-95 ${
+                      className={`min-h-[48px] p-3.5 rounded-[8px] border text-left text-xs sm:text-sm font-semibold transition-colors flex items-center justify-between cursor-pointer ${
                         isChecked
-                          ? 'border-[#E10600] bg-[#0B0B0B] text-white shadow-md'
-                          : 'border-white/10 bg-[#0B0B0B] text-neutral-400 hover:border-white/20'
+                          ? 'border-[#E10600] bg-[#0B0B0B] text-white'
+                          : 'border-[#2E2E2E] bg-[#0B0B0B] text-neutral-400 hover:border-[#424242] hover:text-neutral-200'
                       }`}
                     >
                       <span>{item.label}</span>
@@ -318,17 +312,17 @@ export const OnboardingPage = () => {
               <div>
                 <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
                   <Calendar className="w-5 h-5 text-[#E10600]" />
-                  Weekly Schedule & Athlete Persona
+                  Weekly schedule &amp; athlete handle
                 </h2>
                 <p className="text-xs text-neutral-400 mt-1">
-                  Final details to configure your weekly consistency adherence target.
+                  Final details to configure your weekly consistency target.
                 </p>
               </div>
 
               {/* Training Days Stepper */}
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
-                  Workouts Per Week ({formData.trainingDaysPerWeek} Days)
+                <label className="text-xs font-semibold uppercase tracking-wider text-neutral-300">
+                  Workouts per week ({formData.trainingDaysPerWeek} days)
                 </label>
                 <div className="grid grid-cols-5 gap-2">
                   {[2, 3, 4, 5, 6].map((days) => (
@@ -336,10 +330,10 @@ export const OnboardingPage = () => {
                       key={days}
                       type="button"
                       onClick={() => setFormData({ ...formData, trainingDaysPerWeek: days })}
-                      className={`min-h-[44px] py-2.5 rounded-xl border text-center font-bold text-xs sm:text-sm transition-all cursor-pointer ${
+                      className={`min-h-[44px] py-2.5 rounded-[8px] border text-center font-semibold text-sm transition-colors cursor-pointer tabular-nums ${
                         formData.trainingDaysPerWeek === days
-                          ? 'border-[#E10600] bg-[#E10600] text-white shadow-md shadow-red-950/50'
-                          : 'border-white/10 bg-[#0B0B0B] text-neutral-400 hover:border-white/20'
+                          ? 'border-[#E10600] bg-[#E10600] text-white'
+                          : 'border-[#2E2E2E] bg-[#0B0B0B] text-neutral-400 hover:border-[#424242] hover:text-white'
                       }`}
                     >
                       {days}d
@@ -350,8 +344,8 @@ export const OnboardingPage = () => {
 
               {/* Units Selection */}
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
-                  Preferred Weight Units
+                <label className="text-xs font-semibold uppercase tracking-wider text-neutral-300">
+                  Preferred weight units
                 </label>
                 <div className="grid grid-cols-1 xs:grid-cols-2 gap-2.5 sm:gap-3">
                   {[
@@ -362,10 +356,10 @@ export const OnboardingPage = () => {
                       key={unit.id}
                       type="button"
                       onClick={() => setFormData({ ...formData, preferredUnits: unit.id })}
-                      className={`min-h-[48px] p-3 rounded-xl border text-center text-xs font-bold transition-all cursor-pointer ${
+                      className={`min-h-[48px] p-3 rounded-[8px] border text-center text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
                         formData.preferredUnits === unit.id
-                          ? 'border-[#E10600] bg-[#0B0B0B] text-white shadow-md'
-                          : 'border-white/10 bg-[#0B0B0B] text-neutral-400 hover:border-white/20'
+                          ? 'border-[#E10600] bg-[#0B0B0B] text-white'
+                          : 'border-[#2E2E2E] bg-[#0B0B0B] text-neutral-400 hover:border-[#424242] hover:text-white'
                       }`}
                     >
                       {unit.label}
@@ -376,8 +370,8 @@ export const OnboardingPage = () => {
 
               {/* Display Name Input */}
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
-                  Athlete Handle / Display Name
+                <label className="text-xs font-semibold uppercase tracking-wider text-neutral-300">
+                  Athlete handle / display name
                 </label>
                 <input
                   type="text"
@@ -385,22 +379,22 @@ export const OnboardingPage = () => {
                   onChange={(e) => setFormData({ ...formData, displayName: e.target.value })}
                   placeholder="e.g. IronReaper_07"
                   maxLength={50}
-                  className="w-full min-h-[44px] px-4 py-2.5 bg-[#0B0B0B] border border-white/10 focus:border-[#E10600] rounded-xl text-white text-base sm:text-sm outline-none transition-colors"
+                  className="w-full min-h-[44px] px-4 py-2.5 bg-[#0B0B0B] border border-[#2E2E2E] focus:border-[#E10600] rounded-[8px] text-white text-sm outline-none transition-colors"
                 />
               </div>
             </div>
           )}
 
           {/* Navigation Controls */}
-          <div className="flex items-center justify-between gap-3 pt-6 border-t border-white/[0.08]">
+          <div className="flex items-center justify-between gap-3 pt-6 border-t border-[#2E2E2E]">
             <button
               type="button"
               onClick={handlePrev}
               disabled={step === 1 || isSubmitting}
-              className={`min-h-[44px] px-4 py-2.5 rounded-xl border border-white/10 text-xs font-semibold uppercase tracking-wider flex items-center gap-2 transition-colors cursor-pointer ${
+              className={`min-h-[44px] px-4 py-2.5 rounded-[8px] border border-[#2E2E2E] text-sm font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
                 step === 1 || isSubmitting
-                  ? 'opacity-30 cursor-not-allowed text-neutral-500'
-                  : 'text-white hover:bg-[#1E1E1E]'
+                  ? 'opacity-35 cursor-not-allowed text-neutral-500'
+                  : 'text-white hover:bg-[#292929]'
               }`}
             >
               <ArrowLeft className="w-4 h-4" />
@@ -411,21 +405,21 @@ export const OnboardingPage = () => {
               type="button"
               onClick={handleNext}
               disabled={isSubmitting}
-              className="min-h-[44px] px-6 py-2.5 rounded-xl bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all shadow-lg shadow-red-950/50 cursor-pointer active:scale-95"
+              className="min-h-[44px] px-6 py-2.5 rounded-[8px] bg-[#E10600] hover:bg-[#C40500] text-white text-sm font-semibold flex items-center gap-2 transition-colors cursor-pointer"
             >
               {isSubmitting ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Forging Profile...</span>
+                  <span>Saving profile...</span>
                 </>
               ) : step === totalSteps ? (
                 <>
-                  <span>Enter Crucible</span>
+                  <span>Complete setup</span>
                   <Sparkles className="w-4 h-4" />
                 </>
               ) : (
                 <>
-                  <span>Next Step</span>
+                  <span>Next step</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}

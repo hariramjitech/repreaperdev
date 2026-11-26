@@ -47,7 +47,28 @@ export default function ProgressiveOverloadPage() {
   };
 
   useEffect(() => {
-    fetchOverloadData();
+    let active = true;
+    workoutService
+      .getProgressiveOverload({})
+      .then((res) => {
+        if (!active) return;
+        const payload = res?.data || res;
+        setData(payload);
+        if (payload?.selectedExercise?.exerciseId) {
+          setSelectedExerciseId(payload.selectedExercise.exerciseId);
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        console.error('[Progressive Overload Error]:', err);
+        setError(err?.message || 'Could not load progressive overload telemetry.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleSelectExercise = (exId) => {
@@ -71,7 +92,7 @@ export default function ProgressiveOverloadPage() {
       <div className="max-w-6xl mx-auto space-y-6 sm:space-y-8 relative z-10">
         
         {/* Navigation Breadcrumb */}
-        <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
+        <div className="flex items-center justify-between border-b border-[#2E2E2E] pb-4">
           <div className="flex items-center gap-3">
             <Link
               to="/workouts"
@@ -112,7 +133,7 @@ export default function ProgressiveOverloadPage() {
 
         {/* High-Level Telemetry Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-          <div className="bg-[#141414] border border-white/[0.08] p-4 sm:p-5 rounded-2xl space-y-1">
+          <div className="bg-[#1F1F1F] border border-[#2E2E2E] p-4 sm:p-5 rounded-2xl space-y-1">
             <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
               <Dumbbell className="w-3.5 h-3.5 text-[#E10600]" />
               Workouts Analyzed
@@ -123,7 +144,7 @@ export default function ProgressiveOverloadPage() {
             <div className="text-[11px] text-neutral-500">Completed training sessions</div>
           </div>
 
-          <div className="bg-[#141414] border border-white/[0.08] p-4 sm:p-5 rounded-2xl space-y-1">
+          <div className="bg-[#1F1F1F] border border-[#2E2E2E] p-4 sm:p-5 rounded-2xl space-y-1">
             <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
               <Layers className="w-3.5 h-3.5 text-blue-400" />
               Tracked Movements
@@ -134,7 +155,7 @@ export default function ProgressiveOverloadPage() {
             <div className="text-[11px] text-neutral-500">Unique exercises logged</div>
           </div>
 
-          <div className="bg-[#141414] border border-white/[0.08] p-4 sm:p-5 rounded-2xl space-y-1">
+          <div className="bg-[#1F1F1F] border border-[#2E2E2E] p-4 sm:p-5 rounded-2xl space-y-1">
             <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
               <Trophy className="w-3.5 h-3.5 text-amber-400" />
               Selected 1RM Peak
@@ -145,7 +166,7 @@ export default function ProgressiveOverloadPage() {
             <div className="text-[11px] text-neutral-500">All-time estimated peak</div>
           </div>
 
-          <div className="bg-[#141414] border border-white/[0.08] p-4 sm:p-5 rounded-2xl space-y-1">
+          <div className="bg-[#1F1F1F] border border-[#2E2E2E] p-4 sm:p-5 rounded-2xl space-y-1">
             <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
               <Zap className="w-3.5 h-3.5 text-emerald-400" />
               Total Lifted Tonnage
@@ -168,7 +189,7 @@ export default function ProgressiveOverloadPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8 items-start">
           
           {/* Left Column: Exercise Selector & Search */}
-          <div className="lg:col-span-1 bg-[#141414] border border-white/[0.08] rounded-3xl p-4 sm:p-5 space-y-4">
+          <div className="lg:col-span-1 bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-4 sm:p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold uppercase tracking-wider text-white font-mono flex items-center gap-2">
                 <Dumbbell className="w-4 h-4 text-[#E10600]" />
@@ -235,7 +256,7 @@ export default function ProgressiveOverloadPage() {
           {/* Right Column: Overload Analytics & Recommendations for Selected Exercise */}
           <div className="lg:col-span-2 space-y-6">
             {!selectedEx ? (
-              <div className="bg-[#141414] border border-white/[0.08] rounded-3xl p-12 text-center space-y-4">
+              <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-12 text-center space-y-4">
                 <Dumbbell className="w-12 h-12 text-neutral-600 mx-auto" />
                 <h3 className="text-lg font-bold text-white font-brand">No Exercise Selected</h3>
                 <p className="text-xs sm:text-sm text-neutral-400 max-w-md mx-auto">
@@ -251,7 +272,7 @@ export default function ProgressiveOverloadPage() {
             ) : (
               <>
                 {/* Selected Exercise Header Card */}
-                <div className="bg-[#141414] border border-white/[0.08] rounded-3xl p-5 sm:p-6 space-y-4 relative overflow-hidden">
+                <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-5 sm:p-6 space-y-4 relative overflow-hidden">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <div className="text-[11px] font-mono text-emerald-400 uppercase tracking-widest font-bold">
@@ -271,7 +292,7 @@ export default function ProgressiveOverloadPage() {
 
                   {/* Progressive Overload Next Session Plan */}
                   {nextTarget && (
-                    <div className="mt-4 pt-4 border-t border-white/[0.08] space-y-3">
+                    <div className="mt-4 pt-4 border-t border-[#2E2E2E] space-y-3">
                       <div className="flex items-center gap-2">
                         <Target className="w-4 h-4 text-emerald-400" />
                         <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-white">
@@ -328,7 +349,7 @@ export default function ProgressiveOverloadPage() {
                 </div>
 
                 {/* Session-by-Session History Log */}
-                <div className="bg-[#141414] border border-white/[0.08] rounded-3xl p-5 sm:p-6 space-y-4">
+                <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-5 sm:p-6 space-y-4">
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-bold uppercase tracking-wider text-white font-mono flex items-center gap-2">
                       <LineChart className="w-4 h-4 text-emerald-400" />
@@ -429,7 +450,7 @@ export default function ProgressiveOverloadPage() {
 
                 {/* Weekly Tonnage Trends */}
                 {Array.isArray(data?.weeklyTrends) && data.weeklyTrends.length > 0 && (
-                  <div className="bg-[#141414] border border-white/[0.08] rounded-3xl p-5 sm:p-6 space-y-3">
+                  <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-5 sm:p-6 space-y-3">
                     <h3 className="text-sm font-bold uppercase tracking-wider text-white font-mono flex items-center gap-2">
                       <Zap className="w-4 h-4 text-amber-400" />
                       Weekly Overall Tonnage Load (Last 8 Weeks)

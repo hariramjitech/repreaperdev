@@ -4,13 +4,10 @@ import { formatKg } from '../../../utils/formatters';
 
 function AnimatedCounter({ value, duration = 1200 }) {
   const [display, setDisplay] = useState(0);
+  const end = Number(value) || 0;
 
   useEffect(() => {
-    const end = Number(value) || 0;
-    if (end <= 0) {
-      setDisplay(0);
-      return;
-    }
+    if (end <= 0) return;
     let startTime = null;
     let animId;
 
@@ -26,9 +23,9 @@ function AnimatedCounter({ value, duration = 1200 }) {
 
     animId = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(animId);
-  }, [value, duration]);
+  }, [end, duration]);
 
-  return <>{display}</>;
+  return <>{end <= 0 ? 0 : display}</>;
 }
 
 function getLevelProgressInfo(totalXp, isBlood = false) {
@@ -105,7 +102,7 @@ export function WorkoutCelebrationModal({ celebration, onViewSummary, onGoDashbo
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-in fade-in duration-300">
-      <div className="bg-[#121212] border-2 border-[#E10600]/40 rounded-3xl p-6 sm:p-8 max-w-lg w-full text-center space-y-6 shadow-2xl shadow-red-950/70 overflow-y-auto max-h-[92vh]">
+      <div className="bg-[#121212] border-2 border-[#E10600]/40 rounded-[12px] p-6 sm:p-8 max-w-lg w-full text-center space-y-6 shadow-2xl shadow-red-950/70 overflow-y-auto max-h-[92vh]">
         {/* Victory Icon & Title */}
         <div className="flex flex-col items-center">
           <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-red-600 via-[#E10600] to-red-900 flex items-center justify-center text-white shadow-xl shadow-red-950/60 mb-3 animate-bounce">

@@ -147,38 +147,37 @@ export const SocialFeedPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white py-6 sm:py-8 px-3.5 sm:px-6 lg:px-8 pb-36 font-sans">
-      <div className="max-w-3xl mx-auto space-y-6 sm:space-y-8">
-        
+    <div className="min-h-screen bg-[#0B0B0B] text-white py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-36 font-sans">
+      <div className="max-w-3xl mx-auto space-y-6">
         {/* Header Hero */}
-        <div className="border-b border-white/[0.08] pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="border-b border-[#2E2E2E] pb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 mb-1.5">
-              <Flame className="w-5 h-5 text-[#E10600]" />
-              <span className="text-[11px] uppercase font-mono tracking-widest text-[#E10600] font-bold">
-                Reaper Syndicate & Community Activity
+            <div className="flex items-center gap-2 mb-2">
+              <Flame className="w-4 h-4 text-[#E10600]" />
+              <span className="text-xs uppercase tracking-wider text-[#E10600] font-semibold">
+                Community Activity
               </span>
             </div>
-            <h1 className="text-2xl sm:text-4xl font-brand font-black text-white tracking-tight">
-              COMMUNITY FEED
+            <h1 className="text-2xl sm:text-4xl font-brand font-bold text-white tracking-tight uppercase">
+              Community Feed
             </h1>
-            <p className="text-xs sm:text-sm text-neutral-400 mt-1 max-w-xl leading-relaxed">
-              Witness warriors pushing iron limits. Celebrate milestones, share verified workout chronicles, and bestow flame kudos.
+            <p className="text-sm text-neutral-400 mt-1.5 max-w-xl leading-relaxed">
+              Celebrate training milestones, share verified workout chronicles, and give kudos.
             </p>
           </div>
 
           <button
             onClick={() => setIsPostOpen(true)}
-            className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-[#C40500] text-white rounded-xl text-sm font-semibold flex items-center justify-center gap-2 shadow-lg shadow-red-950/60 transition-all cursor-pointer active:scale-95 shrink-0"
+            className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-[#C40500] text-white rounded-[8px] text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
           >
             <Plus className="w-4 h-4" />
-            <span>New Post</span>
+            <span>New post</span>
           </button>
         </div>
 
         {/* Error Alert */}
         {error && (
-          <div className="p-4 rounded-xl bg-red-950/40 border border-red-500/40 flex items-center justify-between text-xs sm:text-sm text-red-200">
+          <div className="p-4 rounded-[8px] bg-red-950/30 border border-red-500/40 flex items-center justify-between text-sm text-red-200">
             <div className="flex items-center gap-2">
               <AlertCircle className="w-5 h-5 text-[#E10600] shrink-0" />
               <span>{error}</span>
@@ -188,43 +187,43 @@ export const SocialFeedPage = () => {
 
         {/* Posts Stream */}
         {loading ? (
-          <div className="space-y-5">
+          <div className="space-y-4">
             {[1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="bg-[#141414] border border-white/[0.08] rounded-3xl p-5 sm:p-6 space-y-4 animate-pulse"
+                className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-5 sm:p-6 space-y-4 animate-pulse"
               >
-                <div className="h-6 bg-white/10 rounded w-1/3" />
-                <div className="h-16 bg-white/5 rounded-2xl w-full" />
-                <div className="h-8 bg-white/5 rounded-xl w-1/4" />
+                <div className="h-6 bg-[#262626] rounded w-1/3" />
+                <div className="h-16 bg-[#262626] rounded-[8px] w-full" />
+                <div className="h-8 bg-[#262626] rounded-[8px] w-1/4" />
               </div>
             ))}
           </div>
         ) : (
-          <div className="space-y-5">
+          <div className="space-y-4">
             {posts.length === 0 ? (
-              <div className="p-8 text-center text-xs sm:text-sm text-neutral-400 bg-[#141414] border border-white/[0.08] rounded-3xl">
-                No community posts yet. Be the first to broadcast a training victory!
+              <div className="p-8 text-center text-sm text-neutral-400 bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px]">
+                No community posts yet. Be the first to share a training milestone.
               </div>
             ) : posts.map((post) => (
               <div
                 key={post._id}
-                className="bg-[#141414] border border-white/[0.08] rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl transition-all"
+                className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-5 sm:p-6 space-y-4"
               >
                 {/* Author Bar */}
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-2xl bg-[#0B0B0B] border border-white/10 flex items-center justify-center font-bold text-sm text-[#E10600] shrink-0">
+                    <div className="w-10 h-10 rounded-[8px] bg-[#0B0B0B] border border-[#2E2E2E] flex items-center justify-center font-bold text-sm text-[#E10600] shrink-0">
                       {post.authorHandle ? post.authorHandle[0].toUpperCase() : 'R'}
                     </div>
                     <div className="min-w-0">
-                      <div className="text-xs sm:text-sm font-bold text-white flex items-center gap-2 flex-wrap">
+                      <div className="text-sm font-semibold text-white flex items-center gap-2 flex-wrap">
                         <span className="truncate">{post.authorHandle}</span>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#0B0B0B] border border-white/10 text-neutral-400 shrink-0">
-                          {post.authorRank || 'Reaper'}
+                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-[4px] bg-[#0B0B0B] border border-[#2E2E2E] text-neutral-300 shrink-0">
+                          {post.authorRank || 'Trainee'}
                         </span>
                       </div>
-                      <div className="text-[10px] font-mono text-neutral-400">
+                      <div className="text-xs text-neutral-400">
                         {formatDate(post.createdAt, {
                           month: 'short',
                           day: 'numeric',
@@ -237,7 +236,7 @@ export const SocialFeedPage = () => {
 
                   <button
                     onClick={() => setReportPostId(post._id)}
-                    className="min-h-[44px] min-w-[44px] flex items-center justify-center text-neutral-500 hover:text-red-400 transition-colors cursor-pointer shrink-0"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center text-neutral-500 hover:text-red-400 transition-colors cursor-pointer shrink-0 rounded-[8px]"
                     title="Report Content to Moderation"
                     aria-label="Report Content to Moderation"
                   >
@@ -248,40 +247,40 @@ export const SocialFeedPage = () => {
                 {/* Content */}
                 <div>
                   {post.title && (
-                    <h3 className="text-base sm:text-lg font-bold font-brand text-white mb-1">
+                    <h3 className="text-base sm:text-lg font-bold text-white mb-1">
                       {post.title}
                     </h3>
                   )}
-                  <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
+                  <p className="text-sm text-neutral-300 leading-relaxed">
                     {post.caption || post.content}
                   </p>
                 </div>
 
                 {/* Workout Metrics Tag */}
                 {Number(post.volumeKg || 0) > 0 && (
-                  <div className="bg-[#0B0B0B] border border-white/10 rounded-2xl p-3 sm:p-3.5 flex items-center justify-between text-xs font-mono">
-                    <span className="text-neutral-400">Net Volume Lifted:</span>
-                    <span className="text-white font-bold">{formatKg(post.volumeKg)}</span>
+                  <div className="bg-[#0B0B0B] border border-[#2E2E2E] rounded-[8px] p-3.5 flex items-center justify-between text-xs tabular-nums">
+                    <span className="text-neutral-400">Net Volume Lifted</span>
+                    <span className="text-white font-semibold">{formatKg(post.volumeKg)}</span>
                   </div>
                 )}
 
                 {/* Actions Bar */}
-                <div className="flex items-center justify-between pt-3 border-t border-white/[0.06] flex-wrap gap-2">
+                <div className="flex items-center justify-between pt-3 border-t border-[#2E2E2E] flex-wrap gap-2">
                   <button
                     onClick={() => handleToggleKudos(post._id)}
-                    className={`min-h-[44px] px-3.5 py-1.5 rounded-xl flex items-center gap-2 text-xs font-mono font-bold transition-all cursor-pointer active:scale-95 ${
+                    className={`min-h-[40px] px-3.5 py-1.5 rounded-[8px] flex items-center gap-2 text-xs font-semibold transition-colors cursor-pointer tabular-nums ${
                       post.hasKudos
-                        ? 'bg-red-950/60 border border-[#E10600] text-[#E10600] scale-105'
-                        : 'bg-[#0B0B0B] border border-white/10 text-neutral-400 hover:text-white hover:border-[#E10600]'
+                        ? 'bg-[#E10600]/15 border border-[#E10600] text-[#FF4D47]'
+                        : 'bg-[#0B0B0B] border border-[#2E2E2E] text-neutral-300 hover:text-white hover:border-[#424242]'
                     }`}
                   >
-                    <Flame className={`w-4 h-4 ${post.hasKudos ? 'fill-[#E10600]' : ''}`} />
+                    <Flame className={`w-4 h-4 ${post.hasKudos ? 'fill-[#E10600] text-[#E10600]' : ''}`} />
                     <span>{post.kudosCount} Kudos</span>
                   </button>
 
-                  <div className="flex items-center gap-1.5 text-[11px] text-neutral-400">
+                  <div className="flex items-center gap-1.5 text-xs text-neutral-400">
                     <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>{post.workout ? 'Verified Session' : 'Community Victory'}</span>
+                    <span>{post.workout ? 'Verified Session' : 'Community Milestone'}</span>
                   </div>
                 </div>
               </div>
@@ -292,17 +291,17 @@ export const SocialFeedPage = () => {
 
       {/* Create Post Modal */}
       {isPostOpen && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6 animate-in fade-in duration-200">
-          <div className="bg-[#141414] border border-white/[0.08] rounded-3xl w-full max-w-lg p-5 sm:p-6 space-y-4 sm:space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto scroll-touch">
-            <div className="flex items-center justify-between border-b border-white/[0.08] pb-3.5">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] w-full max-w-lg p-6 space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto scroll-touch">
+            <div className="flex items-center justify-between border-b border-[#2E2E2E] pb-3.5">
               <div className="flex items-center gap-2">
                 <Flame className="w-5 h-5 text-[#E10600]" />
-                <h3 className="text-base font-bold text-white font-brand">Broadcast Victory</h3>
+                <h3 className="text-base font-bold text-white">New Post</h3>
               </div>
               <button
                 onClick={() => setIsPostOpen(false)}
                 aria-label="Close modal"
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-neutral-400 hover:text-white rounded-lg transition-colors cursor-pointer"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-neutral-400 hover:text-white rounded-[8px] transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -310,8 +309,8 @@ export const SocialFeedPage = () => {
 
             <form onSubmit={handleCreatePost} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block">
-                  Victory Report *
+                <label className="text-xs font-semibold uppercase tracking-wider text-neutral-300 block">
+                  Post content *
                 </label>
                 <textarea
                   required
@@ -323,7 +322,7 @@ export const SocialFeedPage = () => {
                 />
               </div>
 
-              <div className="flex gap-3 pt-2 border-t border-white/[0.08]">
+              <div className="flex gap-3 pt-2 border-t border-[#2E2E2E]">
                 <button
                   type="button"
                   onClick={() => setIsPostOpen(false)}
@@ -354,8 +353,8 @@ export const SocialFeedPage = () => {
       {/* Safety Report Modal */}
       {reportPostId && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6 animate-in fade-in duration-200">
-          <div className="bg-[#141414] border border-red-500/40 rounded-3xl w-full max-w-md p-5 sm:p-6 space-y-4 sm:space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto scroll-touch">
-            <div className="flex items-center justify-between border-b border-white/[0.08] pb-3.5">
+          <div className="bg-[#1F1F1F] border border-red-500/40 rounded-[12px] w-full max-w-md p-5 sm:p-6 space-y-4 sm:space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto scroll-touch">
+            <div className="flex items-center justify-between border-b border-[#2E2E2E] pb-3.5">
               <div className="flex items-center gap-2">
                 <ShieldAlert className="w-5 h-5 text-[#E10600]" />
                 <h3 className="text-base font-bold text-white font-brand">File Safety Report</h3>
@@ -407,7 +406,7 @@ export const SocialFeedPage = () => {
                 </div>
               )}
 
-              <div className="flex gap-3 pt-2 border-t border-white/[0.08]">
+              <div className="flex gap-3 pt-2 border-t border-[#2E2E2E]">
                 <button
                   type="button"
                   onClick={() => setReportPostId(null)}

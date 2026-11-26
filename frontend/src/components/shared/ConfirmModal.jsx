@@ -1,19 +1,7 @@
 import React from 'react';
 import { AlertTriangle, X } from 'lucide-react';
+import { Button } from '../ui';
 
-/**
- * ConfirmModal — replaces all window.confirm() calls across the app.
- * Props:
- *   isOpen: boolean
- *   onConfirm: () => void
- *   onCancel: () => void
- *   title: string
- *   message: string | ReactNode
- *   confirmLabel?: string  (default "Confirm")
- *   cancelLabel?: string   (default "Cancel")
- *   variant?: 'danger' | 'warning' | 'default'
- *   isLoading?: boolean
- */
 export function ConfirmModal({
   isOpen,
   onConfirm,
@@ -27,77 +15,70 @@ export function ConfirmModal({
 }) {
   if (!isOpen) return null;
 
-  const confirmClass =
-    variant === 'danger'
-      ? 'bg-[#E10600] hover:bg-[#C40500] text-white shadow-lg shadow-red-950/40'
-      : variant === 'warning'
-      ? 'bg-amber-600 hover:bg-amber-500 text-white'
-      : 'bg-neutral-700 hover:bg-neutral-600 text-white';
-
   return (
     <div
-      className="fixed inset-0 z-[9000] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150"
-      onClick={(e) => { if (e.target === e.currentTarget) onCancel(); }}
+      className="fixed inset-0 z-[9000] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onCancel();
+      }}
     >
       <div
-        className="bg-[#141414] border border-white/[0.1] rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4 animate-in zoom-in-95 slide-in-from-bottom-3 duration-200"
+        className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] w-full max-w-sm p-6 shadow-2xl space-y-5"
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-modal-title"
       >
-        {/* Header */}
         <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-              variant === 'danger' ? 'bg-red-950/50 border border-red-500/30' :
-              variant === 'warning' ? 'bg-amber-950/50 border border-amber-500/30' :
-              'bg-neutral-800 border border-white/10'
-            }`}>
-              <AlertTriangle className={`w-4.5 h-4.5 ${
-                variant === 'danger' ? 'text-red-400' :
-                variant === 'warning' ? 'text-amber-400' :
-                'text-neutral-400'
-              }`} />
+          <div className="flex items-center gap-3">
+            <div
+              className={`w-10 h-10 rounded-[8px] flex items-center justify-center shrink-0 border ${
+                variant === 'danger'
+                  ? 'bg-[#E10600]/15 border-[#E10600]/30 text-[#FF4D47]'
+                  : variant === 'warning'
+                  ? 'bg-amber-500/15 border-amber-500/30 text-amber-400'
+                  : 'bg-[#1F1F1F] border-[#2E2E2E] text-neutral-300'
+              }`}
+            >
+              <AlertTriangle className="w-5 h-5" />
             </div>
-            <h3 id="confirm-modal-title" className="text-sm font-bold text-white font-brand uppercase tracking-wide leading-tight">
+            <h3
+              id="confirm-modal-title"
+              className="text-base font-bold text-white leading-tight"
+            >
               {title}
             </h3>
           </div>
           <button
             type="button"
             onClick={onCancel}
-            className="w-8 h-8 flex items-center justify-center rounded-lg text-neutral-500 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
+            className="w-8 h-8 flex items-center justify-center rounded-[6px] text-neutral-400 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Message */}
         {message && (
-          <p className="text-xs sm:text-sm text-neutral-400 leading-relaxed pl-11.5">
-            {message}
-          </p>
+          <p className="text-sm text-neutral-300 leading-relaxed">{message}</p>
         )}
 
-        {/* Actions */}
-        <div className="flex gap-2.5 pt-1">
-          <button
-            type="button"
+        <div className="flex gap-3 pt-1">
+          <Button
+            variant="secondary"
             onClick={onCancel}
             disabled={isLoading}
-            className="flex-1 min-h-[44px] rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-white/10 text-white text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer disabled:opacity-50"
+            className="flex-1"
           >
             {cancelLabel}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant={variant === 'danger' ? 'primary' : 'secondary'}
             onClick={onConfirm}
-            disabled={isLoading}
-            className={`flex-1 min-h-[44px] rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer disabled:opacity-50 active:scale-95 ${confirmClass}`}
+            loading={isLoading}
+            className="flex-1"
           >
-            {isLoading ? 'Please wait...' : confirmLabel}
-          </button>
+            {confirmLabel}
+          </Button>
         </div>
       </div>
     </div>
