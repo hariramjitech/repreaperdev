@@ -262,7 +262,7 @@ export const ExerciseCatalogPage = () => {
                   <button
                     key={pat}
                     onClick={() => handleMovementChange(pat)}
-                    className={`min-h-[34px] px-3 rounded-[6px] text-[11px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+                    className={`min-h-[36px] px-3 rounded-[6px] text-[11px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
                       selectedMovement === pat
                         ? 'bg-[#E10600] text-white'
                         : 'bg-[#0B0B0B] border border-[#2E2E2E] text-neutral-400 hover:text-white'
@@ -272,24 +272,25 @@ export const ExerciseCatalogPage = () => {
                   </button>
                 ))}
               </div>
+            </div>
 
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar scroll-touch">
-                <span className="text-[11px] font-semibold uppercase text-neutral-400 shrink-0 min-w-[54px]">Skill:</span>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {skillLevels.map((level) => (
-                    <button
-                      key={level}
-                      onClick={() => handleSkillLevelChange(level)}
-                      className={`min-h-[32px] px-3 rounded-lg text-[10px] font-mono font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                        selectedSkillLevel === level
-                          ? 'bg-[#E10600] text-white shadow-md shadow-red-950/60'
-                          : 'bg-[#0B0B0B] border border-white/10 text-neutral-400 hover:text-white'
-                      }`}
-                    >
-                      {level}
-                    </button>
-                  ))}
-                </div>
+            {/* Skill Level Filter */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar scroll-touch">
+              <span className="text-[11px] font-semibold uppercase text-neutral-400 shrink-0 min-w-[54px]">Skill:</span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {skillLevels.map((level) => (
+                  <button
+                    key={level}
+                    onClick={() => handleSkillLevelChange(level)}
+                    className={`min-h-[36px] px-3 rounded-[6px] text-[11px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+                      selectedSkillLevel === level
+                        ? 'bg-[#E10600] text-white'
+                        : 'bg-[#0B0B0B] border border-[#2E2E2E] text-neutral-400 hover:text-white'
+                    }`}
+                  >
+                    {level}
+                  </button>
+                ))}
               </div>
             </div>
           </div>

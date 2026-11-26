@@ -429,28 +429,28 @@ export const DashboardPage = () => {
                 </button>
               )}
 
-              <div className="flex items-center gap-2 flex-nowrap overflow-x-auto no-scrollbar">
+              <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center">
                 <Link
                   to="/workouts"
-                  className="min-h-[44px] px-3.5 py-2.5 rounded-[8px] bg-[#0B0B0B] hover:bg-[#292929] border border-[#2E2E2E] text-xs font-semibold text-neutral-200 hover:text-white transition-colors flex items-center justify-center gap-2 shrink-0 whitespace-nowrap"
+                  className="min-h-[44px] px-2.5 sm:px-3.5 py-2.5 rounded-[8px] bg-[#0B0B0B] hover:bg-[#292929] border border-[#2E2E2E] text-xs font-semibold text-neutral-200 hover:text-white transition-colors flex items-center justify-center gap-1.5 sm:gap-2 shrink-0 whitespace-nowrap"
                 >
-                  <Dumbbell className="w-4 h-4 text-[#E10600]" />
+                  <Dumbbell className="w-4 h-4 text-[#E10600] shrink-0" />
                   <span>Routines</span>
                 </Link>
 
                 <Link
                   to="/workouts?tab=history"
-                  className="min-h-[44px] px-3.5 py-2.5 rounded-[8px] bg-[#0B0B0B] hover:bg-[#292929] border border-[#2E2E2E] text-xs font-semibold text-neutral-200 hover:text-white transition-colors flex items-center justify-center gap-2 shrink-0 whitespace-nowrap"
+                  className="min-h-[44px] px-2.5 sm:px-3.5 py-2.5 rounded-[8px] bg-[#0B0B0B] hover:bg-[#292929] border border-[#2E2E2E] text-xs font-semibold text-neutral-200 hover:text-white transition-colors flex items-center justify-center gap-1.5 sm:gap-2 shrink-0 whitespace-nowrap"
                 >
-                  <Calendar className="w-4 h-4 text-neutral-400" />
+                  <Calendar className="w-4 h-4 text-neutral-400 shrink-0" />
                   <span>History</span>
                 </Link>
 
                 <Link
                   to="/overload"
-                  className="min-h-[44px] px-3.5 py-2.5 rounded-[8px] bg-[#0B0B0B] hover:bg-[#292929] border border-[#2E2E2E] text-xs font-semibold text-neutral-200 hover:text-white transition-colors flex items-center justify-center gap-2 shrink-0 whitespace-nowrap"
+                  className="min-h-[44px] px-2.5 sm:px-3.5 py-2.5 rounded-[8px] bg-[#0B0B0B] hover:bg-[#292929] border border-[#2E2E2E] text-xs font-semibold text-neutral-200 hover:text-white transition-colors flex items-center justify-center gap-1.5 sm:gap-2 shrink-0 whitespace-nowrap"
                 >
-                  <TrendingUp className="w-4 h-4 text-emerald-400" />
+                  <TrendingUp className="w-4 h-4 text-emerald-400 shrink-0" />
                   <span>Overload</span>
                 </Link>
               </div>
