@@ -176,7 +176,7 @@ export const DashboardPage = () => {
 
     const cleanTitle = activeWorkout.title
       ? activeWorkout.title.replace(/\s*•\s*[A-Za-z]+,\s*[A-Za-z]+\s*\d+/g, '').trim()
-      : 'Crucible Session';
+      : 'Training Session';
 
     if (isToday) {
       const timeStr = sessionDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -218,7 +218,7 @@ export const DashboardPage = () => {
   const handleStartWorkout = async () => {
     try {
       const res = await workoutService.start({
-        title: 'Crucible Session',
+        title: 'Training Session',
       });
       const wId = res?.data?.workout?._id || res?.workout?._id || res?._id;
       if (wId) {
@@ -325,7 +325,7 @@ export const DashboardPage = () => {
         )}
 
         {/* ── TOP HERO ATHLETE CARD ── */}
-        <section className="p-5 sm:p-7 rounded-[12px] bg-[#1F1F1F] border border-[#2E2E2E]">
+        <section className="p-5 sm:p-6 rounded-[10px] bg-[#121212] border border-[#202020]">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             {/* Athlete Info & Crest */}
             <div className="flex items-center gap-4 sm:gap-5">
@@ -530,7 +530,7 @@ export const DashboardPage = () => {
                   {nextRankInfo ? (
                     <>Next Rank: <strong className="text-white font-semibold">{nextRankInfo.name}</strong></>
                   ) : (
-                    <span className="text-[#E10600] font-semibold">Final Crucible Level</span>
+                    <span className="text-[#E10600] font-semibold">Max Level Reached</span>
                   )}
                 </span>
                 <span>
@@ -544,77 +544,72 @@ export const DashboardPage = () => {
           )}
         </section>
 
-        {/* ── GRID: DAILY QUESTS & SANCTUARY OF REST ── */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* DAILY QUESTS PANEL (2 COLUMNS) */}
-          <section className="lg:col-span-2 p-5 sm:p-6 rounded-[12px] bg-[#1F1F1F] border border-[#2E2E2E] space-y-4">
-            <div className="flex items-center justify-between gap-2">
+        {/* ── GRID: DAILY GOALS & RECOVERY ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          {/* DAILY GOALS PANEL (2 COLUMNS) */}
+          <section className="lg:col-span-2 rounded-[10px] bg-[#121212] border border-[#202020] overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#1E1E1E] flex items-center justify-between gap-2">
               <div>
-                <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-                  <Flame className="w-5 h-5 text-[#E10600]" />
+                <h2 className="text-sm sm:text-base font-semibold text-white">
                   Today's Goals
                 </h2>
-                <p className="text-xs sm:text-sm text-neutral-400 mt-0.5">
-                  Daily training objectives (up to 10 XP/day).
+                <p className="text-xs text-neutral-500 mt-0.5">
+                  Daily training objectives (up to 10 XP/day)
                 </p>
               </div>
-              <span className="text-[11px] font-medium text-neutral-400 bg-[#0B0B0B] px-2.5 py-1 rounded-[4px] border border-[#2E2E2E] shrink-0">
+              <span className="font-mono text-[11px] text-neutral-500 shrink-0">
                 Resets 00:00 UTC
               </span>
             </div>
 
             {isLoadingDashboard ? (
-              <div className="space-y-3 pt-2">
+              <div className="p-5 space-y-2.5">
                 {[1, 2, 3].map((i) => (
-                  <div key={i} className="h-16 bg-[#0B0B0B] rounded-[8px] animate-pulse border border-[#2E2E2E]" />
+                  <div key={i} className="h-14 bg-[#181818] rounded-[7px] animate-pulse" />
                 ))}
               </div>
             ) : quests.length === 0 ? (
-              <div className="p-8 text-center bg-[#0B0B0B] rounded-[8px] border border-[#2E2E2E] text-sm text-neutral-400">
-                Log a workout today to trigger your daily quest sequence.
+              <div className="p-8 text-center text-sm text-neutral-500">
+                Log a workout today to unlock your daily training goals.
               </div>
             ) : (
-              <div className="space-y-2.5">
+              <div className="divide-y divide-[#1C1C1C]">
                 {quests.map((q) => {
                   const isClaiming = claimingQuestId === q._id;
                   return (
                     <div
                       key={q._id}
-                      className={`p-4 rounded-[8px] border transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                        q.isClaimed
-                          ? 'bg-[#0B0B0B]/60 border-[#2E2E2E] opacity-60'
-                          : q.isCompleted
-                          ? 'bg-emerald-950/20 border-emerald-500/40'
-                          : 'bg-[#0B0B0B] border-[#2E2E2E]'
+                      className={`px-5 py-3.5 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                        q.isClaimed ? 'opacity-55' : ''
                       }`}
                     >
-                      <div className="space-y-0.5">
+                      <div className="space-y-0.5 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-sm font-semibold text-white">{q.title}</span>
-                          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-[4px] bg-[#1F1F1F] text-[#FF4D47] border border-[#2E2E2E] tabular-nums">
+                          <span className="text-sm font-medium text-white">{q.title}</span>
+                          <span className="font-mono text-[11px] font-medium text-[#FF4D47] tabular-nums">
                             +{q.xpReward} XP
                           </span>
                         </div>
-                        <p className="text-xs text-neutral-400">{q.description}</p>
+                        <p className="text-xs text-neutral-500">{q.description}</p>
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end sm:justify-start">
                         {q.isClaimed ? (
-                          <span className="text-xs font-semibold text-neutral-400 flex items-center gap-1.5 px-3 py-1.5">
-                            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                          <span className="text-xs font-medium text-neutral-500 flex items-center gap-1.5">
+                            <CheckCircle2 className="w-4 h-4 text-emerald-500" />
                             Claimed
                           </span>
                         ) : q.isCompleted ? (
                           <button
                             onClick={() => handleClaimQuest(q._id)}
                             disabled={isClaiming}
-                            className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-[8px] bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                            className="w-full sm:w-auto min-h-[38px] px-3.5 py-1.5 rounded-[7px] bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                           >
-                            {isClaiming ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-                            Claim reward
+                            {isClaiming ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                            Claim
                           </button>
                         ) : (
-                          <span className="text-xs font-medium text-neutral-400 bg-[#1F1F1F] px-3 py-1.5 rounded-[4px] border border-[#2E2E2E]">
+                          <span className="text-xs text-neutral-500">
                             In progress
                           </span>
                         )}
@@ -626,42 +621,31 @@ export const DashboardPage = () => {
             )}
           </section>
 
-          {/* SANCTUARY OF REST & RECOVERY CARD */}
-          <section className="p-5 sm:p-6 rounded-[12px] bg-[#1F1F1F] border border-[#2E2E2E] flex flex-col justify-between space-y-5">
+          {/* REST DAY RECOVERY CARD */}
+          <section className="p-5 rounded-[10px] bg-[#121212] border border-[#202020] flex flex-col justify-between space-y-5">
             <div>
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-[8px] bg-[#E10600]/15 border border-[#E10600]/30 flex items-center justify-center shrink-0">
-                  <HeartPulse className="w-5 h-5 text-[#E10600]" />
-                </div>
-                <div>
-                  <h2 className="text-base sm:text-lg font-bold text-white">Rest Day Recovery</h2>
-                  <div className="text-xs font-medium text-[#E10600]">Streak Protection</div>
-                </div>
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm sm:text-base font-semibold text-white">Rest Day Recovery</h2>
+                <span className="font-mono text-xs font-semibold text-[#E10600] tabular-nums">+5 XP</span>
               </div>
-              <p className="text-xs sm:text-sm text-neutral-400 mt-3 leading-relaxed">
-                Taking a scheduled rest day? Claim recovery credit once per day to protect your training streak without lifting.
+              <p className="text-xs text-neutral-400 mt-2 leading-relaxed">
+                Taking a scheduled rest day? Claim recovery credit once per day to keep your training streak active without lifting.
               </p>
-            </div>
-
-            <div className="p-4 rounded-[8px] bg-[#0B0B0B] border border-[#2E2E2E] space-y-1 text-center">
-              <span className="text-3xl font-bold font-brand text-[#E10600] tabular-nums">+5 XP</span>
-              <div className="text-sm font-semibold text-white">Recovery Credit</div>
-              <div className="text-xs text-neutral-400">Keeps your streak active</div>
             </div>
 
             <button
               onClick={handleClaimRest}
               disabled={isClaimingRest}
-              className="w-full min-h-[44px] py-2.5 rounded-[8px] bg-[#0B0B0B] hover:bg-[#292929] border border-[#2E2E2E] hover:border-[#E10600] text-sm font-semibold text-white transition-colors flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full min-h-[42px] py-2 rounded-[7px] bg-[#1A1A1A] hover:bg-[#222222] border border-[#2A2A2A] hover:border-[#3A3A3A] text-xs font-medium text-white transition-colors flex items-center justify-center gap-2 cursor-pointer"
             >
               {isClaimingRest ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin text-[#E10600]" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E10600]" />
                   <span>Saving...</span>
                 </>
               ) : (
                 <>
-                  <RotateCcw className="w-4 h-4 text-[#E10600]" />
+                  <RotateCcw className="w-3.5 h-3.5 text-[#E10600]" />
                   <span>Claim rest day (+5 XP)</span>
                 </>
               )}
@@ -669,35 +653,34 @@ export const DashboardPage = () => {
           </section>
         </div>
 
-        {/* ── PERSONAL RECORDS & COMPETITIONS BANNER ── */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* ── PERSONAL RECORDS & COMPETITIONS ── */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {/* PERSONAL RECORDS (PRs) */}
-          <section className="p-5 sm:p-6 rounded-[12px] bg-[#1F1F1F] border border-[#2E2E2E] space-y-4">
+          <section className="p-5 rounded-[10px] bg-[#121212] border border-[#202020] space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-white flex items-center gap-2">
-                <Award className="w-5 h-5 text-[#E10600]" />
-                All-Time Personal Records
+              <h2 className="text-sm sm:text-base font-semibold text-white">
+                Personal Records
               </h2>
-              <Link to="/workouts" className="text-xs text-[#E10600] hover:underline flex items-center gap-1 font-semibold">
+              <Link to="/workouts" className="text-xs text-neutral-400 hover:text-white flex items-center gap-1 font-medium transition-colors">
                 <span>View all</span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </Link>
             </div>
 
             {personalRecords.length === 0 ? (
-              <div className="p-6 text-center bg-[#0B0B0B] rounded-[8px] border border-[#2E2E2E] text-xs text-neutral-400">
-                No personal records logged yet. Complete your first workout session to set baseline PRs.
+              <div className="py-6 text-center text-xs text-neutral-500 border-t border-[#1E1E1E]">
+                No personal records logged yet. Complete a workout to set baseline PRs.
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {personalRecords.slice(0, 4).map((pr) => (
-                  <div key={pr._id} className="p-3.5 rounded-[8px] bg-[#0B0B0B] border border-[#2E2E2E]">
-                    <div className="text-xs text-neutral-400 truncate font-medium">{pr.exerciseName}</div>
-                    <div className="text-lg font-bold text-white mt-1 tabular-nums">
+                  <div key={pr._id} className="p-3.5 rounded-[7px] bg-[#0B0B0B] border border-[#1E1E1E]">
+                    <div className="text-xs text-neutral-400 truncate">{pr.exerciseName}</div>
+                    <div className="font-mono text-lg font-bold text-white mt-1 tabular-nums">
                       {formatKg(pr.value)}
-                      {pr.reps > 1 && <span className="text-xs font-normal text-neutral-400 ml-1.5">× {pr.reps} reps</span>}
+                      {pr.reps > 1 && <span className="text-xs font-normal text-neutral-500 ml-1.5">× {pr.reps}</span>}
                     </div>
-                    <span className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider">
+                    <span className="text-[11px] font-medium text-neutral-500 uppercase tracking-wider">
                       {pr.recordType?.replace('_', ' ') || '1RM ESTIMATE'}
                     </span>
                   </div>
@@ -706,31 +689,25 @@ export const DashboardPage = () => {
             )}
           </section>
 
-          {/* ARENA & TOURNAMENTS BANNER */}
-          <section className="p-5 sm:p-6 rounded-[12px] bg-[#1F1F1F] border border-[#2E2E2E] flex flex-col justify-between space-y-4">
+          {/* ARENA & TOURNAMENTS */}
+          <section className="p-5 rounded-[10px] bg-[#121212] border border-[#202020] flex flex-col justify-between space-y-4">
             <div>
-              <div className="flex items-center gap-2">
-                <Trophy className="w-5 h-5 text-[#E10600]" />
-                <h2 className="text-base font-bold text-white">Competition Arena</h2>
-              </div>
-              <p className="text-xs sm:text-sm text-neutral-400 mt-2 leading-relaxed">
-                Test your strength against verified lifters. Compete in Volume Heavyweight, Rep Reaper, and DOTS Relative Strength divisions.
+              <h2 className="text-sm sm:text-base font-semibold text-white">Competition Arena</h2>
+              <p className="text-xs text-neutral-400 mt-1.5 leading-relaxed">
+                Compete in Volume Heavyweight, Rep Reaper, and DOTS Relative Strength divisions with referee-verified video submissions.
               </p>
             </div>
 
-            <div className="p-4 rounded-[8px] bg-[#0B0B0B] border border-[#2E2E2E] flex items-center justify-between gap-3">
-              <div>
-                <div className="text-xs font-semibold text-white flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                  Public Tournaments Active
-                </div>
-                <div className="text-xs text-neutral-400 mt-0.5">Referee-verified video submissions</div>
+            <div className="pt-3 border-t border-[#1E1E1E] flex items-center justify-between gap-3">
+              <div className="text-xs text-neutral-400 flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                <span>Public events open</span>
               </div>
               <Link
                 to="/competitions"
-                className="min-h-[44px] px-4 py-2 rounded-[8px] bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-semibold transition-colors flex items-center gap-1.5 shrink-0"
+                className="min-h-[38px] px-4 py-2 rounded-[7px] bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-medium transition-colors flex items-center gap-1.5 shrink-0"
               >
-                <span>Enter Arena</span>
+                <span>Open Arena</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>

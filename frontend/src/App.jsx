@@ -1,9 +1,10 @@
 import React from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Navbar from './components/layout/Navbar';
 import MobileBottomNav from './components/layout/MobileBottomNav';
 import ErrorBoundary from './components/shared/ErrorBoundary';
 import ToastContainer from './components/shared/ToastContainer';
+import { useAuthContext } from './features/auth/context/AuthContext';
 import LandingPage from './features/landing/pages/LandingPage';
 import LoginPage from './features/auth/pages/LoginPage';
 import RegisterPage from './features/auth/pages/RegisterPage';
@@ -30,6 +31,11 @@ import ProtectedRoute from './routes/ProtectedRoute';
 import PublicOnlyRoute from './routes/PublicOnlyRoute';
 
 export function App() {
+  const { isSignedIn } = useAuthContext();
+  const location = useLocation();
+  const noSidebarRoutes = ['/', '/login', '/register', '/forgot-password', '/onboarding', '/terms', '/privacy-policy', '/about'];
+  const showSidebar = isSignedIn && !noSidebarRoutes.some((r) => (r === '/' ? location.pathname === '/' : location.pathname.startsWith(r)));
+
   return (
     <div className="min-h-screen bg-[#0B0B0B] text-[#FFFFFF] flex flex-col font-sans selection:bg-[#E10600] selection:text-white relative">
         <ToastContainer />
@@ -40,7 +46,7 @@ export function App() {
           Skip to main content
         </a>
         <Navbar />
-        <main id="main-content" tabIndex={-1} className="flex-1 outline-none w-full">
+        <main id="main-content" tabIndex={-1} className={`flex-1 outline-none w-full ${showSidebar ? 'lg:pl-60' : ''}`}>
           <ErrorBoundary>
             <Routes>
           {/* Public Landing Page */}
