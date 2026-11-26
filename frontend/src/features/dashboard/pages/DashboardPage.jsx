@@ -26,6 +26,7 @@ import {
   Droplets,
   Trash2,
 } from 'lucide-react';
+import ConfirmModal from '../../../components/shared/ConfirmModal';
 
 export const DashboardPage = () => {
   const {
@@ -53,6 +54,8 @@ export const DashboardPage = () => {
   const [isClaimingRest, setIsClaimingRest] = useState(false);
   const [claimingQuestId, setClaimingQuestId] = useState(null);
   const [feedbackMessage, setFeedbackMessage] = useState(null);
+  const [isDiscardConfirmOpen, setIsDiscardConfirmOpen] = useState(false);
+  const [isDiscarding, setIsDiscarding] = useState(false);
 
   // Load Dashboard Data
   useEffect(() => {
@@ -106,7 +109,7 @@ export const DashboardPage = () => {
     };
   }, [dashboardReloadKey]);
 
-  // Claim Sanctuary of Rest (+75 XP)
+  // Claim Sanctuary of Rest (+5 XP)
   const handleClaimRest = async () => {
     setIsClaimingRest(true);
     setFeedbackMessage(null);
@@ -114,7 +117,7 @@ export const DashboardPage = () => {
       const res = await progressionService.claimSanctuaryOfRest();
       setFeedbackMessage({
         type: 'SUCCESS',
-        text: res.message || 'Sanctuary of Rest claimed! +75 Recovery XP awarded.',
+        text: res.message || 'Sanctuary of Rest claimed! Recovery XP awarded.',
       });
       await refetchProfile();
     } catch (err) {
@@ -232,16 +235,18 @@ export const DashboardPage = () => {
   // Discard / Delete active workout session directly from dashboard
   const handleDiscardActiveWorkout = async () => {
     if (!activeWorkout?._id) return;
-    if (!window.confirm(`Discard active session "${activeWorkout.title}"? This cannot be undone.`)) {
-      return;
-    }
+    setIsDiscarding(true);
     try {
       await workoutService.delete(activeWorkout._id);
       setActiveWorkout(null);
+      setIsDiscardConfirmOpen(false);
       if (refetchProfile) refetchProfile();
     } catch (err) {
       console.error('[Discard Workout Failed]:', err);
-      alert(err?.message || 'Failed to discard active session');
+      setFeedbackMessage({ type: 'ERROR', text: err?.message || 'Failed to discard active session' });
+      setIsDiscardConfirmOpen(false);
+    } finally {
+      setIsDiscarding(false);
     }
   };
 
@@ -415,7 +420,7 @@ export const DashboardPage = () => {
                     </span>
                   </button>
                   <button
-                    onClick={handleDiscardActiveWorkout}
+                    onClick={() => setIsDiscardConfirmOpen(true)}
                     title="Discard Active Session"
                     aria-label="Discard Active Session"
                     className="min-h-[46px] min-w-[46px] p-2.5 rounded-xl bg-[#0B0B0B] hover:bg-red-950/50 border border-white/10 hover:border-red-500/50 text-neutral-400 hover:text-red-400 transition-colors flex items-center justify-center shrink-0 cursor-pointer active:scale-95"
@@ -476,7 +481,7 @@ export const DashboardPage = () => {
                   Resume
                 </button>
                 <button
-                  onClick={handleDiscardActiveWorkout}
+                  onClick={() => setIsDiscardConfirmOpen(true)}
                   className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-red-950/60 text-neutral-300 hover:text-red-300 font-bold text-xs uppercase font-mono transition-colors cursor-pointer"
                 >
                   Discard & Start Fresh
@@ -557,12 +562,12 @@ export const DashboardPage = () => {
           <section className="lg:col-span-2 p-5 sm:p-6 rounded-3xl bg-[#141414] border border-white/[0.08] shadow-xl space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h2 className="text-base font-bold text-white flex items-center gap-2">
+                <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
                   <Flame className="w-5 h-5 text-[#E10600]" />
-                  Today's Daily Quests
+                  Today's Goals
                 </h2>
-                <p className="text-xs text-neutral-400 mt-0.5">
-                  Server-generated daily training objectives. Max 200 XP/day.
+                <p className="text-xs sm:text-sm text-neutral-400 mt-0.5">
+                  Daily training objectives (up to 10 XP/day).
                 </p>
               </div>
               <span className="text-[10px] sm:text-[11px] font-mono uppercase tracking-wider text-neutral-400 bg-[#0B0B0B] px-2.5 py-1 rounded-lg border border-white/10 shrink-0">
@@ -641,35 +646,35 @@ export const DashboardPage = () => {
                   <HeartPulse className="w-5 h-5 text-[#E10600]" />
                 </div>
                 <div>
-                  <h2 className="text-base font-bold text-white">Sanctuary of Rest</h2>
-                  <div className="text-[11px] font-mono text-[#E10600]">Ethical Rest Protocol</div>
+                  <h2 className="text-base sm:text-lg font-bold text-white">Rest Day Recovery</h2>
+                  <div className="text-xs font-medium text-[#E10600]">Streak Protection</div>
                 </div>
               </div>
-              <p className="text-xs text-neutral-400 mt-3 leading-relaxed">
-                RepReaper rejects streak punishment. Scheduled recovery repairs muscle tissue and restores CNS output. Claim recovery progression once per day.
+              <p className="text-xs sm:text-sm text-neutral-400 mt-3 leading-relaxed">
+                Taking a scheduled rest day? Claim recovery credit once per day to protect your training streak without lifting.
               </p>
             </div>
 
             <div className="p-4 rounded-2xl bg-[#0B0B0B] border border-white/10 space-y-1.5 text-center shadow-inner">
-              <span className="text-3xl font-black font-brand text-[#E10600] tracking-wide">+75 XP</span>
-              <div className="text-xs font-semibold text-white">Active Recovery Progression</div>
-              <div className="text-[11px] text-neutral-400 font-mono">Preserves streak adherence without lifting</div>
+              <span className="text-3xl font-black font-brand text-[#E10600] tracking-wide">+5 XP</span>
+              <div className="text-sm font-semibold text-white">Recovery Credit</div>
+              <div className="text-xs text-neutral-400">Keeps your streak active</div>
             </div>
 
             <button
               onClick={handleClaimRest}
               disabled={isClaimingRest}
-              className="w-full min-h-[44px] py-3 rounded-xl bg-[#0B0B0B] hover:bg-[#1A1A1A] border border-white/10 hover:border-[#E10600] text-xs font-bold uppercase tracking-wider text-white transition-all flex items-center justify-center gap-2 shadow-md cursor-pointer active:scale-95"
+              className="w-full min-h-[46px] py-3 rounded-xl bg-[#0B0B0B] hover:bg-[#1A1A1A] border border-white/10 hover:border-[#E10600] text-sm font-semibold text-white transition-all flex items-center justify-center gap-2 shadow-md cursor-pointer active:scale-95"
             >
               {isClaimingRest ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin text-[#E10600]" />
-                  <span>Recording Recovery...</span>
+                  <span>Saving...</span>
                 </>
               ) : (
                 <>
                   <RotateCcw className="w-4 h-4 text-[#E10600]" />
-                  <span>Claim Rest Progression</span>
+                  <span>Claim Rest Day (+5 XP)</span>
                 </>
               )}
             </button>
@@ -746,6 +751,19 @@ export const DashboardPage = () => {
         </div>
 
       </div>
+
+      {/* Discard Active Session Confirm Modal */}
+      <ConfirmModal
+        isOpen={isDiscardConfirmOpen}
+        onCancel={() => setIsDiscardConfirmOpen(false)}
+        onConfirm={handleDiscardActiveWorkout}
+        isLoading={isDiscarding}
+        title="Discard Active Session?"
+        message={`Permanently discard "${activeWorkout?.title || 'this session'}"? This cannot be undone.`}
+        confirmLabel="Discard Session"
+        cancelLabel="Keep Session"
+        variant="danger"
+      />
     </div>
   );
 };

@@ -169,10 +169,10 @@ export const SocialFeedPage = () => {
 
           <button
             onClick={() => setIsPostOpen(true)}
-            className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-[#C40500] text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-red-950/60 transition-all cursor-pointer active:scale-95 shrink-0 border border-red-500/30"
+            className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-[#C40500] text-white rounded-xl text-sm font-semibold flex items-center justify-center gap-2 shadow-lg shadow-red-950/60 transition-all cursor-pointer active:scale-95 shrink-0"
           >
             <Plus className="w-4 h-4" />
-            <span>Share Victory</span>
+            <span>New Post</span>
           </button>
         </div>
 

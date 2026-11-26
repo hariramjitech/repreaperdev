@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { UserButton } from '@clerk/react';
 import { useAuthContext } from '../../features/auth/context/AuthContext';
+import NotificationBell from './NotificationBell';
 import {
   Flame,
   Trophy,
@@ -112,7 +113,7 @@ export const Navbar = () => {
               {/* Admin Portal Quick Link for Admins */}
               {(role === 'ADMIN' || role === 'SUPER_ADMIN' || profile?.role === 'ADMIN' || profile?.role === 'SUPER_ADMIN') && (
                 <a
-                  href="http://localhost:5174"
+                  href={import.meta.env.VITE_ADMIN_URL || 'http://localhost:5174'}
                   target="_blank"
                   rel="noreferrer"
                   title="Open RepReaper Admin Portal"
@@ -122,6 +123,9 @@ export const Navbar = () => {
                   <span>Admin Portal</span>
                 </a>
               )}
+
+              {/* Notifications Inbox */}
+              <NotificationBell />
 
               {/* Unified Athlete Profile & Progression Capsule */}
               <div className="flex items-center gap-1.5 sm:gap-2.5 px-1.5 sm:pl-3 sm:pr-1 py-1 rounded-full bg-[#131313]/90 border border-white/[0.08] hover:border-white/[0.16] transition-all shadow-sm shrink-0">
@@ -137,18 +141,18 @@ export const Navbar = () => {
                     <span className="w-1.5 h-1.5 rounded-full bg-[#E10600] shadow-[0_0_6px_#E10600] shrink-0" />
                   )}
                   <div className="flex flex-col text-left">
-                    <div className="flex items-center gap-1">
-                      <span className="text-[11px] font-brand font-bold uppercase tracking-wider text-white leading-none group-hover:text-[#E10600] transition-colors">
-                        {profile?.bloodRank ? profile.bloodRank.replace('_', ' ') : rank || 'Initiate'}
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-brand font-bold uppercase tracking-wide text-white leading-none group-hover:text-[#E10600] transition-colors">
+                        {profile?.bloodRank ? profile.bloodRank.replace('_', ' ') : rank || 'Trainee'}
                       </span>
                       {(profile?.role === 'COACH' || profile?.isCoach) && (
-                        <span className="px-1 py-0.2 rounded text-[8px] font-mono font-bold bg-[#E10600]/20 text-[#E10600] border border-[#E10600]/30 uppercase">
-                          COACH
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#E10600]/20 text-[#E10600] border border-[#E10600]/30 uppercase">
+                          Coach
                         </span>
                       )}
                     </div>
-                    <span className="text-[9px] font-mono text-neutral-400 font-semibold leading-tight tracking-wider mt-0.5">
-                      {profile?.blood > 0 ? `BLOOD LVL ${profile?.bloodLevel || 1}` : `LVL ${level || 1}`}
+                    <span className="text-[11px] text-neutral-400 font-medium leading-tight mt-0.5">
+                      {profile?.blood > 0 ? `Blood Lvl ${profile?.bloodLevel || 1}` : `Level ${level || 1}`}
                     </span>
                   </div>
                 </Link>

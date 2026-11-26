@@ -29,6 +29,7 @@ export const CompetitionsPage = () => {
   const [passcode, setPasscode] = useState('');
   const [joining, setJoining] = useState(false);
   const [joinSuccess, setJoinSuccess] = useState(null);
+  const [joinError, setJoinError] = useState(null);
 
   const isCoachOrOrganizer =
     role === 'COACH' ||
@@ -69,6 +70,7 @@ export const CompetitionsPage = () => {
 
     try {
       setJoining(true);
+      setJoinError(null);
       await competitionService.join(selectedComp._id, passcode);
       setJoinSuccess('Successfully enrolled in tournament arena!');
       setTimeout(() => {
@@ -78,7 +80,7 @@ export const CompetitionsPage = () => {
         navigate(`/competitions/${selectedComp._id}`);
       }, 1000);
     } catch (err) {
-      setError(err?.message || 'Unable to join this tournament.');
+      setJoinError(err?.message || 'Unable to join this tournament.');
     } finally {
       setJoining(false);
     }
@@ -93,15 +95,15 @@ export const CompetitionsPage = () => {
           <div>
             <div className="flex items-center gap-2 mb-1.5">
               <Trophy className="w-5 h-5 text-[#E10600]" />
-              <span className="text-[11px] uppercase font-mono tracking-widest text-[#E10600] font-bold">
-                Arena Tournaments & Competitive Leagues
+              <span className="text-xs uppercase tracking-wider text-[#E10600] font-semibold">
+                Gym &amp; Open Competitions
               </span>
             </div>
             <h1 className="text-2xl sm:text-4xl font-brand font-black text-white tracking-tight">
-              BATTLE ARENA
+              COMPETITION ARENA
             </h1>
-            <p className="text-xs sm:text-sm text-neutral-400 mt-1 max-w-xl leading-relaxed">
-              Pledge your iron in verified strength tournaments. Compete on relative DOTS scoring or gross volume, climb tournament podiums, and reap massive XP bounties.
+            <p className="text-sm text-neutral-400 mt-1.5 max-w-xl leading-relaxed">
+              Join open strength challenges or private gym events. Compete by DOTS relative strength or total volume.
             </p>
           </div>
 
@@ -109,19 +111,19 @@ export const CompetitionsPage = () => {
             {isCoachOrOrganizer && (
               <button
                 onClick={() => setCreateModalOpen(true)}
-                className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-[#C40500] text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-[0_0_15px_rgba(225,6,0,0.35)] active:scale-95"
+                className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-[#C40500] text-white rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg shadow-red-950/40 active:scale-95"
               >
                 <Plus className="w-4 h-4" />
-                <span>Forge Battle Arena</span>
+                <span>Create Competition</span>
               </button>
             )}
 
             <button
               onClick={() => navigate('/leaderboards')}
-              className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#141414] hover:bg-[#1E1E1E] text-white border border-white/10 rounded-xl text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95"
+              className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#141414] hover:bg-[#1E1E1E] text-white border border-white/10 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95"
             >
               <Shield className="w-4 h-4 text-[#E10600]" />
-              <span>Global Standings</span>
+              <span>Leaderboards</span>
             </button>
           </div>
         </div>
@@ -265,7 +267,12 @@ export const CompetitionsPage = () => {
                     </button>
                     {isActive && (
                       <button
-                        onClick={() => setSelectedComp(comp)}
+                        onClick={() => {
+                          setJoinError(null);
+                          setJoinSuccess(null);
+                          setPasscode('');
+                          setSelectedComp(comp);
+                        }}
                         className="w-full xs:flex-1 min-h-[44px] px-4 py-2 bg-[#E10600] hover:bg-[#C40500] text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg shadow-red-950/50 flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 border border-red-500/30"
                       >
                         <span>Enter Arena</span>
@@ -283,13 +290,14 @@ export const CompetitionsPage = () => {
       {/* Join Passcode Modal */}
       {selectedComp && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6 animate-in fade-in duration-200">
-          <div className="bg-[#141414] border border-white/[0.08] rounded-3xl w-full max-w-md p-5 sm:p-6 space-y-4 sm:space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto scroll-touch">
+          <form onSubmit={handleJoinCompetition} className="bg-[#141414] border border-white/[0.08] rounded-3xl w-full max-w-md p-5 sm:p-6 space-y-4 sm:space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto scroll-touch">
             <div className="flex items-center justify-between border-b border-white/[0.08] pb-3.5">
               <div className="flex items-center gap-2">
                 <Shield className="w-5 h-5 text-[#E10600]" />
                 <h3 className="text-base font-bold text-white font-brand">Enroll in Arena</h3>
               </div>
               <button
+                type="button"
                 onClick={() => setSelectedComp(null)}
                 aria-label="Close modal"
                 className="min-h-[44px] min-w-[44px] flex items-center justify-center text-neutral-400 hover:text-white rounded-lg transition-colors cursor-pointer"
@@ -317,6 +325,12 @@ export const CompetitionsPage = () => {
                 </div>
               )}
 
+              {joinError && (
+                <div className="p-3 bg-red-950/40 border border-red-500/40 rounded-xl text-xs text-red-300 font-semibold text-center" role="alert">
+                  {joinError}
+                </div>
+              )}
+
               {joinSuccess && (
                 <div className="p-3 bg-emerald-950/40 border border-emerald-500/40 rounded-xl text-xs text-emerald-300 font-semibold text-center">
                   {joinSuccess}
@@ -333,15 +347,14 @@ export const CompetitionsPage = () => {
                 Cancel
               </button>
               <button
-                type="button"
-                onClick={handleJoinCompetition}
+                type="submit"
                 disabled={joining}
                 className="flex-1 min-h-[44px] bg-[#E10600] hover:bg-[#C40500] disabled:opacity-50 text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg shadow-red-950/50 cursor-pointer active:scale-95"
               >
                 {joining ? 'Signing Roster...' : 'Confirm Entry'}
               </button>
             </div>
-          </div>
+          </form>
         </div>
       )}
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Check, Trash2 } from 'lucide-react';
 
 export function SetRow({
@@ -11,6 +11,7 @@ export function SetRow({
   onStartRestTimer,
 }) {
   const [showSteppers, setShowSteppers] = useState(false);
+  const stepperHideTimeout = useRef(null);
 
   const handleWeightChange = (e) => {
     const val = parseFloat(e.target.value) || 0;
@@ -123,7 +124,11 @@ export function SetRow({
             onChange={handleWeightChange}
             onFocus={(e) => {
               e.target.select();
+              clearTimeout(stepperHideTimeout.current);
               setShowSteppers(true);
+            }}
+            onBlur={() => {
+              stepperHideTimeout.current = setTimeout(() => setShowSteppers(false), 300);
             }}
             className={`w-full h-11 px-2 text-center font-mono text-sm sm:text-base font-bold tabular-nums rounded-lg border focus:outline-none transition-all ${
               set.isCompleted
@@ -131,7 +136,7 @@ export function SetRow({
                 : 'bg-neutral-950 text-white border-white/10 focus:border-[#E10600] focus:ring-1 focus:ring-[#E10600]'
             }`}
           />
-          <span className="absolute right-1.5 bottom-1 text-[9px] font-mono text-neutral-400 pointer-events-none uppercase">
+          <span className="absolute right-1.5 bottom-1 text-[10px] font-medium text-neutral-400 pointer-events-none uppercase">
             kg
           </span>
         </div>
@@ -147,7 +152,11 @@ export function SetRow({
             onChange={handleRepsChange}
             onFocus={(e) => {
               e.target.select();
+              clearTimeout(stepperHideTimeout.current);
               setShowSteppers(true);
+            }}
+            onBlur={() => {
+              stepperHideTimeout.current = setTimeout(() => setShowSteppers(false), 300);
             }}
             className={`w-full h-11 px-2 text-center font-mono text-sm sm:text-base font-bold tabular-nums rounded-lg border focus:outline-none transition-all ${
               set.isCompleted
@@ -155,7 +164,7 @@ export function SetRow({
                 : 'bg-neutral-950 text-white border-white/10 focus:border-[#E10600] focus:ring-1 focus:ring-[#E10600]'
             }`}
           />
-          <span className="absolute right-1.5 bottom-1 text-[9px] font-mono text-neutral-400 pointer-events-none uppercase">
+          <span className="absolute right-1.5 bottom-1 text-[10px] font-medium text-neutral-400 pointer-events-none uppercase">
             reps
           </span>
         </div>
@@ -211,6 +220,13 @@ export function SetRow({
               className="px-2 py-0.5 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-300 font-bold transition-colors cursor-pointer"
             >
               -2.5
+            </button>
+            <button
+              type="button"
+              onClick={() => adjustWeight(-1.25)}
+              className="px-2 py-0.5 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-300 font-bold transition-colors cursor-pointer"
+            >
+              -1.25
             </button>
             <button
               type="button"

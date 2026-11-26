@@ -6,7 +6,7 @@ import {
   Dumbbell,
   Trophy,
   Utensils,
-  BookOpen,
+  Shield,
 } from 'lucide-react';
 
 export const MobileBottomNav = () => {
@@ -31,7 +31,7 @@ export const MobileBottomNav = () => {
   const navItems = [
     { label: 'Home', path: '/dashboard', icon: Flame },
     { label: 'Workouts', path: '/workouts', icon: Dumbbell },
-    { label: 'Codex', path: '/exercises', icon: BookOpen },
+    { label: 'Arena', path: '/competitions', icon: Shield },
     { label: 'Nutrition', path: '/nutrition', icon: Utensils },
     { label: 'Ranks', path: '/leaderboards', icon: Trophy },
   ];
@@ -50,9 +50,9 @@ export const MobileBottomNav = () => {
             key={item.path}
             to={item.path}
             aria-label={item.label}
-            className={`flex-1 min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-mono uppercase tracking-wider transition-all active:scale-95 cursor-pointer ${
+            className={`flex-1 min-h-[50px] flex flex-col items-center justify-center gap-1 text-[11px] font-medium tracking-wide transition-all active:scale-95 cursor-pointer ${
               active
-                ? 'text-white font-bold'
+                ? 'text-white font-semibold'
                 : 'text-neutral-400 hover:text-white'
             }`}
           >

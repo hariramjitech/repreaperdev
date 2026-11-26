@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { exerciseService, nutritionService, routineService } from '../../../services/api';
+import ConfirmModal from '../../../components/shared/ConfirmModal';
 
 const TABS = [
   { id: 'foods', label: 'Nutrition Foods', icon: Utensils },
@@ -88,6 +89,7 @@ export default function CatalogManagementPage() {
   const [foods, setFoods] = useState([]);
   const [exercises, setExercises] = useState([]);
   const [templates, setTemplates] = useState([]);
+  const [archiveTarget, setArchiveTarget] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -219,19 +221,29 @@ export default function CatalogManagementPage() {
     }
   };
 
-  const archiveItem = async (type, item) => {
-    if (!window.confirm(`Unpublish "${item.name || item.canonicalName}"? Existing athlete records will keep their references.`)) return;
+  const archiveItem = (type, item) => {
+    setArchiveTarget({ type, item });
+  };
+
+  const confirmArchiveItem = async () => {
+    if (!archiveTarget) return;
+    const { type, item } = archiveTarget;
     const archive = type === 'foods'
       ? nutritionService.adminArchiveFood(item._id)
       : type === 'exercises'
         ? exerciseService.delete(item._id)
         : routineService.adminArchiveTemplate(item._id);
     try {
+      setSaving(true);
       setError('');
       await archive;
+      setArchiveTarget(null);
       refresh();
     } catch (archiveError) {
       setError(archiveError?.message || 'Could not unpublish this catalogue item.');
+      setArchiveTarget(null);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -412,6 +424,17 @@ export default function CatalogManagementPage() {
           </section>
         )}
       </div>
+
+      <ConfirmModal
+        isOpen={Boolean(archiveTarget)}
+        onCancel={() => setArchiveTarget(null)}
+        onConfirm={confirmArchiveItem}
+        isLoading={saving}
+        title="Unpublish Catalogue Item?"
+        message={`Unpublish "${archiveTarget?.item?.name || archiveTarget?.item?.canonicalName || ''}"? Existing athlete records will keep their references.`}
+        confirmLabel="Unpublish"
+        variant="warning"
+      />
     </div>
   );
 }

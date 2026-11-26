@@ -137,6 +137,8 @@ async function toggleKudos(postId, userId) {
 /**
  * Creates a new team (up to 30 members).
  */
+const { hashPasscode, verifyPasscode } = require('../utils/passcode');
+
 async function createTeam(userId, data) {
   const existing = await TeamModel.findOne({
     name: { $regex: new RegExp(`^${data.name.trim()}$`, 'i') },
@@ -151,7 +153,7 @@ async function createTeam(userId, data) {
     leaderId: userId,
     memberCount: 1,
     isPrivate: data.isPrivate || false,
-    passcode: data.passcode || null,
+    passcode: data.passcode ? hashPasscode(data.passcode) : null,
   });
 
   await TeamMemberModel.create({
@@ -210,7 +212,7 @@ async function joinTeam(teamId, userId, passcode) {
   }
 
   if (team.isPrivate) {
-    if (!passcode || passcode !== team.passcode) {
+    if (!verifyPasscode(passcode, team.passcode)) {
       throw ApiError.forbidden('Invalid team passcode');
     }
   }

@@ -305,17 +305,17 @@ export const LeaderboardPage = () => {
                             </span>
                             {entry.isMinor && (
                               <span
-                                className="text-[8px] sm:text-[9px] font-mono px-1 sm:px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-300 border border-white/10 shrink-0"
+                                className="text-[11px] font-medium px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-300 border border-white/10 shrink-0"
                                 title="India DPDP Protected Minor Handle"
                               >
                                 DPDP
                               </span>
                             )}
                           </div>
-                          <div className="sm:hidden flex items-center gap-1 text-[10px] font-mono text-neutral-400">
-                            <span className="truncate max-w-[110px] text-zinc-300">{entry.reaperRank}</span>
-                            <span>•</span>
-                            <span>LVL {entry.level}</span>
+                          <div className="sm:hidden flex items-center gap-1.5 text-xs text-neutral-400">
+                            <span className="truncate max-w-[120px] text-zinc-300">{entry.reaperRank}</span>
+                            <span>·</span>
+                            <span>Lvl {entry.level}</span>
                           </div>
                         </div>
                       </td>
@@ -323,7 +323,7 @@ export const LeaderboardPage = () => {
                       {/* Reaper Rank Pill (Desktop / Tablet) */}
                       <td className="hidden sm:table-cell py-3 px-4">
                         <span
-                          className={`text-[9px] sm:text-[10px] font-mono px-2 py-0.5 rounded-lg border uppercase font-bold inline-block truncate max-w-[130px] sm:max-w-none ${getRankBadgeColor(
+                          className={`text-xs px-2.5 py-1 rounded-lg border font-semibold inline-block truncate max-w-[150px] sm:max-w-none ${getRankBadgeColor(
                             entry.reaperRank
                           )}`}
                         >
@@ -332,14 +332,14 @@ export const LeaderboardPage = () => {
                       </td>
 
                       {/* Level (Desktop) */}
-                      <td className="hidden md:table-cell py-3 px-4 text-center font-mono text-neutral-400">
+                      <td className="hidden md:table-cell py-3 px-4 text-center font-mono text-neutral-300">
                         {entry.level}
                       </td>
 
                       {/* Score / XP / Blood */}
                       <td className="py-3 px-2 sm:px-4 text-right font-mono font-bold text-white tabular-nums text-xs sm:text-sm shrink-0">
                         <span>{formatNumber(getScore(entry))}</span>{' '}
-                        <span className="text-[9px] sm:text-[10px] text-[#E10600]">
+                        <span className="text-xs text-[#E10600]">
                           {getScoreLabel()}
                         </span>
                       </td>

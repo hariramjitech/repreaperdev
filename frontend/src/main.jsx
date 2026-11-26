@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { ClerkProvider } from '@clerk/react';
 import { AuthProvider } from './features/auth/context/AuthContext';
+import { ToastContext, useToastProvider } from './hooks/useToast';
 import App from './App.jsx';
 import './index.css';
 
@@ -12,12 +13,21 @@ if (!CLERK_PUBLISHABLE_KEY) {
   console.error('FATAL: VITE_CLERK_PUBLISHABLE_KEY is not defined in environment variables.');
 }
 
+function AppWithToast() {
+  const toastValue = useToastProvider();
+  return (
+    <ToastContext.Provider value={toastValue}>
+      <App />
+    </ToastContext.Provider>
+  );
+}
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <ClerkProvider publishableKey={CLERK_PUBLISHABLE_KEY} afterSignOutUrl="/">
       <BrowserRouter>
         <AuthProvider>
-          <App />
+          <AppWithToast />
         </AuthProvider>
       </BrowserRouter>
     </ClerkProvider>

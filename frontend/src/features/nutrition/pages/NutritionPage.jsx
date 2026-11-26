@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { formatNumber } from '../../../utils/formatters';
 import { nutritionService } from '../../../services/api';
 import { useAuthContext } from '../../auth/context/AuthContext';
+import ConfirmModal from '../../../components/shared/ConfirmModal';
 import {
   Utensils,
   Flame,
@@ -88,6 +89,7 @@ export const NutritionPage = () => {
 
   const [isEditingTargets, setIsEditingTargets] = useState(false);
   const [tempTargets, setTempTargets] = useState(targets);
+  const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -278,16 +280,20 @@ export const NutritionPage = () => {
     setSelectedDate(getLocalDateKey(d));
   };
 
-  const handleClearDay = async () => {
-    const dateLabel = isToday ? 'today' : formatSelectedDate(selectedDate);
-    if (!window.confirm(`Clear all food entries for ${dateLabel}?`)) return;
+  const handleClearDay = () => {
+    setIsClearConfirmOpen(true);
+  };
+
+  const confirmClearDay = async () => {
     setIsSaving(true);
     setNutritionError('');
     try {
       const response = await nutritionService.clearDaily(selectedDate);
       applyDailyResponse(response);
+      setIsClearConfirmOpen(false);
     } catch (err) {
       setNutritionError(err?.message || 'Could not clear food entries.');
+      setIsClearConfirmOpen(false);
     } finally {
       setIsSaving(false);
     }
@@ -1673,6 +1679,16 @@ export const NutritionPage = () => {
           </div>
         </div>
       )}
+      <ConfirmModal
+        isOpen={isClearConfirmOpen}
+        onCancel={() => setIsClearConfirmOpen(false)}
+        onConfirm={confirmClearDay}
+        isLoading={isSaving}
+        title="Clear Food Log?"
+        message={`Clear all food entries for ${isToday ? 'today' : formatSelectedDate(selectedDate)}?`}
+        confirmLabel="Clear Entries"
+        variant="danger"
+      />
     </div>
   );
 };

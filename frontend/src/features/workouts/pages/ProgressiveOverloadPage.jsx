@@ -88,9 +88,9 @@ export default function ProgressiveOverloadPage() {
               Workout History
             </Link>
           </div>
-          <span className="text-[11px] font-mono px-3 py-1 rounded-full bg-emerald-950/40 border border-emerald-500/40 text-emerald-400 font-bold flex items-center gap-1.5">
+          <span className="text-xs px-3 py-1 rounded-full bg-emerald-950/40 border border-emerald-500/40 text-emerald-400 font-semibold flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" />
-            Adaptive Overload Engine
+            Strength Analytics
           </span>
         </div>
 
@@ -98,15 +98,15 @@ export default function ProgressiveOverloadPage() {
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <TrendingUp className="w-5 h-5 text-emerald-400" />
-            <span className="text-[11px] uppercase font-mono tracking-widest text-emerald-400 font-bold">
-              Neuromuscular Adaptation Telemetry
+            <span className="text-xs uppercase tracking-wider text-emerald-400 font-semibold">
+              Volume &amp; 1RM Trends
             </span>
           </div>
           <h1 className="text-2xl sm:text-4xl font-brand font-black text-white tracking-tight">
             PROGRESSIVE OVERLOAD
           </h1>
-          <p className="text-xs sm:text-sm text-neutral-400 max-w-2xl leading-relaxed">
-            Monitor mechanical tension, tonnage, and 1RM progression across every recorded movement. Never plateau again.
+          <p className="text-sm text-neutral-400 max-w-2xl leading-relaxed">
+            Track your weight, volume, and estimated 1RM over time across every exercise.
           </p>
         </div>
 

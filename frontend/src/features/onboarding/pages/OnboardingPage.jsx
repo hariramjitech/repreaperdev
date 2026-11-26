@@ -47,18 +47,18 @@ const GOALS = [
 const EXPERIENCE_LEVELS = [
   {
     id: 'BEGINNER',
-    title: 'Initiate (< 1 Year)',
-    description: 'Learning motor patterns and building baseline gym consistency.',
+    title: 'Beginner (< 1 Year)',
+    description: 'Learning core exercises and building a consistent weekly gym routine.',
   },
   {
     id: 'INTERMEDIATE',
-    title: 'Adept (1 – 3 Years)',
-    description: 'Familiar with linear progression, RPE, and solid compound form.',
+    title: 'Intermediate (1 – 3 Years)',
+    description: 'Comfortable with progressive overload, RPE, and compound lifts.',
   },
   {
     id: 'ADVANCED',
-    title: 'Veteran (3+ Years)',
-    description: 'High training age, managing fatigue, and targeting specific strength goals.',
+    title: 'Advanced (3+ Years)',
+    description: 'Experienced lifter managing volume, fatigue, and specific strength targets.',
   },
 ];
 

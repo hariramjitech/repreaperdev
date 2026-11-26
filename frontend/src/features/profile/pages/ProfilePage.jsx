@@ -617,9 +617,9 @@ export const ProfilePage = () => {
                   <div className="text-lg sm:text-xl font-brand font-black text-white">
                     {bmiData ? bmiData.bmi : '--'}
                   </div>
-                  <div className="text-[10px] font-mono">
+                  <div className="text-xs">
                     {bmiData ? (
-                      <span className={`px-1.5 py-0.2 rounded text-[9px] border ${bmiData.color}`}>
+                      <span className={`px-2 py-0.5 rounded text-[11px] font-medium border ${bmiData.color}`}>
                         {bmiData.label}
                       </span>
                     ) : (
@@ -931,7 +931,7 @@ export const ProfilePage = () => {
                             <div>
                               <div className="flex items-center gap-2 mb-1">
                                 <span
-                                  className={`px-2 py-0.5 rounded-full text-[9px] font-mono font-bold uppercase tracking-wider ${
+                                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wide ${
                                     arena.status === 'ACTIVE'
                                       ? 'bg-emerald-950/60 text-emerald-400 border border-emerald-500/30'
                                       : 'bg-white/[0.06] text-neutral-400'

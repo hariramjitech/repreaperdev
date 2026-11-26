@@ -559,14 +559,14 @@ export const ExerciseCatalogPage = () => {
                           key={idx}
                           className="p-3 bg-[#0B0B0B] border border-white/10 hover:border-[#E10600]/50 rounded-xl flex flex-col gap-1 text-white font-semibold"
                         >
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs">{name}</span>
-                            <span className="text-[9px] font-mono px-2 py-0.5 rounded bg-[#1F1F1F] text-[#E10600] uppercase font-bold">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm">{name}</span>
+                            <span className="text-[11px] px-2.5 py-0.5 rounded bg-[#1F1F1F] text-[#E10600] uppercase font-semibold">
                               {type}
                             </span>
                           </div>
                           {rationale && (
-                            <p className="text-[11px] text-neutral-400 font-normal leading-relaxed">{rationale}</p>
+                            <p className="text-xs text-neutral-400 font-normal leading-relaxed">{rationale}</p>
                           )}
                         </div>
                       );
@@ -590,9 +590,9 @@ export const ExerciseCatalogPage = () => {
                   setActiveExercise(null);
                   setDetailError(null);
                 }}
-                className="min-h-[44px] px-6 py-2 bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-bold uppercase tracking-wider rounded-xl shadow-lg shadow-red-950/50 cursor-pointer active:scale-95"
+                className="min-h-[44px] px-6 py-2 bg-[#E10600] hover:bg-[#C40500] text-white text-sm font-semibold rounded-xl shadow-lg shadow-red-950/50 cursor-pointer active:scale-95"
               >
-                Close Codex
+                Close
               </button>
             </div>
           </div>

@@ -374,7 +374,7 @@ export function useActiveWorkout(workoutId) {
           const res = await workoutService.getById(workoutId);
           session = res?.data?.workout || res?.data || res?.workout || res;
         } else {
-          const res = await workoutService.getActiveSession();
+          const res = await workoutService.getActive();
           session = res?.data?.workout || res?.data || res?.workout || res;
         }
 

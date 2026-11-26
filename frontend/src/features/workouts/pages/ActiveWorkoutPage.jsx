@@ -24,6 +24,8 @@ import RestTimerDock from '../components/RestTimerDock';
 import PlateCalculatorModal from '../components/PlateCalculatorModal';
 import ExercisePickerModal from '../components/ExercisePickerModal';
 import WorkoutCelebrationModal from '../components/WorkoutCelebrationModal';
+import ConfirmModal from '../../../components/shared/ConfirmModal';
+import { useToast } from '../../../hooks/useToast';
 
 export const ActiveWorkoutPage = () => {
   const navigate = useNavigate();
@@ -33,6 +35,7 @@ export const ActiveWorkoutPage = () => {
   const { profile, refetchProfile, isXpMaxed } = useAuthContext();
   const { state, actions } = useActiveWorkout(workoutId);
   const restTimer = useRestTimer();
+  const toast = useToast();
 
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [isPlatesOpen, setIsPlatesOpen] = useState(false);
@@ -40,6 +43,8 @@ export const ActiveWorkoutPage = () => {
   const [celebration, setCelebration] = useState(null);
   const [isCompleting, setIsCompleting] = useState(false);
   const [finishError, setFinishError] = useState('');
+  const [isDiscardConfirmOpen, setIsDiscardConfirmOpen] = useState(false);
+  const [isDiscarding, setIsDiscarding] = useState(false);
 
   // Calculate live total volume and completed working sets
   const { totalVolumeKg, completedSetsCount } = useMemo(() => {
@@ -132,19 +137,21 @@ export const ActiveWorkoutPage = () => {
   };
 
   const handleDiscardWorkout = async () => {
-    if (!window.confirm('Discard this workout? All sets logged in this session will be discarded.')) {
-      return;
-    }
+    setIsDiscarding(true);
     try {
       if (/^[a-f\d]{24}$/i.test(state.workoutId)) {
         await workoutService.discard(state.workoutId);
       }
       actions.clearSessionBackup();
+      setIsDiscardConfirmOpen(false);
       navigate('/workouts');
     } catch (err) {
       console.warn('Discard failed:', err);
       actions.clearSessionBackup();
+      setIsDiscardConfirmOpen(false);
       navigate('/workouts');
+    } finally {
+      setIsDiscarding(false);
     }
   };
 
@@ -223,12 +230,12 @@ export const ActiveWorkoutPage = () => {
                   <Edit2 className="w-3 h-3 text-neutral-400 opacity-0 group-hover:opacity-100 transition-opacity" />
                 </div>
               )}
-              <div className="flex items-center gap-2 mt-0.5 text-[10px] font-mono text-neutral-400">
-                <span className={state.saveStatus === 'error' ? 'text-red-400 font-bold' : state.saveStatus === 'saving' ? 'text-amber-400' : 'text-neutral-400'}>
-                  {state.saveStatus === 'saving' ? '● Syncing...' : state.saveStatus === 'error' ? '▲ Sync Error' : '✓ Saved'}
+              <div className="flex items-center gap-2 mt-0.5 text-xs text-neutral-400">
+                <span className={state.saveStatus === 'error' ? 'text-red-400 font-semibold' : state.saveStatus === 'saving' ? 'text-amber-400' : 'text-neutral-400'}>
+                  {state.saveStatus === 'saving' ? 'Saving...' : state.saveStatus === 'error' ? 'Sync Error' : 'Saved'}
                 </span>
-                <span>•</span>
-                <span>{state.exercises.length} Movements</span>
+                <span>·</span>
+                <span>{state.exercises.length} {state.exercises.length === 1 ? 'Exercise' : 'Exercises'}</span>
               </div>
             </div>
           </div>
@@ -338,34 +345,34 @@ export const ActiveWorkoutPage = () => {
           <button
             type="button"
             onClick={() => setIsPickerOpen(true)}
-            className="flex-1 min-h-[48px] rounded-2xl bg-neutral-900 hover:bg-neutral-800 border border-white/10 hover:border-white/20 text-white font-mono text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95"
+            className="flex-1 min-h-[48px] rounded-2xl bg-neutral-900 hover:bg-neutral-800 border border-white/10 hover:border-white/20 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95"
           >
             <Plus className="w-4 h-4 text-[#E10600]" />
-            <span>Add Movement</span>
+            <span>Add Exercise</span>
           </button>
 
           <button
             type="button"
             onClick={handleFinishWorkout}
             disabled={isCompleting}
-            className="flex-1 min-h-[48px] rounded-2xl bg-gradient-to-r from-[#E10600] to-[#B80500] hover:from-[#F00E07] hover:to-[#D00500] disabled:opacity-60 text-white font-mono text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 shadow-xl shadow-red-950/40 transition-all cursor-pointer active:scale-95"
+            className="flex-1 min-h-[48px] rounded-2xl bg-[#E10600] hover:bg-[#C40500] disabled:opacity-60 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-xl shadow-red-950/40 transition-all cursor-pointer active:scale-95"
           >
             {isCompleting ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Finalizing Crucible...</span>
+                <span>Finishing...</span>
               </>
             ) : (
               <>
                 <Check className="w-4 h-4 stroke-[3]" />
-                <span>Conclude & Seal Workout</span>
+                <span>Finish Workout</span>
               </>
             )}
           </button>
 
           <button
             type="button"
-            onClick={handleDiscardWorkout}
+            onClick={() => setIsDiscardConfirmOpen(true)}
             className="sm:w-auto px-5 min-h-[48px] rounded-2xl bg-neutral-950 hover:bg-red-950/30 border border-white/10 hover:border-red-500/30 text-neutral-400 hover:text-red-400 font-mono text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
           >
             Discard
@@ -403,6 +410,19 @@ export const ActiveWorkoutPage = () => {
         celebration={celebration}
         onViewSummary={() => navigate(`/workouts/${state.workoutId}`)}
         onGoDashboard={() => navigate('/dashboard')}
+      />
+
+      {/* Discard Confirmation */}
+      <ConfirmModal
+        isOpen={isDiscardConfirmOpen}
+        onCancel={() => setIsDiscardConfirmOpen(false)}
+        onConfirm={handleDiscardWorkout}
+        isLoading={isDiscarding}
+        title="Discard Workout?"
+        message="All sets logged in this session will be permanently discarded. This cannot be undone."
+        confirmLabel="Discard Session"
+        cancelLabel="Keep Training"
+        variant="danger"
       />
     </div>
   );

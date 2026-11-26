@@ -5,6 +5,7 @@ import { useAuthContext } from '../../auth/context/AuthContext';
 import { EQUIPMENT_FILTERS } from '../../../constants/equipmentFilters';
 import { formatKg, formatDate, formatNumber } from '../../../utils/formatters';
 import { matchesExerciseSearch } from '../../../utils/exerciseSearch';
+import ConfirmModal from '../../../components/shared/ConfirmModal';
 import {
   Plus,
   Play,
@@ -93,6 +94,8 @@ export const RoutinesPage = () => {
   const [editDraft, setEditDraft] = useState(null);
   const [savingEdit, setSavingEdit] = useState(false);
   const [error, setError] = useState(null);
+  const [confirmState, setConfirmState] = useState(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
   const [isRoutineBuilderOpen, setIsRoutineBuilderOpen] = useState(false);
   const [routineGenerator, setRoutineGenerator] = useState('AI');
   const [routinePreferencesLoaded, setRoutinePreferencesLoaded] = useState(false);
@@ -136,22 +139,27 @@ export const RoutinesPage = () => {
     setRoutinePreferencesLoaded(true);
   }, [profile, routinePreferencesLoaded]);
 
-  const handleDeleteWorkout = async (e, workoutItem) => {
+  const handleDeleteWorkout = (e, workoutItem) => {
     e.stopPropagation();
-    if (
-      !window.confirm(
-        `Permanently delete "${workoutItem.title || 'Training Session'}"? All awarded XP and PRs will be deducted.`
-      )
-    ) {
-      return;
-    }
-    try {
-      await workoutService.delete(workoutItem._id);
-      setHistory((prev) => prev.filter((item) => item._id !== workoutItem._id));
-      if (refetchProfile) refetchProfile();
-    } catch (err) {
-      setError(err?.message || 'Failed to delete workout session');
-    }
+    setConfirmState({
+      title: 'Delete Workout?',
+      message: `Permanently delete "${workoutItem.title || 'Training Session'}"? All awarded XP and PRs will be deducted.`,
+      confirmLabel: 'Delete Workout',
+      onConfirm: async () => {
+        setConfirmLoading(true);
+        try {
+          await workoutService.delete(workoutItem._id);
+          setHistory((prev) => prev.filter((item) => item._id !== workoutItem._id));
+          if (refetchProfile) refetchProfile();
+          setConfirmState(null);
+        } catch (err) {
+          setError(err?.message || 'Failed to delete workout session');
+          setConfirmState(null);
+        } finally {
+          setConfirmLoading(false);
+        }
+      },
+    });
   };
 
   const activeSessionDateInfo = useMemo(() => {
@@ -209,19 +217,28 @@ export const RoutinesPage = () => {
     };
   }, [activeWorkout]);
 
-  const handleDiscardActiveWorkout = async () => {
+  const handleDiscardActiveWorkout = () => {
     if (!activeWorkout?._id) return;
-    if (!window.confirm(`Discard active session "${activeWorkout.title}"? This cannot be undone.`)) {
-      return;
-    }
-    try {
-      await workoutService.delete(activeWorkout._id);
-      setActiveWorkout(null);
-      fetchRoutinesAndHistory();
-      if (refetchProfile) refetchProfile();
-    } catch (err) {
-      setError(err?.message || 'Failed to discard active session');
-    }
+    setConfirmState({
+      title: 'Discard Active Session?',
+      message: `Discard active session "${activeWorkout.title}"? This cannot be undone.`,
+      confirmLabel: 'Discard Session',
+      onConfirm: async () => {
+        setConfirmLoading(true);
+        try {
+          await workoutService.delete(activeWorkout._id);
+          setActiveWorkout(null);
+          fetchRoutinesAndHistory();
+          if (refetchProfile) refetchProfile();
+          setConfirmState(null);
+        } catch (err) {
+          setError(err?.message || 'Failed to discard active session');
+          setConfirmState(null);
+        } finally {
+          setConfirmLoading(false);
+        }
+      },
+    });
   };
 
   const fetchRoutinesAndHistory = useCallback(async () => {
@@ -415,18 +432,28 @@ export const RoutinesPage = () => {
     }
   };
 
-  const handleDeleteRoutine = async (routine) => {
-    if (!window.confirm(`Delete "${routine.name}" from your saved routines?`)) return;
-    try {
-      setDeletingRoutineId(routine._id);
-      setError(null);
-      await routineService.delete(routine._id);
-      setRoutines((current) => current.filter((item) => item._id !== routine._id));
-    } catch (err) {
-      setError(err?.message || 'Could not delete this routine.');
-    } finally {
-      setDeletingRoutineId(null);
-    }
+  const handleDeleteRoutine = (routine) => {
+    setConfirmState({
+      title: 'Delete Routine?',
+      message: `Delete "${routine.name}" from your saved routines?`,
+      confirmLabel: 'Delete Routine',
+      onConfirm: async () => {
+        setConfirmLoading(true);
+        try {
+          setDeletingRoutineId(routine._id);
+          setError(null);
+          await routineService.delete(routine._id);
+          setRoutines((current) => current.filter((item) => item._id !== routine._id));
+          setConfirmState(null);
+        } catch (err) {
+          setError(err?.message || 'Could not delete this routine.');
+          setConfirmState(null);
+        } finally {
+          setDeletingRoutineId(null);
+          setConfirmLoading(false);
+        }
+      },
+    });
   };
 
   const handleSaveSuggestedRoutine = async (routine) => {
@@ -1825,6 +1852,16 @@ export const RoutinesPage = () => {
           </div>
         </div>
       )}
+      <ConfirmModal
+        isOpen={Boolean(confirmState)}
+        onCancel={() => setConfirmState(null)}
+        onConfirm={confirmState?.onConfirm}
+        isLoading={confirmLoading}
+        title={confirmState?.title || 'Are you sure?'}
+        message={confirmState?.message}
+        confirmLabel={confirmState?.confirmLabel || 'Confirm'}
+        variant="danger"
+      />
     </div>
   );
 };

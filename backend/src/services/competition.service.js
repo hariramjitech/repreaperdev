@@ -4,6 +4,7 @@ const { CompetitionSubmissionModel } = require('../models/competitionSubmission.
 const { WorkoutSessionModel } = require('../models/workoutSession.model');
 const { calculateSubmissionScore } = require('./scoring.service');
 const ApiError = require('../utils/ApiError');
+const { hashPasscode, verifyPasscode } = require('../utils/passcode');
 
 /**
  * Lists public competitions with filtering and pagination.
@@ -78,14 +79,20 @@ async function getCompetitionById(competitionId, userId) {
  * Creates a new competition (Organizer / Admin role).
  */
 async function createCompetition(organizerId, data) {
+  const payload = { ...data };
+  if (payload.passcode) {
+    payload.passcode = hashPasscode(payload.passcode);
+  }
   const competition = await CompetitionModel.create({
-    ...data,
+    ...payload,
     organizerId,
     participantsCount: 0,
     status: new Date(data.startAt) > new Date() ? 'UPCOMING' : 'ACTIVE',
   });
 
-  return competition;
+  const safeComp = competition.toObject();
+  delete safeComp.passcode;
+  return safeComp;
 }
 
 /**
@@ -111,7 +118,7 @@ async function joinCompetition(competitionId, userId, passcode) {
   }
 
   if (competition.isPrivate) {
-    if (!passcode || passcode !== competition.passcode) {
+    if (!verifyPasscode(passcode, competition.passcode)) {
       throw ApiError.forbidden('Invalid passcode for this private competition.');
     }
   }

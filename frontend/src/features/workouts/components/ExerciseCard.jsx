@@ -27,8 +27,8 @@ export function ExerciseCard({
   }, [exercise.sets]);
 
   const isBarbell =
-    (exercise.equipment || '').toUpperCase().includes('BARBELL') ||
-    (exercise.name || '').toLowerCase().includes('barbell');
+    (exercise.equipment || exercise.equipmentRequired || '').toUpperCase().includes('BARBELL') ||
+    (exercise.canonicalName || exercise.name || '').toLowerCase().includes('barbell');
 
   return (
     <div className="bg-[#0E0E0E] border border-white/10 rounded-2xl overflow-hidden shadow-xl transition-all duration-200">
@@ -40,11 +40,11 @@ export function ExerciseCard({
           </div>
           <div className="min-w-0">
             <h3 className="text-sm sm:text-base font-bold text-white tracking-wide truncate">
-              {exercise.name}
+              {exercise.canonicalName || exercise.name || 'Exercise'}
             </h3>
             <div className="flex items-center gap-2 mt-0.5">
               <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-neutral-800 text-neutral-300">
-                {exercise.equipment || 'BARBELL'}
+                {exercise.equipmentRequired || exercise.equipment || 'BARBELL'}
               </span>
               {exercise.movementPattern && (
                 <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-neutral-900 border border-white/5 text-neutral-400">
@@ -94,13 +94,13 @@ export function ExerciseCard({
       </div>
 
       {/* Set Table Column Headers */}
-      <div className="flex items-center gap-1.5 sm:gap-3 px-3.5 py-2 text-[10px] font-mono uppercase tracking-widest text-neutral-400 border-b border-white/5 bg-neutral-950/40">
+      <div className="flex items-center gap-1.5 sm:gap-3 px-3.5 py-2.5 text-xs font-medium text-neutral-400 border-b border-white/5 bg-neutral-950/40">
         <div className="w-8 text-center shrink-0">Set</div>
         <div className="w-16 sm:w-20 text-center shrink-0">Prev</div>
-        <div className="flex-1 min-w-[68px] text-center">KG</div>
+        <div className="flex-1 min-w-[68px] text-center">Weight</div>
         <div className="flex-1 min-w-[60px] text-center">Reps</div>
         <div className="w-12 sm:w-14 text-center shrink-0 hidden sm:block">RPE</div>
-        <div className="min-w-[48px] w-12 text-center shrink-0">✓</div>
+        <div className="min-w-[48px] w-12 text-center shrink-0">Done</div>
         <div className="w-7 shrink-0" />
       </div>
 
