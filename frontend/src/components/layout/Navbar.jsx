@@ -227,7 +227,7 @@ export const Navbar = () => {
                   <span className="w-2.5 h-2.5 rounded-full bg-[#E10600]" />
                   <div>
                     <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-brand uppercase font-bold text-white tracking-wider">
+                      <span className="text-xs font-brand font-semibold text-white">
                         {profile?.bloodRank ? profile.bloodRank.replace('_', ' ') : rank || 'Trainee'}
                       </span>
                       {(profile?.role === 'COACH' || profile?.isCoach) && (

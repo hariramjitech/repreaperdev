@@ -14,12 +14,12 @@ export const BrandLoadingScreen = ({ statusMessage = 'Loading workspace...' }) =
           />
         </div>
 
-        <h2 className="font-brand text-xl tracking-[0.2em] text-white uppercase font-bold mb-3">
+        <h2 className="font-brand text-lg tracking-tight text-white font-semibold mb-2">
           RepReaper
         </h2>
 
-        <div className="flex items-center gap-2.5 text-xs text-neutral-400 font-medium tracking-wider uppercase">
-          <span className="inline-block w-2 h-2 rounded-full bg-[#E10600] animate-pulse" />
+        <div className="flex items-center gap-2 text-xs text-neutral-400 font-medium">
+          <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#E10600] animate-pulse" />
           <span>{statusMessage}</span>
         </div>
       </div>

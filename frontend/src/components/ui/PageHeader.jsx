@@ -25,7 +25,7 @@ export const PageHeader = ({
             </span>
           </div>
         )}
-        <h1 className="font-brand text-2xl sm:text-3xl lg:text-4xl font-bold text-white tracking-tight uppercase">
+        <h1 className="font-brand text-2xl sm:text-3xl font-bold text-white tracking-[-0.025em]">
           {title}
         </h1>
         {description && (

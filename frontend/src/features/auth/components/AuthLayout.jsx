@@ -21,16 +21,16 @@ export const AuthLayout = ({
 
   const defaultTitles = {
     login: {
-      title: 'Athlete Sign In',
-      subtitle: 'Sign in to track your PRs, claim daily quests, and dominate the leaderboards.'
+      title: 'Sign in',
+      subtitle: 'Access your workout logs, progression, and gym leaderboards.'
     },
     register: {
-      title: 'Forge Your Legacy',
-      subtitle: 'Join India\'s premier gamified arena. Climb from Trainee to Grim Reaper.'
+      title: 'Create your account',
+      subtitle: 'Start logging workouts and tracking your rank progression.'
     },
     'forgot-password': {
-      title: 'Recover Account',
-      subtitle: 'Reset your password and regain access to the arena.'
+      title: 'Reset password',
+      subtitle: 'Recover access to your RepReaper account.'
     }
   };
 
@@ -65,18 +65,18 @@ export const AuthLayout = ({
 
         {/* Middle: Hero Pitch & Value Pillars */}
         <div className="relative z-10 max-w-lg my-auto py-4">
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[4px] bg-[#1F1F1F] border border-[#2E2E2E] text-xs font-medium text-neutral-300 mb-4 select-none">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#E10600]" />
-            Competitive Fitness Platform
-          </div>
+          <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#E10600] mb-3 select-none">
+            Strength &amp; Competition
+          </p>
 
-          <h1 className="font-brand text-3xl xl:text-4xl 2xl:text-5xl font-bold tracking-tight leading-[1.12] text-white uppercase">
-            Forge iron.<br />
-            <span className="text-[#E10600]">Reap glory.</span>
+          <h1 className="font-brand text-3xl xl:text-4xl 2xl:text-5xl font-bold tracking-[-0.03em] leading-[1.08] text-white">
+            Track every rep.
+            <br />
+            <span className="text-neutral-400">Earn every rank.</span>
           </h1>
 
           <p className="mt-3 text-sm text-neutral-400 leading-relaxed max-w-md">
-            Log barbell volume, complete daily training goals, and climb through 7 Reaper Ranks from Trainee to Grim Reaper.
+            Log barbell volume, hit daily training goals, and climb through 7 Reaper Ranks from Trainee to Grim Reaper.
           </p>
 
           {/* Feature Highlights */}
