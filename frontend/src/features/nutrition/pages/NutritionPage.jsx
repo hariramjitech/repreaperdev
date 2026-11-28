@@ -10,7 +10,6 @@ import {
   Droplets,
   Plus,
   Trash2,
-  Sparkles,
   ChevronLeft,
   ChevronRight,
   Search,
@@ -456,26 +455,19 @@ export const NutritionPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white py-6 sm:py-8 px-3.5 sm:px-6 lg:px-8 pb-36 font-sans selection:bg-[#E10600] selection:text-white">
-      {/* Background Ambience */}
-      <div className="absolute top-0 right-0 w-[500px] h-[500px] pointer-events-none bg-[radial-gradient(circle_at_top_right,rgba(225,6,0,0.06),transparent_70%)]" />
-
-      <div className="max-w-6xl mx-auto space-y-6 sm:space-y-8 relative z-10">
-        
+    <div className="min-h-screen bg-app text-ink py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-28 md:pb-12">
+      <div className="max-w-6xl mx-auto space-y-6 sm:space-y-8">
         {/* Header Hero & Date Switcher */}
-        <div className="border-b border-[#2E2E2E] pb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="border-b border-line pb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 mb-1.5">
-              <Utensils className="w-5 h-5 text-[#E10600]" />
-              <span className="text-[11px] uppercase font-mono tracking-widest text-[#E10600] font-bold">
-                Nutrition & Meal Tracking
-              </span>
+            <div className="flex items-center gap-2.5">
+              <Utensils className="w-5 h-5 text-brand" />
+              <h1 className="text-2xl sm:text-3xl font-brand font-bold text-ink tracking-tight">
+                Nutrition
+              </h1>
             </div>
-            <h1 className="text-2xl sm:text-4xl font-brand font-black text-white tracking-tight">
-              NUTRITION
-            </h1>
-            <p className="text-xs sm:text-sm text-neutral-400 mt-1 max-w-xl leading-relaxed">
-              Log meals and water, follow profile-based calorie and macro suggestions, and review your intake by day.
+            <p className="text-xs sm:text-sm text-muted mt-1.5 max-w-xl leading-relaxed">
+              Log meals and water, manage daily calorie and macro targets, and track 14-day intake trends.
             </p>
           </div>
 
@@ -486,18 +478,19 @@ export const NutritionPage = () => {
                 href="http://localhost:5174/foods"
                 target="_blank"
                 rel="noreferrer"
-                title="Manage Foods in Admin Portal"
-                className="min-h-[44px] px-3.5 py-2 bg-red-600/15 hover:bg-red-600/25 border border-red-500/30 rounded-2xl text-xs font-mono text-red-300 hover:text-white transition-all flex items-center gap-1.5"
+                title="Manage foods in admin portal"
+                className="min-h-[42px] px-3.5 py-2 rr-alert-danger hover:opacity-90 rounded-[10px] text-xs font-semibold transition-opacity flex items-center gap-1.5"
               >
-                <span>Admin Foods</span>
-                <ExternalLink className="w-3.5 h-3.5 text-red-400" />
+                <span>Admin foods</span>
+                <ExternalLink className="w-3.5 h-3.5" />
               </a>
             )}
-            <div className="flex items-center bg-[#1F1F1F] border border-white/10 rounded-2xl p-1 gap-1">
+            <div className="flex items-center bg-surface border border-line rounded-[10px] p-1 gap-1">
               <button
+                type="button"
                 onClick={() => shiftDate(-1)}
                 aria-label="Previous Day"
-                className="min-h-[38px] min-w-[38px] flex items-center justify-center text-neutral-400 hover:text-white rounded-xl hover:bg-white/5 transition-colors cursor-pointer"
+                className="min-h-[38px] min-w-[38px] flex items-center justify-center text-muted hover:text-ink rounded-[8px] hover:bg-surface-2 transition-colors cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -512,130 +505,139 @@ export const NutritionPage = () => {
                       setSelectedDate(e.target.value);
                     }
                   }}
-                  className="bg-transparent text-xs font-mono font-bold text-white border-none outline-none cursor-pointer"
+                  className="bg-transparent text-xs font-mono font-semibold text-ink border-none outline-none cursor-pointer"
                 />
                 {!isToday && (
                   <button
+                    type="button"
                     onClick={() => {
                       setIsLoading(true);
                       setMeals({});
                       setSelectedDate(todayIsoDate);
                     }}
-                    className="px-2 py-0.5 rounded-md bg-[#E10600]/20 hover:bg-[#E10600]/30 text-[#E10600] text-[10px] font-mono font-bold uppercase transition-colors cursor-pointer"
+                    className="px-2 py-0.5 rounded-[5px] bg-brand/10 hover:bg-brand/20 text-brand-ink text-[11px] font-semibold transition-colors cursor-pointer"
                   >
                     Today
                   </button>
                 )}
               </div>
               <button
+                type="button"
                 onClick={() => shiftDate(1)}
                 aria-label="Next Day"
-                className="min-h-[38px] min-w-[38px] flex items-center justify-center text-neutral-400 hover:text-white rounded-xl hover:bg-white/5 transition-colors cursor-pointer"
+                className="min-h-[38px] min-w-[38px] flex items-center justify-center text-muted hover:text-ink rounded-[8px] hover:bg-surface-2 transition-colors cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
 
             <button
+              type="button"
               onClick={() => {
                 setTempTargets(targets);
                 setIsEditingTargets(true);
               }}
-              className="min-h-[44px] px-3.5 py-2 bg-[#1F1F1F] hover:bg-[#1E1E1E] border border-white/10 rounded-2xl text-xs font-mono text-neutral-300 hover:text-white transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+              className="min-h-[42px] px-3.5 py-2 bg-surface hover:bg-surface-2 border border-line rounded-[10px] text-xs font-semibold text-ink-2 hover:text-ink transition-colors flex items-center gap-1.5 cursor-pointer"
             >
-              <Target className="w-4 h-4 text-[#E10600]" />
+              <Target className="w-4 h-4 text-brand" />
               <span>Targets</span>
             </button>
 
             <Link
               to="/nutrition/analytics"
-              className="min-h-[44px] px-3.5 py-2 bg-[#1F1F1F] hover:bg-[#1E1E1E] border border-emerald-500/30 hover:border-emerald-500/60 rounded-2xl text-xs font-mono text-emerald-400 hover:text-emerald-300 transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+              className="min-h-[42px] px-3.5 py-2 bg-surface hover:bg-surface-2 border border-line rounded-[10px] text-xs font-semibold text-[var(--success-ink)] transition-colors flex items-center gap-1.5 cursor-pointer"
             >
-              <TrendingUp className="w-4 h-4 text-emerald-400" />
-              <span>Analytics & Targets</span>
+              <TrendingUp className="w-4 h-4" />
+              <span>Calculator &amp; Targets</span>
             </Link>
           </div>
         </div>
 
         {/* Navigation & Mode Toggle */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#2E2E2E] pb-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line pb-3">
           <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={() => setPageView('LOG')}
-              className={`min-h-[40px] px-4 py-2 text-xs font-bold uppercase tracking-wider border-b-2 transition-all cursor-pointer ${
+              className={`min-h-[40px] px-4 py-2 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer ${
                 pageView === 'LOG'
-                  ? 'border-[#E10600] text-white'
-                  : 'border-transparent text-neutral-400 hover:text-white'
+                  ? 'border-brand text-ink'
+                  : 'border-transparent text-muted hover:text-ink'
               }`}
             >
-              Daily Meals & Water
+              Daily log
             </button>
             <button
+              type="button"
               onClick={() => setPageView('HISTORY')}
-              className={`min-h-[40px] px-4 py-2 text-xs font-bold uppercase tracking-wider border-b-2 transition-all cursor-pointer ${
+              className={`min-h-[40px] px-4 py-2 text-xs sm:text-sm font-semibold border-b-2 transition-colors cursor-pointer ${
                 pageView === 'HISTORY'
-                  ? 'border-[#E10600] text-white'
-                  : 'border-transparent text-neutral-400 hover:text-white'
+                  ? 'border-brand text-ink'
+                  : 'border-transparent text-muted hover:text-ink'
               }`}
             >
-              14-Day History & Trends
+              14-day history
             </button>
           </div>
 
-          {/* Quick Date Pills (When in Daily Log view) */}
+          {/* Quick Date Pills */}
           {pageView === 'LOG' && (
             <div className="flex flex-wrap items-center gap-2">
               <button
+                type="button"
                 onClick={() => {
                   setIsLoading(true);
                   setMeals({});
                   setSelectedDate(yesterdayIsoDate);
                 }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-mono font-semibold transition-all cursor-pointer border ${
+                className={`px-3 py-1.5 rounded-[8px] text-xs font-semibold transition-colors cursor-pointer border ${
                   isYesterday
-                    ? 'bg-amber-500/20 border-amber-500/40 text-amber-300 font-bold'
-                    : 'bg-[#1F1F1F] border-white/10 text-neutral-400 hover:text-white'
+                    ? 'rr-alert-warn'
+                    : 'bg-surface border-line text-muted hover:text-ink'
                 }`}
               >
                 Yesterday
               </button>
               <button
+                type="button"
                 onClick={() => {
                   setIsLoading(true);
                   setMeals({});
                   setSelectedDate(todayIsoDate);
                 }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-mono font-semibold transition-all cursor-pointer border ${
+                className={`px-3 py-1.5 rounded-[8px] text-xs font-semibold transition-colors cursor-pointer border ${
                   isToday
-                    ? 'bg-[#E10600]/20 border-[#E10600]/40 text-white font-bold'
-                    : 'bg-[#1F1F1F] border-white/10 text-neutral-400 hover:text-white'
+                    ? 'bg-brand/10 border-brand/40 text-brand-ink'
+                    : 'bg-surface border-line text-muted hover:text-ink'
                 }`}
               >
                 Today
               </button>
               {isToday && (
                 <button
+                  type="button"
                   onClick={handleCopyYesterdayMeals}
                   disabled={copyingMeals}
                   title="Copy meals from yesterday into today's log"
-                  className="px-3 py-1.5 rounded-xl bg-[#1F1F1F] hover:bg-[#1E1E1E] border border-white/10 hover:border-white/20 text-xs font-mono text-neutral-300 hover:text-white flex items-center gap-1.5 transition-all cursor-pointer"
+                  className="px-3 py-1.5 rounded-[8px] bg-surface hover:bg-surface-2 border border-line text-xs font-medium text-ink-2 hover:text-ink flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
-                  <Copy className="w-3.5 h-3.5 text-neutral-400" />
-                  <span>{copyingMeals ? 'Copying...' : "Duplicate Yesterday's Meals"}</span>
+                  <Copy className="w-3.5 h-3.5 text-muted" />
+                  <span>{copyingMeals ? 'Copying...' : "Copy yesterday's meals"}</span>
                 </button>
               )}
             </div>
           )}
         </div>
 
-        {/* ── 7-DAY INTERACTIVE QUICK STRIP ── */}
+        {/* 7-Day Quick Strip */}
         {pageView === 'LOG' && (
-          <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-2xl p-2.5 flex items-center justify-between gap-1.5 sm:gap-2 shadow-xl overflow-x-auto">
+          <div className="bg-surface border border-line rounded-[12px] p-2.5 flex items-center justify-between gap-1.5 sm:gap-2 overflow-x-auto">
             <button
+              type="button"
               onClick={() => shiftDate(-1)}
               title="Previous Day"
               aria-label="Previous Day"
-              className="min-h-[42px] min-w-[36px] flex items-center justify-center text-neutral-400 hover:text-white rounded-xl hover:bg-white/5 transition-colors cursor-pointer shrink-0"
+              className="min-h-[42px] min-w-[36px] flex items-center justify-center text-muted hover:text-ink rounded-[8px] hover:bg-surface-2 transition-colors cursor-pointer shrink-0"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -644,6 +646,7 @@ export const NutritionPage = () => {
                 const isSelected = item.iso === selectedDate;
                 return (
                   <button
+                    type="button"
                     key={item.iso}
                     onClick={() => {
                       if (item.iso !== selectedDate) {
@@ -652,34 +655,35 @@ export const NutritionPage = () => {
                         setSelectedDate(item.iso);
                       }
                     }}
-                    className={`flex-1 min-w-[48px] max-w-[120px] py-1.5 px-1 rounded-xl text-center flex flex-col items-center justify-center transition-all cursor-pointer active:scale-95 ${
+                    className={`flex-1 min-w-[48px] max-w-[120px] py-1.5 px-1 rounded-[9px] text-center flex flex-col items-center justify-center transition-colors cursor-pointer border ${
                       isSelected
                         ? item.isYesterday
-                          ? 'bg-amber-500/25 border border-amber-500/60 text-amber-200 shadow-md shadow-amber-950/40'
+                          ? 'rr-alert-warn'
                           : item.isToday
-                          ? 'bg-[#E10600]/25 border border-[#E10600]/60 text-white shadow-md shadow-red-950/40'
-                          : 'bg-white/15 border border-white/30 text-white'
-                        : 'bg-[#0B0B0B] border border-white/5 hover:border-white/15 text-neutral-400 hover:text-white'
+                          ? 'bg-brand/10 border-brand text-ink'
+                          : 'bg-surface-3 border-line-strong text-ink'
+                        : 'bg-surface-2 border-line hover:border-line-strong text-muted hover:text-ink'
                     }`}
                   >
-                    <span className="text-[10px] font-mono uppercase font-bold tracking-wider">
+                    <span className="text-[11px] font-mono font-semibold">
                       {item.dayName}
                     </span>
-                    <span className="text-sm font-bold font-mono text-white mt-0.5">
+                    <span className="text-sm font-bold font-mono text-ink mt-0.5 tabular-nums">
                       {item.dayNum}
                     </span>
                     {item.isToday && (
-                      <span className="w-1 h-1 rounded-full bg-[#E10600] mt-0.5" />
+                      <span className="w-1 h-1 rounded-full bg-brand mt-0.5" />
                     )}
                   </button>
                 );
               })}
             </div>
             <button
+              type="button"
               onClick={() => shiftDate(1)}
               title="Next Day"
               aria-label="Next Day"
-              className="min-h-[42px] min-w-[36px] flex items-center justify-center text-neutral-400 hover:text-white rounded-xl hover:bg-white/5 transition-colors cursor-pointer shrink-0"
+              className="min-h-[42px] min-w-[36px] flex items-center justify-center text-muted hover:text-ink rounded-[8px] hover:bg-surface-2 transition-colors cursor-pointer shrink-0"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -688,697 +692,706 @@ export const NutritionPage = () => {
 
         {/* Contextual Banners */}
         {copyFeedback && (
-          <div className="p-3.5 rounded-2xl bg-emerald-950/40 border border-emerald-500/40 text-xs text-emerald-300 flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <div className="p-3.5 rounded-[10px] rr-alert-success text-xs sm:text-sm flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{copyFeedback}</span>
           </div>
         )}
 
         {pageView === 'LOG' && isYesterday && (
-          <div className="p-3.5 rounded-2xl bg-amber-950/40 border border-amber-500/40 text-xs text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="p-3.5 rounded-[10px] rr-alert-warn text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
-              <span>You are viewing yesterday&apos;s log ({formatSelectedDate(selectedDate)}). Any items logged or edited will apply to yesterday.</span>
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>Viewing yesterday&apos;s log ({formatSelectedDate(selectedDate)}). Any changes will apply to yesterday.</span>
             </div>
             <button
+              type="button"
               onClick={() => {
                 setIsLoading(true);
                 setMeals({});
                 setSelectedDate(todayIsoDate);
               }}
-              className="px-3 py-1 rounded-lg bg-[#E10600] hover:bg-[#C40500] text-white font-bold text-[10px] font-mono uppercase shrink-0 cursor-pointer"
+              className="px-3 py-1.5 rounded-[8px] bg-brand hover:bg-brand-hover text-white font-semibold text-xs shrink-0 cursor-pointer"
             >
-              Jump to Today
+              Jump to today
             </button>
           </div>
         )}
 
         {pageView === 'LOG' && !isToday && !isYesterday && (
-          <div className="p-3.5 rounded-2xl bg-blue-950/40 border border-blue-500/40 text-xs text-blue-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="p-3.5 rounded-[10px] rr-alert-info text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-blue-400 shrink-0" />
-              <span>Viewing historical nutrition record: <strong>{formatSelectedDate(selectedDate)}</strong>.</span>
+              <Calendar className="w-4 h-4 shrink-0" />
+              <span>Viewing log for <strong>{formatSelectedDate(selectedDate)}</strong>.</span>
             </div>
             <button
+              type="button"
               onClick={() => {
                 setIsLoading(true);
                 setMeals({});
                 setSelectedDate(todayIsoDate);
               }}
-              className="px-3 py-1 rounded-lg bg-[#E10600] hover:bg-[#C40500] text-white font-bold text-[10px] font-mono uppercase shrink-0 cursor-pointer"
+              className="px-3 py-1.5 rounded-[8px] bg-brand hover:bg-brand-hover text-white font-semibold text-xs shrink-0 cursor-pointer"
             >
-              Jump to Today
+              Jump to today
             </button>
           </div>
         )}
 
         {nutritionError && (
-          <div role="alert" className="rounded-xl border border-red-500/30 bg-red-950/30 px-4 py-3 text-sm text-red-200">
+          <div role="alert" className="rounded-[10px] rr-alert-danger px-4 py-3 text-sm">
             {nutritionError}
           </div>
         )}
         {isLoading && (
-          <div className="rounded-xl border border-white/10 bg-[#1F1F1F] px-4 py-3 text-sm text-neutral-300" role="status">
-            Loading your nutrition log…
+          <div className="rounded-[10px] border border-line bg-surface px-4 py-3 text-sm text-ink-2" role="status">
+            Loading nutrition log…
           </div>
         )}
 
-        {/* ── CONDITIONAL VIEW: LOG VS HISTORY ── */}
+        {/* Log vs History */}
         {pageView === 'LOG' ? (
           <>
-            {/* ── MACRO & CALORIC TELEMETRY HUD ── */}
-            <section className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-5 sm:p-7 shadow-2xl space-y-6 relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-72 h-72 pointer-events-none bg-[radial-gradient(circle_at_top_right,rgba(225,6,0,0.06),transparent_70%)]" />
-
-          {/* Calorie Dial Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <div className="text-[11px] font-mono text-neutral-400 uppercase tracking-wider">
-                {isToday ? 'Calories today' : `Calories (${formatSelectedDate(selectedDate)})`}
-              </div>
-              <div className="flex items-baseline gap-2 mt-1">
-                <span className="text-3xl sm:text-4xl font-black font-mono text-white tabular-nums">
-                  {formatNumber(totals.calories)}
-                </span>
-                <span className="text-sm font-mono text-neutral-400">
-                  / {formatNumber(targets.calories)} kcal
-                </span>
-              </div>
-              <div className="text-xs text-neutral-400 font-mono mt-0.5">
-                {totals.calories <= targets.calories ? (
-                  <span className="text-emerald-400 font-bold">{formatNumber(caloriesRemaining)} kcal remaining</span>
-                ) : (
-                  <span className="text-amber-400 font-bold">Over target by {formatNumber(totals.calories - targets.calories)} kcal</span>
-                )}
-              </div>
-            </div>
-
-            <div className="w-full sm:w-64 space-y-1.5">
-              <div className="flex items-center justify-between text-xs font-mono">
-                <span className="text-neutral-400">Budget Consumed</span>
-                <span className="text-white font-bold">{calPercent}%</span>
-              </div>
-              <div className="w-full h-3 bg-[#0B0B0B] rounded-full overflow-hidden border border-white/10 shadow-inner">
-                <div
-                  className="h-full bg-gradient-to-r from-red-700 via-[#E10600] to-red-500 transition-all duration-500 ease-out"
-                  style={{ width: `${calPercent}%` }}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* The Big 3 Macro Cards */}
-          <div className="grid grid-cols-3 gap-2 sm:gap-4 pt-4 border-t border-white/[0.06]">
-            {/* Protein Card */}
-            <div className="bg-[#0B0B0B] border border-white/10 rounded-xl sm:rounded-2xl p-2.5 sm:p-4 space-y-1.5 sm:space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] sm:text-xs font-mono uppercase text-emerald-400 font-bold flex items-center gap-1 sm:gap-1.5 truncate">
-                  <Zap className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-400 shrink-0" />
-                  <span className="truncate">Protein</span>
-                </span>
-                <span className="text-[10px] sm:text-xs font-mono text-neutral-400">
-                  {proteinPercent}%
-                </span>
-              </div>
-              <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5">
-                <div className="text-base sm:text-xl font-mono font-black text-white tabular-nums">
-                  {totals.protein}g
+            {/* Calorie & Macro Summary */}
+            <section className="bg-surface border border-line rounded-[12px] p-5 sm:p-7 space-y-6">
+              {/* Calorie Progress */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <div className="text-xs font-medium text-muted">
+                    {isToday ? 'Calories today' : `Calories (${formatSelectedDate(selectedDate)})`}
+                  </div>
+                  <div className="flex items-baseline gap-2 mt-1 tabular-nums">
+                    <span className="text-3xl sm:text-4xl font-bold font-mono text-ink">
+                      {formatNumber(totals.calories)}
+                    </span>
+                    <span className="text-sm font-mono text-muted">
+                      / {formatNumber(targets.calories)} kcal
+                    </span>
+                  </div>
+                  <div className="text-xs font-mono mt-1 tabular-nums">
+                    {totals.calories <= targets.calories ? (
+                      <span className="text-[var(--success-ink)] font-semibold">{formatNumber(caloriesRemaining)} kcal remaining</span>
+                    ) : (
+                      <span className="text-[var(--warn-ink)] font-semibold">Over target by {formatNumber(totals.calories - targets.calories)} kcal</span>
+                    )}
+                  </div>
                 </div>
-                <div className="text-[9px] sm:text-xs font-mono text-neutral-500">
-                  target {targets.protein}g
+
+                <div className="w-full sm:w-64 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs font-mono tabular-nums">
+                    <span className="text-muted">Daily budget</span>
+                    <span className="text-ink font-semibold">{calPercent}%</span>
+                  </div>
+                  <div className="w-full h-2.5 bg-surface-2 rounded-full overflow-hidden border border-line">
+                    <div
+                      className="h-full bg-brand transition-all duration-300"
+                      style={{ width: `${calPercent}%` }}
+                    />
+                  </div>
                 </div>
               </div>
-              <div className="w-full h-1.5 sm:h-2 bg-[#1F1F1F] rounded-full overflow-hidden border border-white/5">
-                <div
-                  className="h-full bg-emerald-500 transition-all duration-300"
-                  style={{ width: `${proteinPercent}%` }}
-                />
-              </div>
-            </div>
 
-            {/* Carbs Card */}
-            <div className="bg-[#0B0B0B] border border-white/10 rounded-xl sm:rounded-2xl p-2.5 sm:p-4 space-y-1.5 sm:space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] sm:text-xs font-mono uppercase text-amber-400 font-bold flex items-center gap-1 sm:gap-1.5 truncate">
-                  <Flame className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-400 shrink-0" />
-                  <span className="truncate">Carbs</span>
-                </span>
-                <span className="text-[10px] sm:text-xs font-mono text-neutral-400">
-                  {carbsPercent}%
-                </span>
-              </div>
-              <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5">
-                <div className="text-base sm:text-xl font-mono font-black text-white tabular-nums">
-                  {totals.carbs}g
-                </div>
-                <div className="text-[9px] sm:text-xs font-mono text-neutral-500">
-                  target {targets.carbs}g
-                </div>
-              </div>
-              <div className="w-full h-1.5 sm:h-2 bg-[#1F1F1F] rounded-full overflow-hidden border border-white/5">
-                <div
-                  className="h-full bg-amber-500 transition-all duration-300"
-                  style={{ width: `${carbsPercent}%` }}
-                />
-              </div>
-            </div>
-
-            {/* Fats Card */}
-            <div className="bg-[#0B0B0B] border border-white/10 rounded-xl sm:rounded-2xl p-2.5 sm:p-4 space-y-1.5 sm:space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] sm:text-xs font-mono uppercase text-sky-400 font-bold flex items-center gap-1 sm:gap-1.5 truncate">
-                  <Scale className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-sky-400 shrink-0" />
-                  <span className="truncate">Fats</span>
-                </span>
-                <span className="text-[10px] sm:text-xs font-mono text-neutral-400">
-                  {fatPercent}%
-                </span>
-              </div>
-              <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5">
-                <div className="text-base sm:text-xl font-mono font-black text-white tabular-nums">
-                  {totals.fat}g
-                </div>
-                <div className="text-[9px] sm:text-xs font-mono text-neutral-500">
-                  target {targets.fat}g
-                </div>
-              </div>
-              <div className="w-full h-1.5 sm:h-2 bg-[#1F1F1F] rounded-full overflow-hidden border border-white/5">
-                <div
-                  className="h-full bg-sky-500 transition-all duration-300"
-                  style={{ width: `${fatPercent}%` }}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Hydration Sanctuary Tracker */}
-          <div className="bg-[#0B0B0B] border border-white/10 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <Droplets className="w-4 h-4 text-sky-400 fill-current animate-pulse" />
-                <span className="text-xs font-mono uppercase font-bold text-white">
-                  Water
-                </span>
-                <span className="text-[11px] font-mono text-sky-400 font-bold">
-                  {waterConsumed} / {targets.waterMl} ml ({waterPercent}%)
-                </span>
-              </div>
-              <div className="w-full sm:w-80 h-2 bg-[#1F1F1F] rounded-full overflow-hidden border border-white/5 mt-1">
-                <div
-                  className="h-full bg-gradient-to-r from-sky-600 to-sky-400 transition-all duration-300"
-                  style={{ width: `${waterPercent}%` }}
-                />
-              </div>
-            </div>
-
-            {/* Quick Logging Buttons (Gym Ergonomic 44px) */}
-            <div className="flex items-center gap-2 flex-wrap">
-              <button
-                onClick={() => saveWater(waterConsumed + 250)}
-                disabled={isSaving}
-                className="min-h-[38px] px-3 bg-[#1F1F1F] hover:bg-[#1E1E1E] border border-white/10 rounded-xl text-xs font-mono text-neutral-300 hover:text-white transition-all cursor-pointer active:scale-95"
-              >
-                +250 ml (Glass)
-              </button>
-              <button
-                onClick={() => saveWater(waterConsumed + 500)}
-                disabled={isSaving}
-                className="min-h-[38px] px-3 bg-[#1F1F1F] hover:bg-[#1E1E1E] border border-white/10 rounded-xl text-xs font-mono text-neutral-300 hover:text-white transition-all cursor-pointer active:scale-95"
-              >
-                +500 ml (Shaker)
-              </button>
-              <button
-                onClick={() => saveWater(0)}
-                disabled={isSaving}
-                title="Reset Water Counter"
-                className="min-h-[38px] px-2.5 bg-[#1F1F1F] hover:bg-red-950/40 border border-white/10 hover:border-red-500/40 rounded-xl text-neutral-500 hover:text-red-400 transition-colors cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        </section>
-
-        {recommendedTargets && (
-          <section className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h2 className="text-sm font-bold text-white flex items-center gap-2">
-                <Target className="w-4 h-4 text-[#E10600]" />
-                Suggested daily targets
-              </h2>
-              <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-neutral-300">
-                <span><strong className="text-white">{recommendedTargets.calories}</strong> kcal</span>
-                <span><strong className="text-white">{recommendedTargets.protein} g</strong> protein
-                  {recommendedTargets.weightKg ? ` (${(recommendedTargets.protein / recommendedTargets.weightKg).toFixed(1)} g/kg)` : ''}
-                </span>
-                <span><strong className="text-white">{recommendedTargets.carbs} g</strong> carbs</span>
-                <span><strong className="text-white">{recommendedTargets.fat} g</strong> fat</span>
-                <span><strong className="text-white">{recommendedTargets.waterMl} ml</strong> water</span>
-              </div>
-              <p className="text-xs text-neutral-500 mt-1">{recommendedTargets.note}</p>
-            </div>
-            <button
-              type="button"
-              onClick={async () => {
-                setTempTargets(recommendedTargets);
-                setIsSaving(true);
-                setNutritionError('');
-                try {
-                  const response = await nutritionService.updateTargets({
-                    dateKey: selectedDate,
-                    targets: {
-                      calories: Number(recommendedTargets.calories),
-                      protein: Number(recommendedTargets.protein),
-                      carbs: Number(recommendedTargets.carbs),
-                      fat: Number(recommendedTargets.fat),
-                      waterMl: Number(recommendedTargets.waterMl),
-                    },
-                  });
-                  applyDailyResponse(response);
-                } catch (error) {
-                  setNutritionError(error?.message || 'Could not apply suggested targets.');
-                } finally {
-                  setIsSaving(false);
-                }
-              }}
-              disabled={isSaving}
-              className="min-h-[40px] px-4 rounded-xl bg-[#E10600] hover:bg-[#C40500] disabled:opacity-50 text-xs font-bold text-white transition-colors"
-            >
-              Use suggestion
-            </button>
-          </section>
-        )}
-        {isMinor && (
-          <section className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-2xl p-4 text-sm text-neutral-300">
-            Personalized calorie suggestions are disabled for athletes under 18. Ask a parent or qualified health professional for nutrition guidance.
-          </section>
-        )}
-        {!hasProfileWeight && !isMinor && (
-          <section className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-2xl p-4 text-sm text-neutral-300">
-            Add your current weight to get a personalized calorie, protein, and hydration suggestion.{' '}
-            <Link to="/profile" className="font-semibold text-red-400 hover:text-red-300 underline underline-offset-2">
-              Update your profile
-            </Link>
-          </section>
-        )}
-
-        {/* ── MEAL PHASES & LOG ENTRIES ── */}
-        <section className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base sm:text-lg font-bold font-brand text-white uppercase tracking-wider flex items-center gap-2">
-              <Utensils className="w-4 h-4 text-[#E10600]" />
-              Meals
-            </h2>
-            <div className="flex items-center gap-3">
-              <span className="text-xs font-mono text-neutral-400">
-                Log food by meal
-              </span>
-              {Object.values(meals).some((items) => items && items.length > 0) && (
-                <button
-                  onClick={handleClearDay}
-                  disabled={isSaving}
-                  className="px-2.5 py-1 rounded-lg border border-red-500/30 bg-red-950/30 text-xs font-mono font-semibold text-red-400 hover:bg-red-900/40 hover:text-red-300 transition-colors cursor-pointer"
-                >
-                  Clear day
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            {MEAL_PHASES.map((phase) => {
-              const entries = meals[phase.id] || [];
-              const phaseCalories = entries.reduce((acc, item) => acc + Number(item.calories || 0), 0);
-              const phaseProtein = entries.reduce((acc, item) => acc + Number(item.protein || 0), 0);
-              const phaseCarbs = entries.reduce((acc, item) => acc + Number(item.carbs || 0), 0);
-              const phaseFat = entries.reduce((acc, item) => acc + Number(item.fat || 0), 0);
-
-              return (
-                <div
-                  key={phase.id}
-                  className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-2xl p-4 sm:p-5 shadow-xl space-y-3"
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/[0.06] pb-3">
-                    <div>
-                      <h3 className="font-bold text-white text-sm sm:text-base">{phase.name}</h3>
-                      <p className="text-[11px] text-neutral-400 mt-0.5">{phase.subtitle}</p>
+              {/* Big 3 Macros */}
+              <div className="grid grid-cols-3 gap-2.5 sm:gap-4 pt-4 border-t border-line">
+                {/* Protein */}
+                <div className="bg-surface-2 border border-line rounded-[10px] p-3 sm:p-4 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-[var(--success-ink)] flex items-center gap-1 truncate">
+                      <Zap className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">Protein</span>
+                    </span>
+                    <span className="text-xs font-mono text-muted tabular-nums">
+                      {proteinPercent}%
+                    </span>
+                  </div>
+                  <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5 tabular-nums">
+                    <div className="text-base sm:text-xl font-mono font-bold text-ink">
+                      {totals.protein}g
                     </div>
-
-                    <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 w-full sm:w-auto mt-1 sm:mt-0">
-                      <div className="text-left sm:text-right font-mono text-[11px] sm:text-xs text-neutral-300">
-                        <span className="font-bold text-white">{phaseCalories} kcal</span>
-                        <span className="text-neutral-500 mx-1">•</span>
-                        <span className="text-emerald-400 font-bold">{phaseProtein}P</span>
-                        <span className="text-neutral-500 mx-1">•</span>
-                        <span className="text-amber-400">{phaseCarbs}C</span>
-                        <span className="text-neutral-500 mx-1">•</span>
-                        <span className="text-sky-400">{phaseFat}F</span>
-                      </div>
-
-                      <button
-                        onClick={() => {
-                          setActivePhase(phase.id);
-                          setSearchQuery('');
-                          setQuantity(1);
-                        }}
-                        disabled={isSaving}
-                        className="min-h-[38px] px-3.5 py-1.5 bg-[#E10600] hover:bg-[#C40500] text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 shadow-md shadow-red-950/40 shrink-0"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Add food</span>
-                      </button>
+                    <div className="text-[11px] font-mono text-muted">
+                      of {targets.protein}g
                     </div>
                   </div>
+                  <div className="w-full h-1.5 sm:h-2 bg-surface rounded-full overflow-hidden border border-line">
+                    <div
+                      className="h-full bg-emerald-500 transition-all duration-300"
+                      style={{ width: `${proteinPercent}%` }}
+                    />
+                  </div>
+                </div>
 
-                  {/* Logged Items for this phase */}
-                  {entries.length === 0 ? (
-                    <div className="text-center py-4 text-xs font-mono text-neutral-500">
-                      No fuel recorded for this feeding window yet.
+                {/* Carbs */}
+                <div className="bg-surface-2 border border-line rounded-[10px] p-3 sm:p-4 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-[var(--warn-ink)] flex items-center gap-1 truncate">
+                      <Flame className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">Carbs</span>
+                    </span>
+                    <span className="text-xs font-mono text-muted tabular-nums">
+                      {carbsPercent}%
+                    </span>
+                  </div>
+                  <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5 tabular-nums">
+                    <div className="text-base sm:text-xl font-mono font-bold text-ink">
+                      {totals.carbs}g
                     </div>
-                  ) : (
-                    <div className="divide-y divide-white/[0.04]">
-                      {entries.map((item) => (
-                        <div
-                          key={item.entryId}
-                          className="py-2.5 flex items-center justify-between gap-3 text-xs"
-                        >
-                          <div className="min-w-0">
-                            <div className="font-semibold text-white truncate">{item.name}</div>
-                            <div className="text-[11px] font-mono text-neutral-400">
-                              {item.quantity !== 1 ? `${item.quantity} × ` : ''}{item.portion} • {item.calories} kcal ({item.protein}g P • {item.carbs}g C • {item.fat}g F)
+                    <div className="text-[11px] font-mono text-muted">
+                      of {targets.carbs}g
+                    </div>
+                  </div>
+                  <div className="w-full h-1.5 sm:h-2 bg-surface rounded-full overflow-hidden border border-line">
+                    <div
+                      className="h-full bg-amber-500 transition-all duration-300"
+                      style={{ width: `${carbsPercent}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* Fats */}
+                <div className="bg-surface-2 border border-line rounded-[10px] p-3 sm:p-4 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-[var(--info-ink)] flex items-center gap-1 truncate">
+                      <Scale className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">Fat</span>
+                    </span>
+                    <span className="text-xs font-mono text-muted tabular-nums">
+                      {fatPercent}%
+                    </span>
+                  </div>
+                  <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5 tabular-nums">
+                    <div className="text-base sm:text-xl font-mono font-bold text-ink">
+                      {totals.fat}g
+                    </div>
+                    <div className="text-[11px] font-mono text-muted">
+                      of {targets.fat}g
+                    </div>
+                  </div>
+                  <div className="w-full h-1.5 sm:h-2 bg-surface rounded-full overflow-hidden border border-line">
+                    <div
+                      className="h-full bg-sky-500 transition-all duration-300"
+                      style={{ width: `${fatPercent}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Water Tracker */}
+              <div className="bg-surface-2 border border-line rounded-[10px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2 tabular-nums">
+                    <Droplets className="w-4 h-4 text-[var(--info-ink)]" />
+                    <span className="text-xs font-semibold text-ink">
+                      Water
+                    </span>
+                    <span className="text-xs font-mono text-[var(--info-ink)] font-semibold">
+                      {waterConsumed} / {targets.waterMl} ml ({waterPercent}%)
+                    </span>
+                  </div>
+                  <div className="w-full sm:w-80 h-2 bg-surface rounded-full overflow-hidden border border-line">
+                    <div
+                      className="h-full bg-sky-500 transition-all duration-300"
+                      style={{ width: `${waterPercent}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => saveWater(waterConsumed + 250)}
+                    disabled={isSaving}
+                    className="min-h-[38px] px-3 bg-surface hover:bg-surface-3 border border-line rounded-[8px] text-xs font-mono text-ink-2 hover:text-ink transition-colors cursor-pointer"
+                  >
+                    +250 ml (Glass)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => saveWater(waterConsumed + 500)}
+                    disabled={isSaving}
+                    className="min-h-[38px] px-3 bg-surface hover:bg-surface-3 border border-line rounded-[8px] text-xs font-mono text-ink-2 hover:text-ink transition-colors cursor-pointer"
+                  >
+                    +500 ml (Bottle)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => saveWater(0)}
+                    disabled={isSaving}
+                    title="Reset water counter"
+                    aria-label="Reset water counter"
+                    className="min-h-[38px] px-2.5 bg-surface border border-line hover:border-brand rounded-[8px] text-muted hover:text-brand-ink transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            {recommendedTargets && (
+              <section className="bg-surface border border-line rounded-[12px] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-sm font-bold text-ink flex items-center gap-2">
+                    <Target className="w-4 h-4 text-brand" />
+                    Suggested daily targets
+                  </h2>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-ink-2 tabular-nums">
+                    <span><strong className="text-ink">{recommendedTargets.calories}</strong> kcal</span>
+                    <span><strong className="text-ink">{recommendedTargets.protein} g</strong> protein
+                      {recommendedTargets.weightKg ? ` (${(recommendedTargets.protein / recommendedTargets.weightKg).toFixed(1)} g/kg)` : ''}
+                    </span>
+                    <span><strong className="text-ink">{recommendedTargets.carbs} g</strong> carbs</span>
+                    <span><strong className="text-ink">{recommendedTargets.fat} g</strong> fat</span>
+                    <span><strong className="text-ink">{recommendedTargets.waterMl} ml</strong> water</span>
+                  </div>
+                  <p className="text-xs text-muted mt-1">{recommendedTargets.note}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setTempTargets(recommendedTargets);
+                    setIsSaving(true);
+                    setNutritionError('');
+                    try {
+                      const response = await nutritionService.updateTargets({
+                        dateKey: selectedDate,
+                        targets: {
+                          calories: Number(recommendedTargets.calories),
+                          protein: Number(recommendedTargets.protein),
+                          carbs: Number(recommendedTargets.carbs),
+                          fat: Number(recommendedTargets.fat),
+                          waterMl: Number(recommendedTargets.waterMl),
+                        },
+                      });
+                      applyDailyResponse(response);
+                    } catch (error) {
+                      setNutritionError(error?.message || 'Could not apply suggested targets.');
+                    } finally {
+                      setIsSaving(false);
+                    }
+                  }}
+                  disabled={isSaving}
+                  className="min-h-[40px] px-4 rounded-[9px] bg-brand hover:bg-brand-hover disabled:opacity-50 text-xs font-semibold text-white transition-colors shrink-0 cursor-pointer"
+                >
+                  Apply suggestion
+                </button>
+              </section>
+            )}
+            {isMinor && (
+              <section className="bg-surface border border-line rounded-[12px] p-4 text-sm text-ink-2">
+                Personalized calorie suggestions are disabled for athletes under 18. Ask a parent or qualified health professional for nutrition guidance.
+              </section>
+            )}
+            {!hasProfileWeight && !isMinor && (
+              <section className="bg-surface border border-line rounded-[12px] p-4 text-sm text-ink-2">
+                Add your current weight to get a personalized calorie, protein, and hydration suggestion.{' '}
+                <Link to="/profile" className="font-semibold text-brand-ink hover:underline underline-offset-2">
+                  Update your profile
+                </Link>
+              </section>
+            )}
+
+            {/* Meal Phases & Log Entries */}
+            <section className="space-y-4">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h2 className="text-base sm:text-lg font-bold font-brand text-ink flex items-center gap-2">
+                  <Utensils className="w-4 h-4 text-brand" />
+                  <span>Meals</span>
+                </h2>
+                <div className="flex items-center gap-3">
+                  <span className="text-xs text-muted">
+                    Log food by meal
+                  </span>
+                  {Object.values(meals).some((items) => items && items.length > 0) && (
+                    <button
+                      type="button"
+                      onClick={handleClearDay}
+                      disabled={isSaving}
+                      className="px-2.5 py-1 rounded-[8px] rr-alert-danger text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+                    >
+                      Clear day
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                {MEAL_PHASES.map((phase) => {
+                  const entries = meals[phase.id] || [];
+                  const phaseCalories = entries.reduce((acc, item) => acc + Number(item.calories || 0), 0);
+                  const phaseProtein = entries.reduce((acc, item) => acc + Number(item.protein || 0), 0);
+                  const phaseCarbs = entries.reduce((acc, item) => acc + Number(item.carbs || 0), 0);
+                  const phaseFat = entries.reduce((acc, item) => acc + Number(item.fat || 0), 0);
+
+                  return (
+                    <div
+                      key={phase.id}
+                      className="bg-surface border border-line rounded-[12px] p-4 sm:p-5 space-y-3"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-line pb-3">
+                        <div>
+                          <h3 className="font-bold text-ink text-sm sm:text-base">{phase.name}</h3>
+                          <p className="text-xs text-muted mt-0.5">{phase.subtitle}</p>
+                        </div>
+
+                        <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 w-full sm:w-auto mt-1 sm:mt-0">
+                          <div className="text-left sm:text-right font-mono text-xs text-ink-2 tabular-nums">
+                            <span className="font-bold text-ink">{phaseCalories} kcal</span>
+                            <span className="text-muted mx-1">·</span>
+                            <span className="text-[var(--success-ink)] font-semibold">{phaseProtein}P</span>
+                            <span className="text-muted mx-1">·</span>
+                            <span className="text-[var(--warn-ink)]">{phaseCarbs}C</span>
+                            <span className="text-muted mx-1">·</span>
+                            <span className="text-[var(--info-ink)]">{phaseFat}F</span>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActivePhase(phase.id);
+                              setSearchQuery('');
+                              setQuantity(1);
+                            }}
+                            disabled={isSaving}
+                            className="min-h-[38px] px-3.5 py-1.5 bg-brand hover:bg-brand-hover text-white rounded-[9px] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Add food</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Logged Items */}
+                      {entries.length === 0 ? (
+                        <div className="text-center py-4 text-xs text-muted">
+                          No foods logged for this meal yet.
+                        </div>
+                      ) : (
+                        <div className="divide-y divide-line">
+                          {entries.map((item) => (
+                            <div
+                              key={item.entryId}
+                              className="py-2.5 flex items-center justify-between gap-3 text-xs"
+                            >
+                              <div className="min-w-0">
+                                <div className="font-semibold text-ink truncate">{item.name}</div>
+                                <div className="text-xs font-mono text-muted tabular-nums">
+                                  {item.quantity !== 1 ? `${item.quantity} × ` : ''}{item.portion} · {item.calories} kcal ({item.protein}g P · {item.carbs}g C · {item.fat}g F)
+                                </div>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveFood(item.entryId)}
+                                disabled={isSaving}
+                                title="Remove entry"
+                                aria-label={`Remove ${item.name}`}
+                                className="min-h-[36px] min-w-[36px] flex items-center justify-center text-muted hover:text-brand-ink hover:bg-surface-2 rounded-[8px] transition-colors cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Nutrition Note */}
+            <div className="bg-surface border border-line rounded-[12px] p-5 sm:p-6 flex items-start gap-3.5">
+              <div className="w-10 h-10 rounded-[10px] bg-brand/10 border border-brand/25 flex items-center justify-center shrink-0">
+                <AlertCircle className="w-5 h-5 text-brand" />
+              </div>
+              <div className="space-y-1">
+                <h4 className="text-sm font-bold text-ink font-brand">
+                  Nutrition estimates
+                </h4>
+                <p className="text-xs sm:text-sm text-muted leading-relaxed">
+                  Protein suggestions use roughly <strong className="text-ink">1.8 g per kg of bodyweight</strong>. Calorie targets are estimates, not medical advice, and actual food values vary with preparation and portions.
+                </p>
+              </div>
+            </div>
+          </>
+        ) : (
+          /* 14-Day History View */
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+              <div className="bg-surface border border-line p-4 sm:p-5 rounded-[12px] space-y-1">
+                <div className="text-xs font-medium text-muted flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-brand" />
+                  Days tracked
+                </div>
+                <div className="text-2xl sm:text-3xl font-brand font-bold text-ink tabular-nums">
+                  {historyData?.summary?.daysTracked || 0} / 14
+                </div>
+                <div className="text-xs text-muted">Days with logged food</div>
+              </div>
+
+              <div className="bg-surface border border-line p-4 sm:p-5 rounded-[12px] space-y-1">
+                <div className="text-xs font-medium text-muted flex items-center gap-1.5">
+                  <Flame className="w-3.5 h-3.5 text-[var(--warn-ink)]" />
+                  Average calories
+                </div>
+                <div className="text-2xl sm:text-3xl font-brand font-bold text-[var(--warn-ink)] tabular-nums">
+                  {formatNumber(historyData?.summary?.averageCalories || 0)} kcal
+                </div>
+                <div className="text-xs text-muted">Average daily intake</div>
+              </div>
+
+              <div className="bg-surface border border-line p-4 sm:p-5 rounded-[12px] space-y-1">
+                <div className="text-xs font-medium text-muted flex items-center gap-1.5">
+                  <Zap className="w-3.5 h-3.5 text-[var(--success-ink)]" />
+                  Average protein
+                </div>
+                <div className="text-2xl sm:text-3xl font-brand font-bold text-[var(--success-ink)] tabular-nums">
+                  {historyData?.summary?.averageProtein || 0} g
+                </div>
+                <div className="text-xs text-muted">Average daily protein</div>
+              </div>
+            </div>
+
+            {/* Daily History List */}
+            <div className="bg-surface border border-line rounded-[12px] p-5 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h3 className="text-sm sm:text-base font-bold text-ink font-brand flex items-center gap-2">
+                  <History className="w-4 h-4 text-brand" />
+                  <span>14-day nutrition log</span>
+                </h3>
+                <span className="text-xs text-muted">
+                  Select a day to view or log meals
+                </span>
+              </div>
+
+              {historyLoading ? (
+                <div className="py-12 flex items-center justify-center text-muted gap-2 text-xs">
+                  <RotateCcw className="w-4 h-4 animate-spin text-brand" />
+                  <span>Loading nutrition history...</span>
+                </div>
+              ) : !historyData?.history || historyData.history.length === 0 ? (
+                <div className="py-12 text-center text-xs text-muted">
+                  No nutrition records found for the last 14 days.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {historyData.history.map((day) => {
+                    const isDayToday = day.dateKey === todayIsoDate;
+                    const isDayYesterday = day.dateKey === yesterdayIsoDate;
+                    const dateFormatted = formatSelectedDate(day.dateKey);
+                    const calRatio = Math.min(100, Math.round((day.totalCalories / (day.targetCalories || 2000)) * 100));
+                    const isExpanded = expandedHistoryDays.has(day.dateKey);
+
+                    return (
+                      <div
+                        key={day.dateKey}
+                        className={`p-4 sm:p-5 rounded-[12px] border transition-colors ${
+                          day.hasEntries
+                            ? 'bg-surface-2 border-line hover:border-line-strong'
+                            : 'bg-surface-2/40 border-line opacity-75'
+                        }`}
+                      >
+                        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                          <div
+                            onClick={() => toggleExpandHistoryDay(day.dateKey)}
+                            className="space-y-1.5 cursor-pointer flex-1"
+                          >
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-bold text-sm sm:text-base text-ink">
+                                {isDayToday ? 'Today' : isDayYesterday ? 'Yesterday' : dateFormatted}
+                              </span>
+                              <span className="text-xs font-mono text-muted">
+                                ({day.dateKey})
+                              </span>
+                              {day.hasEntries ? (
+                                <span className="px-2 py-0.5 rounded-[5px] text-xs font-mono font-semibold rr-alert-success">
+                                  {day.entriesCount} items
+                                </span>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded-[5px] text-xs font-mono bg-surface text-muted border border-line">
+                                  No entries
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs text-muted font-mono tabular-nums">
+                              <span>
+                                Calories: <strong className="text-ink">{day.totalCalories}</strong> / {day.targetCalories} kcal ({calRatio}%)
+                              </span>
+                              <span>·</span>
+                              <span>
+                                Protein: <strong className="text-[var(--success-ink)]">{day.totalProtein}g</strong> / {day.targetProtein}g
+                              </span>
+                              <span>·</span>
+                              <span>
+                                Carbs: <strong className="text-[var(--warn-ink)]">{day.totalCarbs}g</strong>
+                              </span>
+                              <span>·</span>
+                              <span>
+                                Fat: <strong className="text-[var(--info-ink)]">{day.totalFat}g</strong>
+                              </span>
+                              {day.waterConsumedMl > 0 && (
+                                <>
+                                  <span>·</span>
+                                  <span>
+                                    Water: <strong className="text-[var(--info-ink)]">{day.waterConsumedMl}ml</strong>
+                                  </span>
+                                </>
+                              )}
                             </div>
                           </div>
 
-                          <button
-                            onClick={() => handleRemoveFood(item.entryId)}
-                            disabled={isSaving}
-                            title="Remove fuel entry"
-                            aria-label={`Remove ${item.name}`}
-                            className="min-h-[36px] min-w-[36px] flex items-center justify-center text-neutral-500 hover:text-red-400 hover:bg-[#1F1F1F] rounded-lg transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* ── BIOMECHANICAL NUTRITION WISDOM CARD ── */}
-        <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-5 sm:p-6 shadow-xl flex items-start gap-3.5">
-          <div className="w-10 h-10 rounded-2xl bg-red-950/60 border border-red-500/40 flex items-center justify-center shrink-0">
-            <Sparkles className="w-5 h-5 text-[#E10600]" />
-          </div>
-          <div className="space-y-1">
-            <h4 className="text-sm font-bold text-white font-brand uppercase tracking-wider">
-              Nutrition note
-            </h4>
-            <p className="text-xs text-neutral-400 leading-relaxed">
-              Protein suggestions use about <strong className="text-white">1.8 g per kg of body weight</strong>. Calorie needs are estimates, not medical advice. Food values are estimates per listed serving; recipes, cooking oil, and portion size can change actual calories and macros.
-            </p>
-          </div>
-        </div>
-      </>
-    ) : (
-      /* ── 14-DAY NUTRITION HISTORY & TRENDS VIEW ── */
-      <div className="space-y-6">
-        {/* Summary Telemetry */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-          <div className="bg-[#1F1F1F] border border-[#2E2E2E] p-4 sm:p-5 rounded-2xl space-y-1">
-            <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-[#E10600]" />
-              Days Tracked
-            </div>
-            <div className="text-2xl sm:text-3xl font-brand font-black text-white tabular-nums">
-              {historyData?.summary?.daysTracked || 0} / 14
-            </div>
-            <div className="text-[11px] text-neutral-500">Days with logged food</div>
-          </div>
-
-          <div className="bg-[#1F1F1F] border border-[#2E2E2E] p-4 sm:p-5 rounded-2xl space-y-1">
-            <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
-              <Flame className="w-3.5 h-3.5 text-amber-400" />
-              Average Calories
-            </div>
-            <div className="text-2xl sm:text-3xl font-brand font-black text-amber-400 tabular-nums">
-              {formatNumber(historyData?.summary?.averageCalories || 0)} kcal
-            </div>
-            <div className="text-[11px] text-neutral-500">Avg daily caloric intake</div>
-          </div>
-
-          <div className="bg-[#1F1F1F] border border-[#2E2E2E] p-4 sm:p-5 rounded-2xl space-y-1">
-            <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
-              <Zap className="w-3.5 h-3.5 text-emerald-400" />
-              Average Protein
-            </div>
-            <div className="text-2xl sm:text-3xl font-brand font-black text-emerald-400 tabular-nums">
-              {historyData?.summary?.averageProtein || 0} g
-            </div>
-            <div className="text-[11px] text-neutral-500">Avg daily protein synthesis</div>
-          </div>
-        </div>
-
-        {/* Daily History List */}
-        <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-5 sm:p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-white font-mono flex items-center gap-2">
-              <History className="w-4 h-4 text-[#E10600]" />
-              14-Day Nutrition Log Records
-            </h3>
-            <span className="text-xs font-mono text-neutral-400">
-              Select any day to inspect or log meals
-            </span>
-          </div>
-
-          {historyLoading ? (
-            <div className="py-12 flex items-center justify-center text-neutral-400 gap-2 text-xs">
-              <RotateCcw className="w-4 h-4 animate-spin text-[#E10600]" />
-              <span>Loading nutrition history...</span>
-            </div>
-          ) : !historyData?.history || historyData.history.length === 0 ? (
-            <div className="py-12 text-center text-xs text-neutral-500">
-              No historical nutrition records found.
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {historyData.history.map((day) => {
-                const isDayToday = day.dateKey === todayIsoDate;
-                const isDayYesterday = day.dateKey === yesterdayIsoDate;
-                const dateFormatted = formatSelectedDate(day.dateKey);
-                const calRatio = Math.min(100, Math.round((day.totalCalories / (day.targetCalories || 2000)) * 100));
-
-                const isExpanded = expandedHistoryDays.has(day.dateKey);
-
-                return (
-                  <div
-                    key={day.dateKey}
-                    className={`p-4 sm:p-5 rounded-2xl border transition-all ${
-                      day.hasEntries
-                        ? 'bg-[#0B0B0B] border-white/10 hover:border-white/20'
-                        : 'bg-black/40 border-white/5 opacity-75'
-                    }`}
-                  >
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                      <div
-                        onClick={() => toggleExpandHistoryDay(day.dateKey)}
-                        className="space-y-1.5 cursor-pointer flex-1"
-                      >
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-bold text-sm sm:text-base text-white">
-                            {isDayToday ? 'Today' : isDayYesterday ? 'Yesterday' : dateFormatted}
-                          </span>
-                          <span className="text-[11px] font-mono text-neutral-500">
-                            ({day.dateKey})
-                          </span>
-                          {day.hasEntries ? (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-emerald-950/50 text-emerald-400 border border-emerald-500/30">
-                              {day.entriesCount} items logged
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-neutral-900 text-neutral-500 border border-neutral-800">
-                              No entries
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs text-neutral-400 font-mono">
-                          <span>
-                            Calories: <strong className="text-white">{day.totalCalories}</strong> / {day.targetCalories} kcal ({calRatio}%)
-                          </span>
-                          <span>•</span>
-                          <span>
-                            Protein: <strong className="text-emerald-400">{day.totalProtein}g</strong> / {day.targetProtein}g
-                          </span>
-                          <span>•</span>
-                          <span>
-                            Carbs: <strong className="text-amber-300">{day.totalCarbs}g</strong>
-                          </span>
-                          <span>•</span>
-                          <span>
-                            Fat: <strong className="text-sky-300">{day.totalFat}g</strong>
-                          </span>
-                          {day.waterConsumedMl > 0 && (
-                            <>
-                              <span>•</span>
-                              <span>
-                                Water: <strong className="text-blue-400">{day.waterConsumedMl}ml</strong>
-                              </span>
-                            </>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
-                        {day.hasEntries && !isDayToday && (
-                          <button
-                            onClick={() => handleCopyHistoryDayMeals(day.dateKey)}
-                            disabled={copyingMeals}
-                            title={`Copy all meals from ${dateFormatted} to today's log`}
-                            className="min-h-[38px] px-3 py-1.5 rounded-xl bg-emerald-950/40 hover:bg-emerald-900/60 border border-emerald-500/40 text-xs font-mono font-bold text-emerald-300 hover:text-white transition-all cursor-pointer flex items-center gap-1.5 active:scale-95"
-                          >
-                            <Copy className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">Copy to Today</span>
-                          </button>
-                        )}
-                        <button
-                          onClick={() => toggleExpandHistoryDay(day.dateKey)}
-                          title={isExpanded ? 'Collapse items' : 'View logged items'}
-                          className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#1F1F1F] hover:bg-[#1E1E1E] border border-white/10 text-xs font-mono text-neutral-300 hover:text-white transition-all cursor-pointer flex items-center gap-1.5 active:scale-95"
-                        >
-                          <span>{isExpanded ? 'Hide Items' : 'View Items'}</span>
-                          {isExpanded ? (
-                            <ChevronDown className="w-3.5 h-3.5 text-neutral-400" />
-                          ) : (
-                            <ChevronRight className="w-3.5 h-3.5 text-neutral-400" />
-                          )}
-                        </button>
-                        <button
-                          onClick={() => {
-                            setIsLoading(true);
-                            setMeals({});
-                            setSelectedDate(day.dateKey);
-                            setPageView('LOG');
-                          }}
-                          className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#E10600]/20 hover:bg-[#E10600]/30 border border-[#E10600]/40 text-xs font-semibold text-white transition-all cursor-pointer flex items-center gap-1.5 active:scale-95"
-                        >
-                          <span>Log / Edit</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Expandable Meal Breakdown for this History Day */}
-                    {isExpanded && (
-                      <div className="mt-4 pt-4 border-t border-[#2E2E2E] space-y-3">
-                        {(!day.entries || day.entries.length === 0) ? (
-                          <div className="text-center py-4 text-xs font-mono text-neutral-500 bg-[#1F1F1F] rounded-xl border border-white/5">
-                            No meals were recorded on this day.
+                          <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
+                            {day.hasEntries && !isDayToday && (
+                              <button
+                                type="button"
+                                onClick={() => handleCopyHistoryDayMeals(day.dateKey)}
+                                disabled={copyingMeals}
+                                title={`Copy all meals from ${dateFormatted} to today's log`}
+                                className="min-h-[38px] px-3 py-1.5 rounded-[9px] rr-alert-success text-xs font-semibold transition-opacity hover:opacity-90 cursor-pointer flex items-center gap-1.5"
+                              >
+                                <Copy className="w-3.5 h-3.5" />
+                                <span className="hidden sm:inline">Copy to today</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => toggleExpandHistoryDay(day.dateKey)}
+                              title={isExpanded ? 'Hide items' : 'View items'}
+                              className="min-h-[38px] px-3 py-1.5 rounded-[9px] bg-surface hover:bg-surface-3 border border-line text-xs font-semibold text-ink-2 hover:text-ink transition-colors cursor-pointer flex items-center gap-1.5"
+                            >
+                              <span>{isExpanded ? 'Hide' : 'View items'}</span>
+                              {isExpanded ? (
+                                <ChevronDown className="w-3.5 h-3.5 text-muted" />
+                              ) : (
+                                <ChevronRight className="w-3.5 h-3.5 text-muted" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsLoading(true);
+                                setMeals({});
+                                setSelectedDate(day.dateKey);
+                                setPageView('LOG');
+                              }}
+                              className="min-h-[38px] px-3.5 py-1.5 rounded-[9px] bg-brand/10 hover:bg-brand/20 border border-brand/35 text-xs font-semibold text-brand-ink transition-colors cursor-pointer flex items-center gap-1.5"
+                            >
+                              <span>Edit</span>
+                            </button>
                           </div>
-                        ) : (
-                          <div className="space-y-3">
-                            {MEAL_PHASES.map((phase) => {
-                              const phaseItems = (day.entries || []).filter((e) => e.phase === phase.id);
-                              if (phaseItems.length === 0) return null;
-                              const pCalories = phaseItems.reduce((acc, i) => acc + Number(i.calories || 0), 0);
-                              const pProtein = phaseItems.reduce((acc, i) => acc + Number(i.protein || 0), 0);
-                              return (
-                                <div key={phase.id} className="bg-[#1F1F1F] rounded-xl p-3 sm:p-3.5 border border-white/5 space-y-2">
-                                  <div className="flex items-center justify-between text-[11px] font-mono uppercase font-bold text-neutral-400 border-b border-white/5 pb-1.5">
-                                    <span className="text-white">{phase.name}</span>
-                                    <span>
-                                      {pCalories} kcal • <strong className="text-emerald-400">{pProtein}g P</strong>
-                                    </span>
-                                  </div>
-                                  <div className="divide-y divide-white/[0.04]">
-                                    {phaseItems.map((item, idx) => (
-                                      <div key={item._id || `${item.name}-${idx}`} className="py-2 flex items-center justify-between text-xs">
-                                        <div className="min-w-0 pr-2">
-                                          <div className="font-semibold text-white truncate">{item.name}</div>
-                                          <div className="text-[10px] font-mono text-neutral-400">
-                                            {item.quantity !== 1 ? `${item.quantity} × ` : ''}{item.portion}
-                                          </div>
-                                        </div>
-                                        <div className="text-right font-mono text-[11px] text-neutral-300 shrink-0">
-                                          <span className="font-bold text-white">{item.calories} kcal</span>
-                                          <div className="text-[10px] text-neutral-400">
-                                            <span className="text-emerald-400">{item.protein}P</span> • <span className="text-amber-300">{item.carbs}C</span> • <span className="text-sky-300">{item.fat}F</span>
-                                          </div>
-                                        </div>
+                        </div>
+
+                        {isExpanded && (
+                          <div className="mt-4 pt-4 border-t border-line space-y-3">
+                            {(!day.entries || day.entries.length === 0) ? (
+                              <div className="text-center py-4 text-xs text-muted bg-surface rounded-[10px] border border-line">
+                                No meals were logged on this day.
+                              </div>
+                            ) : (
+                              <div className="space-y-3">
+                                {MEAL_PHASES.map((phase) => {
+                                  const phaseItems = (day.entries || []).filter((e) => e.phase === phase.id);
+                                  if (phaseItems.length === 0) return null;
+                                  const pCalories = phaseItems.reduce((acc, i) => acc + Number(i.calories || 0), 0);
+                                  const pProtein = phaseItems.reduce((acc, i) => acc + Number(i.protein || 0), 0);
+                                  return (
+                                    <div key={phase.id} className="bg-surface rounded-[10px] p-3.5 border border-line space-y-2">
+                                      <div className="flex items-center justify-between text-xs font-semibold text-muted border-b border-line pb-1.5 tabular-nums">
+                                        <span className="text-ink">{phase.name}</span>
+                                        <span className="font-mono">
+                                          {pCalories} kcal · <strong className="text-[var(--success-ink)]">{pProtein}g P</strong>
+                                        </span>
                                       </div>
-                                    ))}
-                                  </div>
-                                </div>
-                              );
-                            })}
+                                      <div className="divide-y divide-line">
+                                        {phaseItems.map((item, idx) => (
+                                          <div key={item._id || `${item.name}-${idx}`} className="py-2 flex items-center justify-between text-xs">
+                                            <div className="min-w-0 pr-2">
+                                              <div className="font-semibold text-ink truncate">{item.name}</div>
+                                              <div className="text-xs font-mono text-muted">
+                                                {item.quantity !== 1 ? `${item.quantity} × ` : ''}{item.portion}
+                                              </div>
+                                            </div>
+                                            <div className="text-right font-mono text-xs text-ink-2 shrink-0 tabular-nums">
+                                              <span className="font-bold text-ink">{item.calories} kcal</span>
+                                              <div className="text-[11px] text-muted">
+                                                <span className="text-[var(--success-ink)]">{item.protein}P</span> · <span className="text-[var(--warn-ink)]">{item.carbs}C</span> · <span className="text-[var(--info-ink)]">{item.fat}F</span>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>
-                    )}
-                  </div>
-                );
-              })}
+                    );
+                  })}
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
-    )}
-  </div>
 
-      {/* ── ADD FUEL MODAL (CODEX + CUSTOM ENTRY) ── */}
+      {/* Add Food Modal */}
       {activePhase && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6 animate-in fade-in duration-200">
-          <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+        <div className="fixed inset-0 z-50 rr-modal-backdrop flex items-center justify-center p-3.5 sm:p-6">
+          <div className="rr-modal w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden">
             {/* Modal Header */}
-            <div className="p-4 sm:p-5 border-b border-[#2E2E2E] flex items-center justify-between">
+            <div className="p-4 sm:p-5 border-b border-line flex items-center justify-between">
               <div>
-                <span className="text-[10px] font-mono uppercase tracking-widest text-[#E10600] font-bold">
+                <span className="text-xs font-semibold text-brand-ink">
                   {MEAL_PHASES.find((p) => p.id === activePhase)?.name}
                 </span>
-                <h3 className="text-base sm:text-lg font-bold text-white font-brand mt-0.5">
+                <h3 className="text-base sm:text-lg font-bold text-ink font-brand mt-0.5">
                   Add food
                 </h3>
               </div>
               <button
+                type="button"
                 onClick={() => setActivePhase(null)}
                 aria-label="Close modal"
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-neutral-400 hover:text-white rounded-lg transition-colors cursor-pointer"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-muted hover:text-ink hover:bg-surface-2 rounded-[8px] transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Modal Tabs */}
-            <div className="flex border-b border-[#2E2E2E] px-4 pt-2">
+            <div className="flex border-b border-line px-4 pt-2">
               <button
+                type="button"
                 onClick={() => setActiveTab('CODEX')}
-                className={`min-h-[38px] px-4 text-xs font-bold uppercase tracking-wider border-b-2 transition-all cursor-pointer ${
+                className={`min-h-[38px] px-4 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
                   activeTab === 'CODEX'
-                    ? 'border-[#E10600] text-white'
-                    : 'border-transparent text-neutral-400 hover:text-white'
+                    ? 'border-brand text-ink'
+                    : 'border-transparent text-muted hover:text-ink'
                 }`}
               >
-                Codex Library ({filteredFoods.length})
+                Food library ({filteredFoods.length})
               </button>
               <button
+                type="button"
                 onClick={() => setActiveTab('CUSTOM')}
-                className={`min-h-[38px] px-4 text-xs font-bold uppercase tracking-wider border-b-2 transition-all cursor-pointer ${
+                className={`min-h-[38px] px-4 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
                   activeTab === 'CUSTOM'
-                    ? 'border-[#E10600] text-white'
-                    : 'border-transparent text-neutral-400 hover:text-white'
+                    ? 'border-brand text-ink'
+                    : 'border-transparent text-muted hover:text-ink'
                 }`}
               >
-                Custom Food
+                Custom food
               </button>
             </div>
 
             {/* Modal Content */}
             <div className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
               <div className="flex items-center justify-between gap-3">
-                <label htmlFor="food-quantity" className="text-xs font-semibold text-neutral-300">
-                  Servings to log
+                <label htmlFor="food-quantity" className="text-xs font-semibold text-ink-2">
+                  Servings
                 </label>
                 <input
                   id="food-quantity"
@@ -1388,20 +1401,20 @@ export const NutritionPage = () => {
                   step="0.25"
                   value={quantity}
                   onChange={(e) => setQuantity(Math.min(10, Math.max(0.25, Number(e.target.value) || 0.25)))}
-                  className="w-24 min-h-[40px] bg-[#0B0B0B] border border-white/10 rounded-xl px-3 text-sm text-white focus:outline-none focus:border-[#E10600]"
+                  className="w-24 min-h-[40px] bg-input border border-line-strong rounded-[10px] px-3 text-sm text-ink focus:outline-none focus:border-brand"
                 />
               </div>
               {activeTab === 'CODEX' ? (
                 <>
                   {/* Search Bar */}
                   <div className="relative">
-                    <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       placeholder="Search foods (e.g. dal, roti, paneer, rice)..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      className="w-full min-h-[44px] pl-10 pr-4 bg-[#0B0B0B] border border-white/10 rounded-xl text-xs sm:text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-[#E10600] transition-colors"
+                      className="w-full min-h-[44px] pl-10 pr-4 bg-input border border-line-strong rounded-[10px] text-xs sm:text-sm text-ink placeholder:text-muted focus:outline-none focus:border-brand transition-colors"
                     />
                   </div>
                   <label className="block">
@@ -1409,7 +1422,7 @@ export const NutritionPage = () => {
                     <select
                       value={foodCategory}
                       onChange={(e) => setFoodCategory(e.target.value)}
-                      className="w-full min-h-[42px] bg-[#0B0B0B] border border-white/10 rounded-xl px-3 text-xs text-white focus:outline-none focus:border-[#E10600]"
+                      className="w-full min-h-[42px] bg-input border border-line-strong rounded-[10px] px-3 text-xs text-ink focus:outline-none focus:border-brand"
                     >
                       {FOOD_CATEGORIES.map((category) => (
                         <option key={category} value={category}>
@@ -1420,12 +1433,12 @@ export const NutritionPage = () => {
                   </label>
 
                   {/* List of foods */}
-                  <div className="max-h-72 overflow-y-auto border border-white/10 rounded-2xl bg-[#0B0B0B] divide-y divide-white/[0.04]">
+                  <div className="max-h-72 overflow-y-auto border border-line rounded-[10px] bg-surface-2 divide-y divide-line">
                     {filteredFoods.length === 0 ? (
-                      <div className="p-6 text-center text-xs text-neutral-400 font-mono">
+                      <div className="p-6 text-center text-xs text-muted">
                         {foods.length === 0
-                          ? (isFoodsLoading ? 'Loading the food catalogue…' : 'Food catalogue unavailable. Check your connection and reload.')
-                          : `No foods match "${searchQuery}". Try another category or use Custom Food.`}
+                          ? (isFoodsLoading ? 'Loading food library…' : 'Food library unavailable. Check your connection and reload.')
+                          : `No foods match "${searchQuery}". Try another category or add a custom food.`}
                       </div>
                     ) : (
                       filteredFoods.map((food) => (
@@ -1434,15 +1447,15 @@ export const NutritionPage = () => {
                           key={food._id || food.slug}
                           onClick={() => handleAddFoodToPhase(food)}
                           disabled={isSaving}
-                          className="w-full text-left p-3.5 flex items-center justify-between gap-3 hover:bg-[#181818] disabled:opacity-50 transition-colors cursor-pointer text-xs"
+                          className="w-full text-left p-3.5 flex items-center justify-between gap-3 hover:bg-surface-3 disabled:opacity-50 transition-colors cursor-pointer text-xs"
                         >
                           <span>
-                            <span className="block font-semibold text-white text-xs sm:text-sm">{food.name}</span>
-                            <span className="block text-[11px] font-mono text-neutral-400 mt-0.5">
-                              {food.portion} · {food.cuisine} · <strong className="text-white">{food.calories} kcal</strong> ({food.protein}P · {food.carbs}C · {food.fat}F)
+                            <span className="block font-semibold text-ink text-xs sm:text-sm">{food.name}</span>
+                            <span className="block text-xs font-mono text-muted mt-0.5 tabular-nums">
+                              {food.portion} · {food.cuisine} · <strong className="text-ink">{food.calories} kcal</strong> ({food.protein}P · {food.carbs}C · {food.fat}F)
                             </span>
                           </span>
-                          <span className="min-h-[38px] px-3 bg-[#1A1A1A] text-neutral-300 rounded-xl text-xs font-mono font-bold flex items-center gap-1 shrink-0">
+                          <span className="min-h-[36px] px-3 bg-surface border border-line text-ink-2 rounded-[8px] text-xs font-semibold flex items-center gap-1 shrink-0">
                             <Plus className="w-3.5 h-3.5" />
                             <span>Add</span>
                           </span>
@@ -1455,51 +1468,51 @@ export const NutritionPage = () => {
                 /* Custom Food Form */
                 <form onSubmit={handleCreateCustomFood} className="space-y-4">
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block">
-                      Food or Meal Description *
+                    <label className="text-xs font-semibold text-ink-2 block">
+                      Food or meal name *
                     </label>
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Steak Burrito Bowl, Post-Workout Smoothie"
+                      placeholder="e.g. Chicken rice bowl, whey shake"
                       value={customFood.name}
                       onChange={(e) => setCustomFood({ ...customFood, name: e.target.value })}
-                      className="w-full min-h-[44px] bg-[#0B0B0B] border border-white/10 rounded-xl px-4 text-xs sm:text-sm text-white focus:outline-none focus:border-[#E10600]"
+                      className="w-full min-h-[44px] bg-input border border-line-strong rounded-[10px] px-4 text-xs sm:text-sm text-ink placeholder:text-muted focus:outline-none focus:border-brand"
                     />
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block">
-                        Serving / Portion
+                      <label className="text-xs font-semibold text-ink-2 block">
+                        Serving size
                       </label>
                       <input
                         type="text"
-                        placeholder="e.g. 1 Bowl, 200g"
+                        placeholder="e.g. 1 bowl, 200g"
                         value={customFood.portion}
                         onChange={(e) => setCustomFood({ ...customFood, portion: e.target.value })}
-                        className="w-full min-h-[44px] bg-[#0B0B0B] border border-white/10 rounded-xl px-4 text-xs sm:text-sm text-white focus:outline-none focus:border-[#E10600]"
+                        className="w-full min-h-[44px] bg-input border border-line-strong rounded-[10px] px-4 text-xs sm:text-sm text-ink placeholder:text-muted focus:outline-none focus:border-brand"
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block">
+                      <label className="text-xs font-semibold text-ink-2 block">
                         Calories (kcal)
                       </label>
                       <input
                         type="number"
                         min="0"
                         max="20000"
-                        placeholder="Auto-calc from macros"
+                        placeholder="Auto from macros"
                         value={customFood.calories}
                         onChange={(e) => setCustomFood({ ...customFood, calories: e.target.value })}
-                        className="w-full min-h-[44px] bg-[#0B0B0B] border border-white/10 rounded-xl px-4 text-xs sm:text-sm text-white focus:outline-none focus:border-[#E10600]"
+                        className="w-full min-h-[44px] bg-input border border-line-strong rounded-[10px] px-4 text-xs sm:text-sm text-ink placeholder:text-muted focus:outline-none focus:border-brand"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-3 gap-2.5">
                     <div className="space-y-1.5">
-                      <label className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400 block">
+                      <label className="text-xs font-semibold text-[var(--success-ink)] block">
                         Protein (g)
                       </label>
                       <input
@@ -1510,12 +1523,12 @@ export const NutritionPage = () => {
                         placeholder="0"
                         value={customFood.protein}
                         onChange={(e) => setCustomFood({ ...customFood, protein: e.target.value })}
-                        className="w-full min-h-[44px] bg-[#0B0B0B] border border-white/10 rounded-xl px-3 text-xs sm:text-sm text-white focus:outline-none focus:border-[#E10600]"
+                        className="w-full min-h-[44px] bg-input border border-line-strong rounded-[10px] px-3 text-xs sm:text-sm text-ink focus:outline-none focus:border-brand"
                       />
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-[11px] font-semibold uppercase tracking-wider text-amber-400 block">
+                      <label className="text-xs font-semibold text-[var(--warn-ink)] block">
                         Carbs (g)
                       </label>
                       <input
@@ -1526,12 +1539,12 @@ export const NutritionPage = () => {
                         placeholder="0"
                         value={customFood.carbs}
                         onChange={(e) => setCustomFood({ ...customFood, carbs: e.target.value })}
-                        className="w-full min-h-[44px] bg-[#0B0B0B] border border-white/10 rounded-xl px-3 text-xs sm:text-sm text-white focus:outline-none focus:border-[#E10600]"
+                        className="w-full min-h-[44px] bg-input border border-line-strong rounded-[10px] px-3 text-xs sm:text-sm text-ink focus:outline-none focus:border-brand"
                       />
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-[11px] font-semibold uppercase tracking-wider text-sky-400 block">
+                      <label className="text-xs font-semibold text-[var(--info-ink)] block">
                         Fat (g)
                       </label>
                       <input
@@ -1542,7 +1555,7 @@ export const NutritionPage = () => {
                         placeholder="0"
                         value={customFood.fat}
                         onChange={(e) => setCustomFood({ ...customFood, fat: e.target.value })}
-                        className="w-full min-h-[44px] bg-[#0B0B0B] border border-white/10 rounded-xl px-3 text-xs sm:text-sm text-white focus:outline-none focus:border-[#E10600]"
+                        className="w-full min-h-[44px] bg-input border border-line-strong rounded-[10px] px-3 text-xs sm:text-sm text-ink focus:outline-none focus:border-brand"
                       />
                     </div>
                   </div>
@@ -1550,10 +1563,10 @@ export const NutritionPage = () => {
                   <button
                     type="submit"
                     disabled={isSaving}
-                    className="w-full min-h-[44px] bg-[#E10600] hover:bg-[#C40500] disabled:opacity-50 text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg shadow-red-950/50 cursor-pointer active:scale-95 flex items-center justify-center gap-1.5 mt-2"
+                    className="w-full min-h-[44px] bg-brand hover:bg-brand-hover disabled:opacity-50 text-white rounded-[10px] text-xs font-semibold cursor-pointer flex items-center justify-center gap-1.5 mt-2"
                   >
                     <Plus className="w-4 h-4" />
-                    <span>Log Custom Fuel</span>
+                    <span>Add custom food</span>
                   </button>
                 </form>
               )}
@@ -1562,19 +1575,20 @@ export const NutritionPage = () => {
         </div>
       )}
 
-      {/* ── TARGETS CALIBRATION MODAL ── */}
+      {/* Edit Targets Modal */}
       {isEditingTargets && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6 animate-in fade-in duration-200">
-          <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] w-full max-w-md p-6 space-y-5 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#2E2E2E] pb-3.5">
+        <div className="fixed inset-0 z-50 rr-modal-backdrop flex items-center justify-center p-3.5 sm:p-6">
+          <div className="rr-modal w-full max-w-md p-6 space-y-5">
+            <div className="flex items-center justify-between border-b border-line pb-3.5">
               <div className="flex items-center gap-2">
-                <Target className="w-5 h-5 text-[#E10600]" />
-                <h3 className="text-base font-bold text-white font-brand">Calibrate Daily Targets</h3>
+                <Target className="w-5 h-5 text-brand" />
+                <h3 className="text-base font-bold text-ink font-brand">Edit daily targets</h3>
               </div>
               <button
+                type="button"
                 onClick={() => setIsEditingTargets(false)}
                 aria-label="Close modal"
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-neutral-400 hover:text-white rounded-lg transition-colors cursor-pointer"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-muted hover:text-ink hover:bg-surface-2 rounded-[8px] transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1582,7 +1596,7 @@ export const NutritionPage = () => {
 
             <form onSubmit={handleSaveTargets} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block">
+                <label className="text-xs font-semibold text-ink-2 block">
                   Daily calorie target (kcal)
                 </label>
                 <input
@@ -1592,13 +1606,13 @@ export const NutritionPage = () => {
                   max="15000"
                   value={tempTargets.calories}
                   onChange={(e) => setTempTargets({ ...tempTargets, calories: Number(e.target.value) })}
-                  className="w-full min-h-[44px] bg-[#0B0B0B] border border-white/10 rounded-xl px-4 text-xs sm:text-sm text-white focus:outline-none focus:border-[#E10600]"
+                  className="w-full min-h-[44px] bg-input border border-line-strong rounded-[10px] px-4 text-xs sm:text-sm text-ink focus:outline-none focus:border-brand"
                 />
               </div>
 
               <div className="grid grid-cols-3 gap-2.5">
                 <div className="space-y-1.5">
-                  <label className="text-[11px] font-semibold uppercase text-emerald-400 block">
+                  <label className="text-xs font-semibold text-[var(--success-ink)] block">
                     Protein (g)
                   </label>
                   <input
@@ -1608,12 +1622,12 @@ export const NutritionPage = () => {
                     max="1000"
                     value={tempTargets.protein}
                     onChange={(e) => setTempTargets({ ...tempTargets, protein: Number(e.target.value) })}
-                    className="w-full min-h-[44px] bg-[#0B0B0B] border border-white/10 rounded-xl px-3 text-xs sm:text-sm text-white focus:outline-none focus:border-[#E10600]"
+                    className="w-full min-h-[44px] bg-input border border-line-strong rounded-[10px] px-3 text-xs sm:text-sm text-ink focus:outline-none focus:border-brand"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[11px] font-semibold uppercase text-amber-400 block">
+                  <label className="text-xs font-semibold text-[var(--warn-ink)] block">
                     Carbs (g)
                   </label>
                   <input
@@ -1623,12 +1637,12 @@ export const NutritionPage = () => {
                     max="2000"
                     value={tempTargets.carbs}
                     onChange={(e) => setTempTargets({ ...tempTargets, carbs: Number(e.target.value) })}
-                    className="w-full min-h-[44px] bg-[#0B0B0B] border border-white/10 rounded-xl px-3 text-xs sm:text-sm text-white focus:outline-none focus:border-[#E10600]"
+                    className="w-full min-h-[44px] bg-input border border-line-strong rounded-[10px] px-3 text-xs sm:text-sm text-ink focus:outline-none focus:border-brand"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[11px] font-semibold uppercase text-sky-400 block">
+                  <label className="text-xs font-semibold text-[var(--info-ink)] block">
                     Fat (g)
                   </label>
                   <input
@@ -1638,14 +1652,14 @@ export const NutritionPage = () => {
                     max="1000"
                     value={tempTargets.fat}
                     onChange={(e) => setTempTargets({ ...tempTargets, fat: Number(e.target.value) })}
-                    className="w-full min-h-[44px] bg-[#0B0B0B] border border-white/10 rounded-xl px-3 text-xs sm:text-sm text-white focus:outline-none focus:border-[#E10600]"
+                    className="w-full min-h-[44px] bg-input border border-line-strong rounded-[10px] px-3 text-xs sm:text-sm text-ink focus:outline-none focus:border-brand"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block">
-                  Daily Water Target (ml)
+                <label className="text-xs font-semibold text-ink-2 block">
+                  Daily water target (ml)
                 </label>
                 <input
                   type="number"
@@ -1655,24 +1669,24 @@ export const NutritionPage = () => {
                   max="20000"
                   value={tempTargets.waterMl}
                   onChange={(e) => setTempTargets({ ...tempTargets, waterMl: Number(e.target.value) })}
-                  className="w-full min-h-[44px] bg-[#0B0B0B] border border-white/10 rounded-xl px-4 text-xs sm:text-sm text-white focus:outline-none focus:border-[#E10600]"
+                  className="w-full min-h-[44px] bg-input border border-line-strong rounded-[10px] px-4 text-xs sm:text-sm text-ink focus:outline-none focus:border-brand"
                 />
               </div>
 
-              <div className="flex gap-3 pt-2 border-t border-[#2E2E2E]">
+              <div className="flex gap-3 pt-2 border-t border-line">
                 <button
                   type="button"
                   onClick={() => setIsEditingTargets(false)}
-                  className="flex-1 min-h-[44px] bg-[#0B0B0B] hover:bg-[#1E1E1E] border border-white/10 rounded-xl text-xs font-semibold uppercase text-white cursor-pointer"
+                  className="flex-1 min-h-[44px] bg-surface-2 hover:bg-surface-3 border border-line rounded-[10px] text-xs font-semibold text-ink cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="flex-1 min-h-[44px] bg-[#E10600] hover:bg-[#C40500] disabled:opacity-50 text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg shadow-red-950/50 cursor-pointer active:scale-95"
+                  className="flex-1 min-h-[44px] bg-brand hover:bg-brand-hover disabled:opacity-50 text-white rounded-[10px] text-xs font-semibold cursor-pointer"
                 >
-                  Save Targets
+                  Save targets
                 </button>
               </div>
             </form>
@@ -1684,9 +1698,9 @@ export const NutritionPage = () => {
         onCancel={() => setIsClearConfirmOpen(false)}
         onConfirm={confirmClearDay}
         isLoading={isSaving}
-        title="Clear Food Log?"
+        title="Clear food log?"
         message={`Clear all food entries for ${isToday ? 'today' : formatSelectedDate(selectedDate)}?`}
-        confirmLabel="Clear Entries"
+        confirmLabel="Clear entries"
         variant="danger"
       />
     </div>

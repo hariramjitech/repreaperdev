@@ -12,7 +12,6 @@ import {
   Trophy,
   Calendar,
   CheckCircle2,
-  Sparkles,
   ArrowRight,
   Loader2,
   AlertCircle,
@@ -76,7 +75,7 @@ export const DashboardPage = () => {
           if (questRes.status === 'fulfilled' && Array.isArray(qList)) {
             setQuests(qList);
           } else {
-            failures.push('daily quests');
+            failures.push('daily goals');
           }
           const prList = prRes.value?.data?.records || prRes.value?.records;
           if (prRes.status === 'fulfilled' && Array.isArray(prList)) {
@@ -92,7 +91,7 @@ export const DashboardPage = () => {
           } else {
             failures.push('active workout');
           }
-          if (failures.length) setDashboardError(`Some dashboard data could not be loaded: ${failures.join(', ')}.`);
+          if (failures.length) setDashboardError(`Some data could not be loaded: ${failures.join(', ')}.`);
         }
       } catch (err) {
         if (isMounted) setDashboardError(err?.message || 'Dashboard data could not be loaded.');
@@ -115,13 +114,13 @@ export const DashboardPage = () => {
       const res = await progressionService.claimSanctuaryOfRest();
       setFeedbackMessage({
         type: 'SUCCESS',
-        text: res.message || 'Sanctuary of Rest claimed! Recovery XP awarded.',
+        text: res.message || 'Rest day credit claimed (+5 XP).',
       });
       await refetchProfile();
     } catch (err) {
       setFeedbackMessage({
         type: 'ERROR',
-        text: err.message || 'Sanctuary of Rest has already been claimed today.',
+        text: err.message || 'Rest day credit has already been claimed today.',
       });
     } finally {
       setIsClaimingRest(false);
@@ -135,7 +134,7 @@ export const DashboardPage = () => {
       const res = await questService.claim(questId);
       setFeedbackMessage({
         type: 'SUCCESS',
-        text: res.message || 'Quest reward added to your progression ledger!',
+        text: res.message || 'Goal reward claimed.',
       });
       const updatedQuests = await questService.getDaily();
       if (updatedQuests?.data?.quests) {
@@ -145,7 +144,7 @@ export const DashboardPage = () => {
     } catch (err) {
       setFeedbackMessage({
         type: 'ERROR',
-        text: err.message || 'Failed to claim quest reward.',
+        text: err.message || 'Failed to claim reward.',
       });
     } finally {
       setClaimingQuestId(null);
@@ -179,7 +178,7 @@ export const DashboardPage = () => {
         isToday: true,
         tag: 'Today',
         timeStr,
-        label: 'Resume Workout',
+        label: 'Resume workout',
         sessionName: cleanTitle,
         notice: null,
       };
@@ -190,10 +189,10 @@ export const DashboardPage = () => {
       return {
         isYesterday: true,
         tag: 'Yesterday',
-        label: "Resume Yesterday's Workout",
+        label: 'Resume yesterday’s workout',
         sessionName: cleanTitle,
         dateLabel: yesterdayLabel,
-        notice: `Unfinished workout from yesterday (${yesterdayLabel}). Resume to complete it, or discard to start fresh for today.`,
+        notice: `Unfinished workout from yesterday (${yesterdayLabel}). Resume to finish it, or discard to start a new session.`,
       };
     }
 
@@ -202,10 +201,10 @@ export const DashboardPage = () => {
     return {
       isOld: true,
       tag: `${daysAgo}d ago`,
-      label: `Resume Session (${dateLabel})`,
+      label: `Resume workout (${dateLabel})`,
       sessionName: cleanTitle,
       dateLabel,
-      notice: `Unfinished workout from ${dateLabel} (${daysAgo} days ago). Resume to complete or discard to start fresh.`,
+      notice: `Unfinished workout from ${dateLabel} (${daysAgo} days ago). Resume to finish or discard it.`,
     };
   }, [activeWorkout]);
 
@@ -236,7 +235,7 @@ export const DashboardPage = () => {
       if (refetchProfile) refetchProfile();
     } catch (err) {
       console.error('[Discard Workout Failed]:', err);
-      setFeedbackMessage({ type: 'ERROR', text: err?.message || 'Failed to discard active session' });
+      setFeedbackMessage({ type: 'ERROR', text: err?.message || 'Failed to discard session' });
       setIsDiscardConfirmOpen(false);
     } finally {
       setIsDiscarding(false);
@@ -253,90 +252,77 @@ export const DashboardPage = () => {
   const completedQuestsCount = quests.filter((q) => q.isCompleted || q.isClaimed).length;
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white pb-36 selection:bg-[#E10600] selection:text-white">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 space-y-6">
+    <div className="min-h-screen bg-app text-ink pb-28 lg:pb-12">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 space-y-5">
         {dashboardError && (
-          <div className="flex flex-col gap-3 rounded-[10px] border border-amber-500/30 bg-amber-950/25 p-4 text-sm text-amber-100 sm:flex-row sm:items-center sm:justify-between" role="alert">
-            <span>{dashboardError} Empty sections may be incomplete, not empty.</span>
+          <div className="flex flex-col gap-3 rounded-xl rr-alert-warn p-4 text-sm sm:flex-row sm:items-center sm:justify-between" role="alert">
+            <span>{dashboardError}</span>
             <button
               onClick={() => setDashboardReloadKey((key) => key + 1)}
               disabled={isLoadingDashboard}
-              className="min-h-[40px] rounded-[8px] bg-[#1A1A1E] border border-[#2E2E36] px-4 py-2 text-xs font-semibold hover:bg-[#24242A] disabled:opacity-50 cursor-pointer"
+              className="min-h-[38px] rounded-lg bg-surface border border-line px-4 py-1.5 text-xs font-semibold text-ink hover:bg-surface-2 disabled:opacity-50 cursor-pointer shrink-0"
             >
               {isLoadingDashboard ? 'Retrying…' : 'Retry'}
             </button>
           </div>
         )}
 
-        {/* Onboarding Incomplete Alert */}
         {!isOnboardingCompleted && (
-          <div className="p-4 sm:p-5 rounded-[12px] bg-gradient-to-r from-[#1A1A20] to-[#131317] border border-[#E10600]/45 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
-              <div className="w-10 h-10 rounded-[9px] bg-[#E10600]/15 border border-[#E10600]/35 flex items-center justify-center shrink-0">
-                <Sparkles className="w-5 h-5 text-[#E10600]" />
-              </div>
-              <div>
-                <h3 className="font-semibold text-white text-sm sm:text-base">Complete your athlete setup</h3>
-                <p className="text-xs text-neutral-400 mt-0.5">
-                  Configure your equipment, primary goals, and schedule to unlock automated routines.
-                </p>
-              </div>
+          <div className="p-4 sm:p-5 rounded-xl bg-surface border border-brand/35 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[var(--shadow-card)]">
+            <div>
+              <h3 className="font-semibold text-ink text-sm sm:text-base">Finish setting up your profile</h3>
+              <p className="text-xs text-ink-2 mt-0.5">
+                Add your equipment, goal, and weekly schedule to tailor routine suggestions.
+              </p>
             </div>
             <Link
               to="/onboarding"
-              className="min-h-[44px] px-5 py-2.5 rounded-[8px] bg-[#E10600] hover:bg-[#C90500] text-white text-xs font-semibold shrink-0 flex items-center justify-center gap-2 transition-colors"
+              className="min-h-[40px] px-4 py-2 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-semibold shrink-0 flex items-center justify-center gap-1.5 transition-colors"
             >
               <span>Complete setup</span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
         )}
 
-        {/* Global Feedback Banner */}
         {feedbackMessage && (
           <div
-            className={`p-4 rounded-[10px] border text-xs sm:text-sm flex items-center justify-between ${
-              feedbackMessage.type === 'SUCCESS'
-                ? 'bg-emerald-950/30 border-emerald-500/40 text-emerald-200'
-                : 'bg-red-950/30 border-red-500/40 text-red-200'
+            className={`p-3.5 rounded-xl text-sm flex items-center justify-between ${
+              feedbackMessage.type === 'SUCCESS' ? 'rr-alert-success' : 'rr-alert-danger'
             }`}
           >
             <div className="flex items-center gap-2.5">
               {feedbackMessage.type === 'SUCCESS' ? (
-                <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-400" />
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
               ) : (
-                <AlertCircle className="w-5 h-5 shrink-0 text-red-400" />
+                <AlertCircle className="w-4 h-4 shrink-0" />
               )}
               <span>{feedbackMessage.text}</span>
             </div>
             <button
               onClick={() => setFeedbackMessage(null)}
-              className="text-xs font-medium uppercase tracking-wider opacity-80 hover:opacity-100 ml-2 cursor-pointer"
+              className="text-xs font-medium opacity-80 hover:opacity-100 ml-3 cursor-pointer"
             >
               Dismiss
             </button>
           </div>
         )}
 
-        {/* ── ATHLETE COMMAND HERO ── */}
-        <section className="relative overflow-hidden p-5 sm:p-7 rounded-[14px] bg-gradient-to-b from-[#19191E] to-[#111114] border border-[#27272E] shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_16px_40px_-16px_rgba(0,0,0,0.8)]">
-          <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-[#E10600] via-[#FF4D47] to-transparent" />
-          <div className="absolute inset-0 rr-grid-bg opacity-35 pointer-events-none" />
-
-          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-            {/* Athlete Crest & Identity */}
-            <div className="flex items-center gap-4 sm:gap-5">
+        {/* Athlete Overview Card */}
+        <section className="p-5 sm:p-6 rounded-xl bg-surface border border-line shadow-[var(--shadow-card)]">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+            <div className="flex items-center gap-4">
               <div className="relative shrink-0">
                 <div
-                  className="w-16 h-16 sm:w-20 sm:h-20 rounded-[13px] border-2 flex items-center justify-center font-brand font-bold text-2xl sm:text-3xl overflow-hidden bg-[#0B0B0B] shadow-lg"
+                  className="w-16 h-16 sm:w-18 sm:h-18 rounded-xl border-2 flex items-center justify-center font-brand font-bold text-2xl overflow-hidden bg-surface-2"
                   style={{ borderColor: rankInfo?.badgeColor || '#94A3B8' }}
                 >
                   {profile?.avatarUrl || clerkUser?.imageUrl ? (
                     <img
                       src={profile?.avatarUrl || clerkUser?.imageUrl}
                       alt={athleteName}
-                      width="80"
-                      height="80"
+                      width="72"
+                      height="72"
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -346,43 +332,43 @@ export const DashboardPage = () => {
                   )}
                 </div>
                 <div
-                  className="absolute -bottom-2 -right-2 px-2 py-0.5 rounded-[5px] text-[10px] font-bold tracking-wider border uppercase bg-[#0B0B0B] tabular-nums shadow-md"
+                  className="absolute -bottom-1.5 -right-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold border bg-surface tabular-nums"
                   style={{
                     borderColor: rankInfo?.badgeColor || '#94A3B8',
                     color: rankInfo?.badgeColor || '#94A3B8',
                   }}
                 >
-                  LVL {level || 1}
+                  Lv {level || 1}
                 </div>
               </div>
 
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span
-                    className="text-[11px] font-bold tracking-wider uppercase px-2.5 py-0.5 rounded-[5px] bg-[#0C0C0F] border"
+                    className="text-xs font-semibold px-2 py-0.5 rounded bg-surface-2 border"
                     style={{
                       color: rankInfo?.badgeColor || '#94A3B8',
-                      borderColor: `${rankInfo?.badgeColor || '#94A3B8'}45`,
+                      borderColor: `${rankInfo?.badgeColor || '#94A3B8'}40`,
                     }}
                   >
-                    {rank || 'IRON'}
+                    {rank || 'Trainee'}
                   </span>
-                  <span className="text-xs text-neutral-400 font-medium truncate">
-                    {rankInfo?.title || 'Initiate of the Crucible'}
-                  </span>
+                  {rankInfo?.title && (
+                    <span className="text-xs text-muted truncate">{rankInfo.title}</span>
+                  )}
                 </div>
-                <h1 className="font-brand text-xl sm:text-3xl font-bold text-white mt-1.5 tracking-tight truncate uppercase">
+                <h1 className="font-brand text-xl sm:text-2xl font-bold text-ink mt-1 truncate">
                   {athleteName}
                 </h1>
-                <div className="flex items-center gap-3 text-xs text-neutral-400 mt-1">
+                <div className="flex items-center gap-3 text-xs text-ink-2 mt-0.5">
                   <span>
-                    Lifetime: <strong className="text-white font-mono tabular-nums">{formatXp(xp)}</strong>
+                    Total XP: <strong className="text-ink font-mono tabular-nums">{formatXp(xp)}</strong>
                   </span>
                   {Number(profile?.blood) > 0 && (
                     <>
                       <span>·</span>
-                      <span className="text-[#FF4D47] font-semibold flex items-center gap-1 font-mono tabular-nums">
-                        <Droplets className="w-3.5 h-3.5 text-[#E10600] fill-current" />
+                      <span className="text-brand-ink font-semibold flex items-center gap-1 font-mono tabular-nums">
+                        <Droplets className="w-3.5 h-3.5 fill-current" />
                         {formatBlood(profile?.blood)}
                       </span>
                     </>
@@ -391,29 +377,25 @@ export const DashboardPage = () => {
               </div>
             </div>
 
-            {/* Quick Actions */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full md:w-auto">
               {activeWorkout ? (
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => navigate(`/workouts/active?id=${activeWorkout._id}`)}
-                    className={`min-h-[46px] px-5 py-2.5 rounded-[9px] font-semibold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer shrink-0 shadow-lg ${
+                    className={`min-h-[44px] px-4 py-2 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0 ${
                       activeSessionDateInfo?.isYesterday || activeSessionDateInfo?.isOld
                         ? 'bg-amber-500 hover:bg-amber-400 text-black'
-                        : 'bg-emerald-500 hover:bg-emerald-400 text-black'
+                        : 'bg-emerald-600 hover:bg-emerald-500 text-white'
                     }`}
                   >
                     <Play className="w-4 h-4 fill-current shrink-0" />
-                    <span>{activeSessionDateInfo?.label || 'Resume Workout'}</span>
-                    <span className="text-xs opacity-75 font-medium">
-                      · {activeSessionDateInfo?.tag || 'Active'}
-                    </span>
+                    <span>{activeSessionDateInfo?.label || 'Resume workout'}</span>
                   </button>
                   <button
                     onClick={() => setIsDiscardConfirmOpen(true)}
-                    title="Discard Active Session"
-                    aria-label="Discard Active Session"
-                    className="min-h-[46px] min-w-[46px] p-2.5 rounded-[9px] bg-[#0D0D10] hover:bg-red-950/40 border border-[#2C2C34] hover:border-red-500/50 text-neutral-400 hover:text-red-400 transition-colors flex items-center justify-center shrink-0 cursor-pointer"
+                    title="Discard active workout"
+                    aria-label="Discard active workout"
+                    className="min-h-[44px] min-w-[44px] p-2.5 rounded-lg bg-surface-2 hover:bg-surface-3 border border-line text-ink-2 hover:text-brand-ink transition-colors flex items-center justify-center shrink-0 cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -421,58 +403,55 @@ export const DashboardPage = () => {
               ) : (
                 <button
                   onClick={handleStartWorkout}
-                  className="w-full sm:w-auto min-h-[46px] px-6 py-2.5 rounded-[9px] bg-[#E10600] hover:bg-[#C90500] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_8px_22px_-6px_rgba(225,6,0,0.55)] transition-all cursor-pointer shrink-0 active:scale-[0.985]"
+                  className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-lg bg-brand hover:bg-brand-hover text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
                 >
                   <Play className="w-4 h-4 fill-current" />
-                  <span>Start Session</span>
+                  <span>Start workout</span>
                 </button>
               )}
 
               <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center">
                 <Link
                   to="/workouts"
-                  className="min-h-[44px] px-3 sm:px-3.5 py-2.5 rounded-[9px] bg-[#121216] hover:bg-[#1E1E24] border border-[#2A2A32] text-xs font-semibold text-neutral-200 hover:text-white transition-colors flex items-center justify-center gap-1.5 sm:gap-2 shrink-0 whitespace-nowrap"
+                  className="min-h-[42px] px-3 py-2 rounded-lg bg-surface-2 hover:bg-surface-3 border border-line text-xs font-medium text-ink transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
                 >
-                  <Dumbbell className="w-4 h-4 text-[#E10600] shrink-0" />
+                  <Dumbbell className="w-3.5 h-3.5 text-brand shrink-0" />
                   <span>Routines</span>
                 </Link>
-
                 <Link
                   to="/workouts?tab=history"
-                  className="min-h-[44px] px-3 sm:px-3.5 py-2.5 rounded-[9px] bg-[#121216] hover:bg-[#1E1E24] border border-[#2A2A32] text-xs font-semibold text-neutral-200 hover:text-white transition-colors flex items-center justify-center gap-1.5 sm:gap-2 shrink-0 whitespace-nowrap"
+                  className="min-h-[42px] px-3 py-2 rounded-lg bg-surface-2 hover:bg-surface-3 border border-line text-xs font-medium text-ink transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
                 >
-                  <Calendar className="w-4 h-4 text-neutral-400 shrink-0" />
+                  <Calendar className="w-3.5 h-3.5 text-muted shrink-0" />
                   <span>History</span>
                 </Link>
-
                 <Link
                   to="/overload"
-                  className="min-h-[44px] px-3 sm:px-3.5 py-2.5 rounded-[9px] bg-[#121216] hover:bg-[#1E1E24] border border-[#2A2A32] text-xs font-semibold text-neutral-200 hover:text-white transition-colors flex items-center justify-center gap-1.5 sm:gap-2 shrink-0 whitespace-nowrap"
+                  className="min-h-[42px] px-3 py-2 rounded-lg bg-surface-2 hover:bg-surface-3 border border-line text-xs font-medium text-ink transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
                 >
-                  <TrendingUp className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Overload</span>
+                  <TrendingUp className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                  <span>Progress</span>
                 </Link>
               </div>
             </div>
           </div>
 
-          {/* Unfinished Session Warning Banner */}
           {activeSessionDateInfo?.notice && (
-            <div className="relative z-10 mt-5 p-3.5 rounded-[9px] bg-amber-950/30 border border-amber-500/35 text-xs text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="mt-5 p-3.5 rounded-lg rr-alert-warn text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{activeSessionDateInfo.notice}</span>
               </div>
               <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
                 <button
                   onClick={() => navigate(`/workouts/active?id=${activeWorkout._id}`)}
-                  className="px-3 py-1.5 rounded-[6px] bg-amber-500 hover:bg-amber-400 text-black font-semibold text-xs transition-colors cursor-pointer"
+                  className="px-3 py-1.5 rounded-md bg-amber-500 hover:bg-amber-400 text-black font-semibold text-xs transition-colors cursor-pointer"
                 >
                   Resume
                 </button>
                 <button
                   onClick={() => setIsDiscardConfirmOpen(true)}
-                  className="px-3 py-1.5 rounded-[6px] bg-[#0B0B0B] hover:bg-red-950/50 border border-[#2E2E2E] text-neutral-300 hover:text-red-300 font-semibold text-xs transition-colors cursor-pointer"
+                  className="px-3 py-1.5 rounded-md bg-surface border border-line text-ink font-medium text-xs transition-colors cursor-pointer"
                 >
                   Discard
                 </button>
@@ -480,114 +459,105 @@ export const DashboardPage = () => {
             </div>
           )}
 
-          {/* Progression Meter */}
           {profile?.isXpMaxed || xp >= 7440 ? (
-            <div className="relative z-10 mt-6 pt-5 border-t border-[#25252C]">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs font-semibold mb-2.5 gap-1">
-                <span className="text-[#FF4D47] font-semibold flex items-center gap-2">
-                  <Droplets className="w-4 h-4 text-[#E10600] fill-current shrink-0" />
+            <div className="mt-5 pt-5 border-t border-line">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs font-medium mb-2 gap-1">
+                <span className="text-brand-ink flex items-center gap-1.5">
+                  <Droplets className="w-3.5 h-3.5 fill-current shrink-0" />
                   Blood Ascendance · Tier {profile?.bloodLevel || 1} ({profile?.bloodRank ? profile.bloodRank.replace('_', ' ') : 'Sanguine Initiate'})
                 </span>
-                <span className="text-white font-mono font-semibold tabular-nums">
+                <span className="text-ink font-mono font-semibold tabular-nums">
                   {formatNumber(profile?.blood)} / 7,000 Blood
                 </span>
               </div>
-              <div className="w-full bg-[#0B0B0D] h-2.5 rounded-full overflow-hidden border border-[#25252C]">
+              <div className="w-full bg-surface-2 h-2 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-[#E10600] to-[#FF4D47] transition-all duration-500 ease-out rounded-full"
+                  className="h-full bg-brand transition-all duration-500 ease-out rounded-full"
                   style={{ width: `${Math.min(100, Math.round(((profile?.blood || 0) / 7000) * 100))}%` }}
                 />
               </div>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs text-neutral-400 mt-2.5 gap-1 tabular-nums">
-                <span>Daily Blood Pacing: Max 10 Blood/day</span>
-                <span className="text-white font-medium">
-                  {formatNumber(Math.max(0, 7000 - Number(profile?.blood || 0)))} Blood to Apex God
-                </span>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs text-muted mt-2 gap-1 tabular-nums">
+                <span>Daily cap: 10 Blood/day</span>
+                <span>{formatNumber(Math.max(0, 7000 - Number(profile?.blood || 0)))} Blood to max tier</span>
               </div>
             </div>
           ) : (
-            <div className="relative z-10 mt-6 pt-5 border-t border-[#25252C]">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs font-semibold mb-2.5 gap-1">
-                <span className="text-neutral-300 flex items-center gap-1.5 font-medium">
-                  <TrendingUp className="w-4 h-4 text-[#E10600] shrink-0" />
-                  Level {level || 1} of 7 Progression
+            <div className="mt-5 pt-5 border-t border-line">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs font-medium mb-2 gap-1">
+                <span className="text-ink-2">
+                  Level {level || 1} of 7
                 </span>
-                <span className="text-white font-mono text-xs tabular-nums">
-                  {formatNumber(levelProgress?.currentLevelXp)} /{' '}
-                  {formatNumber(levelProgress?.nextLevelXp, '990')} XP ({progressPercent}%)
+                <span className="text-ink font-mono tabular-nums">
+                  {formatNumber(levelProgress?.currentLevelXp)} / {formatNumber(levelProgress?.nextLevelXp, '990')} XP ({progressPercent}%)
                 </span>
               </div>
-              <div className="w-full bg-[#0B0B0D] h-2.5 rounded-full overflow-hidden border border-[#25252C]">
+              <div className="w-full bg-surface-2 h-2 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-[#E10600] to-[#FF4D47] transition-all duration-500 ease-out rounded-full"
+                  className="h-full bg-brand transition-all duration-500 ease-out rounded-full"
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
 
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs text-neutral-400 mt-2.5 gap-1 tabular-nums">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs text-muted mt-2 gap-1 tabular-nums">
                 <span>
                   {nextRankInfo ? (
                     <>
-                      Next Rank: <strong className="text-white font-semibold">{nextRankInfo.name}</strong>
+                      Next rank: <strong className="text-ink font-medium">{nextRankInfo.name}</strong>
                     </>
                   ) : (
-                    <span className="text-[#E10600] font-semibold">Max Level Reached</span>
+                    <span className="text-brand font-semibold">Max level reached</span>
                   )}
                 </span>
                 <span>
-                  <strong className="text-white font-mono">
-                    {formatNumber(Math.max(0, 7440 - Number(xp || 0)))} XP
-                  </strong>{' '}
-                  to Blood Ascendance
+                  <strong className="text-ink font-mono">{formatNumber(Math.max(0, 7440 - Number(xp || 0)))} XP</strong> to Blood Ascendance
                 </span>
               </div>
             </div>
           )}
         </section>
 
-        {/* ── TELEMETRY KPI STRIP ── */}
+        {/* Stats */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
           <StatCard
-            label="Current Rank"
+            label="Rank"
             value={rank || 'Trainee'}
-            sublabel={`Level ${level || 1} Athlete`}
+            sublabel={`Level ${level || 1}`}
             icon={Trophy}
             highlight
           />
           <StatCard
-            label="Lifetime XP"
+            label="Total XP"
             value={formatNumber(xp || 0)}
             sublabel={nextRankInfo ? `Next: ${nextRankInfo.name}` : 'Blood Ascendance'}
             icon={Flame}
           />
           <StatCard
-            label="Today's Goals"
+            label="Today's goals"
             value={`${completedQuestsCount} / ${quests.length || 0}`}
-            sublabel="Daily training objectives"
+            sublabel="Daily targets"
             icon={Target}
           />
           <StatCard
-            label="Personal Records"
+            label="Personal records"
             value={personalRecords.length}
-            sublabel="Verified strength PRs"
+            sublabel="Logged PRs"
             icon={TrendingUp}
           />
         </div>
 
-        {/* ── GRID: DAILY GOALS & RECOVERY ── */}
+        {/* Goals & Rest Day */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          {/* DAILY GOALS PANEL (2 COLUMNS) */}
-          <section className="lg:col-span-2 rounded-[12px] bg-gradient-to-b from-[#17171B] to-[#111114] border border-[#25252C] overflow-hidden">
-            <div className="px-5 py-4 border-b border-[#222228] flex items-center justify-between gap-2">
+          <section className="lg:col-span-2 rounded-xl bg-surface border border-line overflow-hidden shadow-[var(--shadow-card)]">
+            <div className="px-5 py-4 border-b border-line flex items-center justify-between gap-2">
               <div>
-                <h2 className="font-brand text-sm sm:text-base font-bold text-white uppercase tracking-tight">
-                  Today's Goals
+                <h2 className="font-brand text-base font-bold text-ink">
+                  Today's goals
                 </h2>
-                <p className="text-xs text-neutral-400 mt-0.5">
-                  Daily training objectives (up to 10 XP/day)
+                <p className="text-xs text-muted mt-0.5">
+                  Up to 10 XP per day
                 </p>
               </div>
-              <span className="font-mono text-[11px] px-2.5 py-1 rounded-[5px] bg-[#0D0D10] border border-[#24242B] text-neutral-400 shrink-0">
+              <span className="font-mono text-xs text-muted shrink-0">
                 Resets 00:00 UTC
               </span>
             </div>
@@ -595,37 +565,37 @@ export const DashboardPage = () => {
             {isLoadingDashboard ? (
               <div className="p-5 space-y-2.5">
                 {[1, 2, 3].map((i) => (
-                  <div key={i} className="h-14 bg-[#1B1B21] rounded-[8px] animate-pulse" />
+                  <div key={i} className="h-14 skeleton" />
                 ))}
               </div>
             ) : quests.length === 0 ? (
-              <div className="p-8 text-center text-sm text-neutral-400">
-                Log a workout today to unlock your daily training goals.
+              <div className="p-8 text-center text-sm text-ink-2">
+                Log a workout today to see your daily goals.
               </div>
             ) : (
-              <div className="divide-y divide-[#1E1E24]">
+              <div className="divide-y divide-line">
                 {quests.map((q) => {
                   const isClaiming = claimingQuestId === q._id;
                   return (
                     <div
                       key={q._id}
-                      className={`px-5 py-4 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-white/[0.015] ${
-                        q.isClaimed ? 'opacity-55' : ''
+                      className={`px-5 py-4 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                        q.isClaimed ? 'opacity-60' : ''
                       }`}
                     >
                       <div className="space-y-0.5 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-sm font-semibold text-white">{q.title}</span>
-                          <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-[4px] bg-[#E10600]/12 text-[#FF5752] border border-[#E10600]/25 tabular-nums">
+                          <span className="text-sm font-semibold text-ink">{q.title}</span>
+                          <span className="font-mono text-xs font-medium px-2 py-0.5 rounded rr-alert-danger tabular-nums">
                             +{q.xpReward} XP
                           </span>
                         </div>
-                        <p className="text-xs text-neutral-400">{q.description}</p>
+                        <p className="text-xs text-ink-2">{q.description}</p>
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end sm:justify-start">
                         {q.isClaimed ? (
-                          <span className="text-xs font-medium text-neutral-400 flex items-center gap-1.5">
+                          <span className="text-xs font-medium text-ink-2 flex items-center gap-1.5">
                             <CheckCircle2 className="w-4 h-4 text-emerald-500" />
                             Claimed
                           </span>
@@ -633,13 +603,13 @@ export const DashboardPage = () => {
                           <button
                             onClick={() => handleClaimQuest(q._id)}
                             disabled={isClaiming}
-                            className="w-full sm:w-auto min-h-[38px] px-4 py-1.5 rounded-[8px] bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                            className="w-full sm:w-auto min-h-[38px] px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                           >
                             {isClaiming ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
                             Claim
                           </button>
                         ) : (
-                          <span className="text-xs font-medium text-neutral-500 px-2.5 py-1 rounded-[5px] bg-[#0D0D10] border border-[#222228]">
+                          <span className="text-xs font-medium text-muted px-2.5 py-1 rounded-md bg-surface-2 border border-line">
                             In progress
                           </span>
                         )}
@@ -651,36 +621,34 @@ export const DashboardPage = () => {
             )}
           </section>
 
-          {/* REST DAY RECOVERY CARD */}
-          <section className="relative overflow-hidden p-5 sm:p-6 rounded-[12px] bg-gradient-to-b from-[#17171B] to-[#111114] border border-[#25252C] flex flex-col justify-between space-y-5">
-            <div className="absolute inset-0 rr-diagonal-stripes opacity-60 pointer-events-none" />
-            <div className="relative z-10">
+          <section className="p-5 sm:p-6 rounded-xl bg-surface border border-line shadow-[var(--shadow-card)] flex flex-col justify-between space-y-5">
+            <div>
               <div className="flex items-center justify-between">
-                <h2 className="font-brand text-sm sm:text-base font-bold text-white uppercase tracking-tight">
-                  Rest Day Recovery
+                <h2 className="font-brand text-base font-bold text-ink">
+                  Rest day
                 </h2>
-                <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-[4px] bg-[#E10600]/15 text-[#FF5752] border border-[#E10600]/30 tabular-nums">
+                <span className="font-mono text-xs font-medium px-2 py-0.5 rounded rr-alert-danger tabular-nums">
                   +5 XP
                 </span>
               </div>
-              <p className="text-xs text-neutral-400 mt-2.5 leading-relaxed">
-                Taking a scheduled rest day? Claim recovery credit once per day to keep your training streak active without lifting.
+              <p className="text-xs sm:text-sm text-ink-2 mt-2 leading-relaxed">
+                Taking a rest day today? Check in once per day to earn recovery XP without training.
               </p>
             </div>
 
             <button
               onClick={handleClaimRest}
               disabled={isClaimingRest}
-              className="relative z-10 w-full min-h-[44px] py-2.5 rounded-[9px] bg-[#1C1C22] hover:bg-[#25252C] border border-[#2E2E36] hover:border-[#42424D] text-xs font-semibold text-white transition-all flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full min-h-[42px] py-2 rounded-lg bg-surface-2 hover:bg-surface-3 border border-line hover:border-line-strong text-xs font-semibold text-ink transition-colors flex items-center justify-center gap-2 cursor-pointer"
             >
               {isClaimingRest ? (
                 <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#E10600]" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-brand" />
                   <span>Saving...</span>
                 </>
               ) : (
                 <>
-                  <RotateCcw className="w-3.5 h-3.5 text-[#E10600]" />
+                  <RotateCcw className="w-3.5 h-3.5 text-brand" />
                   <span>Claim rest day (+5 XP)</span>
                 </>
               )}
@@ -688,38 +656,37 @@ export const DashboardPage = () => {
           </section>
         </div>
 
-        {/* ── PERSONAL RECORDS & COMPETITIONS ── */}
+        {/* PRs & Competitions */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {/* PERSONAL RECORDS (PRs) */}
-          <section className="p-5 sm:p-6 rounded-[12px] bg-gradient-to-b from-[#17171B] to-[#111114] border border-[#25252C] space-y-4">
+          <section className="p-5 sm:p-6 rounded-xl bg-surface border border-line shadow-[var(--shadow-card)] space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-brand text-sm sm:text-base font-bold text-white uppercase tracking-tight">
-                Personal Records
+              <h2 className="font-brand text-base font-bold text-ink">
+                Personal records
               </h2>
-              <Link to="/workouts" className="text-xs text-neutral-400 hover:text-white flex items-center gap-1 font-medium transition-colors">
+              <Link to="/workouts" className="text-xs text-ink-2 hover:text-ink flex items-center gap-1 font-medium transition-colors">
                 <span>View all</span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </Link>
             </div>
 
             {personalRecords.length === 0 ? (
-              <div className="py-8 text-center text-xs text-neutral-500 border-t border-[#222228]">
-                No personal records logged yet. Complete a workout to set baseline PRs.
+              <div className="py-8 text-center text-xs text-muted border-t border-line">
+                No personal records yet. Finish a workout to record your baseline PRs.
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {personalRecords.slice(0, 4).map((pr) => (
                   <div
                     key={pr._id}
-                    className="p-3.5 rounded-[9px] bg-[#0D0D10] border border-[#222229] hover:border-[#34343D] transition-colors"
+                    className="p-3.5 rounded-lg bg-surface-2 border border-line"
                   >
-                    <div className="text-xs text-neutral-400 truncate font-medium">{pr.exerciseName}</div>
-                    <div className="font-mono text-lg font-bold text-white mt-1 tabular-nums">
+                    <div className="text-xs text-ink-2 truncate font-medium">{pr.exerciseName}</div>
+                    <div className="font-mono text-lg font-bold text-ink mt-1 tabular-nums">
                       {formatKg(pr.value)}
-                      {pr.reps > 1 && <span className="text-xs font-normal text-neutral-500 ml-1.5">× {pr.reps}</span>}
+                      {pr.reps > 1 && <span className="text-xs font-normal text-muted ml-1.5">× {pr.reps}</span>}
                     </div>
-                    <span className="text-[10px] font-semibold text-neutral-500 uppercase tracking-wider">
-                      {pr.recordType?.replace('_', ' ') || '1RM ESTIMATE'}
+                    <span className="text-[11px] text-muted uppercase">
+                      {pr.recordType?.replace('_', ' ') || '1RM estimate'}
                     </span>
                   </div>
                 ))}
@@ -727,31 +694,28 @@ export const DashboardPage = () => {
             )}
           </section>
 
-          {/* ARENA & TOURNAMENTS */}
-          <section className="relative overflow-hidden p-5 sm:p-6 rounded-[12px] bg-gradient-to-b from-[#17171B] to-[#111114] border border-[#25252C] flex flex-col justify-between space-y-4">
-            <div className="absolute -right-12 -top-12 w-40 h-40 bg-[radial-gradient(circle,rgba(225,6,0,0.12),transparent_70%)] pointer-events-none" />
-            <div className="relative z-10">
-              <div className="flex items-center gap-2 mb-2">
-                <Shield className="w-4 h-4 text-[#E10600]" />
-                <h2 className="font-brand text-sm sm:text-base font-bold text-white uppercase tracking-tight">
-                  Competition Arena
+          <section className="p-5 sm:p-6 rounded-xl bg-surface border border-line shadow-[var(--shadow-card)] flex flex-col justify-between space-y-4">
+            <div>
+              <div className="flex items-center gap-2 mb-1.5">
+                <Shield className="w-4 h-4 text-brand" />
+                <h2 className="font-brand text-base font-bold text-ink">
+                  Competitions
                 </h2>
               </div>
-              <p className="text-xs text-neutral-400 mt-1.5 leading-relaxed">
-                Compete in Volume Heavyweight, Rep Reaper, and DOTS Relative Strength divisions with referee-verified video submissions.
+              <p className="text-xs sm:text-sm text-ink-2 leading-relaxed">
+                Enter open leaderboards or private gym events scored by total volume, reps, or DOTS with referee video review.
               </p>
             </div>
 
-            <div className="relative z-10 pt-4 border-t border-[#222228] flex items-center justify-between gap-3">
-              <div className="text-xs text-neutral-300 flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span>Public events open</span>
+            <div className="pt-4 border-t border-line flex items-center justify-between gap-3">
+              <div className="text-xs text-ink-2">
+                Public events open
               </div>
               <Link
                 to="/competitions"
-                className="min-h-[40px] px-4 py-2 rounded-[8px] bg-[#E10600] hover:bg-[#C90500] text-white text-xs font-semibold shadow-[0_6px_16px_-4px_rgba(225,6,0,0.5)] transition-all flex items-center gap-1.5 shrink-0"
+                className="min-h-[40px] px-4 py-2 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-semibold transition-colors flex items-center gap-1.5 shrink-0"
               >
-                <span>Open Arena</span>
+                <span>Browse events</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
@@ -759,16 +723,15 @@ export const DashboardPage = () => {
         </div>
       </div>
 
-      {/* Discard Active Session Confirm Modal */}
       <ConfirmModal
         isOpen={isDiscardConfirmOpen}
         onCancel={() => setIsDiscardConfirmOpen(false)}
         onConfirm={handleDiscardActiveWorkout}
         isLoading={isDiscarding}
-        title="Discard Active Session?"
+        title="Discard active workout?"
         message={`Permanently discard "${activeWorkout?.title || 'this session'}"? This cannot be undone.`}
-        confirmLabel="Discard Session"
-        cancelLabel="Keep Session"
+        confirmLabel="Discard"
+        cancelLabel="Keep"
         variant="danger"
       />
     </div>

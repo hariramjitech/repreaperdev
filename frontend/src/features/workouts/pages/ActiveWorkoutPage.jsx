@@ -4,15 +4,12 @@ import {
   Play,
   Pause,
   Plus,
-  Trash2,
   Check,
   Edit2,
-  Flame,
   Zap,
   Loader2,
   AlertTriangle,
   ArrowLeft,
-  Disc,
 } from 'lucide-react';
 import { workoutService } from '../../../services/api';
 import { useAuthContext } from '../../auth/context/AuthContext';
@@ -25,7 +22,6 @@ import PlateCalculatorModal from '../components/PlateCalculatorModal';
 import ExercisePickerModal from '../components/ExercisePickerModal';
 import WorkoutCelebrationModal from '../components/WorkoutCelebrationModal';
 import ConfirmModal from '../../../components/shared/ConfirmModal';
-import { useToast } from '../../../hooks/useToast';
 
 export const ActiveWorkoutPage = () => {
   const navigate = useNavigate();
@@ -35,7 +31,6 @@ export const ActiveWorkoutPage = () => {
   const { profile, refetchProfile, isXpMaxed } = useAuthContext();
   const { state, actions } = useActiveWorkout(workoutId);
   const restTimer = useRestTimer();
-  const toast = useToast();
 
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [isPlatesOpen, setIsPlatesOpen] = useState(false);
@@ -167,25 +162,25 @@ export const ActiveWorkoutPage = () => {
 
   if (!state.workoutLoaded) {
     return (
-      <div className="min-h-screen bg-[#0B0B0B] text-white flex items-center justify-center px-4">
+      <div className="min-h-screen bg-app text-ink flex items-center justify-center px-4">
         <div className="max-w-md text-center space-y-4">
           {state.workoutError ? (
             <>
-              <AlertTriangle className="w-10 h-10 text-[#E10600] mx-auto" />
-              <p className="text-sm text-red-300" role="alert">{state.workoutError}</p>
+              <AlertTriangle className="w-10 h-10 text-brand mx-auto" />
+              <p className="text-sm text-brand-ink" role="alert">{state.workoutError}</p>
               <button
                 type="button"
                 onClick={() => navigate('/workouts')}
-                className="min-h-[44px] px-6 py-2.5 bg-[#1F1F1F] hover:bg-[#292929] border border-[#2E2E2E] text-white text-sm font-semibold rounded-[8px] transition-colors cursor-pointer"
+                className="min-h-[42px] px-5 py-2 bg-surface-2 hover:bg-surface-3 border border-line text-ink text-sm font-medium rounded-lg transition-colors cursor-pointer"
               >
-                Back to Routines
+                Back to Workouts
               </button>
             </>
           ) : (
             <div className="flex flex-col items-center gap-3">
-              <Loader2 className="w-8 h-8 animate-spin text-[#E10600]" />
-              <span className="text-xs uppercase tracking-wider text-neutral-400 font-medium">
-                Initializing workout session...
+              <Loader2 className="w-7 h-7 animate-spin text-brand" />
+              <span className="text-xs text-muted font-medium">
+                Loading workout...
               </span>
             </div>
           )}
@@ -195,16 +190,16 @@ export const ActiveWorkoutPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white pb-32">
-      {/* Viewport Top App Bar */}
-      <header className="sticky top-0 z-30 bg-[#0B0B0B]/95 backdrop-blur-md border-b border-[#2E2E2E] px-4 py-3">
+    <div className="min-h-screen bg-app text-ink pb-32">
+      {/* Top App Bar */}
+      <header className="sticky top-0 z-30 bg-surface/95 backdrop-blur-md border-b border-line px-4 py-3">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => navigate('/workouts')}
-              className="min-w-[44px] min-h-[44px] rounded-[8px] bg-[#1F1F1F] hover:bg-[#292929] border border-[#2E2E2E] flex items-center justify-center text-neutral-300 hover:text-white transition-colors cursor-pointer shrink-0"
-              title="Return to routines"
+              className="min-w-[42px] min-h-[42px] rounded-lg bg-surface-2 hover:bg-surface-3 border border-line flex items-center justify-center text-ink-2 hover:text-ink transition-colors cursor-pointer shrink-0"
+              title="Back to workouts"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
@@ -215,82 +210,79 @@ export const ActiveWorkoutPage = () => {
                   type="text"
                   defaultValue={state.workoutTitle}
                   autoFocus
-                  onBlur={(e) => actions.updateTitle(e.target.value.trim() || 'Crucible Session')}
+                  onBlur={(e) => actions.updateTitle(e.target.value.trim() || 'Workout')}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') actions.updateTitle(e.currentTarget.value.trim() || 'Crucible Session');
+                    if (e.key === 'Enter') actions.updateTitle(e.currentTarget.value.trim() || 'Workout');
                     if (e.key === 'Escape') actions.setEditingTitle(false);
                   }}
-                  className="bg-[#0B0B0B] border border-[#E10600] rounded-[8px] px-2.5 py-1 text-sm sm:text-base font-bold text-white focus:outline-none w-full"
+                  className="bg-input border border-brand rounded-lg px-2.5 py-1 text-sm sm:text-base font-bold text-ink focus:outline-none w-full"
                 />
               ) : (
                 <div className="flex items-center gap-1.5 group cursor-pointer" onClick={() => actions.setEditingTitle(true)}>
-                  <h1 className="text-sm sm:text-base font-bold text-white tracking-tight truncate">
+                  <h1 className="text-sm sm:text-base font-bold text-ink tracking-tight truncate">
                     {state.workoutTitle}
                   </h1>
-                  <Edit2 className="w-3.5 h-3.5 text-neutral-400 opacity-0 group-hover:opacity-100 transition-opacity" />
+                  <Edit2 className="w-3.5 h-3.5 text-muted opacity-0 group-hover:opacity-100 transition-opacity" />
                 </div>
               )}
-              <div className="flex items-center gap-2 mt-0.5 text-xs text-neutral-400">
-                <span className={state.saveStatus === 'error' ? 'text-red-400 font-semibold' : state.saveStatus === 'saving' ? 'text-amber-400' : 'text-neutral-400'}>
-                  {state.saveStatus === 'saving' ? 'Saving...' : state.saveStatus === 'error' ? 'Sync Error' : 'Saved'}
+              <div className="flex items-center gap-2 mt-0.5 text-xs text-muted">
+                <span className={state.saveStatus === 'error' ? 'text-brand-ink font-medium' : state.saveStatus === 'saving' ? 'text-amber-500' : 'text-muted'}>
+                  {state.saveStatus === 'saving' ? 'Saving...' : state.saveStatus === 'error' ? 'Sync error' : 'Saved'}
                 </span>
                 <span>·</span>
-                <span className="tabular-nums">{state.exercises.length} {state.exercises.length === 1 ? 'Exercise' : 'Exercises'}</span>
+                <span className="tabular-nums">{state.exercises.length} {state.exercises.length === 1 ? 'exercise' : 'exercises'}</span>
               </div>
             </div>
           </div>
 
-          {/* Session Timer & Pause Toggle */}
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={actions.togglePause}
-              className={`min-h-[44px] px-3.5 rounded-[8px] border flex items-center gap-2 text-xs font-semibold transition-colors cursor-pointer ${
+              className={`min-h-[42px] px-3.5 rounded-lg border flex items-center gap-2 text-xs font-semibold transition-colors cursor-pointer ${
                 state.isPaused
-                  ? 'bg-amber-950/40 border-amber-500/40 text-amber-300'
-                  : 'bg-[#1F1F1F] border-[#2E2E2E] text-white hover:bg-[#292929]'
+                  ? 'rr-alert-warn'
+                  : 'bg-surface-2 border-line text-ink hover:bg-surface-3'
               }`}
             >
-              {state.isPaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5 text-neutral-400" />}
-              <span className="tabular-nums font-bold">{formatTimer(state.elapsedSeconds)}</span>
+              {state.isPaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5 text-muted" />}
+              <span className="tabular-nums font-mono font-bold">{formatTimer(state.elapsedSeconds)}</span>
             </button>
           </div>
         </div>
       </header>
 
-      {/* Main Content Area */}
       <main className="max-w-4xl mx-auto px-4 pt-5 space-y-5">
-        {/* Metric Summary Ticker & Effort Pills */}
+        {/* Metric Summary & Effort */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-3.5 text-center">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">Total Volume</div>
-            <div className="text-base sm:text-lg font-bold text-white mt-0.5 tabular-nums">
+          <div className="bg-surface border border-line rounded-xl p-3.5 text-center">
+            <div className="text-xs font-medium text-muted">Volume</div>
+            <div className="text-base sm:text-lg font-mono font-bold text-ink mt-0.5 tabular-nums">
               {formatKg(totalVolumeKg)}
             </div>
           </div>
 
-          <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-3.5 text-center">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">Working Sets</div>
-            <div className="text-base sm:text-lg font-bold text-white mt-0.5 tabular-nums">
-              {completedSetsCount} Done
+          <div className="bg-surface border border-line rounded-xl p-3.5 text-center">
+            <div className="text-xs font-medium text-muted">Sets done</div>
+            <div className="text-base sm:text-lg font-mono font-bold text-ink mt-0.5 tabular-nums">
+              {completedSetsCount}
             </div>
           </div>
 
-          {/* Effort Multiplier Selector */}
-          <div className="col-span-2 bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-2 flex items-center justify-between gap-1.5">
+          <div className="col-span-2 bg-surface border border-line rounded-xl p-2 flex items-center justify-between gap-1.5">
             {[
-              { val: 1.0, label: '1.0x Base' },
-              { val: 1.5, label: '1.5x Push' },
+              { val: 1.0, label: '1.0x Normal' },
+              { val: 1.5, label: '1.5x Hard' },
               { val: 2.0, label: '2.0x Max', icon: Zap },
             ].map((tier) => (
               <button
                 key={tier.val}
                 type="button"
                 onClick={() => actions.setEffort(tier.val)}
-                className={`flex-1 min-h-[40px] rounded-[8px] text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1 border ${
+                className={`flex-1 min-h-[38px] rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1 border ${
                   state.effortMultiplier === tier.val
-                    ? 'bg-[#E10600] border-[#E10600] text-white'
-                    : 'bg-[#0B0B0B] border-[#2E2E2E] text-neutral-400 hover:text-white'
+                    ? 'bg-brand border-brand text-white'
+                    : 'bg-surface-2 border-line text-ink-2 hover:text-ink'
                 }`}
               >
                 {tier.icon && <tier.icon className="w-3.5 h-3.5" />}
@@ -301,13 +293,13 @@ export const ActiveWorkoutPage = () => {
         </div>
 
         {finishError && (
-          <div className="p-3.5 bg-red-950/40 border border-red-500/40 rounded-[8px] text-red-200 text-xs sm:text-sm flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
+          <div className="p-3.5 rr-alert-danger rounded-lg text-xs sm:text-sm flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>{finishError}</span>
           </div>
         )}
 
-        {/* Exercises Collection */}
+        {/* Exercises */}
         <div className="space-y-4">
           {state.exercises.map((exercise, exerciseIndex) => (
             <ExerciseCard
@@ -325,29 +317,29 @@ export const ActiveWorkoutPage = () => {
           ))}
 
           {state.exercises.length === 0 && (
-            <div className="text-center py-14 bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-8 space-y-4">
-              <p className="text-neutral-400 text-sm">
-                No exercises in this session yet. Add a movement to start logging.
+            <div className="text-center py-12 bg-surface border border-line rounded-xl p-8 space-y-4">
+              <p className="text-ink-2 text-sm">
+                No exercises added yet. Add an exercise to start logging sets.
               </p>
               <button
                 type="button"
                 onClick={() => setIsPickerOpen(true)}
-                className="min-h-[44px] px-6 bg-[#E10600] hover:bg-[#C40500] text-white text-sm font-semibold rounded-[8px] transition-colors cursor-pointer"
+                className="min-h-[42px] px-5 bg-brand hover:bg-brand-hover text-white text-sm font-medium rounded-lg transition-colors cursor-pointer"
               >
-                Add first exercise
+                Add exercise
               </button>
             </div>
           )}
         </div>
 
-        {/* Primary Action Buttons */}
+        {/* Actions */}
         <div className="flex flex-col sm:flex-row gap-3 pt-2">
           <button
             type="button"
             onClick={() => setIsPickerOpen(true)}
-            className="flex-1 min-h-[48px] rounded-[8px] bg-[#1F1F1F] hover:bg-[#292929] border border-[#2E2E2E] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            className="flex-1 min-h-[46px] rounded-xl bg-surface hover:bg-surface-2 border border-line text-ink text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
-            <Plus className="w-4 h-4 text-[#E10600]" />
+            <Plus className="w-4 h-4 text-brand" />
             <span>Add exercise</span>
           </button>
 
@@ -355,7 +347,7 @@ export const ActiveWorkoutPage = () => {
             type="button"
             onClick={handleFinishWorkout}
             disabled={isCompleting}
-            className="flex-1 min-h-[48px] rounded-[8px] bg-[#E10600] hover:bg-[#C40500] disabled:opacity-60 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            className="flex-1 min-h-[46px] rounded-xl bg-brand hover:bg-brand-hover disabled:opacity-60 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             {isCompleting ? (
               <>
@@ -373,14 +365,13 @@ export const ActiveWorkoutPage = () => {
           <button
             type="button"
             onClick={() => setIsDiscardConfirmOpen(true)}
-            className="sm:w-auto px-5 min-h-[48px] rounded-[8px] bg-[#0B0B0B] hover:bg-red-950/30 border border-[#2E2E2E] hover:border-red-500/40 text-neutral-400 hover:text-red-400 text-sm font-semibold transition-colors cursor-pointer"
+            className="sm:w-auto px-5 min-h-[46px] rounded-xl bg-surface hover:bg-surface-2 border border-line hover:border-brand/40 text-ink-2 hover:text-brand-ink text-sm font-medium transition-colors cursor-pointer"
           >
             Discard
           </button>
         </div>
       </main>
 
-      {/* Floating Bottom Rest Timer Dock */}
       <RestTimerDock
         restRemaining={restTimer.restRemaining}
         totalRest={restTimer.totalRest}
@@ -393,7 +384,6 @@ export const ActiveWorkoutPage = () => {
         onStartRest={restTimer.startRest}
       />
 
-      {/* Modals */}
       <ExercisePickerModal
         isOpen={isPickerOpen}
         onClose={() => setIsPickerOpen(false)}
@@ -412,16 +402,15 @@ export const ActiveWorkoutPage = () => {
         onGoDashboard={() => navigate('/dashboard')}
       />
 
-      {/* Discard Confirmation */}
       <ConfirmModal
         isOpen={isDiscardConfirmOpen}
         onCancel={() => setIsDiscardConfirmOpen(false)}
         onConfirm={handleDiscardWorkout}
         isLoading={isDiscarding}
-        title="Discard Workout?"
-        message="All sets logged in this session will be permanently discarded. This cannot be undone."
-        confirmLabel="Discard Session"
-        cancelLabel="Keep Training"
+        title="Discard workout?"
+        message="All sets logged in this session will be deleted. This cannot be undone."
+        confirmLabel="Discard"
+        cancelLabel="Keep"
         variant="danger"
       />
     </div>

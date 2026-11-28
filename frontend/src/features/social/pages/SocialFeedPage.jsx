@@ -1,14 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { socialService } from '../../../services/api';
 import { formatKg, formatDate } from '../../../utils/formatters';
+import { PageHeader, Button, Card } from '../../../components/ui';
 import {
   Flame,
   ShieldAlert,
-  Sparkles,
   AlertCircle,
   Plus,
   X,
-  Loader2,
   CheckCircle2,
 } from 'lucide-react';
 
@@ -147,41 +146,25 @@ export const SocialFeedPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-36 font-sans">
+    <div className="min-h-screen bg-app text-ink py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-28 md:pb-12">
       <div className="max-w-3xl mx-auto space-y-6">
-        {/* Header Hero */}
-        <div className="border-b border-[#2E2E2E] pb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <Flame className="w-4 h-4 text-[#E10600]" />
-              <span className="text-xs uppercase tracking-wider text-[#E10600] font-semibold">
-                Community Activity
-              </span>
-            </div>
-            <h1 className="text-2xl sm:text-4xl font-brand font-bold text-white tracking-tight uppercase">
-              Community Feed
-            </h1>
-            <p className="text-sm text-neutral-400 mt-1.5 max-w-xl leading-relaxed">
-              Celebrate training milestones, share verified workout chronicles, and give kudos.
-            </p>
-          </div>
-
-          <button
-            onClick={() => setIsPostOpen(true)}
-            className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-[#C40500] text-white rounded-[8px] text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            <span>New post</span>
-          </button>
-        </div>
+        <PageHeader
+          icon={Flame}
+          title="Community"
+          description="Celebrate training milestones, share verified workouts, and give kudos."
+          actions={
+            <Button onClick={() => setIsPostOpen(true)}>
+              <Plus className="w-4 h-4" />
+              <span>New post</span>
+            </Button>
+          }
+        />
 
         {/* Error Alert */}
         {error && (
-          <div className="p-4 rounded-[8px] bg-red-950/30 border border-red-500/40 flex items-center justify-between text-sm text-red-200">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-5 h-5 text-[#E10600] shrink-0" />
-              <span>{error}</span>
-            </div>
+          <div className="p-4 rounded-[10px] rr-alert-danger flex items-center gap-2.5 text-sm">
+            <AlertCircle className="w-5 h-5 shrink-0" />
+            <span>{error}</span>
           </div>
         )}
 
@@ -191,39 +174,36 @@ export const SocialFeedPage = () => {
             {[1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-5 sm:p-6 space-y-4 animate-pulse"
+                className="bg-surface border border-line rounded-[12px] p-5 sm:p-6 space-y-4 animate-pulse"
               >
-                <div className="h-6 bg-[#262626] rounded w-1/3" />
-                <div className="h-16 bg-[#262626] rounded-[8px] w-full" />
-                <div className="h-8 bg-[#262626] rounded-[8px] w-1/4" />
+                <div className="h-6 bg-surface-2 rounded w-1/3" />
+                <div className="h-16 bg-surface-2 rounded-[8px] w-full" />
+                <div className="h-8 bg-surface-2 rounded-[8px] w-1/4" />
               </div>
             ))}
           </div>
         ) : (
           <div className="space-y-4">
             {posts.length === 0 ? (
-              <div className="p-8 text-center text-sm text-neutral-400 bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px]">
-                No community posts yet. Be the first to share a training milestone.
-              </div>
+              <Card className="p-8 text-center text-sm text-muted">
+                No community posts yet. Share a training update to get started.
+              </Card>
             ) : posts.map((post) => (
-              <div
-                key={post._id}
-                className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-5 sm:p-6 space-y-4"
-              >
+              <Card key={post._id} className="space-y-4">
                 {/* Author Bar */}
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-[8px] bg-[#0B0B0B] border border-[#2E2E2E] flex items-center justify-center font-bold text-sm text-[#E10600] shrink-0">
+                    <div className="w-10 h-10 rounded-[8px] bg-surface-2 border border-line flex items-center justify-center font-bold text-sm text-brand-ink shrink-0">
                       {post.authorHandle ? post.authorHandle[0].toUpperCase() : 'R'}
                     </div>
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-white flex items-center gap-2 flex-wrap">
+                      <div className="text-sm font-semibold text-ink flex items-center gap-2 flex-wrap">
                         <span className="truncate">{post.authorHandle}</span>
-                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-[4px] bg-[#0B0B0B] border border-[#2E2E2E] text-neutral-300 shrink-0">
+                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-[4px] bg-surface-2 border border-line text-ink-2 shrink-0">
                           {post.authorRank || 'Trainee'}
                         </span>
                       </div>
-                      <div className="text-xs text-neutral-400">
+                      <div className="text-xs text-muted">
                         {formatDate(post.createdAt, {
                           month: 'short',
                           day: 'numeric',
@@ -235,10 +215,11 @@ export const SocialFeedPage = () => {
                   </div>
 
                   <button
+                    type="button"
                     onClick={() => setReportPostId(post._id)}
-                    className="min-h-[44px] min-w-[44px] flex items-center justify-center text-neutral-500 hover:text-red-400 transition-colors cursor-pointer shrink-0 rounded-[8px]"
-                    title="Report Content to Moderation"
-                    aria-label="Report Content to Moderation"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center text-muted hover:text-brand-ink transition-colors cursor-pointer shrink-0 rounded-[8px]"
+                    title="Report post"
+                    aria-label="Report post"
                   >
                     <ShieldAlert className="w-4 h-4" />
                   </button>
@@ -247,43 +228,44 @@ export const SocialFeedPage = () => {
                 {/* Content */}
                 <div>
                   {post.title && (
-                    <h3 className="text-base sm:text-lg font-bold text-white mb-1">
+                    <h3 className="text-base sm:text-lg font-bold text-ink mb-1">
                       {post.title}
                     </h3>
                   )}
-                  <p className="text-sm text-neutral-300 leading-relaxed">
+                  <p className="text-sm text-ink-2 leading-relaxed">
                     {post.caption || post.content}
                   </p>
                 </div>
 
                 {/* Workout Metrics Tag */}
                 {Number(post.volumeKg || 0) > 0 && (
-                  <div className="bg-[#0B0B0B] border border-[#2E2E2E] rounded-[8px] p-3.5 flex items-center justify-between text-xs tabular-nums">
-                    <span className="text-neutral-400">Net Volume Lifted</span>
-                    <span className="text-white font-semibold">{formatKg(post.volumeKg)}</span>
+                  <div className="bg-surface-2 border border-line rounded-[8px] p-3.5 flex items-center justify-between text-xs tabular-nums">
+                    <span className="text-muted">Total volume</span>
+                    <span className="text-ink font-semibold">{formatKg(post.volumeKg)}</span>
                   </div>
                 )}
 
                 {/* Actions Bar */}
-                <div className="flex items-center justify-between pt-3 border-t border-[#2E2E2E] flex-wrap gap-2">
+                <div className="flex items-center justify-between pt-3 border-t border-line flex-wrap gap-2">
                   <button
+                    type="button"
                     onClick={() => handleToggleKudos(post._id)}
                     className={`min-h-[40px] px-3.5 py-1.5 rounded-[8px] flex items-center gap-2 text-xs font-semibold transition-colors cursor-pointer tabular-nums ${
                       post.hasKudos
-                        ? 'bg-[#E10600]/15 border border-[#E10600] text-[#FF4D47]'
-                        : 'bg-[#0B0B0B] border border-[#2E2E2E] text-neutral-300 hover:text-white hover:border-[#424242]'
+                        ? 'bg-brand/10 border border-brand text-brand-ink'
+                        : 'bg-surface-2 border border-line text-ink-2 hover:text-ink hover:border-line-strong'
                     }`}
                   >
-                    <Flame className={`w-4 h-4 ${post.hasKudos ? 'fill-[#E10600] text-[#E10600]' : ''}`} />
+                    <Flame className={`w-4 h-4 ${post.hasKudos ? 'fill-current' : ''}`} />
                     <span>{post.kudosCount} Kudos</span>
                   </button>
 
-                  <div className="flex items-center gap-1.5 text-xs text-neutral-400">
-                    <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>{post.workout ? 'Verified Session' : 'Community Milestone'}</span>
+                  <div className="flex items-center gap-1.5 text-xs text-muted">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[var(--success-ink)]" />
+                    <span>{post.workout ? 'Verified workout' : 'Milestone'}</span>
                   </div>
                 </div>
-              </div>
+              </Card>
             ))}
           </div>
         )}
@@ -291,17 +273,18 @@ export const SocialFeedPage = () => {
 
       {/* Create Post Modal */}
       {isPostOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] w-full max-w-lg p-6 space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto scroll-touch">
-            <div className="flex items-center justify-between border-b border-[#2E2E2E] pb-3.5">
+        <div className="fixed inset-0 z-50 rr-modal-backdrop flex items-center justify-center p-4">
+          <div className="rr-modal w-full max-w-lg p-6 space-y-5 max-h-[90vh] overflow-y-auto scroll-touch">
+            <div className="flex items-center justify-between border-b border-line pb-3.5">
               <div className="flex items-center gap-2">
-                <Flame className="w-5 h-5 text-[#E10600]" />
-                <h3 className="text-base font-bold text-white">New Post</h3>
+                <Flame className="w-5 h-5 text-brand" />
+                <h3 className="text-base font-bold text-ink">New post</h3>
               </div>
               <button
+                type="button"
                 onClick={() => setIsPostOpen(false)}
                 aria-label="Close modal"
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-neutral-400 hover:text-white rounded-[8px] transition-colors cursor-pointer"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-muted hover:text-ink hover:bg-surface-2 rounded-[8px] transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -309,41 +292,35 @@ export const SocialFeedPage = () => {
 
             <form onSubmit={handleCreatePost} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wider text-neutral-300 block">
+                <label className="text-xs font-semibold text-ink-2 block">
                   Post content *
                 </label>
                 <textarea
                   required
                   rows={4}
-                  placeholder="Share a milestone, PR victory, or reflections from the iron crucible..."
+                  placeholder="Share a milestone, PR, or workout update..."
                   value={postCaption}
                   onChange={(e) => setPostCaption(e.target.value)}
-                  className="w-full bg-[#0B0B0B] border border-white/10 rounded-2xl p-4 text-xs sm:text-sm text-white focus:outline-none focus:border-[#E10600] transition-colors leading-relaxed"
+                  className="w-full bg-input border border-line-strong rounded-[10px] p-3.5 text-xs sm:text-sm text-ink placeholder:text-muted focus:outline-none focus:border-brand transition-colors leading-relaxed"
                 />
               </div>
 
-              <div className="flex gap-3 pt-2 border-t border-[#2E2E2E]">
-                <button
+              <div className="flex gap-3 pt-2 border-t border-line">
+                <Button
                   type="button"
+                  variant="secondary"
                   onClick={() => setIsPostOpen(false)}
-                  className="flex-1 min-h-[44px] bg-[#0B0B0B] hover:bg-[#1E1E1E] border border-white/10 rounded-xl text-xs font-semibold uppercase text-white cursor-pointer"
+                  className="flex-1"
                 >
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
-                  disabled={posting}
-                  className="flex-1 min-h-[44px] bg-[#E10600] hover:bg-[#C40500] disabled:opacity-50 text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg shadow-red-950/50 cursor-pointer active:scale-95 flex items-center justify-center gap-2"
+                  loading={posting}
+                  className="flex-1"
                 >
-                  {posting ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Broadcasting...</span>
-                    </>
-                  ) : (
-                    <span>Publish Victory</span>
-                  )}
-                </button>
+                  {posting ? 'Posting...' : 'Publish post'}
+                </Button>
               </div>
             </form>
           </div>
@@ -352,17 +329,18 @@ export const SocialFeedPage = () => {
 
       {/* Safety Report Modal */}
       {reportPostId && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6 animate-in fade-in duration-200">
-          <div className="bg-[#1F1F1F] border border-red-500/40 rounded-[12px] w-full max-w-md p-5 sm:p-6 space-y-4 sm:space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto scroll-touch">
-            <div className="flex items-center justify-between border-b border-[#2E2E2E] pb-3.5">
+        <div className="fixed inset-0 z-50 rr-modal-backdrop flex items-center justify-center p-4">
+          <div className="rr-modal w-full max-w-md p-5 sm:p-6 space-y-4 sm:space-y-5 max-h-[90vh] overflow-y-auto scroll-touch">
+            <div className="flex items-center justify-between border-b border-line pb-3.5">
               <div className="flex items-center gap-2">
-                <ShieldAlert className="w-5 h-5 text-[#E10600]" />
-                <h3 className="text-base font-bold text-white font-brand">File Safety Report</h3>
+                <ShieldAlert className="w-5 h-5 text-brand" />
+                <h3 className="text-base font-bold text-ink font-brand">Report post</h3>
               </div>
               <button
+                type="button"
                 onClick={() => setReportPostId(null)}
                 aria-label="Close modal"
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-neutral-400 hover:text-white rounded-lg transition-colors cursor-pointer"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-muted hover:text-ink hover:bg-surface-2 rounded-[8px] transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -370,64 +348,58 @@ export const SocialFeedPage = () => {
 
             <form onSubmit={handleFileReport} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block">
-                  Report Violation Reason *
+                <label className="text-xs font-semibold text-ink-2 block">
+                  Reason *
                 </label>
                 <select
                   value={reportReason}
                   onChange={(e) => setReportReason(e.target.value)}
-                  className="w-full min-h-[44px] bg-[#0B0B0B] border border-white/10 rounded-xl px-4 text-xs sm:text-sm text-white focus:outline-none focus:border-[#E10600]"
+                  className="w-full min-h-[44px] bg-input border border-line-strong rounded-[10px] px-3.5 text-xs sm:text-sm text-ink focus:outline-none focus:border-brand"
                 >
-                  <option value="UNSPORTSMANLIKE">Unsportsmanlike Conduct</option>
-                  <option value="HARASSMENT">Harassment or Toxic Behavior</option>
-                  <option value="SPAM">Spam or Irrelevant Marketing</option>
-                  <option value="INAPPROPRIATE_MEDIA">Inappropriate Imagery or Text</option>
-                  <option value="OTHER">Other Safety Violation</option>
+                  <option value="UNSPORTSMANLIKE">Unsportsmanlike conduct</option>
+                  <option value="HARASSMENT">Harassment or abuse</option>
+                  <option value="SPAM">Spam or unwanted promotion</option>
+                  <option value="INAPPROPRIATE_MEDIA">Inappropriate content</option>
+                  <option value="OTHER">Other issue</option>
                 </select>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400 block">
-                  Details / Evidence
+                <label className="text-xs font-semibold text-ink-2 block">
+                  Details
                 </label>
                 <textarea
                   rows={3}
-                  placeholder="Describe the context for our moderation team..."
+                  placeholder="Describe the issue for review..."
                   value={reportDetails}
                   onChange={(e) => setReportDetails(e.target.value)}
-                  className="w-full bg-[#0B0B0B] border border-white/10 rounded-xl p-3 text-xs sm:text-sm text-white focus:outline-none focus:border-[#E10600]"
+                  className="w-full bg-input border border-line-strong rounded-[10px] p-3 text-xs sm:text-sm text-ink placeholder:text-muted focus:outline-none focus:border-brand"
                 />
               </div>
 
               {reportNotice && (
-                <div className="p-3 bg-emerald-950/40 border border-emerald-500/40 rounded-xl text-xs text-emerald-300 font-semibold text-center flex items-center justify-center gap-1.5">
+                <div className="p-3 rr-alert-success rounded-[10px] text-xs font-semibold text-center flex items-center justify-center gap-1.5">
                   <CheckCircle2 className="w-4 h-4" />
                   <span>{reportNotice}</span>
                 </div>
               )}
 
-              <div className="flex gap-3 pt-2 border-t border-[#2E2E2E]">
-                <button
+              <div className="flex gap-3 pt-2 border-t border-line">
+                <Button
                   type="button"
+                  variant="secondary"
                   onClick={() => setReportPostId(null)}
-                  className="flex-1 min-h-[44px] bg-[#0B0B0B] hover:bg-[#1E1E1E] border border-white/10 rounded-xl text-xs font-semibold uppercase text-white cursor-pointer"
+                  className="flex-1"
                 >
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
-                  disabled={reporting}
-                  className="flex-1 min-h-[44px] bg-[#E10600] hover:bg-red-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg shadow-red-950/50 cursor-pointer active:scale-95 flex items-center justify-center gap-1.5"
+                  loading={reporting}
+                  className="flex-1"
                 >
-                  {reporting ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Filing...</span>
-                    </>
-                  ) : (
-                    <span>Submit Report</span>
-                  )}
-                </button>
+                  {reporting ? 'Submitting...' : 'Submit report'}
+                </Button>
               </div>
             </form>
           </div>

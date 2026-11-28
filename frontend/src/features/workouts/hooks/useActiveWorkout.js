@@ -104,7 +104,7 @@ export function formatWorkoutExercises(session) {
 
 const initialState = {
   workoutId: null,
-  workoutTitle: 'Crucible Session',
+  workoutTitle: 'Workout',
   isEditingTitle: false,
   effortMultiplier: 1.0,
   workoutIntensity: 1.0,

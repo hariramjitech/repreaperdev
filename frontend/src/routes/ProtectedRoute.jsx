@@ -8,7 +8,7 @@ export const ProtectedRoute = ({ children, requiredRole = null }) => {
   const location = useLocation();
 
   if (!isLoaded) {
-    return <BrandLoadingScreen statusMessage="Summoning Athlete Records..." />;
+    return <BrandLoadingScreen statusMessage="Loading account..." />;
   }
 
   if (!isSignedIn) {

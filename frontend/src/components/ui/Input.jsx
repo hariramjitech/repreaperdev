@@ -7,7 +7,7 @@ export const Input = React.forwardRef(
     return (
       <div className="space-y-1.5 w-full">
         {label && (
-          <label htmlFor={inputId} className="block text-xs font-semibold uppercase tracking-wider text-neutral-300">
+          <label htmlFor={inputId} className="block text-xs font-medium text-ink-2">
             {label}
           </label>
         )}
@@ -15,15 +15,15 @@ export const Input = React.forwardRef(
           ref={ref}
           id={inputId}
           className={cn(
-            'w-full min-h-[44px] px-3.5 py-2.5 bg-[#0C0C0E] border rounded-[8px] text-sm text-white placeholder:text-neutral-500 transition-colors',
-            'focus:outline-none focus:border-[#E10600] focus:bg-[#0F0F12]',
-            error ? 'border-red-500' : 'border-[#28282E] hover:border-[#3A3A42]',
+            'w-full min-h-[42px] px-3.5 py-2 bg-input border rounded-lg text-sm text-ink placeholder:text-muted transition-colors',
+            'focus:outline-none focus:border-brand',
+            error ? 'border-red-500' : 'border-line-strong hover:border-muted',
             className
           )}
           {...props}
         />
-        {error && <p className="text-xs text-red-400 font-medium">{error}</p>}
-        {hint && !error && <p className="text-xs text-neutral-400">{hint}</p>}
+        {error && <p className="text-xs text-brand-ink font-medium">{error}</p>}
+        {hint && !error && <p className="text-xs text-muted">{hint}</p>}
       </div>
     );
   }
@@ -37,7 +37,7 @@ export const Select = React.forwardRef(
     return (
       <div className="space-y-1.5 w-full">
         {label && (
-          <label htmlFor={selectId} className="block text-xs font-semibold uppercase tracking-wider text-neutral-300">
+          <label htmlFor={selectId} className="block text-xs font-medium text-ink-2">
             {label}
           </label>
         )}
@@ -45,16 +45,16 @@ export const Select = React.forwardRef(
           ref={ref}
           id={selectId}
           className={cn(
-            'w-full min-h-[44px] px-3.5 py-2.5 bg-[#0C0C0E] border rounded-[8px] text-sm text-white transition-colors',
-            'focus:outline-none focus:border-[#E10600]',
-            error ? 'border-red-500' : 'border-[#28282E] hover:border-[#3A3A42]',
+            'w-full min-h-[42px] px-3.5 py-2 bg-input border rounded-lg text-sm text-ink transition-colors',
+            'focus:outline-none focus:border-brand',
+            error ? 'border-red-500' : 'border-line-strong hover:border-muted',
             className
           )}
           {...props}
         >
           {children}
         </select>
-        {error && <p className="text-xs text-red-400 font-medium">{error}</p>}
+        {error && <p className="text-xs text-brand-ink font-medium">{error}</p>}
       </div>
     );
   }

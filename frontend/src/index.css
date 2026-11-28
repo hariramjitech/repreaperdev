@@ -1,80 +1,153 @@
 @import "tailwindcss";
 
-@theme {
-  --color-obsidian-950: #070708;
-  --color-obsidian-900: #0b0b0b;
-  --color-obsidian-800: #141416;
-  --color-steel-700:    #26262a;
-  --color-steel-600:    #38383e;
-  --color-steel-400:    #8e8e96;
-  --color-crimson-600:  #c40500;
-  --color-crimson-500:  #e10600;
-  --color-crimson-glow: rgba(225, 6, 0, 0.14);
+/* =====================================================================
+   RepReaper Design System — Clean Light & Dark Tokens
+   ===================================================================== */
 
-  --color-obsidian: #0b0b0b;
-  --color-steel: #1f1f1f;
-  --color-steel-hover: #292929;
-  --color-reaper-red: #e10600;
-  --color-reaper-red-hover: #c40500;
-  --color-text-white: #ffffff;
-  --color-text-muted: #a1a1aa;
-  --color-border-subtle: #242428;
-  --color-border-strong: #3a3a40;
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
 
-  --font-brand: 'Orbitron', 'Inter', system-ui, -apple-system, sans-serif;
-  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --bg-app:          #0A0A0B;
+  --bg-surface:      #131316;
+  --bg-surface-2:    #1B1B1F;
+  --bg-surface-3:    #24242A;
+  --bg-input:        #0F0F12;
+  --bg-overlay:      rgba(0, 0, 0, 0.72);
+
+  --border:          #242429;
+  --border-strong:   #34343C;
+
+  --text-primary:    #F4F4F5;
+  --text-secondary:  #A1A1AA;
+  --text-muted:      #71717A;
+
+  --accent:          #DC2626;
+  --accent-hover:    #B91C1C;
+  --accent-soft:     rgba(220, 38, 38, 0.12);
+  --accent-border:   rgba(220, 38, 38, 0.28);
+  --accent-ink:      #F87171;
+
+  --success-bg:      rgba(16, 185, 129, 0.12);
+  --success-border:  rgba(16, 185, 129, 0.28);
+  --success-ink:     #34D399;
+
+  --warn-bg:         rgba(245, 158, 11, 0.12);
+  --warn-border:     rgba(245, 158, 11, 0.30);
+  --warn-ink:        #FBBF24;
+
+  --info-bg:         rgba(59, 130, 246, 0.12);
+  --info-border:     rgba(59, 130, 246, 0.28);
+  --info-ink:        #60A5FA;
+
+  --danger-bg:       rgba(220, 38, 38, 0.12);
+  --danger-border:   rgba(220, 38, 38, 0.30);
+  --danger-ink:      #F87171;
+
+  --shadow-card:     0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-elevated: 0 12px 32px -8px rgba(0, 0, 0, 0.6);
 }
 
-:root {
-  color-scheme: dark;
-  /* RepReaper Brand Tokens v2.0 */
-  --rr-color-obsidian: #0B0B0B;
-  --rr-color-surface-1: #111113;
-  --rr-color-surface-2: #18181B;
-  --rr-color-steel: #1F1F1F;
-  --rr-color-steel-elevated: #27272B;
-  --rr-color-white: #FFFFFF;
-  --rr-color-reaper-red: #E10600;
-  --rr-color-reaper-red-hover: #C40500;
-  --rr-color-border: #26262B;
-  --rr-color-border-strong: #3F3F46;
-  --rr-color-muted: #A1A1AA;
+[data-theme="light"] {
+  color-scheme: light;
 
-  --rr-font-display: 'Orbitron', 'Inter', system-ui, -apple-system, sans-serif;
-  --rr-font-body: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --bg-app:          #F7F7F8;
+  --bg-surface:      #FFFFFF;
+  --bg-surface-2:    #F1F2F4;
+  --bg-surface-3:    #E4E5E9;
+  --bg-input:        #FFFFFF;
+  --bg-overlay:      rgba(17, 24, 39, 0.45);
 
-  --rr-space-1: 4px;
-  --rr-space-2: 8px;
-  --rr-space-3: 12px;
-  --rr-space-4: 16px;
-  --rr-space-6: 24px;
-  --rr-space-8: 32px;
-  --rr-space-12: 48px;
-  --rr-space-16: 64px;
+  --border:          #E4E4E7;
+  --border-strong:   #D4D4D8;
 
-  --rr-radius-sm: 4px;
-  --rr-radius-md: 8px;
-  --rr-radius-lg: 12px;
+  --text-primary:    #111827;
+  --text-secondary:  #4B5563;
+  --text-muted:      #6B7280;
+
+  --accent:          #DC2626;
+  --accent-hover:    #B91C1C;
+  --accent-soft:     rgba(220, 38, 38, 0.08);
+  --accent-border:   rgba(220, 38, 38, 0.22);
+  --accent-ink:      #DC2626;
+
+  --success-bg:      #ECFDF5;
+  --success-border:  #A7F3D0;
+  --success-ink:     #047857;
+
+  --warn-bg:         #FFFBEB;
+  --warn-border:     #FDE68A;
+  --warn-ink:        #B45309;
+
+  --info-bg:         #EFF6FF;
+  --info-border:     #BFDBFE;
+  --info-ink:        #1D4ED8;
+
+  --danger-bg:       #FEF2F2;
+  --danger-border:   #FECACA;
+  --danger-ink:      #B91C1C;
+
+  --shadow-card:     0 1px 3px rgba(16, 24, 40, 0.06), 0 1px 2px rgba(16, 24, 40, 0.04);
+  --shadow-elevated: 0 16px 36px -10px rgba(16, 24, 40, 0.16);
+}
+
+@theme inline {
+  --color-app:           var(--bg-app);
+  --color-surface:       var(--bg-surface);
+  --color-surface-2:     var(--bg-surface-2);
+  --color-surface-3:     var(--bg-surface-3);
+  --color-input:         var(--bg-input);
+  --color-line:          var(--border);
+  --color-line-strong:   var(--border-strong);
+  --color-ink:           var(--text-primary);
+  --color-ink-2:         var(--text-secondary);
+  --color-muted:         var(--text-muted);
+  --color-brand:         var(--accent);
+  --color-brand-hover:   var(--accent-hover);
+  --color-brand-ink:     var(--accent-ink);
+
+  --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  --font-body:    'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans:    'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-brand:   'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono:    'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+/* =====================================================================
+   Reset & Base
+   ===================================================================== */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
-  font-family: var(--rr-font-body);
-  background-color: var(--rr-color-obsidian);
-  color: var(--rr-color-white);
-  min-height: 100vh;
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.55;
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  min-height: 100dvh;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  line-height: 1.5;
   overscroll-behavior-y: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-/* Global Keyboard Focus Ring (WCAG 2.2 AA) */
 :focus-visible {
-  outline: 2px solid var(--rr-color-reaper-red);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+::selection {
+  background: var(--accent);
+  color: #ffffff;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -86,9 +159,17 @@ body {
   }
 }
 
-.font-brand {
-  font-family: var(--font-brand);
-  letter-spacing: -0.015em;
+/* =====================================================================
+   Typography
+   ===================================================================== */
+.font-brand,
+h1, h2, h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.font-mono {
+  font-family: var(--font-mono);
 }
 
 .tabular-nums {
@@ -101,131 +182,14 @@ body {
   font-family: var(--font-mono);
 }
 
-/* Ergonomic touch targets */
+/* =====================================================================
+   Touch Targets & Utilities
+   ===================================================================== */
 .touch-target {
   min-width: 44px;
   min-height: 44px;
 }
 
-/* Precision Athletic Surfaces */
-.rr-surface {
-  background: linear-gradient(180deg, rgba(28, 28, 32, 0.72) 0%, rgba(18, 18, 20, 0.92) 100%);
-  border: 1px solid var(--rr-color-border);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-}
-
-.rr-surface-solid {
-  background-color: #141416;
-  border: 1px solid #26262B;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
-}
-
-.reaper-card {
-  background: linear-gradient(180deg, #19191D 0%, #131316 100%);
-  border: 1px solid #26262B;
-  border-radius: 0.75rem;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 24px -12px rgba(0, 0, 0, 0.65);
-  transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
-}
-
-.reaper-card:hover {
-  border-color: #3F3F46;
-}
-
-/* Subtle tactical grid pattern */
-.rr-grid-bg {
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-  background-size: 36px 36px;
-}
-
-/* Subtle diagonal athletic stripe */
-.rr-diagonal-stripes {
-  background-image: repeating-linear-gradient(
-    -45deg,
-    rgba(255, 255, 255, 0.025) 0px,
-    rgba(255, 255, 255, 0.025) 1px,
-    transparent 1px,
-    transparent 10px
-  );
-}
-
-/* Chamfered corner for high-emphasis athletic badges/panels */
-.rr-chamfer {
-  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
-}
-
-.rr-chamfer-sm {
-  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
-}
-
-/* Custom Scrollbar */
-::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
-}
-
-::-webkit-scrollbar-track {
-  background: #0b0b0b;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #2b2b30;
-  border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #484852;
-}
-
-/* Mobile & Touch Ergonomics */
-* {
-  -webkit-tap-highlight-color: transparent;
-}
-
-button, a, input, select, textarea, [role="button"] {
-  touch-action: manipulation;
-}
-
-html {
-  scroll-behavior: smooth;
-  -webkit-text-size-adjust: 100%;
-}
-
-/* Prevent auto-zooming on focus in iOS Safari */
-@media (max-width: 640px) {
-  input[type="text"],
-  input[type="number"],
-  input[type="email"],
-  input[type="password"],
-  input[type="search"],
-  input[type="datetime-local"],
-  select,
-  textarea {
-    font-size: 16px !important;
-  }
-}
-
-/* Safe Area Inset Support for Modern Mobile Devices */
-.safe-area-inset-bottom {
-  padding-bottom: max(env(safe-area-inset-bottom), 0.75rem);
-}
-
-.safe-area-bottom {
-  padding-bottom: max(1rem, env(safe-area-inset-bottom, 12px));
-}
-
-.safe-area-top {
-  padding-top: max(0.5rem, env(safe-area-inset-top, 0px));
-}
-
-/* Momentum scrolling for touch devices */
-.scroll-touch {
-  -webkit-overflow-scrolling: touch;
-}
-
-/* Custom Scrollbar Utilities */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -234,9 +198,118 @@ html {
   scrollbar-width: none;
 }
 
-/* ==========================================================================
-   RepReaper Clerk Authentication Design Overrides — Precision Theme
-   ========================================================================== */
+/* =====================================================================
+   Clean Card & Status Surfaces
+   ===================================================================== */
+.reaper-card,
+.rr-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.reaper-card:hover {
+  border-color: var(--border-strong);
+}
+
+.rr-surface {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border);
+}
+
+.rr-surface-solid {
+  background-color: var(--bg-surface-2);
+  border: 1px solid var(--border);
+}
+
+.rr-modal-backdrop {
+  background-color: var(--bg-overlay);
+  backdrop-filter: blur(4px);
+}
+
+.rr-modal {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  box-shadow: var(--shadow-elevated);
+}
+
+/* Status Alerts */
+.rr-alert-success {
+  background-color: var(--success-bg);
+  border: 1px solid var(--success-border);
+  color: var(--success-ink);
+}
+.rr-alert-warn {
+  background-color: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: var(--warn-ink);
+}
+.rr-alert-info {
+  background-color: var(--info-bg);
+  border: 1px solid var(--info-border);
+  color: var(--info-ink);
+}
+.rr-alert-danger {
+  background-color: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-ink);
+}
+
+/* =====================================================================
+   Inputs
+   ===================================================================== */
+.rr-input {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  color: var(--text-primary);
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.rr-input::placeholder {
+  color: var(--text-muted);
+}
+
+.rr-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* =====================================================================
+   Skeleton Loader
+   ===================================================================== */
+.skeleton {
+  background-color: var(--bg-surface-2);
+  animation: pulse 1.6s ease-in-out infinite;
+  border-radius: 8px;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+/* =====================================================================
+   Scrollbar
+   ===================================================================== */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg-app); }
+::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+/* =====================================================================
+   Clerk Auth Clean Overrides
+   ===================================================================== */
 .cl-rootBox,
 .cl-cardBox {
   width: 100% !important;
@@ -253,7 +326,6 @@ html {
   max-width: 100% !important;
 }
 
-/* Hide duplicate generic header on sign-in & sign-up start views */
 .cl-signIn-start > .cl-header,
 .cl-signUp-start > .cl-header,
 .cl-signIn-root > .cl-card > .cl-header,
@@ -262,18 +334,40 @@ html {
 }
 
 .cl-headerTitle {
-  font-family: var(--font-brand) !important;
+  font-family: var(--font-display) !important;
   font-weight: 700 !important;
-  letter-spacing: -0.02em !important;
-  color: #ffffff !important;
+  color: var(--text-primary) !important;
   text-align: center !important;
 }
 
 .cl-headerSubtitle {
-  font-family: var(--font-sans) !important;
+  font-family: var(--font-body) !important;
   font-size: 0.85rem !important;
-  color: #a1a1aa !important;
+  color: var(--text-secondary) !important;
   text-align: center !important;
+}
+
+.cl-formFieldInput {
+  background: var(--bg-input) !important;
+  border: 1px solid var(--border-strong) !important;
+  border-radius: 9px !important;
+  color: var(--text-primary) !important;
+  font-family: var(--font-body) !important;
+}
+
+.cl-formFieldInput:focus {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 3px var(--accent-soft) !important;
+}
+
+.cl-formButtonPrimary {
+  background: var(--accent) !important;
+  color: #ffffff !important;
+  font-family: var(--font-body) !important;
+  font-weight: 600 !important;
+  border-radius: 9px !important;
+  min-height: 42px !important;
+  box-shadow: none !important;
 }
 
 .cl-footer {
@@ -283,29 +377,27 @@ html {
 }
 
 .cl-footerActionText {
-  color: #a1a1aa !important;
+  color: var(--text-muted) !important;
   font-size: 0.8125rem !important;
 }
 
 .cl-footerActionLink {
-  color: #ffffff !important;
+  color: var(--text-primary) !important;
   font-weight: 600 !important;
   text-decoration: underline !important;
   text-underline-offset: 3px !important;
-  transition: color 0.15s ease !important;
 }
 
 .cl-footerActionLink:hover {
-  color: #e10600 !important;
+  color: var(--accent) !important;
 }
 
 .cl-internal-b3fm6y,
 .cl-footerPages,
 .cl-footer > :last-child:not(.cl-footerAction) {
-  opacity: 0.35;
+  opacity: 0.4;
   transition: opacity 0.2s ease;
 }
-
 .cl-internal-b3fm6y:hover,
 .cl-footerPages:hover,
 .cl-footer > :last-child:not(.cl-footerAction):hover {

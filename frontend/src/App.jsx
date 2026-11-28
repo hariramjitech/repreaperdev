@@ -37,11 +37,11 @@ export function App() {
   const showSidebar = isSignedIn && !noSidebarRoutes.some((r) => (r === '/' ? location.pathname === '/' : location.pathname.startsWith(r)));
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-[#FFFFFF] flex flex-col font-sans selection:bg-[#E10600] selection:text-white relative">
+    <div className="min-h-screen bg-app text-ink flex flex-col font-sans relative">
         <ToastContainer />
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2.5 focus:bg-[#E10600] focus:text-white focus:rounded-lg focus:font-bold focus:shadow-2xl focus:ring-2 focus:ring-white transition-all"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2.5 focus:bg-brand focus:text-white focus:rounded-lg focus:font-semibold focus:shadow-lg focus:ring-2 focus:ring-white transition-all"
         >
           Skip to main content
         </a>

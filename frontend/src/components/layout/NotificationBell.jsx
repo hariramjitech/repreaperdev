@@ -22,7 +22,7 @@ export function NotificationBell() {
           : list.filter((n) => !n.isRead).length
       );
     } catch {
-      // Fail silently in navbar so it never blocks navigation
+      // ignore in navbar
     } finally {
       setLoading(false);
     }
@@ -76,39 +76,39 @@ export function NotificationBell() {
         onClick={handleToggle}
         aria-label="Notifications"
         title="Notifications"
-        className="relative w-9 h-9 flex items-center justify-center rounded-full bg-[#131313]/90 border border-[#2E2E2E] hover:border-white/[0.18] text-neutral-300 hover:text-white transition-all cursor-pointer"
+        className="relative w-9 h-9 flex items-center justify-center rounded-lg bg-surface-2 border border-line hover:border-line-strong text-ink-2 hover:text-ink transition-colors cursor-pointer"
       >
         <Bell className="w-4 h-4" />
         {unreadCount > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#E10600] text-white text-[10px] font-mono font-bold flex items-center justify-center shadow">
+          <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-brand text-white text-[10px] font-mono font-bold flex items-center justify-center">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="fixed sm:absolute right-3 sm:right-0 top-16 sm:top-11 w-[calc(100vw-24px)] sm:w-80 rounded-2xl bg-[#1F1F1F] border border-white/[0.1] shadow-2xl overflow-hidden z-50">
-          <div className="px-4 py-3 border-b border-[#2E2E2E] flex items-center justify-between">
-            <span className="text-xs font-brand font-bold uppercase tracking-wider text-white">
+        <div className="fixed sm:absolute right-3 sm:right-0 top-14 sm:top-11 w-[calc(100vw-24px)] sm:w-80 rounded-xl bg-surface border border-line-strong shadow-[var(--shadow-elevated)] overflow-hidden z-50">
+          <div className="px-4 py-3 border-b border-line flex items-center justify-between">
+            <span className="text-xs font-semibold text-ink">
               Notifications
             </span>
             {unreadCount > 0 && (
               <button
                 type="button"
                 onClick={handleMarkAllRead}
-                className="text-[11px] font-mono text-neutral-400 hover:text-white flex items-center gap-1 cursor-pointer"
+                className="text-xs text-ink-2 hover:text-ink flex items-center gap-1 cursor-pointer"
               >
-                <CheckCheck className="w-3.5 h-3.5 text-[#E10600]" />
+                <CheckCheck className="w-3.5 h-3.5 text-brand" />
                 <span>Mark all read</span>
               </button>
             )}
           </div>
 
-          <div className="max-h-80 overflow-y-auto divide-y divide-white/[0.05]">
+          <div className="max-h-80 overflow-y-auto divide-y divide-line">
             {loading && items.length === 0 ? (
-              <div className="p-6 text-center text-xs text-neutral-400">Loading...</div>
+              <div className="p-6 text-center text-xs text-muted">Loading...</div>
             ) : items.length === 0 ? (
-              <div className="p-6 text-center text-xs text-neutral-400">
+              <div className="p-6 text-center text-xs text-muted">
                 No notifications yet.
               </div>
             ) : (
@@ -118,19 +118,19 @@ export function NotificationBell() {
                   type="button"
                   onClick={() => !n.isRead && handleMarkRead(n._id)}
                   className={`w-full text-left px-4 py-3 transition-colors cursor-pointer ${
-                    n.isRead ? 'opacity-60 hover:bg-white/[0.02]' : 'bg-white/[0.03] hover:bg-white/[0.05]'
+                    n.isRead ? 'opacity-60 hover:bg-surface-2/60' : 'bg-surface-2/50 hover:bg-surface-2'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <p className="text-xs font-semibold text-white leading-snug">
-                      {n.title || 'Activity Update'}
+                    <p className="text-xs font-semibold text-ink leading-snug">
+                      {n.title || 'Update'}
                     </p>
                     {!n.isRead && (
-                      <span className="w-2 h-2 rounded-full bg-[#E10600] shrink-0 mt-1" />
+                      <span className="w-2 h-2 rounded-full bg-brand shrink-0 mt-1" />
                     )}
                   </div>
                   {n.message && (
-                    <p className="text-[11px] text-neutral-400 mt-0.5 leading-relaxed">
+                    <p className="text-xs text-ink-2 mt-0.5 leading-relaxed">
                       {n.message}
                     </p>
                   )}

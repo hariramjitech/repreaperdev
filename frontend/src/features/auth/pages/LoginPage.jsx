@@ -1,14 +1,17 @@
 import React from 'react';
 import { SignIn } from '@clerk/react';
 import AuthLayout from '../components/AuthLayout';
-import { clerkAppearance } from '../styles/clerkTheme';
+import { getClerkAppearance } from '../styles/clerkTheme';
+import { useTheme } from '../../../context/ThemeContext';
 
 export const LoginPage = () => {
+  const { isLight } = useTheme();
+
   return (
     <AuthLayout
       mode="login"
-      title="Athlete Sign In"
-      subtitle="Enter the arena to track your lifts, PRs, and rank progression."
+      title="Welcome back"
+      subtitle="Sign in to view your workouts, nutrition, and progress."
     >
       <div className="w-full flex justify-center">
         <SignIn
@@ -16,7 +19,7 @@ export const LoginPage = () => {
           path="/login"
           signUpUrl="/register"
           fallbackRedirectUrl="/dashboard"
-          appearance={clerkAppearance}
+          appearance={getClerkAppearance(isLight)}
         />
       </div>
     </AuthLayout>

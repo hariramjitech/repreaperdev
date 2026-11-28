@@ -10,7 +10,6 @@ import {
   Plus,
   Play,
   RotateCcw,
-  Sparkles,
   Calendar,
   Dumbbell,
   Clock,
@@ -181,7 +180,7 @@ export const RoutinesPage = () => {
 
     const cleanTitle = activeWorkout.title
       ? activeWorkout.title.replace(/\s*•\s*[A-Za-z]+,\s*[A-Za-z]+\s*\d+/g, '').trim()
-      : 'Crucible Session';
+      : 'Workout';
 
     if (isToday) {
       return {
@@ -317,7 +316,7 @@ export const RoutinesPage = () => {
       }
 
       const payload = {
-        title: routine ? routine.name : 'Crucible Session',
+        title: routine ? routine.name : 'Workout',
         routineId: routine?._id,
         routineDayNumber: dayNum,
       };
@@ -711,99 +710,77 @@ export const RoutinesPage = () => {
   const suggestedRoutines = routines.filter((routine) => routine.isTemplate);
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-[#FFFFFF] py-6 sm:py-8 px-3.5 sm:px-6 lg:px-8 pb-36 font-sans">
-      <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8">
-        
-        {/* Header Hero */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#2E2E2E] pb-6">
+    <div className="min-h-screen bg-app text-ink py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-32 font-sans">
+      <div className="max-w-6xl mx-auto space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-line pb-5">
           <div>
-            <div className="flex items-center gap-2 mb-1.5">
-              <span className="w-2 h-2 rounded-full bg-[#E10600] animate-pulse" />
-              <span className="text-[11px] uppercase font-mono tracking-widest text-[#E10600] font-bold">
-                Armory & Training Splits
-              </span>
-            </div>
-            <h1 className="text-2xl sm:text-4xl font-brand font-black tracking-tight text-white">
-              MY WORKOUTS
+            <h1 className="text-2xl sm:text-3xl font-brand font-bold text-ink">
+              Workouts
             </h1>
-            <p className="text-xs sm:text-sm text-neutral-400 mt-1 max-w-xl leading-relaxed">
-              Your saved routines stay in My Routines. Browse database templates or generate a preview in Suggestions before saving it.
+            <p className="text-sm text-ink-2 mt-1 max-w-xl leading-relaxed">
+              Manage your saved routines, try suggested splits, or review past sessions.
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full md:w-auto">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto">
             <button
               onClick={() => handleStartWorkout(null)}
-              className="w-full sm:w-auto min-h-[46px] px-5 py-2.5 bg-[#E10600] hover:bg-[#C40500] text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-red-950/60 transition-all cursor-pointer active:scale-95 border border-red-500/30 order-1 sm:order-3"
+              className="w-full sm:w-auto min-h-[42px] px-4 py-2 bg-brand hover:bg-brand-hover text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer order-1 sm:order-3"
             >
-              <Play className="w-4 h-4 fill-white" />
-              <span>Start Free Workout</span>
+              <Play className="w-4 h-4 fill-current" />
+              <span>Start empty workout</span>
             </button>
             <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto order-2 sm:order-1">
               <button
                 onClick={() => openRoutineBuilder('AI')}
                 disabled={generating}
-                className="min-h-[44px] px-3.5 sm:px-4 py-2 bg-[#1F1F1F] hover:bg-[#1E1E1E] text-white border border-white/10 rounded-xl text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer active:scale-95"
+                className="min-h-[42px] px-3.5 py-2 bg-surface-2 hover:bg-surface-3 text-ink border border-line rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
               >
-                <Sparkles className="w-4 h-4 text-[#E10600]" />
-                <span>{generating ? 'Forging...' : 'AI Routine'}</span>
+                <Plus className="w-3.5 h-3.5 text-brand" />
+                <span>{generating ? 'Building...' : 'Build with AI'}</span>
               </button>
               <button
                 onClick={() => openRoutineBuilder('AUTO')}
                 disabled={generating}
-                className="min-h-[44px] px-3.5 sm:px-4 py-2 bg-[#1F1F1F] hover:bg-[#1E1E1E] text-white border border-white/10 rounded-xl text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer active:scale-95"
+                className="min-h-[42px] px-3.5 py-2 bg-surface-2 hover:bg-surface-3 text-ink border border-line rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
               >
-                <Sparkles className="w-4 h-4 text-[#E10600]" />
-                <span>{generating ? 'Forging...' : 'Auto Split'}</span>
+                <Calendar className="w-3.5 h-3.5 text-brand" />
+                <span>{generating ? 'Building...' : 'Auto split'}</span>
               </button>
               <button
                 onClick={handleOpenCreateModal}
-                className="min-h-[44px] px-3.5 sm:px-4 py-2 bg-[#1F1F1F] hover:bg-[#1E1E1E] text-white border border-white/10 rounded-xl text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95"
+                className="col-span-2 sm:col-span-1 min-h-[42px] px-3.5 py-2 bg-surface-2 hover:bg-surface-3 text-ink border border-line rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
-                <Plus className="w-4 h-4 text-[#E10600]" />
-                <span>New Routine</span>
+                <Plus className="w-3.5 h-3.5 text-brand" />
+                <span>New routine</span>
               </button>
             </div>
           </div>
         </div>
 
-        {/* Active Workout Status Banner */}
         {activeWorkout && (
           <div
-            className={`p-4 sm:p-5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-xl transition-all ${
+            className={`p-4 sm:p-5 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 ${
               activeSessionDateInfo?.isYesterday || activeSessionDateInfo?.isOld
-                ? 'bg-amber-950/30 border-amber-500/40 text-amber-100'
-                : 'bg-emerald-950/30 border-emerald-500/40 text-emerald-100'
+                ? 'rr-alert-warn'
+                : 'rr-alert-success'
             }`}
           >
             <div className="flex items-center gap-3">
-              <div
-                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
-                  activeSessionDateInfo?.isYesterday || activeSessionDateInfo?.isOld
-                    ? 'bg-amber-900/40 border-amber-500/40 text-amber-400'
-                    : 'bg-emerald-900/40 border-emerald-500/40 text-emerald-400'
-                }`}
-              >
-                <Play className="w-5 h-5 fill-current" />
+              <div className="w-10 h-10 rounded-lg bg-surface border border-line flex items-center justify-center shrink-0">
+                <Play className="w-4 h-4 fill-current" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="font-bold text-white text-sm sm:text-base">
-                    {activeSessionDateInfo?.sessionName || 'Active Workout Session'}
+                  <h3 className="font-semibold text-ink text-sm sm:text-base">
+                    {activeSessionDateInfo?.sessionName || 'Active workout'}
                   </h3>
-                  <span
-                    className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold uppercase ${
-                      activeSessionDateInfo?.isYesterday || activeSessionDateInfo?.isOld
-                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                        : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                    }`}
-                  >
-                    {activeSessionDateInfo?.tag || 'In Progress'}
+                  <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-surface border border-line text-ink-2">
+                    {activeSessionDateInfo?.tag || 'In progress'}
                   </span>
                 </div>
-                <p className="text-xs text-neutral-400 mt-0.5">
-                  {activeSessionDateInfo?.notice ||
-                    'You have an unfinished workout session currently in progress.'}
+                <p className="text-xs opacity-90 mt-0.5">
+                  {activeSessionDateInfo?.notice || 'You have an unfinished workout in progress.'}
                 </p>
               </div>
             </div>
@@ -811,10 +788,10 @@ export const RoutinesPage = () => {
             <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
               <button
                 onClick={() => navigate(`/workouts/active?id=${activeWorkout._id}`)}
-                className={`min-h-[40px] px-4 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 shadow-md ${
+                className={`min-h-[38px] px-4 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
                   activeSessionDateInfo?.isYesterday || activeSessionDateInfo?.isOld
                     ? 'bg-amber-500 hover:bg-amber-400 text-black'
-                    : 'bg-emerald-500 hover:bg-emerald-400 text-black'
+                    : 'bg-emerald-600 hover:bg-emerald-500 text-white'
                 }`}
               >
                 <Play className="w-3.5 h-3.5 fill-current" />
@@ -822,8 +799,8 @@ export const RoutinesPage = () => {
               </button>
               <button
                 onClick={handleDiscardActiveWorkout}
-                title="Discard Active Session"
-                className="min-h-[40px] px-3 rounded-xl bg-black/40 hover:bg-red-950/60 border border-white/10 hover:border-red-500/50 text-neutral-400 hover:text-red-300 text-xs font-mono transition-colors cursor-pointer"
+                title="Discard active workout"
+                className="min-h-[38px] px-3 rounded-lg bg-surface border border-line text-ink-2 hover:text-brand-ink transition-colors cursor-pointer"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -831,50 +808,36 @@ export const RoutinesPage = () => {
           </div>
         )}
 
-        {/* Tab Selection */}
-        <div className="flex gap-2 sm:gap-4 border-b border-[#2E2E2E] overflow-x-auto scrollbar-none scroll-touch pb-0.5">
-          <button
-            onClick={() => { setActiveTab('myRoutines'); setSearchParams({ tab: 'myRoutines' }); }}
-            className={`min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border-b-2 transition-all shrink-0 cursor-pointer ${
-              activeTab === 'myRoutines'
-                ? 'border-[#E10600] text-white'
-                : 'border-transparent text-neutral-400 hover:text-white'
-            }`}
-          >
-            My Routines ({myRoutines.length})
-          </button>
-          <button
-            onClick={() => { setActiveTab('suggestions'); setSearchParams({ tab: 'suggestions' }); }}
-            className={`min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border-b-2 transition-all shrink-0 cursor-pointer ${
-              activeTab === 'suggestions'
-                ? 'border-[#E10600] text-white'
-                : 'border-transparent text-neutral-400 hover:text-white'
-            }`}
-          >
-            Suggestions ({suggestedRoutines.length + (routineDraft ? 1 : 0)})
-          </button>
-          <button
-            onClick={() => { setActiveTab('history'); setSearchParams({ tab: 'history' }); }}
-            className={`min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border-b-2 transition-all shrink-0 cursor-pointer ${
-              activeTab === 'history'
-                ? 'border-[#E10600] text-white'
-                : 'border-transparent text-neutral-400 hover:text-white'
-            }`}
-          >
-            Training Log ({history.length})
-          </button>
+        {/* Tabs */}
+        <div className="flex gap-2 border-b border-line overflow-x-auto no-scrollbar">
+          {[
+            { id: 'myRoutines', label: `My routines (${myRoutines.length})` },
+            { id: 'suggestions', label: `Suggestions (${suggestedRoutines.length + (routineDraft ? 1 : 0)})` },
+            { id: 'history', label: `History (${history.length})` },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => { setActiveTab(tab.id); setSearchParams({ tab: tab.id }); }}
+              className={`min-h-[44px] px-4 py-2 text-sm font-medium border-b-2 transition-colors shrink-0 cursor-pointer -mb-px ${
+                activeTab === tab.id
+                  ? 'border-brand text-ink font-semibold'
+                  : 'border-transparent text-ink-2 hover:text-ink'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
-        {/* Error Alert */}
         {error && (
-          <div className="p-4 rounded-xl bg-red-950/40 border border-red-500/40 flex items-center justify-between text-xs sm:text-sm text-red-200">
+          <div className="p-4 rounded-xl rr-alert-danger flex items-center justify-between text-xs sm:text-sm">
             <div className="flex items-center gap-2">
-              <AlertCircle className="w-5 h-5 text-[#E10600] shrink-0" />
+              <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
             </div>
             <button
               onClick={fetchRoutinesAndHistory}
-              className="min-h-[36px] px-3 py-1 bg-[#1F1F1F] hover:bg-[#222222] border border-white/10 rounded-lg text-xs uppercase font-mono text-white flex items-center gap-1.5 cursor-pointer ml-2"
+              className="min-h-[36px] px-3 py-1 bg-surface border border-line rounded-lg text-xs font-medium text-ink flex items-center gap-1.5 cursor-pointer ml-2"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Retry
@@ -883,27 +846,23 @@ export const RoutinesPage = () => {
         )}
 
         {routineDraft && activeTab === 'suggestions' && (
-          <section className="rounded-2xl border border-[#E10600]/40 bg-[#171111] p-4 sm:p-5 space-y-4">
+          <section className="rounded-xl border border-brand/40 bg-surface p-4 sm:p-5 space-y-4 shadow-[var(--shadow-card)]">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
               <div>
-                <div className="text-[10px] uppercase tracking-widest font-bold text-[#E10600] mb-1">
-                  Unsaved {routineDraft.generationSource === 'AI'
-                    ? 'AI'
-                    : routineDraft.generationSource === 'CATALOG_FALLBACK'
-                      ? 'Catalogue fallback'
-                      : 'Personalized'} Preview
+                <div className="text-xs font-medium text-brand-ink mb-1">
+                  Unsaved preview
                 </div>
-                <h2 className="text-lg font-bold text-white">{routineDraft.name}</h2>
-                <p className="text-xs text-neutral-400 mt-1">{routineDraft.description}</p>
+                <h2 className="text-lg font-bold text-ink">{routineDraft.name}</h2>
+                <p className="text-xs text-ink-2 mt-1">{routineDraft.description}</p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => setRoutineDraft(null)}
                   disabled={savingDraft}
-                  aria-label="Discard routine preview"
+                  aria-label="Discard preview"
                   title="Discard preview"
-                  className="min-h-[40px] w-10 flex items-center justify-center rounded-lg border border-white/10 text-neutral-300 hover:text-white hover:bg-white/5 disabled:opacity-50"
+                  className="min-h-[38px] w-10 flex items-center justify-center rounded-lg border border-line bg-surface-2 text-ink-2 hover:text-ink disabled:opacity-50 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -911,23 +870,22 @@ export const RoutinesPage = () => {
                   type="button"
                   onClick={handleSaveGeneratedRoutine}
                   disabled={savingDraft}
-                  className="min-h-[40px] px-4 flex items-center justify-center gap-2 rounded-lg bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-bold uppercase disabled:opacity-50"
-                  aria-label="Save routine to my routines"
+                  className="min-h-[38px] px-4 flex items-center justify-center gap-2 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
                 >
                   <Save className="w-4 h-4" />
-                  {savingDraft ? 'Saving...' : 'Save Routine'}
+                  {savingDraft ? 'Saving...' : 'Save routine'}
                 </button>
               </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {(routineDraft.schedule || []).map((day) => (
-                <div key={day.dayNumber} className="rounded-xl bg-black/30 border border-white/5 p-3">
-                  <h3 className="text-xs font-bold text-white mb-2">{day.dayName}</h3>
+                <div key={day.dayNumber} className="rounded-lg bg-surface-2 border border-line p-3">
+                  <h3 className="text-xs font-semibold text-ink mb-2">{day.dayName}</h3>
                   <ul className="space-y-1">
                     {(day.exercises || []).map((exercise) => (
-                      <li key={`${day.dayNumber}-${exercise.orderIndex}`} className="text-[11px] text-neutral-300">
+                      <li key={`${day.dayNumber}-${exercise.orderIndex}`} className="text-xs text-ink-2">
                         {exercise.exerciseName}
-                        <span className="text-neutral-500"> · {exercise.targetSets} × {exercise.targetRepsMin}-{exercise.targetRepsMax}</span>
+                        <span className="text-muted"> · {exercise.targetSets} × {exercise.targetRepsMin}-{exercise.targetRepsMax}</span>
                       </li>
                     ))}
                   </ul>
@@ -937,91 +895,79 @@ export const RoutinesPage = () => {
           </section>
         )}
 
-        {/* Content Area */}
         {loading ? (
-          /* Skeletons */
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {[1, 2, 3].map((idx) => (
-              <div
-                key={idx}
-                className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-2xl p-6 space-y-4 animate-pulse"
-              >
-                <div className="h-5 bg-white/10 rounded w-2/3" />
-                <div className="h-4 bg-white/5 rounded w-full" />
-                <div className="space-y-2 pt-2">
-                  <div className="h-3 bg-white/5 rounded w-5/6" />
-                  <div className="h-3 bg-white/5 rounded w-4/6" />
-                </div>
-                <div className="h-10 bg-white/10 rounded-xl mt-4" />
+              <div key={idx} className="bg-surface border border-line rounded-xl p-6 space-y-4">
+                <div className="h-5 skeleton w-2/3" />
+                <div className="h-4 skeleton w-full" />
+                <div className="h-10 skeleton mt-4" />
               </div>
             ))}
           </div>
         ) : activeTab === 'myRoutines' || activeTab === 'suggestions' ? (
-          /* Routines Grid */
           activeTab === 'myRoutines' && myRoutines.length === 0 ? (
-            <div className="text-center py-16 bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-8 max-w-lg mx-auto shadow-xl">
-              <div className="w-16 h-16 rounded-2xl bg-[#1F1F1F] border border-white/10 mx-auto flex items-center justify-center text-[#E10600] mb-4 shadow-lg shadow-red-950/40">
-                <Dumbbell className="w-8 h-8" />
+            <div className="text-center py-14 bg-surface border border-line rounded-xl p-8 max-w-lg mx-auto shadow-[var(--shadow-card)]">
+              <div className="w-12 h-12 rounded-xl bg-surface-2 border border-line mx-auto flex items-center justify-center text-brand mb-4">
+                <Dumbbell className="w-6 h-6" />
               </div>
-              <h3 className="text-lg font-bold text-white mb-2 font-brand">No Saved Routines Yet</h3>
-              <p className="text-xs sm:text-sm text-neutral-400 mb-6 leading-relaxed">
-                Templates and generated plans stay in Suggestions until you save them. Create your own routine or browse suggestions to add one here.
+              <h3 className="text-lg font-bold text-ink mb-2 font-brand">No saved routines yet</h3>
+              <p className="text-sm text-ink-2 mb-6 leading-relaxed">
+                Create your own routine or browse suggested splits to save one here.
               </p>
               <div className="flex flex-col sm:flex-row justify-center gap-3">
                 <button
                   onClick={() => setActiveTab('suggestions')}
-                  className="min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-bold uppercase rounded-xl transition-all cursor-pointer shadow-lg shadow-red-950/50"
+                  className="min-h-[42px] px-5 py-2 bg-brand hover:bg-brand-hover text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
                 >
-                  Browse Suggestions
+                  Browse suggestions
                 </button>
                 <button
                   onClick={handleOpenCreateModal}
-                  className="min-h-[44px] px-5 py-2.5 bg-[#1F1F1F] hover:bg-[#2A2A2A] border border-white/10 text-white text-xs font-bold uppercase rounded-xl transition-all cursor-pointer"
+                  className="min-h-[42px] px-5 py-2 bg-surface-2 hover:bg-surface-3 border border-line text-ink text-xs font-semibold rounded-lg transition-colors cursor-pointer"
                 >
-                  Create Custom
+                  Create routine
                 </button>
               </div>
             </div>
           ) : activeTab === 'suggestions' ? (
             suggestedRoutines.length === 0 ? (
-              <div className="text-center py-14 bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-8 max-w-lg mx-auto shadow-xl">
-                <div className="w-16 h-16 rounded-2xl bg-[#1F1F1F] border border-white/10 mx-auto flex items-center justify-center text-[#E10600] mb-4">
-                  <Sparkles className="w-8 h-8" />
-                </div>
-                <h3 className="text-lg font-bold text-white mb-2 font-brand">No Database Templates Yet</h3>
-                <p className="text-xs sm:text-sm text-neutral-400 leading-relaxed">
-                  Generate an AI or auto-split preview above. Save it to add it to My Routines.
+              <div className="text-center py-12 bg-surface border border-line rounded-xl p-8 max-w-lg mx-auto">
+                <Dumbbell className="w-10 h-10 text-muted mx-auto mb-3" />
+                <h3 className="text-lg font-bold text-ink mb-1.5 font-brand">No templates yet</h3>
+                <p className="text-sm text-ink-2 leading-relaxed">
+                  Use Build with AI or Auto split above to preview and save a custom plan.
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                 {suggestedRoutines.map((routine) => (
                   <div
                     key={routine._id}
-                    className="bg-[#1F1F1F] border border-[#2E2E2E] hover:border-[#E10600]/50 rounded-2xl p-5 sm:p-6 flex flex-col justify-between transition-all duration-200 group shadow-xl"
+                    className="bg-surface border border-line hover:border-line-strong rounded-xl p-5 flex flex-col justify-between transition-colors group shadow-[var(--shadow-card)]"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2 mb-2">
-                        <h3 className="text-base sm:text-lg font-bold text-white group-hover:text-[#E10600] transition-colors">
+                        <h3 className="text-base font-bold text-ink group-hover:text-brand transition-colors">
                           {routine.name}
                         </h3>
-                        <span className="text-[10px] uppercase font-mono px-2 py-1 rounded bg-[#0B0B0B] border border-white/10 text-neutral-400 shrink-0">
+                        <span className="text-[11px] px-2 py-0.5 rounded bg-surface-2 border border-line text-muted shrink-0">
                           Template
                         </span>
                       </div>
-                      <p className="text-xs text-neutral-400 line-clamp-2 mb-4 leading-relaxed">
-                        {routine.description || 'A shared training plan from the workout catalogue.'}
+                      <p className="text-xs text-ink-2 line-clamp-2 mb-4 leading-relaxed">
+                        {routine.description || 'Shared training template.'}
                       </p>
-                      <div className="space-y-1.5 mb-6 bg-[#0B0B0B] p-3 rounded-xl border border-white/5">
-                        <div className="text-[10px] uppercase font-mono tracking-wider text-neutral-400 font-semibold mb-1 flex items-center justify-between">
+                      <div className="space-y-1.5 mb-5 bg-surface-2 p-3 rounded-lg border border-line">
+                        <div className="text-xs text-muted font-medium mb-1 flex items-center justify-between">
                           <span>Exercises</span>
-                          <span>{getRoutineExercises(routine).length} Total</span>
+                          <span>{getRoutineExercises(routine).length}</span>
                         </div>
                         {getRoutineExercises(routine).slice(0, 4).map((exercise, index) => (
-                          <div key={index} className="text-xs text-neutral-200 flex items-center justify-between py-1 border-b border-white/[0.04]">
+                          <div key={index} className="text-xs text-ink flex items-center justify-between py-1 border-b border-line last:border-b-0">
                             <span className="truncate pr-2">{exercise.exerciseName || exercise.canonicalName || 'Exercise'}</span>
-                            <span className="font-mono text-[10px] text-neutral-400 shrink-0">
-                              {exercise.targetSets}s × {exercise.targetRepsMin || 8}r
+                            <span className="font-mono text-[11px] text-muted shrink-0">
+                              {exercise.targetSets}×{exercise.targetRepsMin || 8}
                             </span>
                           </div>
                         ))}
@@ -1032,17 +978,17 @@ export const RoutinesPage = () => {
                         type="button"
                         onClick={() => handleSaveSuggestedRoutine(routine)}
                         disabled={savingDraft}
-                        className="flex-1 min-h-[44px] px-3 py-2 bg-[#E10600] hover:bg-[#C40500] text-white rounded-xl text-xs font-bold uppercase flex items-center justify-center gap-2 disabled:opacity-50"
+                        className="flex-1 min-h-[40px] px-3 py-2 bg-brand hover:bg-brand-hover text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                       >
-                        <Save className="w-4 h-4" />
-                        {savingDraft ? 'Saving...' : 'Save to My Routines'}
+                        <Save className="w-3.5 h-3.5" />
+                        {savingDraft ? 'Saving...' : 'Save routine'}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleStartWorkout(routine)}
                         aria-label={`Start ${routine.name}`}
                         title="Start template"
-                        className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-white/10 text-neutral-200 hover:bg-white/5"
+                        className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-line bg-surface-2 hover:bg-surface-3 text-ink cursor-pointer"
                       >
                         <Play className="w-4 h-4 fill-current" />
                       </button>
@@ -1052,16 +998,16 @@ export const RoutinesPage = () => {
               </div>
             )
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {myRoutines.map((routine) => (
                 <div
                   key={routine._id}
-                  className="bg-[#1F1F1F] border border-[#2E2E2E] hover:border-[#E10600]/50 rounded-2xl p-5 sm:p-6 flex flex-col justify-between transition-all duration-200 group shadow-xl"
+                  className="bg-surface border border-line hover:border-line-strong rounded-xl p-5 flex flex-col justify-between transition-colors group shadow-[var(--shadow-card)]"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2 mb-2">
-                      <div className="flex items-start gap-2 min-w-0">
-                        <h3 className="text-base sm:text-lg font-bold text-white group-hover:text-[#E10600] transition-colors">
+                      <div className="flex items-start gap-1.5 min-w-0">
+                        <h3 className="text-base font-bold text-ink group-hover:text-brand transition-colors">
                           {routine.name}
                         </h3>
                         <button
@@ -1069,10 +1015,10 @@ export const RoutinesPage = () => {
                           onClick={() => handleEditRoutine(routine)}
                           disabled={loadingExercises}
                           aria-label={`Edit ${routine.name}`}
-                          title="Edit saved routine"
-                          className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-neutral-500 hover:text-white hover:bg-white/5 disabled:opacity-50"
+                          title="Edit routine"
+                          className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded-md text-muted hover:text-ink hover:bg-surface-2 disabled:opacity-50 cursor-pointer"
                         >
-                          <Edit3 className="w-4 h-4" />
+                          <Edit3 className="w-3.5 h-3.5" />
                         </button>
                         {!routine.isTemplate && (
                           <button
@@ -1080,103 +1026,98 @@ export const RoutinesPage = () => {
                             onClick={() => handleDeleteRoutine(routine)}
                             disabled={deletingRoutineId === routine._id}
                             aria-label={`Delete ${routine.name}`}
-                            title="Delete saved routine"
-                            className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-neutral-500 hover:text-red-400 hover:bg-red-950/30 disabled:opacity-50"
+                            title="Delete routine"
+                            className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded-md text-muted hover:text-brand-ink hover:bg-surface-2 disabled:opacity-50 cursor-pointer"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         )}
                       </div>
-                      <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-[#0B0B0B] border border-white/10 text-neutral-400 shrink-0 flex items-center gap-1">
-                        <Clock className="w-3 h-3 text-[#E10600]" />
-                        {routine.estimatedDurationMinutes
-                          ? `${routine.estimatedDurationMinutes}m`
-                          : '45m'}
+                      <span className="text-xs font-mono px-2 py-0.5 rounded bg-surface-2 border border-line text-muted shrink-0 flex items-center gap-1">
+                        <Clock className="w-3 h-3 text-brand" />
+                        {routine.estimatedDurationMinutes ? `${routine.estimatedDurationMinutes}m` : '45m'}
                       </span>
                     </div>
 
-                    <p className="text-xs text-neutral-400 line-clamp-2 mb-4 leading-relaxed">
-                      {routine.description || 'Targeted hypertrophy and progressive overload.'}
+                    <p className="text-xs text-ink-2 line-clamp-2 mb-4 leading-relaxed">
+                      {routine.description || 'Custom workout routine.'}
                     </p>
 
-                    <div className="space-y-1.5 mb-6 bg-[#0B0B0B] p-3 rounded-xl border border-white/5">
-                      <div className="text-[10px] uppercase font-mono tracking-wider text-neutral-400 font-semibold mb-1 flex items-center justify-between">
+                    <div className="space-y-1.5 mb-5 bg-surface-2 p-3 rounded-lg border border-line">
+                      <div className="text-xs text-muted font-medium mb-1 flex items-center justify-between">
                         <span>Exercises</span>
-                        <span>{getRoutineExercises(routine).length} Total</span>
+                        <span>{getRoutineExercises(routine).length}</span>
                       </div>
                       {getRoutineExercises(routine).slice(0, 4).map((ex, i) => (
                         <div
                           key={i}
-                          className="text-xs text-neutral-200 flex items-center justify-between py-1 border-b border-white/[0.04]"
+                          className="text-xs text-ink flex items-center justify-between py-1 border-b border-line last:border-b-0"
                         >
-                          <span className="truncate pr-2">• {ex.exerciseName || ex.canonicalName || 'Exercise'}</span>
-                          <span className="font-mono text-[10px] text-neutral-400 shrink-0">
-                            {ex.targetSets}s × {ex.targetRepsMin || 8}r
+                          <span className="truncate pr-2">{ex.exerciseName || ex.canonicalName || 'Exercise'}</span>
+                          <span className="font-mono text-[11px] text-muted shrink-0">
+                            {ex.targetSets}×{ex.targetRepsMin || 8}
                           </span>
                         </div>
                       ))}
                       {getRoutineExercises(routine).length > 4 && (
-                        <div className="text-[10px] text-neutral-500 pt-1 font-mono">
-                          +{getRoutineExercises(routine).length - 4} more exercises
+                        <div className="text-xs text-muted pt-1 font-mono">
+                          +{getRoutineExercises(routine).length - 4} more
                         </div>
                       )}
                     </div>
                   </div>
 
-                    {Array.isArray(routine.schedule) && routine.schedule.filter((d) => !d.isRestDay).length > 1 && (
-                      <div className="mb-3 space-y-1">
-                        <div className="text-[10px] uppercase font-mono tracking-wider text-neutral-400 font-semibold">
-                          Split Days:
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {routine.schedule.filter((d) => !d.isRestDay).map((day) => (
-                            <button
-                              key={day.dayNumber}
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleStartWorkout(routine, day.dayNumber);
-                              }}
-                              className="px-2.5 py-1 rounded-lg bg-neutral-900 hover:bg-[#E10600] border border-white/10 text-neutral-300 hover:text-white font-mono text-[10px] font-bold transition-all cursor-pointer active:scale-95"
-                            >
-                              Day {day.dayNumber}: {day.dayName || `Split ${day.dayNumber}`}
-                            </button>
-                          ))}
-                        </div>
+                  {Array.isArray(routine.schedule) && routine.schedule.filter((d) => !d.isRestDay).length > 1 && (
+                    <div className="mb-3 space-y-1.5">
+                      <div className="text-xs font-medium text-muted">
+                        Days:
                       </div>
-                    )}
+                      <div className="flex flex-wrap gap-1.5">
+                        {routine.schedule.filter((d) => !d.isRestDay).map((day) => (
+                          <button
+                            key={day.dayNumber}
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleStartWorkout(routine, day.dayNumber);
+                            }}
+                            className="px-2.5 py-1 rounded-md bg-surface-2 hover:bg-brand border border-line text-ink-2 hover:text-white font-mono text-[11px] font-medium transition-colors cursor-pointer"
+                          >
+                            Day {day.dayNumber}: {day.dayName || `Day ${day.dayNumber}`}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   <button
                     onClick={() => handleStartWorkout(routine)}
-                    className="w-full min-h-[44px] px-4 py-2.5 bg-gradient-to-r from-[#E10600] to-[#B80500] hover:from-[#F00E07] hover:to-[#D00500] text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-red-950/60 transition-all cursor-pointer active:scale-95 border border-red-500/30"
+                    className="w-full min-h-[42px] px-4 py-2 bg-brand hover:bg-brand-hover text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
-                    <Play className="w-4 h-4 fill-white" />
-                    <span>Launch Routine</span>
+                    <Play className="w-4 h-4 fill-current" />
+                    <span>Start routine</span>
                   </button>
                 </div>
               ))}
             </div>
           )
         ) : (
-          /* History View */
           history.length === 0 ? (
-            <div className="text-center py-16 bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-8 max-w-lg mx-auto shadow-xl">
-              <div className="w-16 h-16 rounded-2xl bg-[#1F1F1F] border border-white/10 mx-auto flex items-center justify-center text-neutral-400 mb-4 shadow-lg">
-                <Calendar className="w-8 h-8" />
-              </div>
-              <h3 className="text-lg font-bold text-white mb-2 font-brand">No Workouts Recorded</h3>
-              <p className="text-xs sm:text-sm text-neutral-400 mb-6 leading-relaxed">
-                You have not completed any training sessions yet. Complete your first session to unlock volume analytics and level progression.
+            <div className="text-center py-14 bg-surface border border-line rounded-xl p-8 max-w-lg mx-auto">
+              <Calendar className="w-10 h-10 text-muted mx-auto mb-3" />
+              <h3 className="text-lg font-bold text-ink mb-2 font-brand">No workouts logged yet</h3>
+              <p className="text-sm text-ink-2 mb-6 leading-relaxed">
+                Complete a workout to see it in your history.
               </p>
               <button
                 onClick={() => handleStartWorkout(null)}
-                className="min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-bold uppercase rounded-xl transition-all cursor-pointer shadow-lg shadow-red-950/50"
+                className="min-h-[42px] px-5 py-2 bg-brand hover:bg-brand-hover text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
               >
-                Start Workout
+                Start workout
               </button>
             </div>
           ) : (
-            <div className="space-y-3 sm:space-y-4">
+            <div className="space-y-3">
               {history.map((item) => {
                 const isInProgress = item.status === 'IN_PROGRESS';
                 return (
@@ -1185,40 +1126,40 @@ export const RoutinesPage = () => {
                     onClick={() =>
                       navigate(isInProgress ? `/workouts/active?id=${item._id}` : `/workouts/${item._id}`)
                     }
-                    className="bg-[#1F1F1F] border border-[#2E2E2E] hover:border-white/20 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer transition-all shadow-lg active:scale-[0.99]"
+                    className="bg-surface border border-line hover:border-line-strong rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer transition-colors shadow-[var(--shadow-card)]"
                   >
                     <div className="space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <h3 className="text-sm sm:text-base font-bold text-white tracking-wide">
-                          {item.title || 'Training Session'}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-sm sm:text-base font-bold text-ink">
+                          {item.title || 'Workout'}
                         </h3>
                         {isInProgress ? (
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold uppercase">
-                            IN PROGRESS
+                          <span className="text-[11px] font-medium px-2 py-0.5 rounded rr-alert-warn">
+                            In progress
                           </span>
                         ) : (
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950/40 border border-emerald-500/40 text-emerald-400 font-bold">
+                          <span className="text-[11px] font-mono px-2 py-0.5 rounded rr-alert-success font-medium">
                             +{formatNumber(item.xpAwarded ?? item.xpEarned ?? 0)} XP
                           </span>
                         )}
                       </div>
-                      <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs text-neutral-400 font-mono">
+                      <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs text-ink-2 font-mono">
                         <span>{formatDate(item.createdAt || item.startedAt)}</span>
-                        <span>•</span>
-                        <span>Volume: <strong className="text-white">{formatKg(item.totalVolumeKg)}</strong></span>
-                        <span>•</span>
+                        <span>·</span>
+                        <span>Volume: <strong className="text-ink">{formatKg(item.totalVolumeKg)}</strong></span>
+                        <span>·</span>
                         <span>
                           Sets:{' '}
-                          <strong className="text-white">
+                          <strong className="text-ink">
                             {item.totalSetsCount ??
                               item.completedSetsCount ??
                               (item.exercises?.reduce((acc, e) => acc + (e.sets?.length || 0), 0) || 0)}
                           </strong>
                         </span>
-                        <span>•</span>
+                        <span>·</span>
                         <span>
                           Duration:{' '}
-                          <strong className="text-white">
+                          <strong className="text-ink">
                             {Number.isFinite(item.durationSeconds)
                               ? `${Math.round(item.durationSeconds / 60)}m`
                               : '—'}
@@ -1234,7 +1175,7 @@ export const RoutinesPage = () => {
                             e.stopPropagation();
                             navigate(`/workouts/active?id=${item._id}`);
                           }}
-                          className="min-h-[40px] px-3.5 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-black uppercase rounded-xl flex items-center gap-1.5 shadow-md shadow-emerald-950/50 cursor-pointer active:scale-95"
+                          className="min-h-[38px] px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer"
                         >
                           <Play className="w-3.5 h-3.5 fill-current" />
                           <span>Resume</span>
@@ -1245,24 +1186,24 @@ export const RoutinesPage = () => {
                             e.stopPropagation();
                             navigate(`/workouts/${item._id}`);
                           }}
-                          className="min-h-[40px] px-3.5 py-1.5 bg-[#0B0B0B] hover:bg-[#1F1F1F] border border-white/10 text-xs font-semibold uppercase text-white rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer active:scale-95"
+                          className="min-h-[38px] px-3.5 py-1.5 bg-surface-2 hover:bg-surface-3 border border-line text-xs font-medium text-ink rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
-                          <Edit3 className="w-3.5 h-3.5 text-[#E10600]" />
-                          <span>Review</span>
+                          <Edit3 className="w-3.5 h-3.5 text-brand" />
+                          <span>View</span>
                         </button>
                       )}
 
                       <button
                         onClick={(e) => handleDeleteWorkout(e, item)}
-                        title="Delete workout session"
-                        aria-label="Delete workout session"
-                        className="min-h-[40px] min-w-[40px] flex items-center justify-center p-2 bg-[#0B0B0B] hover:bg-red-950/50 border border-white/10 hover:border-red-500/40 text-neutral-400 hover:text-red-400 rounded-xl transition-colors cursor-pointer active:scale-95"
+                        title="Delete workout"
+                        aria-label="Delete workout"
+                        className="min-h-[38px] min-w-[38px] flex items-center justify-center p-2 bg-surface-2 hover:bg-surface-3 border border-line text-muted hover:text-brand-ink rounded-lg transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
 
-                      <div className="hidden sm:flex items-center gap-1 text-xs font-semibold uppercase text-neutral-400 pl-2">
-                        <ChevronRight className="w-4 h-4 text-[#E10600]" />
+                      <div className="hidden sm:flex items-center pl-1">
+                        <ChevronRight className="w-4 h-4 text-muted" />
                       </div>
                     </div>
                   </div>
@@ -1275,79 +1216,73 @@ export const RoutinesPage = () => {
 
       {/* Create Routine Modal */}
       {isCreateOpen && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6 animate-in fade-in duration-200">
-          <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
-            {/* Modal Header */}
-            <div className="p-4 sm:p-5 border-b border-[#2E2E2E] flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#E10600]" />
-                <h2 className="text-base sm:text-lg font-bold text-white font-brand">Forge New Battle Routine</h2>
-              </div>
+        <div className="fixed inset-0 z-50 rr-modal-backdrop flex items-center justify-center p-4">
+          <div className="rr-modal w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
+            <div className="p-4 sm:p-5 border-b border-line flex items-center justify-between">
+              <h2 className="text-base sm:text-lg font-bold text-ink font-brand">New routine</h2>
               <button
                 onClick={() => setIsCreateOpen(false)}
                 aria-label="Close modal"
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-neutral-400 hover:text-white rounded-lg transition-colors cursor-pointer"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-muted hover:text-ink rounded-lg transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Modal Body */}
-            <form onSubmit={handleSaveRoutine} className="p-4 sm:p-6 overflow-y-auto scroll-touch space-y-4 sm:space-y-5 flex-1">
+            <form onSubmit={handleSaveRoutine} className="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
-                  Routine Name *
+                <label className="text-xs font-medium text-ink-2">
+                  Routine name *
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g., Heavy Upper Strength A"
+                  placeholder="e.g., Upper Body A"
                   value={routineName}
                   onChange={(e) => setRoutineName(e.target.value)}
-                  className="w-full min-h-[44px] bg-[#0B0B0B] border border-white/10 rounded-xl px-4 text-xs sm:text-sm text-white focus:outline-none focus:border-[#E10600]"
+                  className="w-full min-h-[42px] bg-input border border-line-strong rounded-lg px-3.5 text-sm text-ink focus:outline-none focus:border-brand"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
+                <label className="text-xs font-medium text-ink-2">
                   Description
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g., Focus on heavy compound bench and overhead drive"
+                  placeholder="Optional notes"
                   value={routineDesc}
                   onChange={(e) => setRoutineDesc(e.target.value)}
-                  className="w-full min-h-[44px] bg-[#0B0B0B] border border-white/10 rounded-xl px-4 text-xs sm:text-sm text-white focus:outline-none focus:border-[#E10600]"
+                  className="w-full min-h-[42px] bg-input border border-line-strong rounded-lg px-3.5 text-sm text-ink focus:outline-none focus:border-brand"
                 />
               </div>
 
-              {/* Selected Exercises */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-neutral-400">
-                  <span>Selected Movements ({selectedExercises.length})</span>
-                  <span className="text-[11px] font-mono text-[#E10600]">Min 1 required</span>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs font-medium text-ink-2">
+                  <span>Selected exercises ({selectedExercises.length})</span>
+                  <span className="text-brand-ink">At least 1</span>
                 </div>
 
                 {selectedExercises.length === 0 ? (
-                  <div className="p-4 bg-[#0B0B0B] border border-white/10 rounded-2xl text-center text-xs text-neutral-400">
-                    Select movements from the catalogue below to add them to this routine.
+                  <div className="p-4 bg-surface-2 border border-line rounded-lg text-center text-xs text-muted">
+                    Tap exercises below to add them.
                   </div>
                 ) : (
-                  <div className="space-y-2 max-h-48 overflow-y-auto scroll-touch pr-1">
+                  <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                     {selectedExercises.map((item, idx) => (
                       <div
                         key={idx}
-                        className="bg-[#0B0B0B] border border-white/10 p-3 rounded-xl flex items-center justify-between gap-3 text-xs"
+                        className="bg-surface-2 border border-line p-3 rounded-lg flex items-center justify-between gap-3 text-xs"
                       >
-                        <span className="font-semibold text-white truncate">{item.exerciseName}</span>
+                        <span className="font-semibold text-ink truncate">{item.exerciseName}</span>
                         <div className="flex items-center gap-3 shrink-0">
-                          <span className="font-mono text-neutral-400 text-[11px]">
-                            {item.targetSets} sets × {item.targetRepsMin}-{item.targetRepsMax}r
+                          <span className="font-mono text-muted">
+                            {item.targetSets} × {item.targetRepsMin}-{item.targetRepsMax}
                           </span>
                           <button
                             type="button"
                             onClick={() => handleRemoveExerciseFromRoutine(item.exerciseId)}
-                            className="min-h-[36px] min-w-[36px] flex items-center justify-center text-red-400 hover:text-red-300 p-1 cursor-pointer"
+                            className="min-h-[34px] min-w-[34px] flex items-center justify-center text-brand-ink p-1 cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -1358,51 +1293,44 @@ export const RoutinesPage = () => {
                 )}
               </div>
 
-              {/* Exercise Picker List */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
-                    Codex Library Movements ({filteredExercisesList.length})
+                  <label className="text-xs font-medium text-ink-2">
+                    Exercises ({filteredExercisesList.length})
                   </label>
-                  {selectedExercises.length > 0 && (
-                    <span className="text-[11px] font-mono text-[#E10600]">
-                      {selectedExercises.length} selected
-                    </span>
-                  )}
                 </div>
 
-                {/* Search & Equipment Filters */}
                 <div className="space-y-2">
                   <div className="relative">
-                    <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       value={exerciseSearch}
                       onChange={(e) => setExerciseSearch(e.target.value)}
-                      placeholder="Search codex (e.g. Bench, Squat, Pull-Up)..."
-                      className="w-full min-h-[44px] pl-9 pr-14 bg-[#0B0B0B] border border-white/10 focus:border-[#E10600] rounded-xl text-xs sm:text-sm text-white placeholder-neutral-500 outline-none transition-colors"
+                      placeholder="Search exercises..."
+                      className="w-full min-h-[42px] pl-9 pr-14 bg-input border border-line-strong focus:border-brand rounded-lg text-sm text-ink placeholder:text-muted outline-none"
                     />
                     {exerciseSearch && (
                       <button
                         type="button"
                         onClick={() => setExerciseSearch('')}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-neutral-400 hover:text-white"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted hover:text-ink cursor-pointer"
                       >
                         Clear
                       </button>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1.5 overflow-x-auto scroll-touch pb-1 scrollbar-none">
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
                     {EQUIPMENT_FILTERS.map((cat) => (
                       <button
                         type="button"
                         key={cat}
                         onClick={() => setEquipmentFilter(cat)}
-                        className={`min-h-[36px] px-3 rounded-lg text-[10px] font-bold uppercase tracking-wider shrink-0 transition-colors cursor-pointer ${
+                        className={`min-h-[34px] px-3 rounded-lg text-xs font-medium shrink-0 transition-colors cursor-pointer ${
                           equipmentFilter === cat
-                            ? 'bg-[#E10600] text-white shadow-md shadow-red-950'
-                            : 'bg-[#0B0B0B] text-neutral-400 hover:text-white border border-white/10'
+                            ? 'bg-brand text-white'
+                            : 'bg-surface-2 text-ink-2 hover:text-ink border border-line'
                         }`}
                       >
                         {cat}
@@ -1411,20 +1339,19 @@ export const RoutinesPage = () => {
                   </div>
                 </div>
 
-                {/* Scrollable Exercises List */}
-                <div className="max-h-56 overflow-y-auto scroll-touch border border-white/10 rounded-2xl bg-[#0B0B0B] divide-y divide-white/[0.04]">
+                <div className="max-h-56 overflow-y-auto border border-line rounded-xl bg-surface-2 divide-y divide-line">
                   {loadingExercises ? (
-                    <div className="p-6 text-center text-xs text-neutral-400">
-                      Loading exercises from the Codex...
+                    <div className="p-6 text-center text-xs text-muted">
+                      Loading exercises...
                     </div>
                   ) : exerciseError ? (
-                    <div className="p-6 text-center text-xs text-red-300">
+                    <div className="p-6 text-center text-xs text-brand-ink">
                       {exerciseError}
                     </div>
                   ) : filteredExercisesList.length === 0 ? (
-                    <div className="p-6 text-center text-xs text-neutral-400">
+                    <div className="p-6 text-center text-xs text-muted">
                       {exercisesList.length === 0
-                        ? 'No exercises are available in the catalogue yet.'
+                        ? 'No exercises available.'
                         : `No exercises matching "${exerciseSearch}".`}
                     </div>
                   ) : (
@@ -1436,27 +1363,26 @@ export const RoutinesPage = () => {
                       return (
                         <div
                           key={ex._id || exName}
-                          className={`p-3 flex items-center justify-between hover:bg-[#1A1A1A] transition-colors cursor-pointer text-xs ${
-                            isAdded ? 'bg-emerald-950/20' : ''
+                          className={`p-3 flex items-center justify-between hover:bg-surface-3 transition-colors cursor-pointer text-xs ${
+                            isAdded ? 'rr-alert-success' : ''
                           }`}
                           onClick={() => handleAddExerciseToRoutine(ex)}
                         >
                           <div>
-                            <div className="font-medium text-white">{exName}</div>
-                            <div className="text-[10px] text-neutral-400 font-mono flex items-center gap-2 mt-0.5">
-                              <span className="px-1.5 py-0.5 rounded bg-[#1F1F1F] border border-white/10 uppercase">
-                                {equip}
-                              </span>
+                            <div className="font-medium text-ink">{exName}</div>
+                            <div className="text-[11px] text-muted font-mono flex items-center gap-2 mt-0.5">
+                              <span>{equip}</span>
+                              <span>·</span>
                               <span>{muscle}</span>
                             </div>
                           </div>
                           <button
                             type="button"
-                            className={`min-h-[44px] min-w-[44px] flex items-center justify-center font-bold cursor-pointer ${
-                              isAdded ? 'text-emerald-400' : 'text-[#E10600]'
+                            className={`min-h-[38px] min-w-[38px] flex items-center justify-center font-bold cursor-pointer ${
+                              isAdded ? 'text-emerald-500' : 'text-brand'
                             }`}
                           >
-                            {isAdded ? <Check className="w-4 h-4 stroke-[3]" /> : <Plus className="w-4 h-4" />}
+                            {isAdded ? <Check className="w-4 h-4 stroke-[2.5]" /> : <Plus className="w-4 h-4" />}
                           </button>
                         </div>
                       );
@@ -1465,21 +1391,20 @@ export const RoutinesPage = () => {
                 </div>
               </div>
 
-              {/* Modal Footer */}
-              <div className="pt-4 border-t border-[#2E2E2E] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3">
+              <div className="pt-4 border-t border-line flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setIsCreateOpen(false)}
-                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-[#0B0B0B] hover:bg-[#1F1F1F] border border-white/10 rounded-xl text-xs font-semibold uppercase text-white cursor-pointer text-center"
+                  className="w-full sm:w-auto min-h-[42px] px-4 py-2 bg-surface-2 hover:bg-surface-3 border border-line rounded-lg text-xs font-semibold text-ink cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingRoutine || selectedExercises.length === 0}
-                  className="w-full sm:w-auto min-h-[44px] px-5 py-2 bg-[#E10600] hover:bg-[#C40500] disabled:opacity-50 text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-lg shadow-red-950/50 cursor-pointer active:scale-95 text-center"
+                  className="w-full sm:w-auto min-h-[42px] px-5 py-2 bg-brand hover:bg-brand-hover disabled:opacity-50 text-white rounded-lg text-xs font-semibold cursor-pointer"
                 >
-                  {savingRoutine ? 'Forging...' : 'Save Routine'}
+                  {savingRoutine ? 'Saving...' : 'Save routine'}
                 </button>
               </div>
             </form>
@@ -1488,15 +1413,15 @@ export const RoutinesPage = () => {
       )}
 
       {isRoutineBuilderOpen && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6">
-          <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] w-full max-w-xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
-            <div className="p-4 sm:p-5 border-b border-[#2E2E2E] flex items-center justify-between">
+        <div className="fixed inset-0 z-50 rr-modal-backdrop flex items-center justify-center p-4">
+          <div className="rr-modal w-full max-w-xl max-h-[92vh] flex flex-col overflow-hidden">
+            <div className="p-4 sm:p-5 border-b border-line flex items-center justify-between">
               <div>
-                <h2 className="text-base sm:text-lg font-bold text-white font-brand">
-                  Personalize {routineGenerator === 'AI' ? 'AI Routine' : 'Auto Split'}
+                <h2 className="text-base sm:text-lg font-bold text-ink font-brand">
+                  {routineGenerator === 'AI' ? 'Build AI routine' : 'Auto split'}
                 </h2>
-                <p className="text-xs text-neutral-400 mt-1">
-                  Defaults come from your athlete profile. This preview will not be saved until you choose Save.
+                <p className="text-xs text-ink-2 mt-0.5">
+                  Preview a plan first before deciding whether to save it.
                 </p>
               </div>
               <button
@@ -1504,32 +1429,32 @@ export const RoutinesPage = () => {
                 onClick={() => setIsRoutineBuilderOpen(false)}
                 disabled={generating}
                 aria-label="Close routine builder"
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-neutral-400 hover:text-white rounded-lg"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-muted hover:text-ink rounded-lg cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
             <div className="p-4 sm:p-6 overflow-y-auto space-y-5">
               {error && (
-                <div role="alert" className="rounded-xl border border-red-500/40 bg-red-950/40 p-3 text-xs text-red-200 flex items-start justify-between gap-3">
+                <div role="alert" className="rounded-lg rr-alert-danger p-3 text-xs flex items-start justify-between gap-3">
                   <span>{error}</span>
                   <button
                     type="button"
                     onClick={() => setError(null)}
-                    aria-label="Dismiss routine builder error"
-                    className="text-red-300 hover:text-white"
+                    aria-label="Dismiss error"
+                    className="opacity-80 hover:opacity-100 cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 </div>
               )}
               <div className="grid gap-4 sm:grid-cols-2">
-                <label className="space-y-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-400">
-                  Training goal
+                <label className="space-y-1 text-xs font-medium text-ink-2">
+                  Goal
                   <select
                     value={routinePreferences.goal}
                     onChange={(event) => setRoutinePreferences((current) => ({ ...current, goal: event.target.value }))}
-                    className="w-full min-h-[44px] mt-1 bg-[#0B0B0B] border border-white/10 rounded-xl px-3 text-sm normal-case text-white"
+                    className="w-full min-h-[42px] mt-1 bg-input border border-line-strong rounded-lg px-3 text-sm text-ink"
                   >
                     <option value="STRENGTH">Strength</option>
                     <option value="HYPERTROPHY">Muscle growth</option>
@@ -1537,12 +1462,12 @@ export const RoutinesPage = () => {
                     <option value="HEALTH">General health</option>
                   </select>
                 </label>
-                <label className="space-y-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-400">
-                  Training days per week
+                <label className="space-y-1 text-xs font-medium text-ink-2">
+                  Days per week
                   <select
                     value={routinePreferences.daysPerWeek}
                     onChange={(event) => setRoutinePreferences((current) => ({ ...current, daysPerWeek: Number(event.target.value) }))}
-                    className="w-full min-h-[44px] mt-1 bg-[#0B0B0B] border border-white/10 rounded-xl px-3 text-sm normal-case text-white"
+                    className="w-full min-h-[42px] mt-1 bg-input border border-line-strong rounded-lg px-3 text-sm text-ink"
                   >
                     {[2, 3, 4, 5, 6]
                       .filter((days) => routineGenerator !== 'AUTO' ||
@@ -1555,12 +1480,12 @@ export const RoutinesPage = () => {
                   </select>
                 </label>
                 {routineGenerator === 'AI' ? (
-                  <label className="space-y-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-400">
-                    Experience level
+                  <label className="space-y-1 text-xs font-medium text-ink-2">
+                    Experience
                     <select
                       value={routinePreferences.experience}
                       onChange={(event) => setRoutinePreferences((current) => ({ ...current, experience: event.target.value }))}
-                      className="w-full min-h-[44px] mt-1 bg-[#0B0B0B] border border-white/10 rounded-xl px-3 text-sm normal-case text-white"
+                      className="w-full min-h-[42px] mt-1 bg-input border border-line-strong rounded-lg px-3 text-sm text-ink"
                     >
                       <option value="BEGINNER">Beginner</option>
                       <option value="INTERMEDIATE">Intermediate</option>
@@ -1568,7 +1493,7 @@ export const RoutinesPage = () => {
                     </select>
                   </label>
                 ) : (
-                  <label className="space-y-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-400 sm:col-span-2">
+                  <label className="space-y-1 text-xs font-medium text-ink-2 sm:col-span-2">
                     Split style
                     <select
                       value={routinePreferences.splitType}
@@ -1581,7 +1506,7 @@ export const RoutinesPage = () => {
                           daysPerWeek: Math.min(current.daysPerWeek, maximumDays),
                         }));
                       }}
-                      className="w-full min-h-[44px] mt-1 bg-[#0B0B0B] border border-white/10 rounded-xl px-3 text-sm normal-case text-white"
+                      className="w-full min-h-[42px] mt-1 bg-input border border-line-strong rounded-lg px-3 text-sm text-ink"
                     >
                       <option value="FULL_BODY">Full body</option>
                       <option value="UPPER_LOWER">Upper / Lower</option>
@@ -1593,8 +1518,8 @@ export const RoutinesPage = () => {
 
               {routineGenerator === 'AI' && (
                 <fieldset>
-                  <legend className="text-xs font-semibold uppercase tracking-wider text-neutral-400 mb-2">
-                    Target muscle groups <span className="normal-case tracking-normal">(optional)</span>
+                  <legend className="text-xs font-medium text-ink-2 mb-2">
+                    Focus areas (optional)
                   </legend>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                     {ROUTINE_TARGET_MUSCLE_OPTIONS.map((muscle) => {
@@ -1605,10 +1530,10 @@ export const RoutinesPage = () => {
                           type="button"
                           aria-pressed={selected}
                           onClick={() => toggleRoutineTargetMuscle(muscle)}
-                          className={`min-h-[40px] px-3 rounded-lg border text-xs font-semibold text-left transition-colors ${
+                          className={`min-h-[38px] px-3 rounded-lg border text-xs font-medium text-left transition-colors cursor-pointer ${
                             selected
-                              ? 'border-[#E10600]/60 bg-red-950/30 text-white'
-                              : 'border-white/10 bg-[#0B0B0B] text-neutral-400 hover:text-white'
+                              ? 'border-brand bg-brand/10 text-ink font-semibold'
+                              : 'border-line bg-surface-2 text-ink-2 hover:text-ink'
                           }`}
                         >
                           {selected ? '✓ ' : ''}{muscle}
@@ -1616,15 +1541,12 @@ export const RoutinesPage = () => {
                       );
                     })}
                   </div>
-                  <p className="text-[11px] text-neutral-500 mt-2">
-                    Select one or more areas to emphasize. Leave all unselected for a balanced routine.
-                  </p>
                 </fieldset>
               )}
 
               <fieldset>
-                <legend className="text-xs font-semibold uppercase tracking-wider text-neutral-400 mb-2">
-                  Available equipment
+                <legend className="text-xs font-medium text-ink-2 mb-2">
+                  Equipment
                 </legend>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {ROUTINE_EQUIPMENT_OPTIONS.map(([value, label]) => {
@@ -1635,10 +1557,10 @@ export const RoutinesPage = () => {
                         type="button"
                         aria-pressed={selected}
                         onClick={() => toggleRoutineEquipment(value)}
-                        className={`min-h-[40px] px-3 rounded-lg border text-xs font-semibold text-left transition-colors ${
+                        className={`min-h-[38px] px-3 rounded-lg border text-xs font-medium text-left transition-colors cursor-pointer ${
                           selected
-                            ? 'border-[#E10600]/60 bg-red-950/30 text-white'
-                            : 'border-white/10 bg-[#0B0B0B] text-neutral-400 hover:text-white'
+                            ? 'border-brand bg-brand/10 text-ink font-semibold'
+                            : 'border-line bg-surface-2 text-ink-2 hover:text-ink'
                         }`}
                       >
                         {selected ? '✓ ' : ''}{label}
@@ -1646,17 +1568,14 @@ export const RoutinesPage = () => {
                     );
                   })}
                 </div>
-                <p className="text-[11px] text-neutral-500 mt-2">
-                  Exercise suggestions are matched against the published database catalogue.
-                </p>
               </fieldset>
 
-              <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 border-t border-[#2E2E2E] pt-4">
+              <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 border-t border-line pt-4">
                 <button
                   type="button"
                   onClick={() => setIsRoutineBuilderOpen(false)}
                   disabled={generating}
-                  className="min-h-[44px] px-4 rounded-xl border border-white/10 text-xs font-semibold uppercase text-white"
+                  className="min-h-[42px] px-4 rounded-lg border border-line bg-surface-2 text-xs font-semibold text-ink cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1664,14 +1583,9 @@ export const RoutinesPage = () => {
                   type="button"
                   onClick={routineGenerator === 'AI' ? handleGenerateAiRoutine : handleGenerateSplit}
                   disabled={generating || routinePreferences.equipment.length === 0}
-                  className="min-h-[44px] px-5 rounded-xl bg-[#E10600] hover:bg-[#C40500] text-xs font-bold uppercase text-white disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="min-h-[42px] px-5 rounded-lg bg-brand hover:bg-brand-hover text-xs font-semibold text-white disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <Sparkles className="w-4 h-4" />
-                  {generating
-                    ? 'Building preview...'
-                    : routineGenerator === 'AI'
-                      ? 'Generate AI Preview'
-                      : 'Build Auto Preview'}
+                  {generating ? 'Building...' : 'Generate preview'}
                 </button>
               </div>
             </div>
@@ -1680,47 +1594,47 @@ export const RoutinesPage = () => {
       )}
 
       {editDraft && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6">
-          <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
-            <div className="p-4 sm:p-5 border-b border-[#2E2E2E] flex items-center justify-between">
-              <h2 className="text-base sm:text-lg font-bold text-white font-brand">Edit Saved Routine</h2>
+        <div className="fixed inset-0 z-50 rr-modal-backdrop flex items-center justify-center p-4">
+          <div className="rr-modal w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
+            <div className="p-4 sm:p-5 border-b border-line flex items-center justify-between">
+              <h2 className="text-base sm:text-lg font-bold text-ink font-brand">Edit routine</h2>
               <button
                 type="button"
                 onClick={() => setEditDraft(null)}
                 disabled={savingEdit}
-                aria-label="Close routine editor"
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-neutral-400 hover:text-white rounded-lg"
+                aria-label="Close editor"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-muted hover:text-ink rounded-lg cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
             <form onSubmit={handleSaveRoutineEdits} className="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1">
               <div className="grid gap-4 sm:grid-cols-2">
-                <label className="space-y-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-400">
-                  Routine Name
+                <label className="space-y-1 text-xs font-medium text-ink-2">
+                  Routine name
                   <input
                     required
                     minLength={2}
                     maxLength={80}
                     value={editDraft.name}
                     onChange={(event) => setEditDraft((current) => ({ ...current, name: event.target.value }))}
-                    className="w-full min-h-[44px] mt-1 bg-[#0B0B0B] border border-white/10 rounded-xl px-4 text-sm normal-case text-white focus:outline-none focus:border-[#E10600]"
+                    className="w-full min-h-[42px] mt-1 bg-input border border-line-strong rounded-lg px-3.5 text-sm text-ink focus:outline-none focus:border-brand"
                   />
                 </label>
-                <label className="space-y-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-400">
+                <label className="space-y-1 text-xs font-medium text-ink-2">
                   Description
                   <input
                     maxLength={500}
                     value={editDraft.description}
                     onChange={(event) => setEditDraft((current) => ({ ...current, description: event.target.value }))}
-                    className="w-full min-h-[44px] mt-1 bg-[#0B0B0B] border border-white/10 rounded-xl px-4 text-sm normal-case text-white focus:outline-none focus:border-[#E10600]"
+                    className="w-full min-h-[42px] mt-1 bg-input border border-line-strong rounded-lg px-3.5 text-sm text-ink focus:outline-none focus:border-brand"
                   />
                 </label>
               </div>
 
               <div className="space-y-4">
                 {editDraft.schedule.map((day, dayIndex) => (
-                  <section key={day.dayNumber} className="rounded-2xl border border-white/10 bg-[#0B0B0B] p-4 space-y-3">
+                  <section key={day.dayNumber} className="rounded-xl border border-line bg-surface-2 p-4 space-y-3">
                     <div className="flex items-center gap-2">
                       <input
                         aria-label={`Day ${day.dayNumber} name`}
@@ -1728,7 +1642,7 @@ export const RoutinesPage = () => {
                         maxLength={60}
                         value={day.dayName}
                         onChange={(event) => updateEditDay(dayIndex, { dayName: event.target.value })}
-                        className="flex-1 min-h-[40px] bg-[#1F1F1F] border border-white/10 rounded-lg px-3 text-sm text-white focus:outline-none focus:border-[#E10600]"
+                        className="flex-1 min-h-[40px] bg-input border border-line-strong rounded-lg px-3 text-sm text-ink focus:outline-none focus:border-brand"
                       />
                       <button
                         type="button"
@@ -1736,7 +1650,7 @@ export const RoutinesPage = () => {
                         disabled={editDraft.schedule.length <= 1}
                         aria-label={`Remove ${day.dayName}`}
                         title="Remove day"
-                        className="min-h-[40px] min-w-[40px] rounded-lg text-neutral-400 hover:text-red-400 disabled:opacity-40"
+                        className="min-h-[40px] min-w-[40px] rounded-lg text-muted hover:text-brand-ink disabled:opacity-40 cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4 mx-auto" />
                       </button>
@@ -1756,7 +1670,7 @@ export const RoutinesPage = () => {
                                 });
                               }
                             }}
-                            className="col-span-2 sm:col-span-2 min-h-[40px] bg-[#1F1F1F] border border-white/10 rounded-lg px-2 text-xs text-white"
+                            className="col-span-2 sm:col-span-2 min-h-[40px] bg-input border border-line-strong rounded-lg px-2 text-xs text-ink"
                           >
                             {!exercisesList.some((item) => String(item._id) === exercise.exerciseId) && (
                               <option value={exercise.exerciseId}>{exercise.exerciseName} (unavailable)</option>
@@ -1774,7 +1688,7 @@ export const RoutinesPage = () => {
                             max="12"
                             value={exercise.targetSets}
                             onChange={(event) => updateEditExercise(dayIndex, exerciseIndex, { targetSets: Number(event.target.value) })}
-                            className="min-h-[40px] bg-[#1F1F1F] border border-white/10 rounded-lg px-2 text-xs text-white"
+                            className="min-h-[40px] bg-input border border-line-strong rounded-lg px-2 text-xs text-ink"
                           />
                           <input
                             aria-label="Minimum reps"
@@ -1783,7 +1697,7 @@ export const RoutinesPage = () => {
                             max="100"
                             value={exercise.targetRepsMin}
                             onChange={(event) => updateEditExercise(dayIndex, exerciseIndex, { targetRepsMin: Number(event.target.value) })}
-                            className="min-h-[40px] bg-[#1F1F1F] border border-white/10 rounded-lg px-2 text-xs text-white"
+                            className="min-h-[40px] bg-input border border-line-strong rounded-lg px-2 text-xs text-ink"
                           />
                           <input
                             aria-label="Maximum reps"
@@ -1792,7 +1706,7 @@ export const RoutinesPage = () => {
                             max="100"
                             value={exercise.targetRepsMax}
                             onChange={(event) => updateEditExercise(dayIndex, exerciseIndex, { targetRepsMax: Number(event.target.value) })}
-                            className="min-h-[40px] bg-[#1F1F1F] border border-white/10 rounded-lg px-2 text-xs text-white"
+                            className="min-h-[40px] bg-input border border-line-strong rounded-lg px-2 text-xs text-ink"
                           />
                           <button
                             type="button"
@@ -1803,7 +1717,7 @@ export const RoutinesPage = () => {
                             })}
                             aria-label={`Remove ${exercise.exerciseName}`}
                             title="Remove exercise"
-                            className="min-h-[40px] min-w-[40px] rounded-lg text-neutral-400 hover:text-red-400"
+                            className="min-h-[40px] min-w-[40px] rounded-lg text-muted hover:text-brand-ink cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4 mx-auto" />
                           </button>
@@ -1812,10 +1726,10 @@ export const RoutinesPage = () => {
                       <button
                         type="button"
                         onClick={() => addEditExercise(dayIndex)}
-                        className="min-h-[38px] px-3 rounded-lg border border-white/10 text-xs font-semibold text-neutral-300 hover:text-white hover:bg-white/5 flex items-center gap-2"
+                        className="min-h-[38px] px-3 rounded-lg border border-line bg-surface text-xs font-medium text-ink-2 hover:text-ink flex items-center gap-2 cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
-                        Add Exercise
+                        Add exercise
                       </button>
                     </div>
                   </section>
@@ -1824,28 +1738,28 @@ export const RoutinesPage = () => {
                   type="button"
                   onClick={addEditDay}
                   disabled={editDraft.schedule.length >= 7}
-                  className="min-h-[40px] px-3 rounded-lg border border-white/10 text-xs font-semibold text-neutral-300 hover:text-white disabled:opacity-40 flex items-center gap-2"
+                  className="min-h-[40px] px-3 rounded-lg border border-line bg-surface-2 text-xs font-medium text-ink-2 hover:text-ink disabled:opacity-40 flex items-center gap-2 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  Add Training Day
+                  Add day
                 </button>
               </div>
 
-              <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 border-t border-[#2E2E2E] pt-4">
+              <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 border-t border-line pt-4">
                 <button
                   type="button"
                   onClick={() => setEditDraft(null)}
                   disabled={savingEdit}
-                  className="min-h-[44px] px-4 rounded-xl border border-white/10 text-xs font-semibold uppercase text-white"
+                  className="min-h-[42px] px-4 rounded-lg border border-line bg-surface-2 text-xs font-semibold text-ink cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingEdit}
-                  className="min-h-[44px] px-5 rounded-xl bg-[#E10600] hover:bg-[#C40500] text-xs font-bold uppercase text-white disabled:opacity-50"
+                  className="min-h-[42px] px-5 rounded-lg bg-brand hover:bg-brand-hover text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
                 >
-                  {savingEdit ? 'Saving...' : 'Save Changes'}
+                  {savingEdit ? 'Saving...' : 'Save changes'}
                 </button>
               </div>
             </form>

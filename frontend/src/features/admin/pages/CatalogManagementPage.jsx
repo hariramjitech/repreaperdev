@@ -70,9 +70,9 @@ const TEMPLATE_DEFAULTS = {
   schedule: '[]',
 };
 
-const inputClass = 'w-full min-h-[42px] rounded-lg border border-white/10 bg-[#0B0B0B] px-3 text-sm text-white focus:border-[#E10600] focus:outline-none';
+const inputClass = 'w-full min-h-[42px] rounded-[9px] border border-line-strong bg-input px-3 text-sm text-ink placeholder:text-muted focus:border-brand focus:outline-none';
 const selectClass = `${inputClass} cursor-pointer`;
-const labelClass = 'block space-y-1.5 text-xs font-semibold text-neutral-300';
+const labelClass = 'block space-y-1.5 text-xs font-semibold text-ink-2';
 const numberInput = (value) => (value === '' ? '' : Number(value));
 const textList = (value) => value.split(/\r?\n|,/).map((part) => part.trim()).filter(Boolean);
 
@@ -248,25 +248,25 @@ export default function CatalogManagementPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] px-4 py-8 pb-32 text-white sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-app px-4 py-8 pb-28 md:pb-12 text-ink sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl space-y-6">
-        <header className="flex flex-col gap-3 border-b border-white/10 pb-5 sm:flex-row sm:items-end sm:justify-between">
+        <header className="flex flex-col gap-3 border-b border-line pb-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.2em] text-[#E10600]">Admin workspace</p>
-            <h1 className="text-2xl font-black sm:text-4xl">CATALOGUE MANAGEMENT</h1>
-            <p className="mt-2 text-sm text-neutral-400">Changes update athlete training and nutrition plans immediately.</p>
+            <p className="mb-1 text-xs font-semibold text-brand-ink">Admin workspace</p>
+            <h1 className="text-2xl font-bold font-brand text-ink sm:text-3xl">Catalogue management</h1>
+            <p className="mt-1.5 text-sm text-muted">Changes apply to athlete workouts and nutrition logs right away.</p>
           </div>
-          <Link to="/nutrition" className="text-sm font-semibold text-neutral-300 hover:text-white">Back to nutrition</Link>
+          <Link to="/nutrition" className="text-sm font-semibold text-ink-2 hover:text-ink">Back to nutrition</Link>
         </header>
 
-        <nav className="flex gap-2 overflow-x-auto border-b border-white/10">
+        <nav className="flex gap-2 overflow-x-auto border-b border-line">
           {TABS.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               type="button"
               onClick={() => { closeForms(); setError(''); setLoading(true); setActiveTab(id); }}
-              className={`flex min-h-[44px] shrink-0 items-center gap-2 border-b-2 px-4 text-xs font-bold uppercase tracking-wide ${
-                activeTab === id ? 'border-[#E10600] text-white' : 'border-transparent text-neutral-500 hover:text-white'
+              className={`flex min-h-[44px] shrink-0 items-center gap-2 border-b-2 px-4 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
+                activeTab === id ? 'border-brand text-ink' : 'border-transparent text-muted hover:text-ink'
               }`}
             >
               <Icon className="h-4 w-4" />{label}
@@ -275,7 +275,7 @@ export default function CatalogManagementPage() {
         </nav>
 
         {error && (
-          <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-950/30 p-3 text-sm text-red-200">
+          <div role="alert" className="flex items-start gap-2 rounded-[10px] rr-alert-danger p-3 text-sm">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}
           </div>
         )}
@@ -283,11 +283,11 @@ export default function CatalogManagementPage() {
         {activeTab === 'foods' && (
           <section className="space-y-4">
             <div className="flex items-center justify-between gap-3">
-              <div><h2 className="text-lg font-bold">Nutrition foods</h2><p className="text-xs text-neutral-500">Serving calories and macros are managed here.</p></div>
-              <button type="button" onClick={() => setFoodForm({ ...FOOD_DEFAULTS })} className="flex min-h-[42px] items-center gap-2 rounded-lg bg-[#E10600] px-3 text-xs font-bold uppercase"><Plus className="h-4 w-4" />Add food</button>
+              <div><h2 className="text-lg font-bold text-ink">Nutrition foods</h2><p className="text-xs text-muted">Serving calories and macros are managed here.</p></div>
+              <button type="button" onClick={() => setFoodForm({ ...FOOD_DEFAULTS })} className="flex min-h-[42px] items-center gap-2 rounded-[9px] bg-brand hover:bg-brand-hover px-3.5 text-xs font-semibold text-white cursor-pointer"><Plus className="h-4 w-4" />Add food</button>
             </div>
             {foodForm && (
-              <form onSubmit={saveFood} className="grid gap-3 rounded-2xl border border-white/10 bg-[#1F1F1F] p-4 sm:grid-cols-2 lg:grid-cols-3">
+              <form onSubmit={saveFood} className="grid gap-3 rounded-[12px] border border-line bg-surface p-4 sm:p-5 sm:grid-cols-2 lg:grid-cols-3">
                 <Field label="Food name"><input className={inputClass} required maxLength={120} value={foodForm.name} onChange={(e) => setFoodForm({ ...foodForm, name: e.target.value })} /></Field>
                 <Field label="Slug (optional)"><input className={inputClass} maxLength={140} placeholder="Generated from name if blank" value={foodForm.slug || ''} onChange={(e) => setFoodForm({ ...foodForm, slug: e.target.value })} /></Field>
                 <Field label="Serving / portion"><input className={inputClass} required maxLength={80} value={foodForm.portion} onChange={(e) => setFoodForm({ ...foodForm, portion: e.target.value })} /></Field>
@@ -297,27 +297,27 @@ export default function CatalogManagementPage() {
                 <Field label="Fat (g)"><input className={inputClass} type="number" min="0" max="2000" step="0.1" required value={foodForm.fat} onChange={(e) => setFoodForm({ ...foodForm, fat: e.target.value })} /></Field>
                 <Field label="Category"><select className={selectClass} value={foodForm.category} onChange={(e) => setFoodForm({ ...foodForm, category: e.target.value })}>{FOOD_CATEGORIES.map((item) => <option key={item}>{item}</option>)}</select></Field>
                 <Field label="Cuisine"><input className={inputClass} maxLength={60} value={foodForm.cuisine || ''} onChange={(e) => setFoodForm({ ...foodForm, cuisine: e.target.value })} /></Field>
-                <label className="flex items-center gap-2 text-sm text-neutral-300"><input type="checkbox" checked={Boolean(foodForm.isPublished)} onChange={(e) => setFoodForm({ ...foodForm, isPublished: e.target.checked })} />Published for athletes</label>
+                <label className="flex items-center gap-2 text-sm text-ink-2"><input type="checkbox" className="accent-[var(--accent)]" checked={Boolean(foodForm.isPublished)} onChange={(e) => setFoodForm({ ...foodForm, isPublished: e.target.checked })} />Published for athletes</label>
                 <div className="flex gap-2 sm:col-span-2 lg:col-span-3">
-                  <button disabled={saving} className="flex min-h-[40px] items-center gap-2 rounded-lg bg-[#E10600] px-4 text-xs font-bold uppercase disabled:opacity-50"><Save className="h-4 w-4" />{saving ? 'Saving…' : 'Save food'}</button>
-                  <button type="button" onClick={() => setFoodForm(null)} className="flex min-h-[40px] items-center gap-2 rounded-lg border border-white/10 px-4 text-xs font-bold uppercase"><X className="h-4 w-4" />Cancel</button>
+                  <button disabled={saving} className="flex min-h-[40px] items-center gap-2 rounded-[9px] bg-brand hover:bg-brand-hover px-4 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"><Save className="h-4 w-4" />{saving ? 'Saving…' : 'Save food'}</button>
+                  <button type="button" onClick={() => setFoodForm(null)} className="flex min-h-[40px] items-center gap-2 rounded-[9px] border border-line bg-surface-2 hover:bg-surface-3 px-4 text-xs font-semibold text-ink cursor-pointer"><X className="h-4 w-4" />Cancel</button>
                 </div>
               </form>
             )}
             {loading ? <Loading /> : (
-              <div className="overflow-x-auto rounded-2xl border border-white/10">
+              <div className="overflow-x-auto rounded-[12px] border border-line bg-surface">
                 <table className="w-full min-w-[760px] text-left text-sm">
-                  <thead className="bg-[#1F1F1F] text-[10px] uppercase text-neutral-500"><tr><th className="p-3">Food</th><th className="p-3">Serving</th><th className="p-3">kcal · P · C · F</th><th className="p-3">Cuisine</th><th className="p-3">Status</th><th className="p-3">Actions</th></tr></thead>
+                  <thead className="bg-surface-2 border-b border-line text-xs font-semibold text-muted"><tr><th className="p-3">Food</th><th className="p-3">Serving</th><th className="p-3">kcal · P · C · F</th><th className="p-3">Cuisine</th><th className="p-3">Status</th><th className="p-3">Actions</th></tr></thead>
                   <tbody>{foods.map((food) => (
-                    <tr key={food._id} className="border-t border-white/5">
-                      <td className="p-3 font-semibold">{food.name}<div className="text-[10px] text-neutral-600">{food.slug}</div></td>
-                      <td className="p-3 text-neutral-300">{food.portion}</td>
-                      <td className="p-3 font-mono text-xs">{food.calories} · {food.protein} · {food.carbs} · {food.fat}</td>
-                      <td className="p-3 text-neutral-400">{food.cuisine || 'General'}</td>
-                      <td className="p-3">{food.isPublished ? 'Published' : 'Unpublished'}</td>
+                    <tr key={food._id} className="border-t border-line hover:bg-surface-2/50">
+                      <td className="p-3 font-semibold text-ink">{food.name}<div className="text-xs text-muted">{food.slug}</div></td>
+                      <td className="p-3 text-ink-2">{food.portion}</td>
+                      <td className="p-3 font-mono text-xs text-ink-2 tabular-nums">{food.calories} · {food.protein} · {food.carbs} · {food.fat}</td>
+                      <td className="p-3 text-muted">{food.cuisine || 'General'}</td>
+                      <td className="p-3 text-ink-2">{food.isPublished ? 'Published' : 'Unpublished'}</td>
                       <td className="p-3"><Actions onEdit={() => setFoodForm({ ...food })} onArchive={() => archiveItem('foods', food)} disabled={!food.isPublished} /></td>
                     </tr>
-                  ))}{foods.length === 0 && <EmptyRow text="No foods yet. Add the first catalogue item above." columns={6} />}</tbody>
+                  ))}{foods.length === 0 && <EmptyRow text="No foods yet. Add a catalogue item above." columns={6} />}</tbody>
                 </table>
               </div>
             )}
@@ -327,11 +327,11 @@ export default function CatalogManagementPage() {
         {activeTab === 'exercises' && (
           <section className="space-y-4">
             <div className="flex items-center justify-between gap-3">
-              <div><h2 className="text-lg font-bold">Exercise catalogue</h2><p className="text-xs text-neutral-500">Exercise IDs are referenced by athlete routines and template schedules.</p></div>
-              <button type="button" onClick={() => setExerciseForm({ ...EXERCISE_DEFAULTS })} className="flex min-h-[42px] items-center gap-2 rounded-lg bg-[#E10600] px-3 text-xs font-bold uppercase"><Plus className="h-4 w-4" />Add exercise</button>
+              <div><h2 className="text-lg font-bold text-ink">Exercise catalogue</h2><p className="text-xs text-muted">Exercise IDs are referenced by athlete routines and template schedules.</p></div>
+              <button type="button" onClick={() => setExerciseForm({ ...EXERCISE_DEFAULTS })} className="flex min-h-[42px] items-center gap-2 rounded-[9px] bg-brand hover:bg-brand-hover px-3.5 text-xs font-semibold text-white cursor-pointer"><Plus className="h-4 w-4" />Add exercise</button>
             </div>
             {exerciseForm && (
-              <form onSubmit={saveExercise} className="grid gap-3 rounded-2xl border border-white/10 bg-[#1F1F1F] p-4 sm:grid-cols-2 lg:grid-cols-3">
+              <form onSubmit={saveExercise} className="grid gap-3 rounded-[12px] border border-line bg-surface p-4 sm:p-5 sm:grid-cols-2 lg:grid-cols-3">
                 <Field label="Exercise name"><input className={inputClass} required maxLength={100} value={exerciseForm.canonicalName} onChange={(e) => setExerciseForm({ ...exerciseForm, canonicalName: e.target.value })} /></Field>
                 <Field label="Aliases (comma separated)"><input className={inputClass} value={exerciseForm.aliases} onChange={(e) => setExerciseForm({ ...exerciseForm, aliases: e.target.value })} /></Field>
                 <Field label="Movement"><select className={selectClass} value={exerciseForm.movementPattern} onChange={(e) => setExerciseForm({ ...exerciseForm, movementPattern: e.target.value })}>{MOVEMENT_PATTERNS.map((item) => <option key={item}>{item}</option>)}</select></Field>
@@ -342,24 +342,24 @@ export default function CatalogManagementPage() {
                 <Field label="Instructions (one per line)"><textarea className={`${inputClass} min-h-24 py-2`} value={exerciseForm.instructions} onChange={(e) => setExerciseForm({ ...exerciseForm, instructions: e.target.value })} /></Field>
                 <Field label="Coaching cues (one per line)"><textarea className={`${inputClass} min-h-24 py-2`} value={exerciseForm.coachingCues} onChange={(e) => setExerciseForm({ ...exerciseForm, coachingCues: e.target.value })} /></Field>
                 <Field label="Contraindications (one per line)"><textarea className={`${inputClass} min-h-24 py-2`} value={exerciseForm.contraindications} onChange={(e) => setExerciseForm({ ...exerciseForm, contraindications: e.target.value })} /></Field>
-                <label className="flex items-center gap-2 text-sm text-neutral-300"><input type="checkbox" checked={Boolean(exerciseForm.isPublished)} onChange={(e) => setExerciseForm({ ...exerciseForm, isPublished: e.target.checked })} />Published for athletes</label>
+                <label className="flex items-center gap-2 text-sm text-ink-2"><input type="checkbox" className="accent-[var(--accent)]" checked={Boolean(exerciseForm.isPublished)} onChange={(e) => setExerciseForm({ ...exerciseForm, isPublished: e.target.checked })} />Published for athletes</label>
                 <div className="flex gap-2 sm:col-span-2 lg:col-span-3">
-                  <button disabled={saving} className="flex min-h-[40px] items-center gap-2 rounded-lg bg-[#E10600] px-4 text-xs font-bold uppercase disabled:opacity-50"><Save className="h-4 w-4" />{saving ? 'Saving…' : 'Save exercise'}</button>
-                  <button type="button" onClick={() => setExerciseForm(null)} className="flex min-h-[40px] items-center gap-2 rounded-lg border border-white/10 px-4 text-xs font-bold uppercase"><X className="h-4 w-4" />Cancel</button>
+                  <button disabled={saving} className="flex min-h-[40px] items-center gap-2 rounded-[9px] bg-brand hover:bg-brand-hover px-4 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"><Save className="h-4 w-4" />{saving ? 'Saving…' : 'Save exercise'}</button>
+                  <button type="button" onClick={() => setExerciseForm(null)} className="flex min-h-[40px] items-center gap-2 rounded-[9px] border border-line bg-surface-2 hover:bg-surface-3 px-4 text-xs font-semibold text-ink cursor-pointer"><X className="h-4 w-4" />Cancel</button>
                 </div>
               </form>
             )}
             {loading ? <Loading /> : (
-              <div className="overflow-x-auto rounded-2xl border border-white/10">
+              <div className="overflow-x-auto rounded-[12px] border border-line bg-surface">
                 <table className="w-full min-w-[740px] text-left text-sm">
-                  <thead className="bg-[#1F1F1F] text-[10px] uppercase text-neutral-500"><tr><th className="p-3">Exercise</th><th className="p-3">Movement</th><th className="p-3">Muscle</th><th className="p-3">Equipment</th><th className="p-3">Status</th><th className="p-3">Actions</th></tr></thead>
+                  <thead className="bg-surface-2 border-b border-line text-xs font-semibold text-muted"><tr><th className="p-3">Exercise</th><th className="p-3">Movement</th><th className="p-3">Muscle</th><th className="p-3">Equipment</th><th className="p-3">Status</th><th className="p-3">Actions</th></tr></thead>
                   <tbody>{exercises.map((exercise) => (
-                    <tr key={exercise._id} className="border-t border-white/5">
-                      <td className="p-3 font-semibold">{exercise.canonicalName}<div className="max-w-56 truncate font-mono text-[9px] text-neutral-600">{exercise._id}</div></td>
-                      <td className="p-3 text-xs text-neutral-300">{exercise.movementPattern}</td>
-                      <td className="p-3 text-neutral-400">{exercise.primaryMuscle}</td>
-                      <td className="p-3 text-xs text-neutral-400">{exercise.equipmentRequired}</td>
-                      <td className="p-3">{exercise.isPublished === false ? 'Unpublished' : 'Published'}</td>
+                    <tr key={exercise._id} className="border-t border-line hover:bg-surface-2/50">
+                      <td className="p-3 font-semibold text-ink">{exercise.canonicalName}<div className="max-w-56 truncate font-mono text-[11px] text-muted">{exercise._id}</div></td>
+                      <td className="p-3 text-xs text-ink-2">{exercise.movementPattern}</td>
+                      <td className="p-3 text-muted">{exercise.primaryMuscle}</td>
+                      <td className="p-3 text-xs text-muted">{exercise.equipmentRequired}</td>
+                      <td className="p-3 text-ink-2">{exercise.isPublished === false ? 'Unpublished' : 'Published'}</td>
                       <td className="p-3"><Actions onEdit={() => setExerciseForm({
                         ...exercise,
                         aliases: (exercise.aliases || []).join(', '),
@@ -379,11 +379,11 @@ export default function CatalogManagementPage() {
         {activeTab === 'templates' && (
           <section className="space-y-4">
             <div className="flex items-center justify-between gap-3">
-              <div><h2 className="text-lg font-bold">Global routine templates</h2><p className="text-xs text-neutral-500">Templates are shared read-only with athletes; their saved routines remain personal.</p></div>
-              <button type="button" onClick={() => setTemplateForm({ ...TEMPLATE_DEFAULTS })} className="flex min-h-[42px] items-center gap-2 rounded-lg bg-[#E10600] px-3 text-xs font-bold uppercase"><Plus className="h-4 w-4" />Add template</button>
+              <div><h2 className="text-lg font-bold text-ink">Global routine templates</h2><p className="text-xs text-muted">Templates are shared read-only with athletes; saved routines remain personal.</p></div>
+              <button type="button" onClick={() => setTemplateForm({ ...TEMPLATE_DEFAULTS })} className="flex min-h-[42px] items-center gap-2 rounded-[9px] bg-brand hover:bg-brand-hover px-3.5 text-xs font-semibold text-white cursor-pointer"><Plus className="h-4 w-4" />Add template</button>
             </div>
             {templateForm && (
-              <form onSubmit={saveTemplate} className="space-y-3 rounded-2xl border border-white/10 bg-[#1F1F1F] p-4">
+              <form onSubmit={saveTemplate} className="space-y-3 rounded-[12px] border border-line bg-surface p-4 sm:p-5">
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <Field label="Template name"><input className={inputClass} required maxLength={80} value={templateForm.name} onChange={(e) => setTemplateForm({ ...templateForm, name: e.target.value })} /></Field>
                   <Field label="Split type"><select className={selectClass} value={templateForm.splitType} onChange={(e) => setTemplateForm({ ...templateForm, splitType: e.target.value })}>{SPLIT_TYPES.map((item) => <option key={item}>{item}</option>)}</select></Field>
@@ -391,34 +391,34 @@ export default function CatalogManagementPage() {
                   <Field label="Description"><input className={inputClass} maxLength={500} value={templateForm.description} onChange={(e) => setTemplateForm({ ...templateForm, description: e.target.value })} /></Field>
                 </div>
                 <Field label="Schedule JSON — use exercise IDs shown in the Exercise tab">
-                  <textarea className="min-h-64 w-full rounded-lg border border-white/10 bg-[#0B0B0B] p-3 font-mono text-xs text-white focus:border-[#E10600] focus:outline-none" spellCheck="false" value={templateForm.schedule} onChange={(e) => setTemplateForm({ ...templateForm, schedule: e.target.value })} />
+                  <textarea className="min-h-64 w-full rounded-[9px] border border-line-strong bg-input p-3 font-mono text-xs text-ink focus:border-brand focus:outline-none" spellCheck="false" value={templateForm.schedule} onChange={(e) => setTemplateForm({ ...templateForm, schedule: e.target.value })} />
                 </Field>
                 <div className="flex flex-wrap gap-2 text-xs">
-                  <button disabled={saving} className="flex min-h-[40px] items-center gap-2 rounded-lg bg-[#E10600] px-4 font-bold uppercase disabled:opacity-50"><Save className="h-4 w-4" />{saving ? 'Saving…' : 'Save template'}</button>
-                  <button type="button" onClick={() => setTemplateForm(null)} className="flex min-h-[40px] items-center gap-2 rounded-lg border border-white/10 px-4 font-bold uppercase"><X className="h-4 w-4" />Cancel</button>
-                  <span className="self-center text-neutral-500">Each scheduled exercise must include a valid database exerciseId.</span>
+                  <button disabled={saving} className="flex min-h-[40px] items-center gap-2 rounded-[9px] bg-brand hover:bg-brand-hover px-4 font-semibold text-white disabled:opacity-50 cursor-pointer"><Save className="h-4 w-4" />{saving ? 'Saving…' : 'Save template'}</button>
+                  <button type="button" onClick={() => setTemplateForm(null)} className="flex min-h-[40px] items-center gap-2 rounded-[9px] border border-line bg-surface-2 hover:bg-surface-3 px-4 font-semibold text-ink cursor-pointer"><X className="h-4 w-4" />Cancel</button>
+                  <span className="self-center text-muted">Each scheduled exercise must include a valid database exerciseId.</span>
                 </div>
               </form>
             )}
             {loading ? <Loading /> : (
               <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {templates.map((template) => (
-                  <article key={template._id} className="rounded-2xl border border-white/10 bg-[#1F1F1F] p-4">
+                  <article key={template._id} className="rounded-[12px] border border-line bg-surface p-4">
                     <div className="flex items-start justify-between gap-3">
-                      <div><h3 className="font-bold">{template.name}</h3><p className="mt-1 text-xs text-neutral-500">{template.splitType} · {template.daysPerWeek} days</p></div>
-                      <span className={`rounded px-2 py-1 text-[10px] uppercase ${template.isArchived ? 'bg-neutral-800 text-neutral-500' : 'bg-emerald-950 text-emerald-300'}`}>{template.isArchived ? 'Archived' : 'Active'}</span>
+                      <div><h3 className="font-bold text-ink">{template.name}</h3><p className="mt-1 text-xs text-muted">{template.splitType} · {template.daysPerWeek} days</p></div>
+                      <span className={`rounded-[5px] px-2 py-0.5 text-xs font-medium ${template.isArchived ? 'bg-surface-2 border border-line text-muted' : 'rr-alert-success'}`}>{template.isArchived ? 'Archived' : 'Active'}</span>
                     </div>
-                    <p className="mt-3 line-clamp-2 text-xs text-neutral-400">{template.description}</p>
+                    <p className="mt-3 line-clamp-2 text-xs text-ink-2">{template.description}</p>
                     <div className="mt-4 flex gap-2">
                       <button type="button" onClick={() => setTemplateForm({
                         ...template,
                         schedule: JSON.stringify(template.schedule || [], null, 2),
-                      })} className="flex min-h-[38px] items-center gap-2 rounded-lg border border-white/10 px-3 text-xs font-bold uppercase"><Edit3 className="h-3.5 w-3.5" />Edit</button>
-                      {!template.isArchived && <button type="button" onClick={() => archiveItem('templates', template)} className="flex min-h-[38px] items-center gap-2 rounded-lg border border-white/10 px-3 text-xs font-bold uppercase text-neutral-300"><Archive className="h-3.5 w-3.5" />Unpublish</button>}
+                      })} className="flex min-h-[38px] items-center gap-2 rounded-[9px] border border-line bg-surface-2 hover:bg-surface-3 px-3 text-xs font-semibold text-ink cursor-pointer"><Edit3 className="h-3.5 w-3.5" />Edit</button>
+                      {!template.isArchived && <button type="button" onClick={() => archiveItem('templates', template)} className="flex min-h-[38px] items-center gap-2 rounded-[9px] border border-line bg-surface-2 hover:bg-surface-3 px-3 text-xs font-semibold text-ink-2 hover:text-ink cursor-pointer"><Archive className="h-3.5 w-3.5" />Unpublish</button>}
                     </div>
                   </article>
                 ))}
-                {templates.length === 0 && <p className="rounded-xl border border-white/10 p-5 text-sm text-neutral-400">No routine templates found in catalogue.</p>}
+                {templates.length === 0 && <p className="rounded-[12px] border border-line bg-surface p-5 text-sm text-muted">No routine templates found in catalogue.</p>}
               </div>
             )}
           </section>
@@ -430,7 +430,7 @@ export default function CatalogManagementPage() {
         onCancel={() => setArchiveTarget(null)}
         onConfirm={confirmArchiveItem}
         isLoading={saving}
-        title="Unpublish Catalogue Item?"
+        title="Unpublish catalogue item?"
         message={`Unpublish "${archiveTarget?.item?.name || archiveTarget?.item?.canonicalName || ''}"? Existing athlete records will keep their references.`}
         confirmLabel="Unpublish"
         variant="warning"
@@ -442,16 +442,16 @@ export default function CatalogManagementPage() {
 function Actions({ onEdit, onArchive, disabled }) {
   return (
     <div className="flex items-center gap-1">
-      <button type="button" onClick={onEdit} aria-label="Edit catalogue item" title="Edit" className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-400 hover:bg-white/5 hover:text-white"><Edit3 className="h-4 w-4" /></button>
-      <button type="button" onClick={onArchive} disabled={disabled} aria-label="Unpublish catalogue item" title="Unpublish" className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-500 hover:bg-red-950/30 hover:text-red-300 disabled:opacity-30"><Archive className="h-4 w-4" /></button>
+      <button type="button" onClick={onEdit} aria-label="Edit catalogue item" title="Edit" className="flex h-9 w-9 items-center justify-center rounded-[8px] text-muted hover:bg-surface-2 hover:text-ink cursor-pointer"><Edit3 className="h-4 w-4" /></button>
+      <button type="button" onClick={onArchive} disabled={disabled} aria-label="Unpublish catalogue item" title="Unpublish" className="flex h-9 w-9 items-center justify-center rounded-[8px] text-muted hover:bg-[var(--danger-bg)] hover:text-[var(--danger-ink)] disabled:opacity-30 cursor-pointer"><Archive className="h-4 w-4" /></button>
     </div>
   );
 }
 
 function Loading() {
-  return <div className="flex items-center justify-center gap-2 rounded-xl border border-white/10 p-10 text-sm text-neutral-400"><LoaderCircle className="h-4 w-4 animate-spin" />Loading catalogue…</div>;
+  return <div className="flex items-center justify-center gap-2 rounded-[12px] border border-line bg-surface p-10 text-sm text-muted"><LoaderCircle className="h-4 w-4 animate-spin" />Loading catalogue…</div>;
 }
 
 function EmptyRow({ text, columns }) {
-  return <tr><td className="p-6 text-center text-sm text-neutral-500" colSpan={columns}>{text}</td></tr>;
+  return <tr><td className="p-6 text-center text-sm text-muted" colSpan={columns}>{text}</td></tr>;
 }

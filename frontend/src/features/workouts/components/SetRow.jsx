@@ -69,51 +69,48 @@ export function SetRow({
   const setTypeBadge = () => {
     switch (set.type) {
       case 'WARMUP':
-        return <span className="text-amber-400 font-bold">W</span>;
+        return <span className="text-amber-500 font-bold">W</span>;
       case 'DROP':
-        return <span className="text-purple-400 font-bold">D</span>;
+        return <span className="text-purple-500 font-bold">D</span>;
       default:
-        return <span className="text-white font-bold">{set.setNumber || setIndex + 1}</span>;
+        return <span className="text-ink font-bold">{set.setNumber || setIndex + 1}</span>;
     }
   };
 
   return (
     <div
-      className={`group relative rounded-[8px] border transition-colors ${
+      className={`group relative rounded-lg border transition-colors ${
         set.isCompleted
-          ? 'bg-emerald-950/20 border-emerald-500/35'
-          : 'bg-[#0B0B0B] border-[#2E2E2E]'
+          ? 'rr-alert-success'
+          : 'bg-surface-2/40 border-line'
       }`}
     >
       <div className="flex items-center gap-1.5 sm:gap-3 p-2 sm:p-2.5">
-        {/* Set Number / Type Pill */}
         <button
           type="button"
           onClick={cycleSetType}
-          title="Tap to toggle Warmup / Working / Drop set"
-          className="w-8 h-10 rounded-[6px] bg-[#1F1F1F] hover:bg-[#292929] border border-[#2E2E2E] flex items-center justify-center text-xs font-bold tabular-nums transition-colors cursor-pointer shrink-0"
+          title="Tap to switch Warmup / Working / Drop set"
+          className="w-8 h-10 rounded-md bg-surface hover:bg-surface-2 border border-line flex items-center justify-center text-xs font-bold tabular-nums transition-colors cursor-pointer shrink-0"
         >
           {setTypeBadge()}
         </button>
 
-        {/* Ghost Performance (Previous Weight & Reps) */}
         <div className="w-14 sm:w-20 text-center shrink-0 hidden xs:block">
           <button
             type="button"
             onClick={handleGhostClick}
             disabled={!set.prev || set.prev === '—'}
             title={set.prev && set.prev !== '—' ? 'Tap to copy previous weight & reps' : undefined}
-            className={`text-[11px] sm:text-xs tabular-nums leading-tight select-none transition-colors ${
+            className={`text-xs tabular-nums leading-tight select-none transition-colors ${
               set.prev && set.prev !== '—'
-                ? 'text-neutral-300 hover:text-white underline decoration-dotted cursor-pointer'
-                : 'text-neutral-600 cursor-default'
+                ? 'text-ink-2 hover:text-ink underline decoration-dotted cursor-pointer'
+                : 'text-muted cursor-default'
             }`}
           >
             {set.prev || '—'}
           </button>
         </div>
 
-        {/* Weight Input (KG) */}
         <div className="relative flex-1 min-w-[68px]">
           <input
             type="number"
@@ -132,15 +129,10 @@ export function SetRow({
             onBlur={() => {
               stepperHideTimeout.current = setTimeout(() => setShowSteppers(false), 300);
             }}
-            className={`w-full h-11 px-2 text-center text-base font-bold tabular-nums rounded-[8px] border focus:outline-none transition-colors ${
-              set.isCompleted
-                ? 'bg-[#1F1F1F] text-neutral-200 border-[#2E2E2E]'
-                : 'bg-[#141414] text-white border-[#2E2E2E] focus:border-[#E10600]'
-            }`}
+            className="w-full h-11 px-2 text-center text-base font-bold tabular-nums rounded-lg border bg-input text-ink border-line-strong focus:border-brand focus:outline-none transition-colors"
           />
         </div>
 
-        {/* Reps Input */}
         <div className="relative flex-1 min-w-[60px]">
           <input
             type="number"
@@ -159,67 +151,59 @@ export function SetRow({
             onBlur={() => {
               stepperHideTimeout.current = setTimeout(() => setShowSteppers(false), 300);
             }}
-            className={`w-full h-11 px-2 text-center text-base font-bold tabular-nums rounded-[8px] border focus:outline-none transition-colors ${
-              set.isCompleted
-                ? 'bg-[#1F1F1F] text-neutral-200 border-[#2E2E2E]'
-                : 'bg-[#141414] text-white border-[#2E2E2E] focus:border-[#E10600]'
-            }`}
+            className="w-full h-11 px-2 text-center text-base font-bold tabular-nums rounded-lg border bg-input text-ink border-line-strong focus:border-brand focus:outline-none transition-colors"
           />
         </div>
 
-        {/* RPE Selector */}
         <div className="w-14 shrink-0 hidden sm:block">
           <select
             value={set.rpe || 8}
             onChange={handleRpeChange}
             aria-label="RPE"
-            className="w-full h-11 px-1 text-center text-xs font-semibold rounded-[8px] bg-[#141414] text-neutral-300 border border-[#2E2E2E] focus:border-[#E10600] focus:outline-none tabular-nums"
+            className="w-full h-11 px-1 text-center text-xs font-semibold rounded-lg bg-input text-ink-2 border border-line-strong focus:border-brand focus:outline-none tabular-nums"
           >
             {[6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((val) => (
-              <option key={val} value={val} className="bg-[#1F1F1F] text-white">
+              <option key={val} value={val}>
                 @{val}
               </option>
             ))}
           </select>
         </div>
 
-        {/* 48px Minimum Hit Area Checkmark Button */}
         <button
           type="button"
           onClick={handleCheckmarkClick}
           aria-label={set.isCompleted ? 'Mark set incomplete' : 'Complete set'}
-          className={`min-w-[46px] min-h-[44px] w-12 h-11 rounded-[8px] flex items-center justify-center transition-colors cursor-pointer shrink-0 active:scale-95 ${
+          className={`min-w-[46px] min-h-[44px] w-12 h-11 rounded-lg flex items-center justify-center transition-colors cursor-pointer shrink-0 active:scale-95 ${
             set.isCompleted
               ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
-              : 'bg-[#1F1F1F] hover:bg-[#292929] border border-[#2E2E2E] text-neutral-400 hover:text-white'
+              : 'bg-surface hover:bg-surface-2 border border-line text-muted hover:text-ink'
           }`}
         >
           <Check className={`w-5 h-5 ${set.isCompleted ? 'stroke-[2.5]' : ''}`} />
         </button>
 
-        {/* Remove Set Button */}
         <button
           type="button"
           onClick={() => onRemoveSet(exerciseIndex, setIndex)}
           aria-label="Remove set"
-          className="min-w-[34px] min-h-[44px] w-8 rounded-[8px] text-neutral-500 hover:text-red-400 hover:bg-red-950/30 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+          className="min-w-[34px] min-h-[44px] w-8 rounded-lg text-muted hover:text-brand-ink hover:bg-surface-2 flex items-center justify-center transition-colors cursor-pointer shrink-0"
         >
           <Trash2 className="w-4 h-4" />
         </button>
       </div>
 
-      {/* Inline Quick Steppers (Mobile-friendly wrapping) */}
       {showSteppers && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-t border-[#2E2E2E] bg-[#141414] rounded-b-[8px] text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-t border-line bg-surface rounded-b-lg text-xs">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-semibold text-neutral-400 mr-0.5">kg:</span>
+            <span className="text-xs font-medium text-muted mr-0.5">kg:</span>
             {[-2.5, -1.25, 1.25, 2.5, 5].map((delta) => (
               <button
                 key={delta}
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => adjustWeight(delta)}
-                className="min-h-[32px] px-2.5 py-1 rounded-[6px] bg-[#1F1F1F] hover:bg-[#292929] border border-[#2E2E2E] text-neutral-200 font-semibold tabular-nums transition-colors cursor-pointer"
+                className="min-h-[32px] px-2.5 py-1 rounded-md bg-surface-2 hover:bg-surface-3 border border-line text-ink font-semibold tabular-nums transition-colors cursor-pointer"
               >
                 {delta > 0 ? `+${delta}` : delta}
               </button>
@@ -227,14 +211,14 @@ export function SetRow({
           </div>
 
           <div className="flex items-center gap-1.5">
-            <span className="text-[11px] font-semibold text-neutral-400 mr-0.5">reps:</span>
+            <span className="text-xs font-medium text-muted mr-0.5">reps:</span>
             {[-1, 1].map((delta) => (
               <button
                 key={delta}
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => adjustReps(delta)}
-                className="min-h-[32px] px-2.5 py-1 rounded-[6px] bg-[#1F1F1F] hover:bg-[#292929] border border-[#2E2E2E] text-neutral-200 font-semibold tabular-nums transition-colors cursor-pointer"
+                className="min-h-[32px] px-2.5 py-1 rounded-md bg-surface-2 hover:bg-surface-3 border border-line text-ink font-semibold tabular-nums transition-colors cursor-pointer"
               >
                 {delta > 0 ? `+${delta}` : delta}
               </button>
@@ -242,7 +226,7 @@ export function SetRow({
             <button
               type="button"
               onClick={() => setShowSteppers(false)}
-              className="ml-1 min-h-[32px] px-2 text-xs font-semibold text-[#E10600] hover:underline cursor-pointer"
+              className="ml-1 min-h-[32px] px-2 text-xs font-semibold text-brand-ink hover:underline cursor-pointer"
             >
               Done
             </button>

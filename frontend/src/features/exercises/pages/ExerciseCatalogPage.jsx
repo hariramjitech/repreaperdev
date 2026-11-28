@@ -10,7 +10,6 @@ import {
   ArrowRight,
   AlertCircle,
   X,
-  Sparkles,
   Info,
   Play,
   ChevronDown,
@@ -303,35 +302,32 @@ export const ExerciseCatalogPage = () => {
     Boolean(searchQuery.trim());
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-36 font-sans">
-      <div className="max-w-7xl mx-auto space-y-6">
+    <div className="min-h-screen bg-app text-ink py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-32 font-sans">
+      <div className="max-w-6xl mx-auto space-y-6">
         <PageHeader
-          kicker="Exercise Library"
-          icon={Dumbbell}
           title="Exercises"
-          description="Tap any muscle on the body map to see what muscles are there and list the exercises for it."
+          description="Select a muscle on the diagram or search by name, equipment, and skill level."
           actions={
             <>
               <Button variant="secondary" onClick={() => setShowBodyMap((v) => !v)}>
                 {showBodyMap ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                <span>{showBodyMap ? 'Hide Body Map' : 'Show Body Map'}</span>
+                <span>{showBodyMap ? 'Hide map' : 'Show map'}</span>
               </Button>
               <Button
                 loading={startingSession}
                 onClick={() =>
                   handleQuickStartTraining(
-                    activeDiagramRegion ? `${activeDiagramRegion.label} Session` : 'Training Session'
+                    activeDiagramRegion ? `${activeDiagramRegion.label} Workout` : 'Workout'
                   )
                 }
               >
                 <Play className="w-4 h-4 fill-current" />
-                <span>{activeDiagramRegion ? `Train ${activeDiagramRegion.label}` : 'Start Session'}</span>
+                <span>{activeDiagramRegion ? `Train ${activeDiagramRegion.label}` : 'Start workout'}</span>
               </Button>
             </>
           }
         />
 
-        {/* Interactive 3D Body & Muscle Diagram */}
         {showBodyMap && (
           <InteractiveMuscleMap
             selectedMuscleId={selectedDiagramMuscle}
@@ -339,20 +335,19 @@ export const ExerciseCatalogPage = () => {
           />
         )}
 
-        {/* Clean Search & Filter Bar */}
         <Card className="space-y-3.5">
           <div className="flex flex-col sm:flex-row gap-2.5">
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-neutral-400 absolute left-4 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="Search by exercise or common name (e.g. bicep curl, chest fly, squat)..."
+                placeholder="Search exercises (e.g. bicep curl, chest fly, squat)..."
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
                   setDiscoverMessage(null);
                 }}
-                className="w-full min-h-[46px] bg-[#0C0C0E] border border-[#28282E] rounded-[9px] pl-11 pr-11 text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-[#E10600] transition-colors"
+                className="w-full min-h-[44px] bg-input border border-line-strong rounded-lg pl-10 pr-10 text-sm text-ink placeholder:text-muted focus:outline-none focus:border-brand transition-colors"
               />
               {searchQuery && (
                 <button
@@ -361,7 +356,7 @@ export const ExerciseCatalogPage = () => {
                     setDiscoverMessage(null);
                   }}
                   aria-label="Clear search"
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-white p-1 cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-ink p-1 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -375,25 +370,24 @@ export const ExerciseCatalogPage = () => {
                 onClick={handleDiscoverWithGemini}
                 className="shrink-0"
               >
-                <Sparkles className="w-4 h-4 text-[#E10600]" />
-                <span>Add &ldquo;{searchQuery.trim()}&rdquo; with AI</span>
+                <Plus className="w-4 h-4 text-brand" />
+                <span>Add &ldquo;{searchQuery.trim()}&rdquo;</span>
               </Button>
             )}
           </div>
 
-          {/* Primary Filters: Equipment & Level */}
           <div className="space-y-2.5 pt-1">
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar scroll-touch">
-              <span className="text-[11px] font-semibold uppercase text-neutral-400 shrink-0 min-w-[46px]">Gear:</span>
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+              <span className="text-xs font-medium text-muted shrink-0 min-w-[46px]">Gear:</span>
               <div className="flex items-center gap-1.5 shrink-0">
                 {EQUIPMENT_OPTIONS.map((eq) => (
                   <button
                     key={eq.value}
                     onClick={() => handleEquipmentChange(eq.value)}
-                    className={`min-h-[34px] px-3 rounded-[7px] text-xs font-medium transition-colors cursor-pointer ${
+                    className={`min-h-[34px] px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                       selectedEquipment === eq.value
-                        ? 'bg-[#E10600] text-white font-semibold'
-                        : 'bg-[#0C0C0E] border border-[#26262C] text-neutral-300 hover:text-white'
+                        ? 'bg-brand text-white'
+                        : 'bg-surface-2 border border-line text-ink-2 hover:text-ink'
                     }`}
                   >
                     {eq.label}
@@ -403,17 +397,17 @@ export const ExerciseCatalogPage = () => {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar scroll-touch">
-                <span className="text-[11px] font-semibold uppercase text-neutral-400 shrink-0 min-w-[46px]">Level:</span>
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+                <span className="text-xs font-medium text-muted shrink-0 min-w-[46px]">Level:</span>
                 <div className="flex items-center gap-1.5 shrink-0">
                   {SKILL_OPTIONS.map((lvl) => (
                     <button
                       key={lvl.value}
                       onClick={() => handleSkillLevelChange(lvl.value)}
-                      className={`min-h-[34px] px-3 rounded-[7px] text-xs font-medium transition-colors cursor-pointer ${
+                      className={`min-h-[34px] px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                         selectedSkillLevel === lvl.value
-                          ? 'bg-[#E10600] text-white font-semibold'
-                          : 'bg-[#0C0C0E] border border-[#26262C] text-neutral-300 hover:text-white'
+                          ? 'bg-brand text-white'
+                          : 'bg-surface-2 border border-line text-ink-2 hover:text-ink'
                       }`}
                     >
                       {lvl.label}
@@ -425,27 +419,26 @@ export const ExerciseCatalogPage = () => {
               <button
                 type="button"
                 onClick={() => setShowMoreFilters((v) => !v)}
-                className="min-h-[34px] px-3 rounded-[7px] bg-[#121216] border border-[#26262C] text-xs font-medium text-neutral-300 hover:text-white flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[34px] px-3 rounded-lg bg-surface-2 border border-line text-xs font-medium text-ink-2 hover:text-ink flex items-center gap-1.5 cursor-pointer"
               >
-                <SlidersHorizontal className="w-3.5 h-3.5 text-[#E10600]" />
+                <SlidersHorizontal className="w-3.5 h-3.5 text-brand" />
                 <span>{showMoreFilters ? 'Less filters' : 'More filters'}</span>
               </button>
             </div>
 
-            {/* Optional Advanced Filters */}
             {showMoreFilters && (
-              <div className="pt-2 border-t border-[#222228] space-y-2.5">
-                <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar scroll-touch">
-                  <span className="text-[11px] font-semibold uppercase text-neutral-400 shrink-0 min-w-[54px]">Region:</span>
+              <div className="pt-2.5 border-t border-line space-y-2.5">
+                <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+                  <span className="text-xs font-medium text-muted shrink-0 min-w-[54px]">Region:</span>
                   <div className="flex items-center gap-1.5 shrink-0">
                     {REGION_OPTIONS.map((cat) => (
                       <button
                         key={cat}
                         onClick={() => handleMuscleChange(cat)}
-                        className={`min-h-[32px] px-2.5 rounded-[6px] text-[11px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+                        className={`min-h-[32px] px-2.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                           selectedMuscle === cat && !selectedDiagramMuscle
-                            ? 'bg-[#E10600] text-white'
-                            : 'bg-[#0C0C0E] border border-[#26262C] text-neutral-400 hover:text-white'
+                            ? 'bg-brand text-white'
+                            : 'bg-surface-2 border border-line text-ink-2 hover:text-ink'
                         }`}
                       >
                         {cat}
@@ -454,17 +447,17 @@ export const ExerciseCatalogPage = () => {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar scroll-touch">
-                  <span className="text-[11px] font-semibold uppercase text-neutral-400 shrink-0 min-w-[54px]">Pattern:</span>
+                <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+                  <span className="text-xs font-medium text-muted shrink-0 min-w-[54px]">Pattern:</span>
                   <div className="flex items-center gap-1.5 shrink-0">
                     {MOVEMENT_OPTIONS.map((pat) => (
                       <button
                         key={pat}
                         onClick={() => handleMovementChange(pat)}
-                        className={`min-h-[32px] px-2.5 rounded-[6px] text-[11px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+                        className={`min-h-[32px] px-2.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                           selectedMovement === pat
-                            ? 'bg-[#E10600] text-white'
-                            : 'bg-[#0C0C0E] border border-[#26262C] text-neutral-400 hover:text-white'
+                            ? 'bg-brand text-white'
+                            : 'bg-surface-2 border border-line text-ink-2 hover:text-ink'
                         }`}
                       >
                         {pat.replaceAll('_', ' ')}
@@ -479,20 +472,18 @@ export const ExerciseCatalogPage = () => {
 
         {discoverMessage && (
           <div
-            className={`p-4 rounded-[10px] border text-xs sm:text-sm flex items-center justify-between ${
-              discoverMessage.type === 'SUCCESS'
-                ? 'bg-emerald-950/30 border-emerald-500/40 text-emerald-200'
-                : 'bg-red-950/30 border-red-500/40 text-red-200'
+            className={`p-4 rounded-xl text-xs sm:text-sm flex items-center justify-between ${
+              discoverMessage.type === 'SUCCESS' ? 'rr-alert-success' : 'rr-alert-danger'
             }`}
           >
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 shrink-0" />
+              <Info className="w-4 h-4 shrink-0" />
               <span>{discoverMessage.text}</span>
             </div>
             <button
               type="button"
               onClick={() => setDiscoverMessage(null)}
-              className="text-xs uppercase font-semibold opacity-80 hover:opacity-100 cursor-pointer"
+              className="text-xs font-medium opacity-80 hover:opacity-100 cursor-pointer"
             >
               Dismiss
             </button>
@@ -500,20 +491,20 @@ export const ExerciseCatalogPage = () => {
         )}
 
         {error && (
-          <div className="p-4 rounded-[10px] bg-red-950/40 border border-red-500/40 flex items-center justify-between text-xs sm:text-sm text-red-200">
+          <div className="p-4 rounded-xl rr-alert-danger flex items-center justify-between text-xs sm:text-sm">
             <div className="flex items-center gap-2">
-              <AlertCircle className="w-5 h-5 text-[#E10600] shrink-0" />
+              <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
             </div>
           </div>
         )}
 
         {!loading && (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-400" aria-live="polite">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-2" aria-live="polite">
             <span>
               {activeDiagramRegion ? (
                 <>
-                  Workouts for <strong className="text-white">{activeDiagramRegion.label}</strong> ({filteredExercises.length} shown · {catalogTotal ?? exercises.length} total)
+                  Exercises for <strong className="text-ink">{activeDiagramRegion.label}</strong> ({filteredExercises.length} shown · {catalogTotal ?? exercises.length} total)
                 </>
               ) : (
                 <>
@@ -525,9 +516,9 @@ export const ExerciseCatalogPage = () => {
               <button
                 type="button"
                 onClick={resetAllFilters}
-                className="text-xs font-semibold text-[#FF5752] hover:text-white transition-colors cursor-pointer"
+                className="text-xs font-medium text-brand-ink hover:underline cursor-pointer"
               >
-                Reset all filters
+                Reset filters
               </button>
             )}
           </div>
@@ -536,21 +527,21 @@ export const ExerciseCatalogPage = () => {
         {loading && page === 1 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {[1, 2, 3, 4, 5, 6].map((i) => (
-              <Card key={i} className="space-y-3 animate-pulse">
-                <div className="h-5 bg-white/10 rounded w-3/4" />
-                <div className="h-4 bg-white/5 rounded w-1/2" />
-                <div className="h-8 bg-white/5 rounded-xl mt-4" />
+              <Card key={i} className="space-y-3">
+                <div className="h-5 skeleton w-3/4" />
+                <div className="h-4 skeleton w-1/2" />
+                <div className="h-8 skeleton mt-4" />
               </Card>
             ))}
           </div>
         ) : filteredExercises.length === 0 ? (
           <EmptyState
             icon={Dumbbell}
-            title="No Exercises Found"
+            title="No exercises found"
             description={
               searchQuery.trim().length >= 2
-                ? `"${searchQuery.trim()}" isn't in the library yet. Look it up with Gemini AI and add it to the database so everyone can use it.`
-                : 'No exercises match your current filters. Try clearing your filters.'
+                ? `"${searchQuery.trim()}" isn't in the library yet. You can add it to the shared database.`
+                : 'No exercises match your current filters.'
             }
             className="max-w-lg mx-auto"
             action={
@@ -558,11 +549,11 @@ export const ExerciseCatalogPage = () => {
                 {searchQuery.trim().length >= 2 && (
                   <Button loading={discovering} onClick={handleDiscoverWithGemini}>
                     <Plus className="w-4 h-4" />
-                    <span>Find &amp; Add &ldquo;{searchQuery.trim()}&rdquo; with AI</span>
+                    <span>Add &ldquo;{searchQuery.trim()}&rdquo;</span>
                   </Button>
                 )}
                 <Button variant="secondary" onClick={resetAllFilters}>
-                  Reset Filters
+                  Reset filters
                 </Button>
               </div>
             }
@@ -576,30 +567,30 @@ export const ExerciseCatalogPage = () => {
                   key={ex._id}
                   onClick={() => openExerciseDetails(ex)}
                   aria-label={`View details for ${ex.canonicalName || ex.name}`}
-                  className="text-left w-full reaper-card p-5 flex flex-col justify-between cursor-pointer group active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E10600]"
+                  className="text-left w-full reaper-card p-5 flex flex-col justify-between cursor-pointer group"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2 mb-1.5">
-                      <h3 className="text-sm sm:text-base font-bold text-white group-hover:text-[#FF4D47] transition-colors leading-snug">
+                      <h3 className="text-sm sm:text-base font-bold text-ink group-hover:text-brand transition-colors leading-snug">
                         {ex.canonicalName || ex.name}
                       </h3>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-[5px] bg-[#0C0C0E] border border-[#26262D] text-neutral-300 uppercase shrink-0">
+                      <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-surface-2 border border-line text-ink-2 uppercase shrink-0">
                         {(ex.equipmentRequired || ex.equipment || '').replaceAll('_', ' ')}
                       </span>
                     </div>
 
                     {Array.isArray(ex.aliases) && ex.aliases.length > 0 && (
-                      <p className="text-[11px] text-neutral-400 mb-2 truncate">
+                      <p className="text-xs text-muted mb-2 truncate">
                         Also called: {ex.aliases.slice(0, 2).join(', ')}
                       </p>
                     )}
 
                     <div className="flex items-center flex-wrap gap-2 mb-3">
-                      <span className="text-[11px] font-mono text-[#E10600] font-semibold uppercase">
+                      <span className="text-xs font-medium text-brand-ink">
                         {ex.primaryMuscle || ex.category}
                       </span>
-                      <span className="text-neutral-600">•</span>
-                      <span className="text-[11px] text-neutral-400 font-mono">
+                      <span className="text-muted">·</span>
+                      <span className="text-xs text-muted">
                         {ex.skillLevel || 'BEGINNER'}
                       </span>
                     </div>
@@ -608,22 +599,22 @@ export const ExerciseCatalogPage = () => {
                       {ex.targetMuscleGroups?.slice(0, 3).map((m, idx) => (
                         <span
                           key={idx}
-                          className="text-[10px] font-mono px-2 py-0.5 rounded-[5px] bg-[#0C0C0E] border border-[#222228] text-neutral-400"
+                          className="text-[11px] font-mono px-2 py-0.5 rounded bg-surface-2 border border-line text-ink-2"
                         >
                           {m}
                         </span>
                       ))}
                       {(ex.targetMuscleGroups?.length || 0) > 3 && (
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-[5px] bg-[#0C0C0E] border border-[#222228] text-neutral-400">
+                        <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-surface-2 border border-line text-muted">
                           +{ex.targetMuscleGroups.length - 3}
                         </span>
                       )}
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between text-xs font-semibold text-neutral-400 group-hover:text-white transition-colors">
-                    <span>Form Cues &amp; Alternatives</span>
-                    <ArrowRight className="w-4 h-4 text-[#E10600]" />
+                  <div className="pt-3 border-t border-line flex items-center justify-between text-xs font-medium text-ink-2 group-hover:text-ink transition-colors">
+                    <span>Form cues &amp; alternatives</span>
+                    <ArrowRight className="w-4 h-4 text-brand" />
                   </div>
                 </button>
               ))}
@@ -632,8 +623,8 @@ export const ExerciseCatalogPage = () => {
             {hasMore && (
               <div className="flex justify-center pt-4">
                 <Button variant="secondary" loading={loading} onClick={() => setPage((p) => p + 1)}>
-                  <span>{loading ? 'Loading...' : 'Load More Exercises'}</span>
-                  <ArrowRight className="w-4 h-4 text-[#E10600]" />
+                  <span>{loading ? 'Loading...' : 'Load more'}</span>
+                  <ArrowRight className="w-4 h-4 text-brand" />
                 </Button>
               </div>
             )}
@@ -641,22 +632,21 @@ export const ExerciseCatalogPage = () => {
         )}
       </div>
 
-      {/* Exercise Detail & Substitution Modal */}
+      {/* Exercise Detail Modal */}
       {activeExercise && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6 animate-in fade-in duration-200">
-          <div className="relative bg-gradient-to-b from-[#1B1B20] to-[#121215] border border-[#2B2B33] rounded-[14px] w-full max-w-xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
-            <div className="h-[2px] w-full bg-gradient-to-r from-[#E10600] via-[#FF4D47] to-transparent" />
-            <div className="p-5 border-b border-[#24242A] flex items-center justify-between">
+        <div className="fixed inset-0 z-50 rr-modal-backdrop flex items-center justify-center p-4">
+          <div className="rr-modal w-full max-w-xl max-h-[88vh] flex flex-col overflow-hidden">
+            <div className="p-5 border-b border-line flex items-center justify-between gap-2">
               <div>
-                <span className="text-[10px] font-mono uppercase tracking-widest text-[#FF5752] font-bold">
-                  {activeExercise.equipmentRequired || activeExercise.equipment} • {activeExercise.skillLevel || 'BEGINNER'} • {(activeExercise.movementPattern || 'STRENGTH').replaceAll('_', ' ')}
+                <span className="text-xs font-medium text-brand-ink">
+                  {(activeExercise.equipmentRequired || activeExercise.equipment || '').replaceAll('_', ' ')} · {activeExercise.skillLevel || 'BEGINNER'} · {(activeExercise.movementPattern || 'STRENGTH').replaceAll('_', ' ')}
                 </span>
-                <h2 className="text-lg sm:text-xl font-bold font-brand text-white mt-0.5">
+                <h2 className="text-lg sm:text-xl font-bold font-brand text-ink mt-0.5">
                   {activeExercise.canonicalName || activeExercise.name}
                 </h2>
                 {Array.isArray(activeExercise.aliases) && activeExercise.aliases.length > 0 && (
-                  <p className="text-xs text-neutral-400 mt-0.5">
-                    Common names: {activeExercise.aliases.join(', ')}
+                  <p className="text-xs text-muted mt-0.5">
+                    Also called: {activeExercise.aliases.join(', ')}
                   </p>
                 )}
               </div>
@@ -667,7 +657,7 @@ export const ExerciseCatalogPage = () => {
                   setDetailError(null);
                 }}
                 aria-label="Close modal"
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-neutral-400 hover:text-white rounded-lg transition-colors cursor-pointer"
+                className="min-h-[38px] min-w-[38px] flex items-center justify-center text-muted hover:text-ink rounded-lg transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -675,10 +665,10 @@ export const ExerciseCatalogPage = () => {
 
             <div className="p-5 sm:p-6 overflow-y-auto space-y-5 flex-1 text-xs">
               {detailLoading ? (
-                <p className="text-neutral-300" role="status">Loading exercise details…</p>
+                <p className="text-ink-2" role="status">Loading exercise details…</p>
               ) : detailError ? (
                 <div className="space-y-3" role="alert">
-                  <p className="text-red-300">{detailError}</p>
+                  <p className="text-brand-ink">{detailError}</p>
                   <Button variant="secondary" size="sm" onClick={() => openExerciseDetails(activeExercise)}>
                     Retry
                   </Button>
@@ -686,15 +676,15 @@ export const ExerciseCatalogPage = () => {
               ) : (
                 <>
                   <div>
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-2 flex items-center gap-1.5">
-                      <Flame className="w-4 h-4 text-[#E10600]" />
-                      <span>Target Muscles</span>
+                    <h4 className="text-xs font-semibold text-ink-2 mb-2 flex items-center gap-1.5">
+                      <Flame className="w-4 h-4 text-brand" />
+                      <span>Target muscles</span>
                     </h4>
                     <div className="flex flex-wrap gap-1.5">
                       {activeExercise.targetMuscleGroups?.map((muscle, idx) => (
                         <span
                           key={idx}
-                          className="px-2.5 py-1 rounded-[6px] bg-[#0C0C0E] border border-[#26262C] text-white font-mono text-[11px]"
+                          className="px-2.5 py-1 rounded-md bg-surface-2 border border-line text-ink font-mono text-xs"
                         >
                           {muscle}
                         </span>
@@ -703,22 +693,22 @@ export const ExerciseCatalogPage = () => {
                   </div>
 
                   <div>
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-2 flex items-center gap-1.5">
-                      <Info className="w-4 h-4 text-emerald-400" />
-                      <span>Coaching Cues</span>
+                    <h4 className="text-xs font-semibold text-ink-2 mb-2 flex items-center gap-1.5">
+                      <Info className="w-4 h-4 text-emerald-500" />
+                      <span>Form cues</span>
                     </h4>
                     {activeExercise.coachingCues && activeExercise.coachingCues.length > 0 ? (
-                      <ul className="space-y-2 bg-[#0C0C0E] border border-[#24242A] p-4 rounded-[10px]">
+                      <ul className="space-y-2 bg-surface-2 border border-line p-4 rounded-xl">
                         {activeExercise.coachingCues.map((cue, idx) => (
-                          <li key={idx} className="flex items-start gap-2 text-neutral-200">
-                            <span className="text-[#E10600] font-bold font-mono">0{idx + 1}.</span>
+                          <li key={idx} className="flex items-start gap-2 text-ink">
+                            <span className="text-brand font-bold font-mono">{idx + 1}.</span>
                             <span className="leading-relaxed">{cue}</span>
                           </li>
                         ))}
                       </ul>
                     ) : (
-                      <p className="text-neutral-400 italic bg-[#0C0C0E] border border-[#24242A] p-3.5 rounded-[10px] leading-relaxed">
-                        No reviewed cues available for this exercise.
+                      <p className="text-muted bg-surface-2 border border-line p-3.5 rounded-xl leading-relaxed">
+                        No cues available yet.
                       </p>
                     )}
                   </div>
@@ -727,65 +717,63 @@ export const ExerciseCatalogPage = () => {
                     <div className="space-y-3">
                       {activeExercise.instructions?.length > 0 && (
                         <section>
-                          <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-2">Step-by-Step Instructions</h4>
-                          <ol className="list-decimal list-inside space-y-1.5 text-neutral-200">
+                          <h4 className="text-xs font-semibold text-ink-2 mb-2">Steps</h4>
+                          <ol className="list-decimal list-inside space-y-1.5 text-ink">
                             {activeExercise.instructions.map((instruction, idx) => <li key={idx}>{instruction}</li>)}
                           </ol>
                         </section>
                       )}
                       {activeExercise.contraindications?.length > 0 && (
                         <section>
-                          <h4 className="text-xs font-bold uppercase tracking-wider text-amber-300 mb-2">Listed cautions</h4>
-                          <ul className="list-disc list-inside space-y-1.5 text-neutral-300">
+                          <h4 className="text-xs font-semibold text-amber-500 mb-2">Cautions</h4>
+                          <ul className="list-disc list-inside space-y-1.5 text-ink-2">
                             {activeExercise.contraindications.map((item, idx) => <li key={idx}>{item}</li>)}
                           </ul>
-                          <p className="text-[10px] text-neutral-500 mt-2">Informational notes only; not a medical screening or safety guarantee.</p>
                         </section>
                       )}
                       {activeExercise.videoDemoUrl && (
-                        <a href={activeExercise.videoDemoUrl} target="_blank" rel="noreferrer" className="text-neutral-200 underline underline-offset-2 inline-block">
-                          Watch exercise demonstration
+                        <a href={activeExercise.videoDemoUrl} target="_blank" rel="noreferrer" className="text-brand-ink underline underline-offset-2 inline-block">
+                          Watch exercise demo
                         </a>
                       )}
                     </div>
                   )}
 
                   <div>
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-2 flex items-center gap-1.5">
-                      <Sparkles className="w-4 h-4 text-[#E10600]" />
-                      <span>Equipment Alternatives</span>
+                    <h4 className="text-xs font-semibold text-ink-2 mb-2">
+                      Alternatives
                     </h4>
                     <div className="space-y-2">
                       {activeExercise.substitutions && activeExercise.substitutions.length > 0 ? (
                         activeExercise.substitutions.map((sub, idx) => {
                           const name = typeof sub === 'string'
                             ? sub
-                            : (sub.targetExercise?.canonicalName || sub.targetExercise?.name || sub.name || 'Alternative Movement');
+                            : (sub.targetExercise?.canonicalName || sub.targetExercise?.name || sub.name || 'Alternative');
                           const type = typeof sub === 'object' && sub.equivalenceType
                             ? sub.equivalenceType.replaceAll('_', ' ')
-                            : 'DIRECT EQUIVALENT';
+                            : 'Equivalent';
                           const rationale = typeof sub === 'object' && sub.rationale ? sub.rationale : null;
 
                           return (
                             <div
                               key={idx}
-                              className="p-3 bg-[#0C0C0E] border border-[#24242A] hover:border-[#E10600]/50 rounded-[10px] flex flex-col gap-1 text-white font-semibold"
+                              className="p-3 bg-surface-2 border border-line rounded-lg flex flex-col gap-1 text-ink font-semibold"
                             >
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-sm">{name}</span>
-                                <span className="text-[10px] px-2 py-0.5 rounded bg-[#1A1A1F] text-[#FF5752] uppercase font-semibold">
+                                <span className="text-[11px] px-2 py-0.5 rounded rr-alert-danger font-medium">
                                   {type}
                                 </span>
                               </div>
                               {rationale && (
-                                <p className="text-xs text-neutral-400 font-normal leading-relaxed">{rationale}</p>
+                                <p className="text-xs text-ink-2 font-normal leading-relaxed">{rationale}</p>
                               )}
                             </div>
                           );
                         })
                       ) : (
-                        <p className="text-neutral-400 italic bg-[#0C0C0E] border border-[#24242A] p-3.5 rounded-[10px] leading-relaxed">
-                          No registered equipment substitution is available for this movement yet.
+                        <p className="text-muted bg-surface-2 border border-line p-3.5 rounded-lg leading-relaxed">
+                          No listed alternatives yet.
                         </p>
                       )}
                     </div>
@@ -794,7 +782,7 @@ export const ExerciseCatalogPage = () => {
               )}
             </div>
 
-            <div className="p-4 border-t border-[#24242A] bg-[#0D0D10] flex items-center justify-between gap-3">
+            <div className="p-4 border-t border-line bg-surface-2 flex items-center justify-between gap-3">
               <Button
                 variant="secondary"
                 onClick={() => {
@@ -810,7 +798,7 @@ export const ExerciseCatalogPage = () => {
                 onClick={() => handleQuickStartTraining(activeExercise.canonicalName || activeExercise.name)}
               >
                 <Play className="w-4 h-4 fill-current" />
-                <span>Train Now</span>
+                <span>Train now</span>
               </Button>
             </div>
           </div>

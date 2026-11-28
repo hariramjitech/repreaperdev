@@ -11,17 +11,17 @@ export const Card = ({
 }) => {
   const paddings = {
     none: '',
-    sm: 'p-4',
-    md: 'p-5 sm:p-6',
-    lg: 'p-6 sm:p-8',
+    sm:   'p-4',
+    md:   'p-5 sm:p-6',
+    lg:   'p-6 sm:p-8',
   };
 
   return (
     <div
       className={cn(
-        'relative bg-gradient-to-b from-[#19191D] to-[#121215] border border-[#26262B] rounded-[12px] shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_10px_28px_-14px_rgba(0,0,0,0.7)] transition-all duration-150',
-        interactive && 'hover:border-[#3F3F46] hover:from-[#1E1E23] hover:to-[#151519]',
-        accent && 'border-l-2 border-l-[#E10600]',
+        'relative bg-surface border border-line rounded-xl shadow-[var(--shadow-card)] transition-colors duration-150',
+        interactive && 'hover:border-line-strong cursor-pointer',
+        accent && 'border-l-[3px] border-l-brand',
         paddings[padding] ?? paddings.md,
         className
       )}
@@ -37,13 +37,13 @@ export const CardHeader = ({ children, className }) => (
 );
 
 export const CardTitle = ({ children, className }) => (
-  <h3 className={cn('text-base sm:text-lg font-semibold text-white tracking-tight', className)}>
+  <h3 className={cn('font-brand text-base sm:text-lg font-bold text-ink tracking-tight', className)}>
     {children}
   </h3>
 );
 
 export const CardDescription = ({ children, className }) => (
-  <p className={cn('text-xs sm:text-sm text-neutral-400 mt-1 leading-relaxed', className)}>
+  <p className={cn('text-sm text-ink-2 mt-1 leading-relaxed', className)}>
     {children}
   </p>
 );

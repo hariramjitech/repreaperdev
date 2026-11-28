@@ -4,57 +4,55 @@ import { ShieldCheck, ArrowLeft } from 'lucide-react';
 
 export default function TermsPage() {
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white py-12 px-4 sm:px-6 lg:px-8 font-sans selection:bg-[#E10600] selection:text-white">
+    <div className="min-h-screen bg-app text-ink py-10 sm:py-12 px-4 sm:px-6 lg:px-8 font-sans">
       <div className="max-w-3xl mx-auto space-y-8">
         <Link
           to="/"
-          className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-neutral-400 hover:text-white transition-colors"
+          className="inline-flex items-center gap-2 text-sm font-medium text-ink-2 hover:text-ink transition-colors"
         >
-          <ArrowLeft className="w-4 h-4 text-[#E10600]" />
+          <ArrowLeft className="w-4 h-4" />
           <span>Back to Home</span>
         </Link>
 
-        <div className="space-y-3 border-b border-white/10 pb-6">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-6 h-6 text-[#E10600]" />
-            <span className="text-xs font-mono uppercase tracking-widest text-[#E10600] font-bold">
-              Legal & Compliance
-            </span>
+        <div className="space-y-2 border-b border-line pb-5">
+          <div className="flex items-center gap-2 text-xs font-semibold text-brand">
+            <ShieldCheck className="w-4 h-4" />
+            <span>Legal</span>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-brand font-black text-white tracking-tight">
-            TERMS OF SERVICE
+          <h1 className="text-3xl font-brand font-bold text-ink">
+            Terms of Service
           </h1>
-          <p className="text-xs text-neutral-400">
-            Last Updated: November 2026 • RepReaper Elite Athletic System
+          <p className="text-xs text-muted">
+            Last updated: November 2026
           </p>
         </div>
 
-        <div className="space-y-6 text-sm text-neutral-300 leading-relaxed">
+        <div className="space-y-6 text-sm text-ink-2 leading-relaxed">
           <section className="space-y-2">
-            <h2 className="text-lg font-bold text-white font-brand">1. Acceptance of Terms</h2>
+            <h2 className="text-base font-bold text-ink font-brand">1. Acceptance of terms</h2>
             <p>
-              By accessing and using RepReaper, you agree to comply with and be bound by these Terms of Service. If you do not agree to these terms, you must discontinue use immediately.
+              By accessing or using RepReaper, you agree to these Terms of Service. If you do not agree, please stop using the service.
             </p>
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-lg font-bold text-white font-brand">2. Health & Physical Safety Disclaimer</h2>
+            <h2 className="text-base font-bold text-ink font-brand">2. Health &amp; safety disclaimer</h2>
             <p>
-              RepReaper provides workout telemetry, progressive overload calculations, and nutrition recommendations for informational purposes only. Consult a physician before undertaking strenuous physical exertion. Weightlifting carries inherent physical risks.
+              RepReaper provides workout tracking, progressive overload estimates, and nutrition logging for informational purposes only. Consult a physician before starting strenuous training.
             </p>
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-lg font-bold text-white font-brand">3. Account Integrity & Fair Play</h2>
+            <h2 className="text-base font-bold text-ink font-brand">3. Fair play in competitions</h2>
             <p>
-              Athletes participating in tournaments and competitions must submit authentic lifting videos without unauthorized video tampering. Any account found falsifying weight or rep metrics may be disqualified.
+              Athletes entering competitions must submit unedited lifting videos without tampering. Falsifying weight or rep entries will lead to disqualification.
             </p>
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-lg font-bold text-white font-brand">4. Protection of Minors</h2>
+            <h2 className="text-base font-bold text-ink font-brand">4. Protection of minors</h2>
             <p>
-              In accordance with DPDP regulations, accounts under age 18 are maintained with private-by-default visibility.
+              Under applicable data protection rules including the DPDP Act, accounts for users under 18 remain private by default.
             </p>
           </section>
         </div>

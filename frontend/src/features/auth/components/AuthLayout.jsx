@@ -1,13 +1,10 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ShieldCheck, Flame, Trophy, ArrowLeft } from 'lucide-react';
+import { ShieldCheck, Dumbbell, Trophy, ArrowLeft } from 'lucide-react';
+import BrandLogo from '../../../components/shared/BrandLogo';
+import ThemeToggle from '../../../components/shared/ThemeToggle';
 
-export const AuthLayout = ({
-  children,
-  mode,
-  title,
-  subtitle,
-}) => {
+export const AuthLayout = ({ children, mode, title, subtitle }) => {
   const location = useLocation();
 
   const currentMode =
@@ -19,233 +16,156 @@ export const AuthLayout = ({
       : 'login');
 
   const defaultTitles = {
-    login: {
-      title: 'Sign in',
-      subtitle: 'Access your workout logs, progression, and gym leaderboards.',
-    },
-    register: {
-      title: 'Create your account',
-      subtitle: 'Start logging workouts and tracking your rank progression.',
-    },
-    'forgot-password': {
-      title: 'Reset password',
-      subtitle: 'Recover access to your RepReaper account.',
-    },
+    login:            { title: 'Sign in',            subtitle: 'Access your workouts, nutrition log, and rankings.' },
+    register:         { title: 'Create an account',  subtitle: 'Start logging workouts and tracking your progress.' },
+    'forgot-password':{ title: 'Reset password',     subtitle: 'Recover access to your RepReaper account.' },
   };
 
-  const resolvedTitle = title ?? defaultTitles[currentMode]?.title;
+  const resolvedTitle    = title    ?? defaultTitles[currentMode]?.title;
   const resolvedSubtitle = subtitle ?? defaultTitles[currentMode]?.subtitle;
 
   return (
-    <div className="min-h-screen lg:h-screen lg:max-h-screen w-full bg-[#0B0B0B] text-white flex flex-col lg:flex-row lg:overflow-hidden relative selection:bg-[#E10600] selection:text-white font-sans">
-      {/* Left Column: Brand Hero Presentation (Desktop) */}
-      <div className="hidden lg:flex lg:w-1/2 h-full flex-col justify-between p-8 xl:p-12 relative border-r border-[#222228] bg-[#0B0B0B] overflow-hidden select-none">
-        <div className="absolute inset-0 rr-grid-bg opacity-55 pointer-events-none" />
-        <div className="absolute -top-24 -left-24 w-[440px] h-[440px] bg-[radial-gradient(circle,rgba(225,6,0,0.11),transparent_70%)] pointer-events-none" />
-
-        {/* Top: Logo Lockup */}
-        <div className="relative z-10">
-          <Link to="/" className="inline-flex items-center gap-2.5 group">
-            <div className="w-9 h-9 rounded-[9px] bg-[#16161B] border border-[#2A2A32] flex items-center justify-center group-hover:border-[#E10600]/50 transition-colors">
-              <img
-                src="/brand/RepReaper_Symbol_Icon_Reaper_Red_256x256.png"
-                alt="RepReaper Emblem"
-                width="24"
-                height="24"
-                className="w-6 h-6 object-contain"
-              />
-            </div>
-            <img
-              src="/brand/RepReaper_Wordmark_White_600x150.png"
-              alt="RepReaper"
-              width="140"
-              height="35"
-              className="h-5 w-auto object-contain opacity-95 group-hover:opacity-100 transition-opacity"
-            />
+    <div className="min-h-screen lg:h-screen w-full bg-app text-ink flex flex-col lg:flex-row font-sans">
+      {/* Left panel (desktop) */}
+      <div className="hidden lg:flex lg:w-5/12 xl:w-1/2 h-full flex-col justify-between p-8 xl:p-12 border-r border-line bg-surface select-none">
+        <div>
+          <Link to="/" className="inline-flex items-center">
+            <BrandLogo iconSize={26} wordmarkClassName="h-4.5" />
           </Link>
         </div>
 
-        {/* Middle: Hero Pitch & Value Pillars */}
-        <div className="relative z-10 max-w-lg my-auto py-4">
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[5px] bg-[#E10600]/10 border border-[#E10600]/25 mb-4">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#E10600]" />
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#FF5752]">
-              Strength &amp; Competition
-            </span>
+        <div className="max-w-md my-auto py-6 space-y-6">
+          <div>
+            <h1 className="font-brand text-3xl xl:text-4xl font-extrabold tracking-tight text-ink leading-tight">
+              Train consistently.
+              <br />
+              <span className="text-brand">See real progress.</span>
+            </h1>
+            <p className="mt-3 text-sm text-ink-2 leading-relaxed">
+              Log your sets and weights at the gym, track progressive overload, and join verified gym events.
+            </p>
           </div>
 
-          <h1 className="font-brand text-3xl xl:text-4xl 2xl:text-5xl font-extrabold tracking-[-0.02em] leading-[1.08] text-white uppercase">
-            Track every rep.
-            <br />
-            <span className="text-neutral-400">Earn every rank.</span>
-          </h1>
-
-          <p className="mt-3.5 text-sm text-neutral-400 leading-relaxed max-w-md">
-            Log barbell volume, hit daily training goals, and climb through 7 Reaper Ranks from Trainee to Grim Reaper.
-          </p>
-
-          <div className="mt-7 space-y-3">
-            <div className="flex items-center gap-3.5 p-4 rounded-[12px] bg-gradient-to-b from-[#19191E] to-[#131317] border border-[#27272E]">
-              <div className="p-2.5 rounded-[9px] bg-[#0D0D10] border border-[#2A2A32] text-white shrink-0">
-                <Trophy className="w-4 h-4 text-white" />
+          <div className="space-y-3">
+            {[
+              { icon: Dumbbell,    title: 'Fast workout logging',   desc: 'Weights, reps, RPE, plate calculator, and rest timers.' },
+              { icon: Trophy,      title: 'Gym competitions',       desc: 'Leaderboards scored by total volume or DOTS.' },
+              { icon: ShieldCheck, title: 'No streak penalties',    desc: 'Scheduled rest days never drop your progress.' },
+            ].map(({ icon: Icon, title: t, desc }) => (
+              <div key={t} className="flex items-start gap-3 p-3.5 rounded-xl bg-surface-2 border border-line">
+                <div className="p-2 rounded-lg bg-surface border border-line shrink-0">
+                  <Icon className="w-4 h-4 text-brand" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-semibold text-ink">{t}</h4>
+                  <p className="text-xs text-ink-2 mt-0.5">{desc}</p>
+                </div>
               </div>
-              <div>
-                <h4 className="text-sm font-semibold text-white">Live Arena Competitions</h4>
-                <p className="text-xs text-neutral-400 mt-0.5">Verified referee queues, dynamic leaderboards, and gym tournaments.</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3.5 p-4 rounded-[12px] bg-gradient-to-b from-[#19191E] to-[#131317] border border-[#27272E]">
-              <div className="p-2.5 rounded-[9px] bg-[#0D0D10] border border-[#E10600]/40 text-[#E10600] shrink-0">
-                <Flame className="w-4 h-4 text-[#E10600]" />
-              </div>
-              <div>
-                <h4 className="text-sm font-semibold text-white">Verified Progression</h4>
-                <p className="text-xs text-neutral-400 mt-0.5">Every set of squats, deadlifts, and bench press earns server-validated XP.</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3.5 p-4 rounded-[12px] bg-gradient-to-b from-[#19191E] to-[#131317] border border-[#27272E]">
-              <div className="p-2.5 rounded-[9px] bg-[#0D0D10] border border-[#2A2A32] text-white shrink-0">
-                <ShieldCheck className="w-4 h-4 text-white" />
-              </div>
-              <div>
-                <h4 className="text-sm font-semibold text-white">Ethical Athlete Progression</h4>
-                <p className="text-xs text-neutral-400 mt-0.5">Non-punitive rest day recovery, zero streak decay, and privacy guarded by default.</p>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
 
-        {/* Bottom: Meta Footer */}
-        <div className="relative z-10 pt-3 border-t border-white/[0.06] text-[11px] font-mono text-neutral-500 flex items-center justify-between">
-          <span>RepReaper System v2.0</span>
+        <div className="text-xs text-muted flex items-center justify-between pt-4 border-t border-line">
+          <span>RepReaper</span>
           <span>© 2026 RepReaper Inc.</span>
         </div>
       </div>
 
-      {/* Right Column: Auth Form Panel */}
-      <div className="w-full lg:w-1/2 h-full min-h-screen lg:min-h-0 flex flex-col justify-between p-4 sm:p-6 lg:p-8 xl:p-10 relative overflow-y-auto lg:overflow-hidden bg-[#0B0B0B]">
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[420px] h-[420px] pointer-events-none bg-[radial-gradient(circle,rgba(225,6,0,0.08),transparent_70%)]" />
-
-        {/* Top Bar Navigation */}
-        <div className="flex items-center justify-between relative z-10 shrink-0 mb-2">
+      {/* Right panel */}
+      <div className="w-full lg:w-7/12 xl:w-1/2 min-h-screen lg:min-h-0 flex flex-col justify-between p-4 sm:p-6 lg:p-10 overflow-y-auto bg-app">
+        <div className="flex items-center justify-between gap-3 shrink-0">
           <Link
             to="/"
-            className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-neutral-400 hover:text-white transition-colors py-1.5 px-2.5 rounded-lg hover:bg-white/[0.04] group"
+            className="inline-flex items-center gap-2 text-xs font-medium text-ink-2 hover:text-ink transition-colors py-1.5 px-2.5 rounded-lg hover:bg-surface-2"
           >
-            <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-1" />
-            <span>Back to Arena</span>
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Home</span>
           </Link>
 
-          <div className="lg:hidden flex items-center gap-2">
-            <img
-              src="/brand/RepReaper_Symbol_Icon_Reaper_Red_256x256.png"
-              alt="RepReaper Emblem"
-              width="26"
-              height="26"
-              className="w-6 h-6 object-contain"
-            />
-            <img
-              src="/brand/RepReaper_Wordmark_White_600x150.png"
-              alt="RepReaper"
-              width="100"
-              height="25"
-              className="h-4 w-auto object-contain"
-            />
+          <div className="lg:hidden">
+            <BrandLogo iconSize={20} />
           </div>
 
-          <div className="hidden sm:block text-xs text-neutral-400">
-            {currentMode === 'login' && (
-              <span>
-                New athlete?{' '}
-                <Link to="/register" className="text-white hover:text-[#E10600] font-semibold transition-colors">
-                  Join Arena
+          <div className="flex items-center gap-3">
+            <ThemeToggle />
+            <div className="hidden sm:block text-xs text-ink-2">
+              {currentMode === 'login' && (
+                <span>
+                  New here?{' '}
+                  <Link to="/register" className="text-ink hover:text-brand font-semibold transition-colors">
+                    Sign up
+                  </Link>
+                </span>
+              )}
+              {currentMode === 'register' && (
+                <span>
+                  Have an account?{' '}
+                  <Link to="/login" className="text-ink hover:text-brand font-semibold transition-colors">
+                    Sign in
+                  </Link>
+                </span>
+              )}
+              {currentMode === 'forgot-password' && (
+                <Link to="/login" className="text-ink-2 hover:text-ink font-semibold transition-colors">
+                  Back to sign in
                 </Link>
-              </span>
-            )}
-            {currentMode === 'register' && (
-              <span>
-                Already an athlete?{' '}
-                <Link to="/login" className="text-white hover:text-[#E10600] font-semibold transition-colors">
-                  Sign In
-                </Link>
-              </span>
-            )}
-            {currentMode === 'forgot-password' && (
-              <Link to="/login" className="text-neutral-400 hover:text-white font-semibold transition-colors">
-                Back to Sign In
-              </Link>
-            )}
+              )}
+            </div>
           </div>
         </div>
 
-        {/* Centered Auth Card Container */}
-        <div className="w-full max-w-[420px] mx-auto my-auto relative z-10 flex flex-col items-center py-2 shrink-0">
+        <div className="w-full max-w-[420px] mx-auto my-auto py-6 flex flex-col items-center">
           {(currentMode === 'login' || currentMode === 'register') && (
-            <div className="flex p-1 bg-[#141418] rounded-[10px] border border-[#27272E] mb-3.5 w-full max-w-[280px] select-none">
+            <div className="flex p-1 bg-surface-2 rounded-xl border border-line mb-5 w-full max-w-[260px] select-none">
               <Link
                 to="/login"
-                className={`flex-1 py-1.5 text-center text-xs font-bold uppercase tracking-wider rounded-[7px] transition-all ${
+                className={`flex-1 py-1.5 text-center text-xs font-semibold rounded-lg transition-colors ${
                   currentMode === 'login'
-                    ? 'bg-[#222229] text-white shadow-sm border border-white/[0.08]'
-                    : 'text-neutral-400 hover:text-white'
+                    ? 'bg-surface text-ink shadow-[var(--shadow-card)] border border-line'
+                    : 'text-ink-2 hover:text-ink'
                 }`}
               >
-                Sign In
+                Sign in
               </Link>
               <Link
                 to="/register"
-                className={`flex-1 py-1.5 text-center text-xs font-bold uppercase tracking-wider rounded-[7px] transition-all ${
+                className={`flex-1 py-1.5 text-center text-xs font-semibold rounded-lg transition-colors ${
                   currentMode === 'register'
-                    ? 'bg-[#E10600] text-white shadow-[0_0_14px_rgba(225,6,0,0.45)]'
-                    : 'text-neutral-400 hover:text-white'
+                    ? 'bg-brand text-white'
+                    : 'text-ink-2 hover:text-ink'
                 }`}
               >
-                Join Arena
+                Sign up
               </Link>
             </div>
           )}
 
-          <div className="w-full bg-gradient-to-b from-[#17171C] to-[#111114] backdrop-blur-xl border border-[#292931] rounded-[14px] shadow-[0_24px_60px_-12px_rgba(0,0,0,0.9),0_0_30px_rgba(225,6,0,0.06)] p-5 sm:p-6 xl:p-7 relative overflow-hidden">
-            <div className="absolute -top-[1px] left-8 right-8 h-[2px] bg-gradient-to-r from-transparent via-[#E10600] to-transparent opacity-85" />
-
+          <div className="w-full bg-surface border border-line rounded-2xl shadow-[var(--shadow-card)] p-5 sm:p-7">
             {resolvedTitle && (
-              <div className="text-center mb-3 sm:mb-4">
-                <h2 className="font-brand text-lg sm:text-xl font-bold tracking-wider text-white uppercase">
+              <div className="text-center mb-5">
+                <h2 className="font-brand text-xl font-bold text-ink">
                   {resolvedTitle}
                 </h2>
                 {resolvedSubtitle && (
-                  <p className="mt-1 text-xs text-neutral-400 leading-relaxed max-w-xs mx-auto">
+                  <p className="mt-1 text-xs text-ink-2 leading-relaxed">
                     {resolvedSubtitle}
                   </p>
                 )}
               </div>
             )}
-
             <div className="w-full flex justify-center">{children}</div>
           </div>
         </div>
 
-        {/* Bottom Compliance */}
-        <div className="relative z-10 text-center text-xs text-neutral-500 pt-2 shrink-0">
-          <div className="flex items-center justify-center gap-1.5 mb-1 text-neutral-400">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#E10600]" />
-            <span className="font-mono text-[10px] sm:text-[11px] uppercase tracking-wider">
-              256-Bit SSL Encrypted • India DPDP Act Compliant
-            </span>
-          </div>
-          <p className="text-[10px] sm:text-[11px] text-neutral-500">
-            By continuing, you agree to the{' '}
-            <Link to="/terms" className="text-neutral-400 hover:text-white underline underline-offset-2 transition-colors">
-              Terms of Service
-            </Link>{' '}
-            and{' '}
-            <Link to="/privacy-policy" className="text-neutral-400 hover:text-white underline underline-offset-2 transition-colors">
-              Privacy Policy
-            </Link>
-            .
-          </p>
+        <div className="text-center text-xs text-muted pt-2 shrink-0">
+          By continuing, you agree to our{' '}
+          <Link to="/terms" className="text-ink-2 hover:text-ink underline underline-offset-2">
+            Terms
+          </Link>{' '}
+          and{' '}
+          <Link to="/privacy-policy" className="text-ink-2 hover:text-ink underline underline-offset-2">
+            Privacy Policy
+          </Link>.
         </div>
       </div>
     </div>

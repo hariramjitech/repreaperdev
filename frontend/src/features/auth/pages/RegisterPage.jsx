@@ -1,14 +1,17 @@
 import React from 'react';
 import { SignUp } from '@clerk/react';
 import AuthLayout from '../components/AuthLayout';
-import { clerkAppearance } from '../styles/clerkTheme';
+import { getClerkAppearance } from '../styles/clerkTheme';
+import { useTheme } from '../../../context/ThemeContext';
 
 export const RegisterPage = () => {
+  const { isLight } = useTheme();
+
   return (
     <AuthLayout
       mode="register"
-      title="Forge Your Legacy"
-      subtitle="Join India's premier gamified arena. Climb from Trainee to Grim Reaper."
+      title="Create your account"
+      subtitle="Start tracking your lifts, routines, and daily nutrition."
     >
       <div className="w-full flex justify-center">
         <SignUp
@@ -16,7 +19,7 @@ export const RegisterPage = () => {
           path="/register"
           signInUrl="/login"
           fallbackRedirectUrl="/dashboard"
-          appearance={clerkAppearance}
+          appearance={getClerkAppearance(isLight)}
         />
       </div>
     </AuthLayout>

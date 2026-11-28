@@ -246,11 +246,10 @@ function MuscleZone({ id, selectedId, hasSelection, onSelect, label, children })
     >
       <g
         fill={isSelected ? 'url(#rr-muscle-active-3d)' : 'url(#rr-muscle-3d)'}
-        stroke={isSelected ? '#FF6B66' : '#3E3E4A'}
+        stroke={isSelected ? '#DC2626' : '#52525B'}
         strokeWidth={isSelected ? '1.6' : '1.15'}
         strokeLinejoin="round"
-        filter={isSelected ? 'url(#rr-glow-red)' : 'url(#rr-depth-shadow)'}
-        className="transition-all duration-150 group-hover:stroke-[#E10600] group-hover:brightness-125"
+        className="transition-all duration-150 group-hover:stroke-[#DC2626] group-hover:brightness-110"
       >
         {children}
       </g>
@@ -296,19 +295,18 @@ export function InteractiveMuscleMap({
   return (
     <div
       className={cn(
-        'rounded-[14px] bg-gradient-to-b from-[#17171C] to-[#101013] border border-[#26262D] overflow-hidden',
+        'rounded-xl bg-surface border border-line overflow-hidden shadow-[var(--shadow-card)]',
         className
       )}
     >
       {/* Top Bar */}
-      <div className="px-4 sm:px-5 py-3 border-b border-[#222228] flex flex-wrap items-center justify-between gap-2.5">
+      <div className="px-4 sm:px-5 py-3 border-b border-line flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-[#E10600]" />
-          <span className="font-brand text-xs sm:text-sm font-bold uppercase tracking-wider text-white">
+          <span className="font-brand text-sm font-bold text-ink">
             Body Map
           </span>
           {selectedRegion && (
-            <span className="text-[11px] font-mono text-[#FF5752] px-2 py-0.5 rounded bg-[#E10600]/12 border border-[#E10600]/30">
+            <span className="text-xs font-medium px-2 py-0.5 rounded rr-alert-danger">
               {selectedRegion.label}
             </span>
           )}
@@ -319,21 +317,21 @@ export function InteractiveMuscleMap({
             <button
               type="button"
               onClick={() => setZoomEnabled((z) => !z)}
-              className="px-2.5 py-1.5 rounded-[7px] bg-[#16161B] hover:bg-[#22222A] border border-[#2A2A32] text-[11px] font-semibold text-neutral-300 hover:text-white flex items-center gap-1 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-lg bg-surface-2 hover:bg-surface-3 border border-line text-xs font-medium text-ink-2 hover:text-ink flex items-center gap-1 cursor-pointer"
               title={zoomEnabled ? 'Show full body' : 'Zoom to muscle'}
             >
-              {zoomEnabled ? <ZoomOut className="w-3.5 h-3.5 text-[#E10600]" /> : <ZoomIn className="w-3.5 h-3.5 text-[#E10600]" />}
-              <span>{zoomEnabled ? 'Full Body' : 'Zoom In'}</span>
+              {zoomEnabled ? <ZoomOut className="w-3.5 h-3.5 text-brand" /> : <ZoomIn className="w-3.5 h-3.5 text-brand" />}
+              <span>{zoomEnabled ? 'Full body' : 'Zoom in'}</span>
             </button>
           )}
 
-          <div className="inline-flex p-0.5 rounded-[8px] bg-[#0C0C0F] border border-[#26262C]">
+          <div className="inline-flex p-0.5 rounded-lg bg-surface-2 border border-line">
             <button
               type="button"
               onClick={() => setView('FRONT')}
               className={cn(
-                'px-3 py-1.5 rounded-[6px] text-[11px] font-semibold uppercase tracking-wider transition-colors cursor-pointer',
-                view === 'FRONT' ? 'bg-[#E10600] text-white' : 'text-neutral-400 hover:text-white'
+                'px-3 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer',
+                view === 'FRONT' ? 'bg-brand text-white' : 'text-ink-2 hover:text-ink'
               )}
             >
               Front
@@ -342,8 +340,8 @@ export function InteractiveMuscleMap({
               type="button"
               onClick={() => setView('BACK')}
               className={cn(
-                'px-3 py-1.5 rounded-[6px] text-[11px] font-semibold uppercase tracking-wider transition-colors cursor-pointer',
-                view === 'BACK' ? 'bg-[#E10600] text-white' : 'text-neutral-400 hover:text-white'
+                'px-3 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer',
+                view === 'BACK' ? 'bg-brand text-white' : 'text-ink-2 hover:text-ink'
               )}
             >
               Back
@@ -354,7 +352,7 @@ export function InteractiveMuscleMap({
             <button
               type="button"
               onClick={() => handleSelect(null)}
-              className="px-2.5 py-1.5 rounded-[7px] bg-[#1C1C22] hover:bg-[#26262E] border border-[#2E2E36] text-[11px] font-medium text-neutral-300 hover:text-white flex items-center gap-1 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-lg bg-surface-2 hover:bg-surface-3 border border-line text-xs font-medium text-ink-2 hover:text-ink flex items-center gap-1 cursor-pointer"
             >
               <RotateCw className="w-3 h-3" />
               <span>Reset</span>
@@ -364,11 +362,8 @@ export function InteractiveMuscleMap({
       </div>
 
       <div className={cn('grid grid-cols-1 gap-5 p-4 sm:p-5', !compact && 'lg:grid-cols-12 items-start')}>
-        {/* 3D-Shaded Interactive Anatomical Viewport */}
         <div className={cn('flex flex-col items-center justify-center', !compact && 'lg:col-span-5')}>
-          <div className="relative w-full max-w-[270px] h-[360px] sm:h-[400px] mx-auto rounded-[12px] bg-[radial-gradient(ellipse_at_center,#1C1C24_0%,#0B0B0E_75%)] border border-[#24242C] overflow-hidden select-none flex items-center justify-center">
-            {/* Subtle 3D Studio Floor Ring */}
-            <div className="absolute bottom-3 w-36 h-4 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(225,6,0,0.22),transparent_70%)] pointer-events-none" />
+          <div className="relative w-full max-w-[270px] h-[360px] sm:h-[400px] mx-auto rounded-xl bg-surface-2 border border-line overflow-hidden select-none flex items-center justify-center">
 
             <div
               className="w-full h-full flex items-center justify-center transition-transform duration-500 ease-out"
@@ -593,11 +588,11 @@ export function InteractiveMuscleMap({
           </div>
         </div>
 
-        {/* Right Side: Muscle List + Zoomed Sub-Muscles Breakdown */}
+        {/* Right Side: Muscle List + Sub-Muscles Breakdown */}
         <div className={cn('space-y-4', !compact && 'lg:col-span-7')}>
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400 mb-2">
-              {view === 'FRONT' ? 'Front Muscles' : 'Back Muscles'}
+            <p className="text-xs font-semibold text-muted mb-2">
+              {view === 'FRONT' ? 'Front muscles' : 'Back muscles'}
             </p>
             <div className="flex flex-wrap gap-1.5">
               {visibleChips.map((m) => {
@@ -608,10 +603,10 @@ export function InteractiveMuscleMap({
                     type="button"
                     onClick={() => handleSelect(active ? null : m.id)}
                     className={cn(
-                      'min-h-[36px] px-3 py-1.5 rounded-[7px] text-xs font-semibold transition-all cursor-pointer border',
+                      'min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer border',
                       active
-                        ? 'bg-[#E10600] text-white border-[#FF4D47]/40 shadow-[0_4px_12px_-3px_rgba(225,6,0,0.5)]'
-                        : 'bg-[#0C0C0F] border-[#26262D] text-neutral-300 hover:text-white hover:border-[#3F3F48]'
+                        ? 'bg-brand text-white border-brand'
+                        : 'bg-surface-2 border-line text-ink-2 hover:text-ink hover:border-line-strong'
                     )}
                   >
                     {m.label}
@@ -622,50 +617,48 @@ export function InteractiveMuscleMap({
           </div>
 
           {selectedRegion ? (
-            <div className="p-4 sm:p-5 rounded-[12px] bg-[#0D0D10] border border-[#E10600]/35 space-y-4">
+            <div className="p-4 sm:p-5 rounded-xl bg-surface-2 border border-line space-y-4">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#FF5752]">
+                <span className="text-xs font-medium text-brand-ink">
                   {selectedRegion.aka}
                 </span>
-                <h3 className="font-brand text-lg font-bold text-white mt-0.5 uppercase">
+                <h3 className="font-brand text-lg font-bold text-ink mt-0.5">
                   {selectedRegion.label}
                 </h3>
-                <p className="text-xs sm:text-sm text-neutral-300 mt-1 leading-relaxed">
+                <p className="text-xs sm:text-sm text-ink-2 mt-1 leading-relaxed">
                   {selectedRegion.simpleExplain}
                 </p>
               </div>
 
-              {/* All Muscles Present in This Part */}
               <div>
-                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-neutral-400 mb-2">
-                  <Layers className="w-3.5 h-3.5 text-[#E10600]" />
-                  <span>Muscles Present</span>
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-muted mb-2">
+                  <Layers className="w-3.5 h-3.5 text-brand" />
+                  <span>Muscles in this group</span>
                 </div>
                 <div className="space-y-2">
                   {selectedRegion.subMuscles.map((sub) => (
                     <div
                       key={sub.name}
-                      className="px-3.5 py-2.5 rounded-[8px] bg-[#141418] border border-[#23232A] flex flex-col sm:flex-row sm:items-center justify-between gap-1"
+                      className="px-3.5 py-2.5 rounded-lg bg-surface border border-line flex flex-col sm:flex-row sm:items-center justify-between gap-1"
                     >
-                      <span className="text-xs font-semibold text-white">{sub.name}</span>
-                      <span className="text-xs text-neutral-400">{sub.role}</span>
+                      <span className="text-xs font-semibold text-ink">{sub.name}</span>
+                      <span className="text-xs text-ink-2">{sub.role}</span>
                     </div>
                   ))}
                 </div>
               </div>
 
-              {/* Form Tip */}
-              <div className="px-3.5 py-2.5 rounded-[8px] bg-[#141418] border border-emerald-500/25">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400 block mb-0.5">
-                  Form Cue
+              <div className="px-3.5 py-2.5 rounded-lg rr-alert-success">
+                <span className="text-xs font-semibold block mb-0.5">
+                  Form tip
                 </span>
-                <p className="text-xs text-neutral-200 leading-relaxed">{selectedRegion.beginnerTip}</p>
+                <p className="text-xs leading-relaxed">{selectedRegion.beginnerTip}</p>
               </div>
             </div>
           ) : (
-            <div className="p-4 sm:p-5 rounded-[12px] bg-[#0D0D10] border border-[#23232A]">
-              <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
-                Tap any muscle on the body to zoom in, see every muscle inside that area, and load the exact exercises for it below.
+            <div className="p-4 sm:p-5 rounded-xl bg-surface-2 border border-line">
+              <p className="text-xs sm:text-sm text-ink-2 leading-relaxed">
+                Select any muscle on the diagram to see what it does and filter exercises below.
               </p>
             </div>
           )}

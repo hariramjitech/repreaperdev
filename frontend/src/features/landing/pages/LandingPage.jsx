@@ -1,16 +1,9 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthContext } from '../../auth/context/AuthContext';
-import {
-  ArrowRight,
-  Check,
-  Dumbbell,
-  Shield,
-  Trophy,
-  TrendingUp,
-  ChevronRight,
-  Activity,
-} from 'lucide-react';
+import { ArrowRight, Check, Dumbbell, Shield, TrendingUp, ChevronRight } from 'lucide-react';
+import BrandLogo from '../../../components/shared/BrandLogo';
+import ThemeToggle from '../../../components/shared/ThemeToggle';
 
 export const LandingPage = () => {
   const { isSignedIn } = useAuthContext();
@@ -21,204 +14,185 @@ export const LandingPage = () => {
     { set: 3, weight: 145, reps: 5, rpe: '8.5', done: false },
   ]);
 
-  const toggleSampleSet = (setNum) => {
-    setSampleSets((prev) =>
-      prev.map((s) => (s.set === setNum ? { ...s, done: !s.done } : s))
-    );
-  };
+  const toggleSampleSet = (setNum) =>
+    setSampleSets((prev) => prev.map((s) => (s.set === setNum ? { ...s, done: !s.done } : s)));
 
   const totalVolume = sampleSets
     .filter((s) => s.done)
     .reduce((acc, s) => acc + s.weight * s.reps, 0);
 
   const ranks = [
-    { level: '01', name: 'Trainee', xp: '0 – 989 XP', focus: 'Exercise codex & offline-safe set logger', color: '#94A3B8' },
-    { level: '02', name: 'Bronze', xp: '990 – 1,979 XP', focus: 'Custom routines & automated PR tracking', color: '#CD7F32' },
-    { level: '03', name: 'Silver', xp: '1,980 – 2,969 XP', focus: 'Public athlete card & global leaderboards', color: '#E2E8F0' },
-    { level: '04', name: 'Gold', xp: '2,970 – 3,959 XP', focus: 'Open gym tournaments & video verification', color: '#FACC15' },
-    { level: '05', name: 'Platinum', xp: '3,960 – 4,949 XP', focus: 'Overload analytics & team rosters', color: '#38BDF8' },
-    { level: '06', name: 'Diamond', xp: '4,950 – 5,939 XP', focus: 'Private club challenges & strength curves', color: '#A855F7' },
-    { level: '07', name: 'Grim Reaper', xp: '5,940 – 7,440 XP', focus: 'Unlocks 7-tier Blood Ascendance ladder', color: '#E10600' },
+    { level: '01', name: 'Trainee',     xp: '0 – 989 XP',       focus: 'Exercise library & offline-safe set logger',      color: '#94A3B8' },
+    { level: '02', name: 'Bronze',      xp: '990 – 1,979 XP',   focus: 'Custom routines & automatic PR tracking',         color: '#CD7F32' },
+    { level: '03', name: 'Silver',      xp: '1,980 – 2,969 XP', focus: 'Public athlete profile & global leaderboards',    color: '#9CA3AF' },
+    { level: '04', name: 'Gold',        xp: '2,970 – 3,959 XP', focus: 'Open gym events & video verification',            color: '#EAB308' },
+    { level: '05', name: 'Platinum',    xp: '3,960 – 4,949 XP', focus: 'Overload tracking & team rosters',                color: '#0EA5E9' },
+    { level: '06', name: 'Diamond',     xp: '4,950 – 5,939 XP', focus: 'Private gym challenges & strength history',       color: '#9333EA' },
+    { level: '07', name: 'Grim Reaper', xp: '5,940 – 7,440 XP', focus: 'Unlocks 7-tier Blood Ascendance ladder',          color: '#DC2626' },
   ];
 
   const capabilities = [
     {
-      num: '01',
       icon: Dumbbell,
       title: 'Built for the gym floor',
-      desc: '44px+ touch targets, plate calculators, automatic rest timers, and offline-safe logging that syncs when signal returns.',
+      desc: 'Large touch inputs, barbell plate calculator, rest timer, and offline-safe drafts while you train.',
     },
     {
-      num: '02',
       icon: Shield,
-      title: 'Verified gym competitions',
-      desc: 'Open leaderboards and private club events scored by DOTS and total volume, backed by coach and referee video review.',
+      title: 'Verified competitions',
+      desc: 'Open leaderboards and private gym events scored by DOTS or total volume with video review.',
     },
     {
-      num: '03',
       icon: TrendingUp,
-      title: 'Zero streak punishment',
-      desc: 'Server-validated PRs and daily training goals, plus Sanctuary of Rest XP so scheduled deloads never hurt your rank.',
+      title: 'Rest days never hurt your rank',
+      desc: 'Track PRs, progressive overload, and daily goals with rest-day credit so deload weeks stay on track.',
     },
   ];
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white selection:bg-[#E10600] selection:text-white font-sans pb-24 lg:pb-0 overflow-x-hidden">
-      {/* ── HERO SECTION ── */}
-      <section className="relative border-b border-[#1E1E23] overflow-hidden">
-        {/* Tactical Grid + Ambient Crimson Spotlight */}
-        <div className="absolute inset-0 rr-grid-bg opacity-65 pointer-events-none" />
-        <div className="absolute -top-32 right-0 w-[640px] h-[520px] bg-[radial-gradient(circle,rgba(225,6,0,0.14),transparent_65%)] pointer-events-none" />
-        <div className="absolute -bottom-40 -left-24 w-[480px] h-[480px] bg-[radial-gradient(circle,rgba(225,6,0,0.07),transparent_70%)] pointer-events-none" />
+    <div className="min-h-screen bg-app text-ink font-sans pb-24 lg:pb-0 overflow-x-hidden">
+      {/* Header */}
+      <header className="sticky top-0 z-30 bg-surface/95 backdrop-blur-md border-b border-line">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-[60px] flex items-center justify-between gap-4">
+          <Link to="/" className="flex items-center">
+            <BrandLogo iconSize={24} />
+          </Link>
 
-        <div className="relative max-w-6xl mx-auto px-4 sm:px-6 pt-14 sm:pt-20 pb-16 sm:pb-24">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
-            {/* Left Copy */}
+          <nav className="hidden sm:flex items-center gap-6 text-sm font-medium text-ink-2">
+            <Link to="/competitions" className="hover:text-ink transition-colors">Competitions</Link>
+            <Link to="/leaderboards" className="hover:text-ink transition-colors">Leaderboards</Link>
+            <Link to="/about" className="hover:text-ink transition-colors">About</Link>
+          </nav>
+
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            {isSignedIn ? (
+              <Link
+                to="/dashboard"
+                className="min-h-[38px] px-4 py-1.5 bg-brand hover:bg-brand-hover text-white text-sm font-medium rounded-lg transition-colors flex items-center gap-1.5"
+              >
+                <span>Dashboard</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            ) : (
+              <>
+                <Link to="/login" className="hidden sm:inline-flex text-sm font-medium text-ink-2 hover:text-ink px-3 py-1.5 transition-colors">
+                  Sign in
+                </Link>
+                <Link
+                  to="/register"
+                  className="min-h-[38px] px-4 py-1.5 bg-brand hover:bg-brand-hover text-white text-sm font-medium rounded-lg transition-colors flex items-center"
+                >
+                  Get started
+                </Link>
+              </>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Hero */}
+      <section className="border-b border-line">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 sm:pt-20 pb-16 sm:pb-24">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-10 items-center">
             <div className="lg:col-span-6">
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[6px] bg-[#16161B] border border-[#2A2A32] mb-6">
-                <span className="w-2 h-2 rounded-full bg-[#E10600] animate-pulse" />
-                <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-300">
-                  Strength &amp; Competition
-                </span>
-              </div>
-
-              <h1 className="font-brand text-3xl sm:text-5xl lg:text-[52px] font-extrabold tracking-[-0.02em] leading-[1.06] text-white uppercase">
+              <h1 className="font-brand text-4xl sm:text-5xl lg:text-[54px] font-extrabold tracking-tight leading-[1.08] text-ink">
                 Every rep counts.
                 <br />
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#FF3B36] to-[#E10600]">
-                  Earn your rank.
-                </span>
+                <span className="text-brand">Track your strength.</span>
               </h1>
 
-              <p className="mt-5 text-base sm:text-[17px] text-neutral-400 leading-relaxed max-w-lg">
-                Log sets and RPE on the gym floor, track progressive overload and macros, and enter coach-verified leaderboards without losing your streak on rest days.
+              <p className="mt-5 text-base sm:text-[17px] text-ink-2 leading-relaxed max-w-lg">
+                Log sets and RPE on the gym floor, watch your progressive overload and nutrition, and enter verified gym leaderboards without losing progress on rest days.
               </p>
 
-              <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              <div className="mt-7 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                 <Link
                   to={isSignedIn ? '/dashboard' : '/register'}
-                  className="min-h-[48px] px-6 py-3 bg-[#E10600] hover:bg-[#C90500] text-white font-semibold text-sm rounded-[9px] shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_10px_28px_-6px_rgba(225,6,0,0.55)] transition-all inline-flex items-center justify-center gap-2 active:scale-[0.985]"
+                  className="min-h-[46px] px-6 py-3 bg-brand hover:bg-brand-hover text-white font-semibold text-sm rounded-xl transition-colors inline-flex items-center justify-center gap-2"
                 >
-                  <span>{isSignedIn ? 'Open Command Center' : 'Start Training Free'}</span>
+                  <span>{isSignedIn ? 'Open Dashboard' : 'Start for free'}</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
-                {!isSignedIn ? (
+                {!isSignedIn && (
                   <Link
-                    to="/competitions"
-                    className="min-h-[48px] px-6 py-3 bg-[#151519] hover:bg-[#1E1E24] border border-[#2C2C34] text-neutral-200 hover:text-white font-semibold text-sm rounded-[9px] transition-colors inline-flex items-center justify-center gap-2"
+                    to="/login"
+                    className="min-h-[46px] px-6 py-3 bg-surface hover:bg-surface-2 border border-line-strong text-ink font-semibold text-sm rounded-xl transition-colors inline-flex items-center justify-center"
                   >
-                    <Trophy className="w-4 h-4 text-[#E10600]" />
-                    <span>Explore Arena</span>
-                  </Link>
-                ) : (
-                  <Link
-                    to="/workouts"
-                    className="min-h-[48px] px-6 py-3 bg-[#151519] hover:bg-[#1E1E24] border border-[#2C2C34] text-neutral-200 hover:text-white font-semibold text-sm rounded-[9px] transition-colors inline-flex items-center justify-center gap-2"
-                  >
-                    <Dumbbell className="w-4 h-4 text-[#E10600]" />
-                    <span>Log Workout</span>
+                    Sign in
                   </Link>
                 )}
               </div>
 
-              {/* Telemetry Micro-Stats */}
-              <div className="mt-10 pt-6 border-t border-[#222228] grid grid-cols-3 gap-4 max-w-md">
-                <div>
-                  <div className="font-brand text-xl sm:text-2xl font-bold text-white tabular-nums">7</div>
-                  <div className="text-[11px] text-neutral-500 uppercase tracking-wider mt-0.5">Reaper Ranks</div>
-                </div>
-                <div>
-                  <div className="font-brand text-xl sm:text-2xl font-bold text-white tabular-nums">4</div>
-                  <div className="text-[11px] text-neutral-500 uppercase tracking-wider mt-0.5">Scoring Modes</div>
-                </div>
-                <div>
-                  <div className="font-brand text-xl sm:text-2xl font-bold text-[#E10600] tabular-nums">100%</div>
-                  <div className="text-[11px] text-neutral-500 uppercase tracking-wider mt-0.5">Ref Verified</div>
-                </div>
+              <div className="mt-7 flex flex-wrap gap-x-6 gap-y-2.5 text-sm text-ink-2">
+                {['No streak penalties', 'Works offline in gym', 'Free to start'].map((f) => (
+                  <div key={f} className="flex items-center gap-2">
+                    <Check className="w-4 h-4 text-brand shrink-0" />
+                    <span>{f}</span>
+                  </div>
+                ))}
               </div>
             </div>
 
-            {/* Right Interactive Live Session Preview */}
+            {/* Interactive Workout Logger Preview */}
             <div className="lg:col-span-6">
-              <div className="relative rounded-[14px] bg-gradient-to-b from-[#1A1A1F] to-[#111114] border border-[#2B2B33] shadow-[0_24px_64px_-16px_rgba(0,0,0,0.85),0_0_40px_-10px_rgba(225,6,0,0.14)] overflow-hidden">
-                {/* Top Red Accent Line */}
-                <div className="h-[2px] w-full bg-gradient-to-r from-[#E10600] via-[#FF4D47] to-transparent" />
-
-                {/* Mock Window Header */}
-                <div className="px-4 sm:px-5 py-3.5 border-b border-[#222228] flex items-center justify-between text-xs bg-[#121215]">
+              <div className="rounded-xl border border-line bg-surface overflow-hidden shadow-[var(--shadow-card)]">
+                <div className="flex items-center justify-between px-5 py-3.5 border-b border-line bg-surface-2">
                   <div className="flex items-center gap-2.5">
-                    <span className="w-2 h-2 rounded-full bg-[#E10600] animate-pulse" />
-                    <span className="font-semibold text-white">Lower Body · Strength</span>
-                    <span className="hidden sm:inline-block px-2 py-0.5 rounded-[4px] bg-[#E10600]/12 border border-[#E10600]/30 text-[10px] font-semibold text-[#FF5752] uppercase tracking-wider">
-                      Live
-                    </span>
+                    <Dumbbell className="w-4 h-4 text-brand" />
+                    <span className="font-brand text-sm font-bold text-ink">Back Squat</span>
                   </div>
-                  <div className="flex items-center gap-2 font-mono text-neutral-400 tabular-nums">
-                    <Activity className="w-3.5 h-3.5 text-[#E10600]" />
-                    <span>Rest 01:24</span>
-                  </div>
+                  <span className="text-xs text-muted">Tap a set to toggle</span>
                 </div>
 
-                <div className="p-4 sm:p-6">
-                  <div className="flex items-baseline justify-between mb-4">
-                    <div>
-                      <h2 className="text-base font-bold text-white tracking-tight">Barbell Back Squat</h2>
-                      <p className="text-xs text-neutral-400 mt-0.5">Target: 3 × 5 · Last session 140 kg</p>
-                    </div>
-                    <div className="text-right">
-                      <div className="text-[10px] uppercase tracking-wider text-neutral-500">Logged Vol</div>
-                      <div className="font-mono text-sm font-bold text-white tabular-nums">
-                        {totalVolume.toLocaleString()} kg
-                      </div>
-                    </div>
+                <div className="p-4 space-y-2">
+                  <div className="grid grid-cols-5 gap-3 px-3 text-xs font-medium text-muted mb-1">
+                    <span>Set</span>
+                    <span className="text-right">kg</span>
+                    <span className="text-right">Reps</span>
+                    <span className="text-right">RPE</span>
+                    <span className="text-right">Done</span>
                   </div>
-
-                  <div className="border border-[#24242A] rounded-[10px] overflow-hidden bg-[#0C0C0E]">
-                    <div className="grid grid-cols-12 px-3.5 py-2.5 bg-[#131317] text-[10px] font-bold text-neutral-500 uppercase tracking-wider border-b border-[#202026]">
-                      <div className="col-span-2">Set</div>
-                      <div className="col-span-3">KG</div>
-                      <div className="col-span-3">Reps</div>
-                      <div className="col-span-2">RPE</div>
-                      <div className="col-span-2 text-right">Log</div>
-                    </div>
-                    <div className="divide-y divide-[#1B1B20]">
-                      {sampleSets.map((row) => (
-                        <button
-                          key={row.set}
-                          type="button"
-                          onClick={() => toggleSampleSet(row.set)}
-                          className={`w-full text-left grid grid-cols-12 items-center px-3.5 py-3 text-xs font-mono tabular-nums transition-colors cursor-pointer ${
-                            row.done
-                              ? 'bg-[#17171C] text-neutral-300'
-                              : 'text-white hover:bg-white/[0.02]'
+                  {sampleSets.map((s) => (
+                    <button
+                      type="button"
+                      key={s.set}
+                      onClick={() => toggleSampleSet(s.set)}
+                      className={`w-full grid grid-cols-5 gap-3 items-center px-3 py-2.5 rounded-lg border text-left cursor-pointer transition-colors ${
+                        s.done
+                          ? 'rr-alert-success'
+                          : 'bg-surface-2 border-line hover:border-line-strong text-ink'
+                      }`}
+                    >
+                      <span className="font-mono text-xs text-muted">{s.set}</span>
+                      <span className="font-mono text-sm font-semibold text-right text-ink">{s.weight}</span>
+                      <span className="font-mono text-sm font-semibold text-right text-ink">{s.reps}</span>
+                      <span className="font-mono text-xs text-ink-2 text-right">{s.rpe}</span>
+                      <div className="flex justify-end">
+                        <div
+                          className={`w-5 h-5 rounded-md border flex items-center justify-center transition-colors ${
+                            s.done ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-surface border-line-strong'
                           }`}
                         >
-                          <div className="col-span-2 text-neutral-500 font-semibold">0{row.set}</div>
-                          <div className="col-span-3 font-semibold text-white">{row.weight}</div>
-                          <div className="col-span-3 font-semibold text-white">{row.reps}</div>
-                          <div className="col-span-2 text-neutral-400">{row.rpe}</div>
-                          <div className="col-span-2 flex justify-end">
-                            <span
-                              className={`w-6 h-6 rounded-[6px] flex items-center justify-center transition-all ${
-                                row.done
-                                  ? 'bg-[#E10600] text-white shadow-[0_0_12px_rgba(225,6,0,0.45)]'
-                                  : 'border border-[#34343D] bg-[#0B0B0B] hover:border-[#E10600]/60'
-                              }`}
-                            >
-                              {row.done && <Check className="w-3.5 h-3.5" />}
-                            </span>
-                          </div>
-                        </button>
-                      ))}
+                          {s.done && <Check className="w-3 h-3" />}
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="px-5 py-3.5 border-t border-line bg-surface-2 flex items-center justify-between gap-4">
+                  <div>
+                    <div className="text-xs text-muted">Completed volume</div>
+                    <div className="font-mono text-lg font-bold text-ink tabular-nums">
+                      {totalVolume.toLocaleString()} <span className="text-xs font-normal text-muted">kg</span>
                     </div>
                   </div>
-
-                  <div className="mt-4 flex items-center justify-between text-[11px] text-neutral-500">
-                    <span>Tap any set row to preview live logging</span>
-                    <span className="text-emerald-400 font-medium flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                      Offline-safe sync
-                    </span>
+                  <div className="text-right">
+                    <div className="text-xs text-muted">Sets</div>
+                    <div className="font-mono text-xs font-medium text-ink-2">
+                      {sampleSets.filter((s) => s.done).length} of 3 logged
+                    </div>
                   </div>
                 </div>
               </div>
@@ -227,35 +201,28 @@ export const LandingPage = () => {
         </div>
       </section>
 
-      {/* ── CAPABILITIES BENTO ── */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-24">
-        <div className="max-w-2xl mb-10">
-          <h2 className="font-brand text-2xl sm:text-3xl font-bold text-white uppercase tracking-[-0.02em]">
-            Built for daily training
+      {/* Capabilities */}
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-20">
+        <div className="mb-10">
+          <h2 className="font-brand text-2xl sm:text-3xl font-bold text-ink">
+            Built for consistent lifters
           </h2>
+          <p className="mt-2 text-ink-2 text-base max-w-xl">
+            Everything you need to plan workouts, track weight increases, and compete fairly.
+          </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {capabilities.map((cap) => {
-            const Icon = cap.icon;
+          {capabilities.map((c) => {
+            const Icon = c.icon;
             return (
-              <div
-                key={cap.num}
-                className="reaper-card p-6 flex flex-col justify-between gap-5"
-              >
+              <div key={c.title} className="reaper-card p-6 flex flex-col gap-3.5">
+                <div className="w-10 h-10 rounded-lg rr-alert-danger flex items-center justify-center">
+                  <Icon className="w-5 h-5" />
+                </div>
                 <div>
-                  <div className="flex items-center justify-between mb-5">
-                    <div className="w-10 h-10 rounded-[9px] bg-[#E10600]/12 border border-[#E10600]/30 flex items-center justify-center">
-                      <Icon className="w-5 h-5 text-[#E10600]" />
-                    </div>
-                    <span className="font-mono text-xs font-bold text-neutral-600">{cap.num}</span>
-                  </div>
-                  <h3 className="font-brand text-base font-bold text-white uppercase tracking-tight">
-                    {cap.title}
-                  </h3>
-                  <p className="mt-2.5 text-sm text-neutral-400 leading-relaxed">
-                    {cap.desc}
-                  </p>
+                  <h3 className="font-brand text-base font-bold text-ink mb-1.5">{c.title}</h3>
+                  <p className="text-sm text-ink-2 leading-relaxed">{c.desc}</p>
                 </div>
               </div>
             );
@@ -263,106 +230,93 @@ export const LandingPage = () => {
         </div>
       </section>
 
-      {/* ── RANK PROGRESSION LADDER ── */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-20 border-t border-[#1E1E23]">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
-          <div className="max-w-xl">
-            <h2 className="font-brand text-2xl sm:text-3xl font-bold text-white uppercase tracking-[-0.02em]">
-              Rank progression
+      {/* Rank ladder */}
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-14 border-t border-line">
+        <div className="flex items-end justify-between gap-4 mb-6">
+          <div>
+            <h2 className="font-brand text-2xl sm:text-3xl font-bold text-ink">
+              Progression ranks
             </h2>
-            <p className="mt-2 text-sm text-neutral-400">
-              Seven tiers from Trainee to Grim Reaper (7,440 XP), followed by the 7-tier Blood Ascendance ladder.
+            <p className="text-sm text-ink-2 mt-1">
+              Earn XP from completed workouts and rest-day check-ins.
             </p>
           </div>
-          <Link
-            to="/leaderboards"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-300 hover:text-white transition-colors"
-          >
-            <span>View Global Ranks</span>
-            <ChevronRight className="w-4 h-4 text-[#E10600]" />
+          <Link to="/leaderboards" className="hidden sm:inline-flex items-center gap-1 text-sm font-medium text-ink-2 hover:text-ink transition-colors">
+            <span>View leaderboards</span>
+            <ChevronRight className="w-4 h-4 text-brand" />
           </Link>
         </div>
 
-        <div className="rounded-[12px] border border-[#24242A] bg-[#111114] divide-y divide-[#1D1D22] overflow-hidden">
+        <div className="rounded-xl border border-line bg-surface overflow-hidden divide-y divide-line shadow-[var(--shadow-card)]">
           {ranks.map((r) => (
             <div
               key={r.level}
-              className="px-4 sm:px-6 py-4 grid grid-cols-12 items-center gap-3 text-sm hover:bg-white/[0.02] transition-colors"
+              className="px-4 sm:px-6 py-3.5 grid grid-cols-12 items-center gap-3 text-sm hover:bg-surface-2/60 transition-colors"
             >
-              <div className="col-span-2 sm:col-span-1 font-mono text-xs text-neutral-500 tabular-nums">
-                {r.level}
-              </div>
-              <div className="col-span-5 sm:col-span-3 flex items-center gap-2.5 font-semibold text-white">
-                <span
-                  className="w-2.5 h-2.5 rounded-[3px] shrink-0"
-                  style={{ backgroundColor: r.color }}
-                />
+              <div className="col-span-2 sm:col-span-1 font-mono text-xs text-muted tabular-nums">{r.level}</div>
+              <div className="col-span-5 sm:col-span-3 flex items-center gap-2.5 font-semibold text-ink">
+                <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ backgroundColor: r.color }} />
                 <span>{r.name}</span>
               </div>
-              <div className="col-span-5 sm:col-span-3 font-mono text-xs text-neutral-400 tabular-nums text-right sm:text-left">
-                {r.xp}
-              </div>
-              <div className="col-span-12 sm:col-span-5 text-xs text-neutral-400">
-                {r.focus}
-              </div>
+              <div className="col-span-5 sm:col-span-3 font-mono text-xs text-ink-2 tabular-nums text-right sm:text-left">{r.xp}</div>
+              <div className="col-span-12 sm:col-span-5 text-xs text-ink-2">{r.focus}</div>
             </div>
           ))}
         </div>
       </section>
 
-      {/* ── CLOSING CTA ── */}
+      {/* Closing CTA */}
       <section className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
-        <div className="relative overflow-hidden rounded-[14px] bg-gradient-to-br from-[#1C1C22] via-[#141418] to-[#0E0E11] border border-[#2C2C34] p-8 sm:p-12 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-          <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-[#E10600] via-[#FF4D47] to-transparent" />
+        <div className="rounded-xl bg-surface border border-line p-6 sm:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-[var(--shadow-card)]">
           <div className="max-w-xl">
-            <h2 className="font-brand text-2xl sm:text-3xl font-bold text-white uppercase tracking-tight">
-              Ready to train?
+            <h2 className="font-brand text-2xl sm:text-3xl font-bold text-ink">
+              Ready to start logging?
             </h2>
-            <p className="mt-2 text-sm text-neutral-400">
-              Create your account and start logging sets today.
+            <p className="mt-1.5 text-sm text-ink-2">
+              Create an account and log your first session in under a minute.
             </p>
           </div>
           <Link
             to={isSignedIn ? '/dashboard' : '/register'}
-            className="min-h-[48px] px-6 py-3 bg-[#E10600] hover:bg-[#C90500] text-white font-semibold text-sm rounded-[9px] shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_10px_28px_-6px_rgba(225,6,0,0.55)] transition-all inline-flex items-center justify-center gap-2 shrink-0"
+            className="min-h-[46px] px-6 py-2.5 bg-brand hover:bg-brand-hover text-white font-semibold text-sm rounded-xl transition-colors inline-flex items-center gap-2 shrink-0"
           >
-            <span>{isSignedIn ? 'Go to Dashboard' : 'Create Free Account'}</span>
+            <span>{isSignedIn ? 'Go to Dashboard' : 'Create free account'}</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
       </section>
 
-      {/* ── FOOTER ── */}
-      <footer className="border-t border-[#1E1E23] py-8">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-neutral-500">
+      {/* Footer */}
+      <footer className="border-t border-line py-8">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-muted">
           <div className="flex items-center gap-3">
-            <img
-              src="/brand/RepReaper_Wordmark_White_600x150.png"
-              alt="RepReaper"
-              width="96"
-              height="24"
-              className="h-3.5 w-auto object-contain opacity-80"
-            />
-            <span className="pl-3 border-l border-[#24242A]">© 2026 RepReaper Inc.</span>
+            <BrandLogo showWordmark iconSize={16} wordmarkClassName="h-3 opacity-80" />
+            <span className="pl-3 border-l border-line">© 2026 RepReaper Inc.</span>
           </div>
-          <div className="flex items-center gap-6">
-            <Link to="/about" className="hover:text-white transition-colors">About</Link>
-            <Link to="/competitions" className="hover:text-white transition-colors">Arena</Link>
-            <Link to="/leaderboards" className="hover:text-white transition-colors">Leaderboards</Link>
-            <Link to="/terms" className="hover:text-white transition-colors">Terms</Link>
-            <Link to="/privacy-policy" className="hover:text-white transition-colors">Privacy</Link>
+          <div className="flex items-center gap-5">
+            {[
+              ['/about', 'About'],
+              ['/competitions', 'Competitions'],
+              ['/leaderboards', 'Leaderboards'],
+              ['/terms', 'Terms'],
+              ['/privacy-policy', 'Privacy'],
+            ].map(([to, label]) => (
+              <Link key={to} to={to} className="hover:text-ink transition-colors">{label}</Link>
+            ))}
           </div>
         </div>
       </footer>
 
-      {/* Mobile Sticky CTA */}
       {!isSignedIn && (
-        <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 p-3 bg-[#0B0B0B]/95 backdrop-blur-xl border-t border-white/[0.08] safe-area-inset-bottom">
+        <div
+          className="lg:hidden fixed bottom-0 left-0 right-0 z-40 p-3 bg-surface/95 backdrop-blur-md border-t border-line"
+          style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom, 12px))' }}
+        >
           <Link
             to="/register"
-            className="w-full min-h-[46px] px-5 py-2.5 bg-[#E10600] active:bg-[#C40500] text-white font-semibold text-sm rounded-[9px] shadow-[0_8px_20px_-4px_rgba(225,6,0,0.5)] transition-colors flex items-center justify-center gap-2"
+            className="w-full min-h-[46px] px-5 py-2.5 bg-brand hover:bg-brand-hover text-white font-semibold text-sm rounded-xl transition-colors flex items-center justify-center gap-2"
           >
-            <span>Start Training Free</span>
+            <span>Start for free</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Skull, RotateCcw, Home, AlertTriangle } from 'lucide-react';
+import { RotateCcw, Home, AlertTriangle } from 'lucide-react';
 
 export class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -12,7 +12,7 @@ export class ErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, errorInfo) {
-    console.error('RepReaper ErrorBoundary caught an unhandled error:', error, errorInfo);
+    console.error('RepReaper ErrorBoundary caught an error:', error, errorInfo);
     this.setState({ errorInfo });
   }
 
@@ -37,67 +37,53 @@ export class ErrorBoundary extends React.Component {
       }
 
       return (
-        <div className="min-h-[70vh] flex items-center justify-center p-4 sm:p-6 select-none">
-          <div className="w-full max-w-lg bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-6 sm:p-8 text-center relative overflow-hidden shadow-2xl shadow-red-950/20">
-            {/* Background Crimson Glow */}
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-48 h-48 bg-[#E10600]/10 rounded-full blur-3xl pointer-events-none" />
-
-            {/* Icon */}
-            <div className="relative mx-auto w-16 h-16 rounded-2xl bg-[#1F1F1F] border border-[#333333] flex items-center justify-center mb-5 text-[#E10600] shadow-inner">
-              <Skull className="w-8 h-8 text-[#E10600] animate-pulse" />
+        <div className="min-h-[70vh] flex items-center justify-center p-4 sm:p-6">
+          <div className="w-full max-w-md bg-surface border border-line rounded-xl p-6 sm:p-8 text-center shadow-[var(--shadow-card)]">
+            <div className="mx-auto w-12 h-12 rounded-xl rr-alert-danger flex items-center justify-center mb-4">
+              <AlertTriangle className="w-5 h-5" />
             </div>
 
-            {/* Eyebrow */}
-            <div className="flex items-center justify-center gap-2 mb-2">
-              <AlertTriangle className="w-4 h-4 text-[#E10600]" />
-              <span className="text-[11px] font-mono uppercase tracking-widest text-[#E10600] font-bold">
-                Crucible Disruption Detected
-              </span>
-            </div>
-
-            {/* Title */}
-            <h2 className="text-xl sm:text-2xl font-brand font-black text-white uppercase tracking-wide">
-              The Crucible Stumbled
+            <h2 className="text-lg sm:text-xl font-bold text-ink">
+              Something went wrong
             </h2>
 
-            {/* Message */}
-            <p className="text-xs sm:text-sm text-[#A3A3A3] mt-2 mb-6 leading-relaxed max-w-sm mx-auto">
-              An unexpected disturbance severed the render thread. Your profile data and progression remain safely sealed in the ledger.
+            <p className="text-sm text-ink-2 mt-2 mb-6 leading-relaxed">
+              This page ran into an unexpected error. Your saved workouts and profile data are safe.
             </p>
 
-            {/* Actions */}
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
               <button
+                type="button"
                 onClick={this.handleReset}
-                className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-[#E10600] hover:bg-[#C40500] text-white font-mono text-xs uppercase font-bold tracking-wider flex items-center justify-center gap-2 transition-colors shadow-lg shadow-red-950/50"
+                className="w-full sm:w-auto min-h-[42px] px-4 py-2 rounded-lg bg-brand hover:bg-brand-hover text-white text-sm font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
-                <span>Retry Page</span>
+                <span>Try again</span>
               </button>
 
               <button
+                type="button"
                 onClick={this.handleReload}
-                className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1F1F1F] hover:bg-[#2A2A2A] text-white border border-[#333333] font-mono text-xs uppercase font-bold tracking-wider flex items-center justify-center gap-2 transition-colors"
+                className="w-full sm:w-auto min-h-[42px] px-4 py-2 rounded-lg bg-surface-2 hover:bg-surface-3 text-ink border border-line text-sm font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
-                <span>Reload App</span>
+                <span>Reload page</span>
               </button>
 
               <a
                 href="/dashboard"
-                className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1F1F1F] hover:bg-[#2A2A2A] text-[#A3A3A3] hover:text-white border border-[#333333] font-mono text-xs uppercase font-bold tracking-wider flex items-center justify-center gap-2 transition-colors"
+                className="w-full sm:w-auto min-h-[42px] px-4 py-2 rounded-lg bg-surface-2 hover:bg-surface-3 text-ink-2 hover:text-ink border border-line text-sm font-medium flex items-center justify-center gap-2 transition-colors"
               >
                 <Home className="w-4 h-4" />
-                <span>Sanctuary</span>
+                <span>Dashboard</span>
               </a>
             </div>
 
-            {/* Development Error Details */}
             {import.meta.env.DEV && this.state.error && (
-              <details className="mt-6 text-left bg-[#0B0B0B] border border-[#2E2E2E] rounded-xl p-3 text-[11px] font-mono text-red-400 overflow-x-auto">
-                <summary className="cursor-pointer text-zinc-400 hover:text-zinc-200 uppercase font-semibold">
-                  Debug Stack Details
+              <details className="mt-6 text-left bg-surface-2 border border-line rounded-lg p-3 text-xs font-mono text-brand-ink overflow-x-auto">
+                <summary className="cursor-pointer text-ink-2 hover:text-ink font-semibold">
+                  Error details
                 </summary>
-                <pre className="mt-2 whitespace-pre-wrap text-[10px] text-zinc-300">
+                <pre className="mt-2 whitespace-pre-wrap text-[11px] text-ink-2">
                   {this.state.error.toString()}
                   {this.state.errorInfo?.componentStack}
                 </pre>

@@ -4,21 +4,22 @@ import { cn } from '../../lib/utils';
 
 const VARIANTS = {
   primary:
-    'bg-[#E10600] hover:bg-[#C90500] active:bg-[#A80400] text-white border border-[#FF3B36]/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_8px_20px_-6px_rgba(225,6,0,0.45)]',
+    'bg-brand hover:bg-brand-hover text-white border border-transparent',
   secondary:
-    'bg-[#1A1A1E] hover:bg-[#232328] active:bg-[#161619] text-white border border-[#2C2C32] hover:border-[#3F3F46] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]',
+    'bg-surface-2 hover:bg-surface-3 text-ink border border-line hover:border-line-strong',
   outline:
-    'bg-transparent hover:bg-white/[0.06] active:bg-white/[0.03] text-white border border-white/15 hover:border-white/35',
+    'bg-transparent hover:bg-surface-2 text-ink border border-line-strong',
   ghost:
-    'bg-transparent hover:bg-white/[0.06] active:bg-white/[0.03] text-neutral-300 hover:text-white border border-transparent',
+    'bg-transparent hover:bg-surface-2 text-ink-2 hover:text-ink border border-transparent',
   danger:
-    'bg-red-950/60 hover:bg-[#E10600] text-red-200 hover:text-white border border-red-500/35 hover:border-[#E10600]',
+    'rr-alert-danger hover:bg-brand hover:text-white hover:border-transparent',
 };
 
 const SIZES = {
-  sm: 'min-h-[36px] px-3 py-1.5 text-xs rounded-[8px] gap-1.5',
-  md: 'min-h-[44px] px-4 py-2.5 text-sm rounded-[8px] gap-2',
-  lg: 'min-h-[48px] px-6 py-3 text-sm rounded-[10px] gap-2',
+  xs: 'min-h-[34px] px-3 py-1.5 text-xs rounded-lg gap-1.5',
+  sm: 'min-h-[38px] px-3.5 py-2 text-xs rounded-lg gap-1.5',
+  md: 'min-h-[42px] px-4 py-2 text-sm rounded-lg gap-2',
+  lg: 'min-h-[46px] px-5 py-2.5 text-sm rounded-xl gap-2',
 };
 
 export const Button = React.forwardRef(
@@ -43,9 +44,9 @@ export const Button = React.forwardRef(
         type={type}
         disabled={isDisabled}
         className={cn(
-          'inline-flex items-center justify-center font-semibold tracking-tight transition-all duration-150 select-none cursor-pointer',
+          'inline-flex items-center justify-center font-medium transition-colors duration-150 select-none cursor-pointer',
           'disabled:opacity-45 disabled:cursor-not-allowed disabled:pointer-events-none',
-          'active:scale-[0.985]',
+          'active:scale-[0.99]',
           VARIANTS[variant] || VARIANTS.primary,
           SIZES[size] || SIZES.md,
           className

@@ -14,7 +14,6 @@ import {
   CheckCircle2,
   AlertCircle,
   TrendingUp,
-  Sparkles,
   Save,
 } from 'lucide-react';
 
@@ -22,38 +21,38 @@ const GOAL_PRESETS = [
   {
     id: 'LEAN_BULK',
     title: 'Lean Hypertrophy',
-    subtitle: 'Moderate caloric surplus for clean muscle synthesis',
+    subtitle: 'Moderate caloric surplus for muscle gain',
     calorieMultiplier: 1.12,
     proteinPerKg: 2.0,
     fatPerKg: 0.9,
-    description: '+12% above maintenance. Optimal for sustained hypertrophy with minimal adipose accumulation.',
+    description: '+12% above maintenance to support strength gains while limiting excess fat gain.',
   },
   {
     id: 'MAINTENANCE',
-    title: 'Athletic Recomposition',
-    subtitle: 'Maintain energy balance while optimizing protein turnover',
+    title: 'Maintenance & Recomposition',
+    subtitle: 'Hold bodyweight while optimizing protein intake',
     calorieMultiplier: 1.0,
     proteinPerKg: 2.2,
     fatPerKg: 0.8,
-    description: '100% of TDEE. Best for advanced lifters seeking body recomposition and baseline strength retention.',
+    description: '100% of TDEE. Best for maintaining weight while improving strength and body composition.',
   },
   {
     id: 'FAT_LOSS',
-    title: 'Aggressive Fat Loss',
-    subtitle: 'Controlled deficit with high protein sparing',
+    title: 'Fat Loss',
+    subtitle: 'Steady deficit with higher protein intake',
     calorieMultiplier: 0.80,
     proteinPerKg: 2.4,
     fatPerKg: 0.7,
-    description: '-20% deficit with elevated protein to preserve contractile tissue during caloric restriction.',
+    description: '-20% deficit with elevated protein to help retain muscle mass during a cut.',
   },
   {
     id: 'PERFORMANCE',
-    title: 'Peak Crucible Power',
-    subtitle: 'High carbohydrate fueling for 2+ hour heavy sessions',
+    title: 'High-Volume Training',
+    subtitle: 'Higher carbohydrate intake for long sessions',
     calorieMultiplier: 1.18,
     proteinPerKg: 1.9,
     fatPerKg: 0.85,
-    description: '+18% surplus skewed toward glycogen replenishment for multi-set compound endurance.',
+    description: '+18% surplus skewed toward carbohydrates to fuel demanding training blocks.',
   },
 ];
 
@@ -177,74 +176,64 @@ export default function NutritionAnalyticsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white py-6 sm:py-8 px-3.5 sm:px-6 lg:px-8 pb-36 font-sans selection:bg-[#E10600] selection:text-white">
-      {/* Background Ambience */}
-      <div className="absolute top-0 right-0 w-[550px] h-[550px] pointer-events-none bg-[radial-gradient(circle_at_top_right,rgba(225,6,0,0.06),transparent_70%)]" />
-
-      <div className="max-w-6xl mx-auto space-y-6 sm:space-y-8 relative z-10">
-        
+    <div className="min-h-screen bg-app text-ink py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-28 md:pb-12">
+      <div className="max-w-6xl mx-auto space-y-6 sm:space-y-8">
         {/* Navigation Breadcrumb */}
-        <div className="flex items-center justify-between border-b border-[#2E2E2E] pb-4">
+        <div className="flex items-center justify-between border-b border-line pb-4">
           <Link
             to="/nutrition"
-            className="min-h-[40px] px-2 text-xs font-semibold uppercase text-neutral-400 hover:text-white flex items-center gap-2 transition-colors cursor-pointer"
+            className="min-h-[40px] px-2 text-xs font-semibold text-muted hover:text-ink flex items-center gap-2 transition-colors cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4 text-[#E10600]" />
-            <span>Back to Nutrition Log</span>
+            <ArrowLeft className="w-4 h-4 text-brand" />
+            <span>Back to nutrition log</span>
           </Link>
-          <span className="text-[11px] font-mono px-3 py-1 rounded-full bg-emerald-950/40 border border-emerald-500/40 text-emerald-400 font-bold flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5" />
-            Biomechanical Calibrator
-          </span>
         </div>
 
         {/* Page Header */}
         <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <Utensils className="w-5 h-5 text-[#E10600]" />
-            <span className="text-[11px] uppercase font-mono tracking-widest text-[#E10600] font-bold">
-              Metabolic & Macronutrient Calibration
-            </span>
+          <div className="flex items-center gap-2.5">
+            <Utensils className="w-5 h-5 text-brand" />
+            <h1 className="text-2xl sm:text-3xl font-brand font-bold text-ink tracking-tight">
+              Nutrition Calculator &amp; Targets
+            </h1>
           </div>
-          <h1 className="text-2xl sm:text-4xl font-brand font-black text-white tracking-tight">
-            NUTRITION ANALYTICS & TARGETS
-          </h1>
-          <p className="text-xs sm:text-sm text-neutral-400 max-w-2xl leading-relaxed">
-            Calibrate energy expenditure using Mifflin-St Jeor metabolic formulas. Set precision macro splits tailored to lean hypertrophy, recomposition, or fat loss.
+          <p className="text-sm text-muted max-w-2xl leading-relaxed">
+            Estimate maintenance calories with Mifflin-St Jeor and set daily macro targets for your goal.
           </p>
         </div>
 
         {/* Feedback Alert */}
         {feedback && (
           <div
-            className={`p-4 rounded-2xl border text-xs sm:text-sm flex items-center justify-between transition-all ${
+            className={`p-4 rounded-[12px] text-xs sm:text-sm flex items-center justify-between transition-all ${
               feedback.type === 'SUCCESS'
-                ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-200'
-                : 'bg-red-950/40 border-red-500/40 text-red-200'
+                ? 'rr-alert-success'
+                : 'rr-alert-danger'
             }`}
           >
             <div className="flex items-center gap-2.5">
               {feedback.type === 'SUCCESS' ? (
-                <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-400" />
+                <CheckCircle2 className="w-5 h-5 shrink-0" />
               ) : (
-                <AlertCircle className="w-5 h-5 shrink-0 text-red-400" />
+                <AlertCircle className="w-5 h-5 shrink-0" />
               )}
               <span>{feedback.text}</span>
             </div>
             <button
+              type="button"
               onClick={() => setFeedback(null)}
-              className="text-xs font-mono uppercase tracking-wider opacity-75 hover:opacity-100 ml-2"
+              className="text-xs font-semibold opacity-80 hover:opacity-100 ml-2 cursor-pointer"
             >
               Dismiss
             </button>
           </div>
         )}
 
-        {/* Biomechanical Telemetry Dashboard */}
+        {/* Metrics Grid */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-          <div className="bg-[#1F1F1F] border border-[#2E2E2E] p-4 sm:p-5 rounded-2xl space-y-1">
-            <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
-              <Scale className="w-3.5 h-3.5 text-[#E10600]" />
+          <div className="bg-surface border border-line p-4 sm:p-5 rounded-[12px] space-y-1.5">
+            <div className="text-xs font-medium text-muted flex items-center gap-1.5">
+              <Scale className="w-3.5 h-3.5 text-brand" />
               Bodyweight
             </div>
             <div className="flex items-baseline gap-2">
@@ -254,75 +243,76 @@ export default function NutritionAnalyticsPage() {
                 max="300"
                 value={customWeight}
                 onChange={(e) => setCustomWeight(e.target.value)}
-                className="w-20 bg-transparent text-2xl sm:text-3xl font-brand font-black text-white border-b border-white/20 focus:border-[#E10600] outline-none"
+                className="w-20 bg-transparent text-2xl sm:text-3xl font-brand font-bold text-ink border-b border-line-strong focus:border-brand outline-none tabular-nums"
               />
-              <span className="text-xs font-mono text-neutral-400">kg</span>
+              <span className="text-xs font-mono text-muted">kg</span>
             </div>
           </div>
 
-          <div className="bg-[#1F1F1F] border border-[#2E2E2E] p-4 sm:p-5 rounded-2xl space-y-1">
-            <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
-              <Flame className="w-3.5 h-3.5 text-amber-400" />
-              Basal Metabolic Rate
+          <div className="bg-surface border border-line p-4 sm:p-5 rounded-[12px] space-y-1.5">
+            <div className="text-xs font-medium text-muted flex items-center gap-1.5">
+              <Flame className="w-3.5 h-3.5 text-[var(--warn-ink)]" />
+              Basal metabolic rate
             </div>
-            <div className="text-2xl sm:text-3xl font-brand font-black text-white tabular-nums">
+            <div className="text-2xl sm:text-3xl font-brand font-bold text-ink tabular-nums">
               {formatNumber(bmr)}
-              <span className="text-xs font-mono text-neutral-400 ml-1.5 font-normal">kcal/d</span>
+              <span className="text-xs font-mono text-muted ml-1.5 font-normal">kcal/d</span>
             </div>
           </div>
 
-          <div className="bg-[#1F1F1F] border border-[#2E2E2E] p-4 sm:p-5 rounded-2xl space-y-1">
-            <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
-              <Zap className="w-3.5 h-3.5 text-emerald-400" />
-              TDEE Maintenance
+          <div className="bg-surface border border-line p-4 sm:p-5 rounded-[12px] space-y-1.5">
+            <div className="text-xs font-medium text-muted flex items-center gap-1.5">
+              <Zap className="w-3.5 h-3.5 text-[var(--success-ink)]" />
+              Maintenance (TDEE)
             </div>
-            <div className="text-2xl sm:text-3xl font-brand font-black text-white tabular-nums">
+            <div className="text-2xl sm:text-3xl font-brand font-bold text-ink tabular-nums">
               {formatNumber(tdee)}
-              <span className="text-xs font-mono text-neutral-400 ml-1.5 font-normal">kcal/d</span>
+              <span className="text-xs font-mono text-muted ml-1.5 font-normal">kcal/d</span>
             </div>
           </div>
 
-          <div className="bg-[#1F1F1F] border border-[#2E2E2E] p-4 sm:p-5 rounded-2xl space-y-1">
-            <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
-              <Target className="w-3.5 h-3.5 text-sky-400" />
-              Current Target
+          <div className="bg-surface border border-line p-4 sm:p-5 rounded-[12px] space-y-1.5">
+            <div className="text-xs font-medium text-muted flex items-center gap-1.5">
+              <Target className="w-3.5 h-3.5 text-[var(--info-ink)]" />
+              Current target
             </div>
-            <div className="text-2xl sm:text-3xl font-brand font-black text-white tabular-nums">
+            <div className="text-2xl sm:text-3xl font-brand font-bold text-ink tabular-nums">
               {formatNumber(currentDailyTargets?.calories || tdee)}
-              <span className="text-xs font-mono text-neutral-400 ml-1.5 font-normal">kcal</span>
+              <span className="text-xs font-mono text-muted ml-1.5 font-normal">kcal</span>
             </div>
           </div>
         </div>
 
         {/* Goal Preset Strategy Selector */}
         <div className="space-y-4">
-          <h2 className="text-base sm:text-lg font-bold font-brand text-white uppercase tracking-wider flex items-center gap-2">
-            <Target className="w-4 h-4 text-[#E10600]" />
-            <span>Select Hypertrophy & Performance Objective</span>
+          <h2 className="text-base sm:text-lg font-bold font-brand text-ink flex items-center gap-2">
+            <Target className="w-4 h-4 text-brand" />
+            <span>Select nutrition goal</span>
           </h2>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {GOAL_PRESETS.map((preset) => {
               const isSelected = selectedGoal === preset.id;
               return (
-                <div
+                <button
+                  type="button"
                   key={preset.id}
                   onClick={() => setSelectedGoal(preset.id)}
-                  className={`p-5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between space-y-3 ${
+                  className={`p-5 rounded-[12px] border text-left transition-colors cursor-pointer flex flex-col justify-between space-y-3 ${
                     isSelected
-                      ? 'bg-gradient-to-br from-[#181818] to-[#121212] border-[#E10600] shadow-xl shadow-red-950/30'
-                      : 'bg-[#1F1F1F] border-[#2E2E2E] hover:border-white/20'
+                      ? 'bg-brand/10 border-brand'
+                      : 'bg-surface border-line hover:border-line-strong'
                   }`}
                 >
-                  <div className="space-y-1">
+                  <div className="space-y-1 w-full">
                     <div className="flex items-center justify-between">
-                      <h3 className="font-bold text-white text-base flex items-center gap-2">
+                      <h3 className="font-bold text-ink text-base flex items-center gap-2">
                         <span>{preset.title}</span>
                         {isSelected && (
-                          <span className="w-2 h-2 rounded-full bg-[#E10600] animate-pulse" />
+                          <span className="w-2 h-2 rounded-full bg-brand shrink-0" />
                         )}
                       </h3>
-                      <span className="text-xs font-mono font-bold text-[#E10600]">
+                      <span className="text-xs font-mono font-bold text-brand-ink">
                         {preset.calorieMultiplier > 1
                           ? `+${Math.round((preset.calorieMultiplier - 1) * 100)}%`
                           : preset.calorieMultiplier < 1
@@ -330,169 +320,169 @@ export default function NutritionAnalyticsPage() {
                           : 'Maintenance'}
                       </span>
                     </div>
-                    <p className="text-xs text-neutral-400">{preset.subtitle}</p>
+                    <p className="text-xs text-muted">{preset.subtitle}</p>
                   </div>
 
-                  <p className="text-xs text-neutral-500 leading-relaxed font-mono">
+                  <p className="text-xs text-ink-2 leading-relaxed">
                     {preset.description}
                   </p>
 
-                  <div className="flex items-center gap-3 pt-2 border-t border-white/5 text-[11px] font-mono text-neutral-400">
-                    <span>Protein: <strong className="text-emerald-400">{preset.proteinPerKg}g/kg</strong></span>
-                    <span>•</span>
-                    <span>Fat: <strong className="text-sky-300">{preset.fatPerKg}g/kg</strong></span>
+                  <div className="flex items-center gap-3 pt-2 border-t border-line w-full text-xs font-mono text-muted">
+                    <span>Protein: <strong className="text-[var(--success-ink)]">{preset.proteinPerKg}g/kg</strong></span>
+                    <span>·</span>
+                    <span>Fat: <strong className="text-[var(--info-ink)]">{preset.fatPerKg}g/kg</strong></span>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
         </div>
 
-        {/* Calibrated Target Recommendation & 1-Click Save */}
-        <section className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-5 sm:p-7 shadow-2xl space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#2E2E2E] pb-5">
+        {/* Recommended Targets & Save */}
+        <section className="bg-surface border border-line rounded-[12px] p-5 sm:p-7 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-line pb-5">
             <div>
-              <span className="text-[10px] font-mono uppercase tracking-widest text-[#E10600] font-bold">
-                Computed Recommendation
+              <span className="text-xs font-semibold text-brand-ink">
+                Recommended plan
               </span>
-              <h3 className="text-xl sm:text-2xl font-black font-brand text-white mt-0.5">
-                {calibrated.preset.title} Telemetry
+              <h3 className="text-xl sm:text-2xl font-bold font-brand text-ink mt-0.5">
+                {calibrated.preset.title}
               </h3>
             </div>
 
             <button
+              type="button"
               onClick={handleApplyTargets}
               disabled={saving}
-              className="min-h-[46px] px-6 py-2.5 rounded-xl bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg shadow-red-950/60 active:scale-95 disabled:opacity-50"
+              className="min-h-[44px] px-5 py-2.5 rounded-[10px] bg-brand hover:bg-brand-hover text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
             >
               <Save className="w-4 h-4" />
-              <span>{saving ? 'Applying...' : 'Apply Targets to Daily Log'}</span>
+              <span>{saving ? 'Saving...' : 'Apply targets to daily log'}</span>
             </button>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
             {/* Calories Card */}
-            <div className="bg-[#0B0B0B] border border-white/10 rounded-2xl p-4 space-y-1">
-              <span className="text-[10px] sm:text-xs font-mono uppercase text-neutral-400 font-bold flex items-center gap-1.5">
-                <Flame className="w-3.5 h-3.5 text-[#E10600]" />
-                Daily Calories
+            <div className="bg-surface-2 border border-line rounded-[10px] p-4 space-y-1">
+              <span className="text-xs font-medium text-muted flex items-center gap-1.5">
+                <Flame className="w-3.5 h-3.5 text-brand" />
+                Daily calories
               </span>
-              <div className="text-2xl sm:text-3xl font-mono font-black text-white tabular-nums">
+              <div className="text-2xl sm:text-3xl font-mono font-bold text-ink tabular-nums">
                 {formatNumber(calibrated.calories)}
               </div>
-              <span className="text-[10px] font-mono text-neutral-500">kcal/day</span>
+              <span className="text-xs font-mono text-muted">kcal/day</span>
             </div>
 
             {/* Protein Card */}
-            <div className="bg-[#0B0B0B] border border-white/10 rounded-2xl p-4 space-y-1">
-              <span className="text-[10px] sm:text-xs font-mono uppercase text-emerald-400 font-bold flex items-center gap-1.5">
-                <Zap className="w-3.5 h-3.5 text-emerald-400" />
+            <div className="bg-surface-2 border border-line rounded-[10px] p-4 space-y-1">
+              <span className="text-xs font-medium text-[var(--success-ink)] flex items-center gap-1.5">
+                <Zap className="w-3.5 h-3.5" />
                 Protein
               </span>
-              <div className="text-2xl sm:text-3xl font-mono font-black text-emerald-400 tabular-nums">
+              <div className="text-2xl sm:text-3xl font-mono font-bold text-[var(--success-ink)] tabular-nums">
                 {calibrated.protein}g
               </div>
-              <span className="text-[10px] font-mono text-neutral-500">
-                {Math.round((calibrated.protein * 4 / calibrated.calories) * 100)}% of caloric budget
+              <span className="text-xs font-mono text-muted">
+                {Math.round((calibrated.protein * 4 / calibrated.calories) * 100)}% of calories
               </span>
             </div>
 
             {/* Carbs Card */}
-            <div className="bg-[#0B0B0B] border border-white/10 rounded-2xl p-4 space-y-1">
-              <span className="text-[10px] sm:text-xs font-mono uppercase text-amber-400 font-bold flex items-center gap-1.5">
-                <Flame className="w-3.5 h-3.5 text-amber-400" />
-                Carbohydrates
+            <div className="bg-surface-2 border border-line rounded-[10px] p-4 space-y-1">
+              <span className="text-xs font-medium text-[var(--warn-ink)] flex items-center gap-1.5">
+                <Flame className="w-3.5 h-3.5" />
+                Carbs
               </span>
-              <div className="text-2xl sm:text-3xl font-mono font-black text-amber-300 tabular-nums">
+              <div className="text-2xl sm:text-3xl font-mono font-bold text-[var(--warn-ink)] tabular-nums">
                 {calibrated.carbs}g
               </div>
-              <span className="text-[10px] font-mono text-neutral-500">
-                {Math.round((calibrated.carbs * 4 / calibrated.calories) * 100)}% of caloric budget
+              <span className="text-xs font-mono text-muted">
+                {Math.round((calibrated.carbs * 4 / calibrated.calories) * 100)}% of calories
               </span>
             </div>
 
             {/* Fat Card */}
-            <div className="bg-[#0B0B0B] border border-white/10 rounded-2xl p-4 space-y-1">
-              <span className="text-[10px] sm:text-xs font-mono uppercase text-sky-400 font-bold flex items-center gap-1.5">
-                <Scale className="w-3.5 h-3.5 text-sky-400" />
-                Lipids / Fats
+            <div className="bg-surface-2 border border-line rounded-[10px] p-4 space-y-1">
+              <span className="text-xs font-medium text-[var(--info-ink)] flex items-center gap-1.5">
+                <Scale className="w-3.5 h-3.5" />
+                Fat
               </span>
-              <div className="text-2xl sm:text-3xl font-mono font-black text-sky-300 tabular-nums">
+              <div className="text-2xl sm:text-3xl font-mono font-bold text-[var(--info-ink)] tabular-nums">
                 {calibrated.fat}g
               </div>
-              <span className="text-[10px] font-mono text-neutral-500">
-                {Math.round((calibrated.fat * 9 / calibrated.calories) * 100)}% of caloric budget
+              <span className="text-xs font-mono text-muted">
+                {Math.round((calibrated.fat * 9 / calibrated.calories) * 100)}% of calories
               </span>
             </div>
           </div>
 
           {/* Hydration Guidance Card */}
-          <div className="bg-[#0B0B0B] border border-white/10 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="bg-surface-2 border border-line rounded-[10px] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <Droplets className="w-4 h-4 text-sky-400 fill-current animate-pulse" />
-                <span className="text-sm font-bold text-white uppercase font-brand tracking-wider">
-                  Baseline Hydration Milestone
+                <Droplets className="w-4 h-4 text-[var(--info-ink)]" />
+                <span className="text-sm font-bold text-ink font-brand">
+                  Daily water target
                 </span>
               </div>
-              <p className="text-xs text-neutral-400">
-                Calculated at 38 ml per kg of bodyweight. Heavy training sessions require +500–750 ml with sodium replenishment.
+              <p className="text-xs text-muted">
+                Estimated at 38 ml per kg of bodyweight. Add 500–750 ml on heavy training days.
               </p>
             </div>
-            <div className="text-left sm:text-right font-mono">
-              <div className="text-xl sm:text-2xl font-black text-sky-400">
+            <div className="text-left sm:text-right font-mono tabular-nums">
+              <div className="text-xl sm:text-2xl font-bold text-[var(--info-ink)]">
                 {formatNumber(calibrated.waterMl)} ml
               </div>
-              <span className="text-[10px] text-neutral-500 uppercase">
-                ~{(calibrated.waterMl / 1000).toFixed(1)} Liters / Day
+              <span className="text-xs text-muted">
+                ~{(calibrated.waterMl / 1000).toFixed(1)} L / day
               </span>
             </div>
           </div>
         </section>
 
         {/* Calorie & Carbohydrate Cycling Strategy */}
-        <section className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-5 sm:p-6 shadow-xl space-y-4">
+        <section className="bg-surface border border-line rounded-[12px] p-5 sm:p-6 space-y-4">
           <div className="flex items-center gap-2">
-            <TrendingUp className="w-5 h-5 text-emerald-400" />
-            <h3 className="text-base font-bold text-white font-brand uppercase tracking-wider">
-              Training Day vs Rest Day Calorie Cycling
+            <TrendingUp className="w-5 h-5 text-[var(--success-ink)]" />
+            <h3 className="text-base font-bold text-ink font-brand">
+              Training day vs. rest day macros
             </h3>
           </div>
-          <p className="text-xs text-neutral-400 leading-relaxed">
-            For maximum insulin sensitivity and nutrient partitioning, elite strength athletes modulate carbohydrate intake based on daily neuromuscular demand:
+          <p className="text-xs sm:text-sm text-muted leading-relaxed">
+            Adjust carbohydrate intake based on daily training demand:
           </p>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-            <div className="bg-[#0B0B0B] border border-emerald-500/30 rounded-2xl p-4 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold font-brand text-emerald-400 uppercase tracking-wider">
-                  Training Days (Heavy Compound Sessions)
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+            <div className="bg-surface-2 border border-line rounded-[10px] p-4 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold font-brand text-[var(--success-ink)]">
+                  Training days
                 </span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-950/60 text-emerald-300 font-bold">
-                  HIGH CARBS
+                <span className="text-[11px] font-mono px-2 py-0.5 rounded-[5px] rr-alert-success font-semibold">
+                  Higher carbs
                 </span>
               </div>
-              <p className="text-xs text-neutral-300 leading-relaxed font-mono">
-                Consume 60–70% of daily carbohydrates surrounding the workout window (Pre-workout and Post-workout meals). Keep dietary fats lower (0.6g/kg) to accelerate gastric clearance.
+              <p className="text-xs text-ink-2 leading-relaxed">
+                Place 60–70% of daily carbohydrates around your workout (pre- and post-training meals), keeping dietary fats lower before sessions.
               </p>
             </div>
 
-            <div className="bg-[#0B0B0B] border border-amber-500/30 rounded-2xl p-4 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold font-brand text-amber-300 uppercase tracking-wider">
-                  Sanctuary Days (Complete Rest / Active Recovery)
+            <div className="bg-surface-2 border border-line rounded-[10px] p-4 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold font-brand text-[var(--warn-ink)]">
+                  Rest &amp; recovery days
                 </span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-950/60 text-amber-300 font-bold">
-                  MODERATE FATS
+                <span className="text-[11px] font-mono px-2 py-0.5 rounded-[5px] rr-alert-warn font-semibold">
+                  Moderate fat
                 </span>
               </div>
-              <p className="text-xs text-neutral-300 leading-relaxed font-mono">
-                Reduce overall caloric intake by 200–300 kcal primarily from carbohydrates. Maintain baseline protein intake (2.0g/kg) to sustain muscle protein synthesis during recovery.
+              <p className="text-xs text-ink-2 leading-relaxed">
+                Reduce daily calories by 200–300 kcal mostly from carbohydrates while keeping protein steady around 2.0 g/kg for recovery.
               </p>
             </div>
           </div>
         </section>
-
       </div>
     </div>
   );

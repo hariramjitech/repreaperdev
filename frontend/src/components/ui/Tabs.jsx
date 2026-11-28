@@ -7,7 +7,7 @@ export const Tabs = ({ items = [], value, onChange, variant = 'underline', class
       <div
         role="tablist"
         className={cn(
-          'inline-flex items-center gap-1 p-1 bg-[#121215] border border-[#26262B] rounded-[10px] overflow-x-auto no-scrollbar max-w-full',
+          'inline-flex items-center gap-1 p-1 bg-surface-2 border border-line rounded-xl overflow-x-auto no-scrollbar max-w-full',
           className
         )}
       >
@@ -22,19 +22,19 @@ export const Tabs = ({ items = [], value, onChange, variant = 'underline', class
               aria-selected={active}
               onClick={() => onChange(item.value)}
               className={cn(
-                'min-h-[38px] px-3.5 py-1.5 rounded-[7px] text-xs font-semibold tracking-wide transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer',
+                'min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer',
                 active
-                  ? 'bg-[#E10600] text-white shadow-[0_4px_14px_-4px_rgba(225,6,0,0.6)]'
-                  : 'text-neutral-400 hover:text-white hover:bg-white/[0.04]'
+                  ? 'bg-surface text-ink shadow-[var(--shadow-card)] border border-line'
+                  : 'text-ink-2 hover:text-ink border border-transparent'
               )}
             >
-              {Icon && <Icon className="w-3.5 h-3.5 shrink-0" />}
+              {Icon && <Icon className={cn('w-3.5 h-3.5 shrink-0', active && 'text-brand')} />}
               <span>{item.label}</span>
               {item.count !== undefined && (
                 <span
                   className={cn(
-                    'px-1.5 py-0.5 rounded-[4px] text-[10px] tabular-nums',
-                    active ? 'bg-black/25 text-white' : 'bg-[#1F1F24] text-neutral-400'
+                    'px-1.5 py-0.5 rounded text-[11px] tabular-nums',
+                    active ? 'bg-surface-2 text-ink' : 'text-muted'
                   )}
                 >
                   {item.count}
@@ -51,7 +51,7 @@ export const Tabs = ({ items = [], value, onChange, variant = 'underline', class
     <div
       role="tablist"
       className={cn(
-        'flex items-center gap-1 sm:gap-2 border-b border-[#242429] overflow-x-auto no-scrollbar',
+        'flex items-center gap-1 border-b border-line overflow-x-auto no-scrollbar',
         className
       )}
     >
@@ -66,18 +66,18 @@ export const Tabs = ({ items = [], value, onChange, variant = 'underline', class
             aria-selected={active}
             onClick={() => onChange(item.value)}
             className={cn(
-              'min-h-[44px] px-3.5 py-2 text-xs font-semibold uppercase tracking-wider border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer -mb-px',
+              'min-h-[44px] px-3.5 py-2 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer -mb-px',
               active
-                ? 'border-[#E10600] text-white'
-                : 'border-transparent text-neutral-400 hover:text-white'
+                ? 'border-brand text-ink font-semibold'
+                : 'border-transparent text-ink-2 hover:text-ink hover:border-line-strong'
             )}
           >
             {Icon && (
-              <Icon className={cn('w-3.5 h-3.5', active ? 'text-[#E10600]' : 'text-neutral-500')} />
+              <Icon className={cn('w-4 h-4', active ? 'text-brand' : 'text-muted')} />
             )}
             <span>{item.label}</span>
             {item.count !== undefined && (
-              <span className="text-[11px] text-neutral-400 tabular-nums">({item.count})</span>
+              <span className="text-xs text-muted tabular-nums">({item.count})</span>
             )}
           </button>
         );

@@ -5,7 +5,6 @@ import {
   profileService,
   competitionService,
   progressionService,
-  workoutService
 } from '../../../services/api';
 import CreateCompetitionModal from '../../competitions/components/CreateCompetitionModal';
 import {
@@ -14,24 +13,18 @@ import {
   Flame,
   Dumbbell,
   Scale,
-  Ruler,
   Activity,
-  Heart,
   Droplets,
-  Calendar,
   Building2,
   MapPin,
   CheckCircle2,
   AlertCircle,
   Edit3,
-  Award,
-  Sparkles,
   Lock,
   Globe,
   Plus,
   ArrowRight,
   ExternalLink,
-  Zap,
   UserCheck
 } from 'lucide-react';
 
@@ -51,16 +44,16 @@ const TRAINING_SPLITS = [
   { id: 'PUSH_PULL_LEGS', label: 'Push / Pull / Legs (PPL)' },
   { id: 'UPPER_LOWER', label: 'Upper / Lower' },
   { id: 'FULL_BODY', label: 'Full Body' },
-  { id: 'BRO_SPLIT', label: 'Body Part / Bro Split' },
-  { id: 'POWERLIFTING_SPLIT', label: 'Powerlifting Periodization' },
-  { id: 'CUSTOM', label: 'Custom Athletic Split' },
+  { id: 'BRO_SPLIT', label: 'Body Part Split' },
+  { id: 'POWERLIFTING_SPLIT', label: 'Powerlifting' },
+  { id: 'CUSTOM', label: 'Custom Split' },
 ];
 
 const PRIMARY_GOALS = [
-  { id: 'STRENGTH', label: 'Pure Maximal Strength' },
-  { id: 'HYPERTROPHY', label: 'Hypertrophy & Muscle Growth' },
+  { id: 'STRENGTH', label: 'Strength' },
+  { id: 'HYPERTROPHY', label: 'Muscle Growth' },
   { id: 'ENDURANCE', label: 'Endurance & Work Capacity' },
-  { id: 'HEALTH', label: 'General Health & Functional Longevity' },
+  { id: 'HEALTH', label: 'General Fitness' },
 ];
 
 export const ProfilePage = () => {
@@ -74,26 +67,18 @@ export const ProfilePage = () => {
   } = useAuthContext();
 
   const isOwner = !userId || userId === backendUser?._id;
-
-  // Active Tab: 'overview' | 'coach' | 'records' | 'edit'
   const [activeTab, setActiveTab] = useState('overview');
 
-  // Profile data state
   const [profileData, setProfileData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // Arenas & Personal Records state
   const [hostedArenas, setHostedArenas] = useState([]);
   const [personalRecords, setPersonalRecords] = useState([]);
-  const [loadingExtras, setLoadingExtras] = useState(false);
-
-  // Modal state
   const [createModalOpen, setCreateModalOpen] = useState(false);
 
-  // Edit Form State
   const [editForm, setEditForm] = useState({
     displayName: '',
     bio: '',
@@ -124,22 +109,17 @@ export const ProfilePage = () => {
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
   });
 
-  // Load profile details
   useEffect(() => {
     async function loadProfile() {
       try {
         setLoading(true);
         setError(null);
-        let res;
-        if (isOwner) {
-          res = await profileService.getMyProfile();
-        } else {
-          res = await profileService.getPublicProfile(userId);
-        }
+        const res = isOwner
+          ? await profileService.getMyProfile()
+          : await profileService.getPublicProfile(userId);
         const profile = res?.data?.profile || res?.profile || res?.data;
         setProfileData(profile);
 
-        // Populate edit form
         if (profile) {
           const isCoachRole =
             profile.role === 'COACH' ||
@@ -178,7 +158,7 @@ export const ProfilePage = () => {
           });
         }
       } catch (err) {
-        setError(err?.message || 'Failed to load athlete profile');
+        setError(err?.message || 'Failed to load profile');
       } finally {
         setLoading(false);
       }
@@ -187,12 +167,10 @@ export const ProfilePage = () => {
     loadProfile();
   }, [userId, isOwner, authRole]);
 
-  // Load Hosted Arenas (if coach) and Personal Records
   useEffect(() => {
     async function loadExtras() {
       if (!isOwner) return;
       try {
-        setLoadingExtras(true);
         const [recordsRes, compsRes] = await Promise.allSettled([
           progressionService.getRecords(),
           competitionService.list({ limit: 50 }),
@@ -205,7 +183,6 @@ export const ProfilePage = () => {
 
         if (compsRes.status === 'fulfilled') {
           const comps = compsRes.value?.data?.competitions || compsRes.value?.competitions || [];
-          // Filter competitions organized by this user
           const myArenas = comps.filter((c) => {
             const orgId = c.organizerId?._id || c.organizerId;
             return orgId === backendUser?._id;
@@ -214,8 +191,6 @@ export const ProfilePage = () => {
         }
       } catch (err) {
         console.warn('Could not load extra stats:', err);
-      } finally {
-        setLoadingExtras(false);
       }
     }
 
@@ -224,7 +199,6 @@ export const ProfilePage = () => {
     }
   }, [profileData, isOwner, backendUser?._id]);
 
-  // Handle Profile Update Form Submission
   const handleSaveProfile = async (e) => {
     e.preventDefault();
     setSaving(true);
@@ -277,13 +251,12 @@ export const ProfilePage = () => {
         setActiveTab('overview');
       }, 1200);
     } catch (err) {
-      setError(err?.message || 'Failed to update athlete profile');
+      setError(err?.message || 'Failed to update profile');
     } finally {
       setSaving(false);
     }
   };
 
-  // Helper: Format Height (cm and ft/in)
   const formatHeight = (cm) => {
     if (!cm) return '--';
     const totalInches = cm / 2.54;
@@ -292,22 +265,21 @@ export const ProfilePage = () => {
     return `${cm} cm (${feet}'${inches}")`;
   };
 
-  // Helper: Calculate BMI
   const calculateBMI = (weightKg, heightCm) => {
     if (!weightKg || !heightCm) return null;
     const heightM = heightCm / 100;
     const bmi = Math.round((weightKg / (heightM * heightM)) * 10) / 10;
     let label = 'Normal';
-    let color = 'text-emerald-400 bg-emerald-950/40 border-emerald-500/30';
+    let color = 'rr-alert-success';
     if (bmi < 18.5) {
       label = 'Underweight';
-      color = 'text-amber-400 bg-amber-950/40 border-amber-500/30';
+      color = 'rr-alert-warn';
     } else if (bmi >= 25 && bmi < 30) {
-      label = 'Athletic / Solid';
-      color = 'text-blue-400 bg-blue-950/40 border-blue-500/30';
+      label = 'Athletic';
+      color = 'rr-alert-info';
     } else if (bmi >= 30) {
-      label = 'Heavy Lifter / Mass';
-      color = 'text-purple-400 bg-purple-950/40 border-purple-500/30';
+      label = 'Heavyweight';
+      color = 'rr-alert-danger';
     }
     return { bmi, label, color };
   };
@@ -321,106 +293,94 @@ export const ProfilePage = () => {
     authRole === 'ORGANIZER' ||
     authRole === 'ADMIN';
 
+  const inputClass =
+    'w-full bg-input border border-line-strong focus:border-brand rounded-lg px-3.5 py-2.5 text-ink text-xs sm:text-sm outline-none transition-colors';
+
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0B0B0B] text-white flex items-center justify-center">
+      <div className="min-h-screen bg-app text-ink flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 border-2 border-[#E10600] border-t-transparent rounded-full animate-spin" />
-          <span className="text-xs font-mono tracking-widest text-neutral-400 uppercase">
-            Summoning Athlete Records...
-          </span>
+          <div className="w-8 h-8 border-2 border-brand border-t-transparent rounded-full animate-spin" />
+          <span className="text-xs text-muted">Loading profile...</span>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white py-6 sm:py-8 px-3.5 sm:px-6 lg:px-8 pb-36 font-sans selection:bg-[#E10600] selection:text-white">
-      <div className="max-w-6xl mx-auto space-y-6 sm:space-y-8">
-        {/* ===================== HERO PROFILE CARD ===================== */}
-        <div className="relative bg-[#121212] border border-[#2E2E2E] rounded-[12px] p-5 sm:p-8 overflow-hidden shadow-2xl">
-          {/* Subtle Cyber Red Glow Backdrop */}
-          <div className="absolute top-0 right-0 w-96 h-96 bg-red-600/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
-          <div className="absolute bottom-0 left-0 w-80 h-80 bg-red-950/15 rounded-full blur-3xl pointer-events-none -ml-20 -mb-20" />
-
-          <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-6">
-            {/* Left: Avatar & Title info */}
-            <div className="flex items-start sm:items-center gap-4 sm:gap-6">
-              {/* Avatar with Glow Ring */}
-              <div className="relative shrink-0">
-                <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-tr from-black to-neutral-800 border-2 border-[#E10600] p-1 shadow-[0_0_20px_rgba(225,6,0,0.35)] flex items-center justify-center overflow-hidden">
-                  <img
-                    src={
-                      profileData?.avatarUrl ||
-                      clerkUser?.imageUrl ||
-                      '/brand/RepReaper_Symbol_Icon_Reaper_Red_256x256.png'
-                    }
-                    alt={profileData?.displayName || 'Athlete Avatar'}
-                    className="w-full h-full object-cover rounded-full"
-                  />
-                </div>
-                {/* Status Dot */}
-                <span className="absolute bottom-1 right-1 w-4 h-4 rounded-full bg-[#E10600] border-2 border-[#121212] shadow-[0_0_8px_#E10600]" />
+    <div className="min-h-screen bg-app text-ink py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-32 font-sans">
+      <div className="max-w-5xl mx-auto space-y-6">
+        {/* Profile Header Card */}
+        <div className="bg-surface border border-line rounded-xl p-5 sm:p-7 shadow-[var(--shadow-card)]">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="flex items-start sm:items-center gap-4 sm:gap-5">
+              <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-full bg-surface-2 border-2 border-brand p-0.5 flex items-center justify-center overflow-hidden shrink-0">
+                <img
+                  src={
+                    profileData?.avatarUrl ||
+                    clerkUser?.imageUrl ||
+                    '/brand/RepReaper_Symbol_Icon_Reaper_Red_256x256.png'
+                  }
+                  alt={profileData?.displayName || 'Profile avatar'}
+                  className="w-full h-full object-cover rounded-full"
+                />
               </div>
 
-              {/* Identity & Rank */}
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-xl sm:text-3xl font-brand font-black text-white tracking-wide uppercase">
-                    {profileData?.displayName || clerkUser?.fullName || 'Iron Athlete'}
+                  <h1 className="text-xl sm:text-2xl font-brand font-bold text-ink">
+                    {profileData?.displayName || clerkUser?.fullName || 'Athlete'}
                   </h1>
 
-                  {/* Role Badge */}
                   {isCoachUser ? (
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#E10600]/20 text-[#E10600] border border-[#E10600]/40 uppercase tracking-wider flex items-center gap-1 shadow-[0_0_10px_rgba(225,6,0,0.2)]">
-                      <Shield className="w-3 h-3 text-[#E10600]" />
-                      Gym Coach & Arena Host
+                    <span className="px-2.5 py-0.5 rounded-md text-xs font-medium rr-alert-danger flex items-center gap-1">
+                      <Shield className="w-3 h-3" />
+                      Coach
                     </span>
                   ) : (
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-white/[0.08] text-neutral-300 border border-white/[0.1] uppercase tracking-wider">
-                      Reaper Athlete
+                    <span className="px-2.5 py-0.5 rounded-md text-xs font-medium bg-surface-2 text-ink-2 border border-line">
+                      Athlete
                     </span>
                   )}
 
-                  {/* Gym Affiliation Pill */}
                   {profileData?.gymAffiliation && (
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-neutral-900 border border-[#2E2E2E] text-neutral-300 flex items-center gap-1">
-                      <Building2 className="w-3 h-3 text-[#E10600]" />
+                    <span className="px-2.5 py-0.5 rounded-md text-xs font-medium bg-surface-2 border border-line text-ink-2 flex items-center gap-1">
+                      <Building2 className="w-3 h-3 text-brand" />
                       {profileData.gymAffiliation}
                     </span>
                   )}
                 </div>
 
-                {/* Subtitle / Bio */}
-                <p className="text-xs sm:text-sm text-neutral-400 max-w-xl leading-relaxed">
-                  {profileData?.bio || 'Dedicated to maximum iron progression, calibrated volume, and arena glory.'}
-                </p>
+                {profileData?.bio && (
+                  <p className="text-xs sm:text-sm text-ink-2 max-w-xl leading-relaxed">
+                    {profileData.bio}
+                  </p>
+                )}
 
-                {/* Rank & Level Strip */}
                 <div className="flex flex-wrap items-center gap-3 pt-1 text-xs font-mono">
-                  <div className="flex items-center gap-1.5 text-white font-bold">
-                    <Flame className="w-3.5 h-3.5 text-[#E10600]" />
-                    <span className="uppercase text-[#E10600]">
-                      {profileData?.rankInfo?.name || profileData?.reaperRank?.replace('_', ' ') || 'Initiate'}
+                  <div className="flex items-center gap-1.5 text-ink font-semibold">
+                    <Flame className="w-3.5 h-3.5 text-brand" />
+                    <span className="text-brand-ink">
+                      {profileData?.rankInfo?.name || profileData?.reaperRank?.replace('_', ' ') || 'Trainee'}
                     </span>
-                    <span className="text-neutral-500">•</span>
-                    <span className="text-neutral-300">
-                      LVL {profileData?.currentLevel || 1}
+                    <span className="text-muted">·</span>
+                    <span className="text-ink-2">
+                      Level {profileData?.currentLevel || 1}
                     </span>
                   </div>
 
-                  <span className="text-neutral-600">|</span>
+                  <span className="text-line-strong">|</span>
 
-                  <span className="text-neutral-400">
-                    <strong className="text-white font-bold">{profileData?.totalXp || 0}</strong> Total XP
+                  <span className="text-ink-2">
+                    <strong className="text-ink font-semibold">{profileData?.totalXp || 0}</strong> XP
                   </span>
 
                   {profileData?.blood > 0 && (
                     <>
-                      <span className="text-neutral-600">|</span>
-                      <span className="text-[#E10600] flex items-center gap-1">
+                      <span className="text-line-strong">|</span>
+                      <span className="text-brand-ink flex items-center gap-1">
                         <Droplets className="w-3 h-3 fill-current" />
-                        Blood LVL {profileData?.bloodLevel || 1}
+                        Blood Lv {profileData?.bloodLevel || 1}
                       </span>
                     </>
                   )}
@@ -428,43 +388,41 @@ export const ProfilePage = () => {
               </div>
             </div>
 
-            {/* Right: Quick Action Buttons */}
             {isOwner && (
-              <div className="flex flex-col sm:flex-row md:flex-col gap-2.5 shrink-0 w-full md:w-auto">
+              <div className="flex flex-col sm:flex-row md:flex-col gap-2 shrink-0 w-full md:w-auto">
                 {isCoachUser && (
                   <button
                     onClick={() => setCreateModalOpen(true)}
-                    className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-[#C40500] active:scale-95 text-white text-xs font-bold uppercase tracking-wider rounded-xl transition-all shadow-[0_0_15px_rgba(225,6,0,0.35)] flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full sm:w-auto min-h-[42px] px-4 py-2 bg-brand hover:bg-brand-hover text-white text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Shield className="w-4 h-4" />
-                    <span>Create Battle Arena</span>
+                    <span>Create competition</span>
                   </button>
                 )}
 
                 <button
                   onClick={() => setActiveTab(activeTab === 'edit' ? 'overview' : 'edit')}
-                  className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 bg-[#1C1C1C] hover:bg-[#252525] active:scale-95 text-white border border-white/[0.1] text-xs font-semibold uppercase tracking-wider rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full sm:w-auto min-h-[42px] px-4 py-2 bg-surface-2 hover:bg-surface-3 text-ink border border-line text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <Edit3 className="w-3.5 h-3.5 text-[#E10600]" />
-                  <span>{activeTab === 'edit' ? 'View Profile' : 'Edit Profile'}</span>
+                  <Edit3 className="w-3.5 h-3.5 text-brand" />
+                  <span>{activeTab === 'edit' ? 'View profile' : 'Edit profile'}</span>
                 </button>
               </div>
             )}
           </div>
 
-          {/* Level Progress Bar */}
-          <div className="mt-6 pt-5 border-t border-[#2E2E2E]">
-            <div className="flex items-center justify-between text-[11px] font-mono mb-2">
-              <span className="text-neutral-400 uppercase tracking-wider">
-                Rank Progression: {profileData?.rankInfo?.name || 'Initiate'}
+          <div className="mt-5 pt-5 border-t border-line">
+            <div className="flex items-center justify-between text-xs mb-2">
+              <span className="text-ink-2">
+                Rank progress: {profileData?.rankInfo?.name || 'Trainee'}
               </span>
-              <span className="text-white font-bold">
-                {profileData?.levelProgress?.progressPercent || profileData?.rankInfo?.rankProgressPercent || 0}% Complete
+              <span className="text-ink font-mono font-semibold">
+                {profileData?.levelProgress?.progressPercent || profileData?.rankInfo?.rankProgressPercent || 0}%
               </span>
             </div>
-            <div className="h-2 w-full bg-[#1A1A1A] rounded-full overflow-hidden border border-white/[0.06]">
+            <div className="h-2 w-full bg-surface-2 rounded-full overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-[#7A0400] via-[#E10600] to-red-400 rounded-full transition-all duration-500 shadow-[0_0_10px_rgba(225,6,0,0.5)]"
+                className="h-full bg-brand rounded-full transition-all duration-500"
                 style={{
                   width: `${Math.min(
                     100,
@@ -476,315 +434,227 @@ export const ProfilePage = () => {
           </div>
         </div>
 
-        {/* ===================== NAVIGATION TABS ===================== */}
-        <div className="flex items-center gap-2 sm:gap-3 border-b border-[#2E2E2E] overflow-x-auto scroll-touch scrollbar-none pb-0.5">
-          <button
-            onClick={() => setActiveTab('overview')}
-            className={`min-h-[44px] px-4 sm:px-5 py-2 text-xs font-bold uppercase tracking-wider border-b-2 transition-all shrink-0 cursor-pointer flex items-center gap-2 ${
-              activeTab === 'overview'
-                ? 'border-[#E10600] text-white'
-                : 'border-transparent text-neutral-400 hover:text-white'
-            }`}
-          >
-            <Activity className="w-3.5 h-3.5 text-[#E10600]" />
-            <span>Overview & Biometrics</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('coach')}
-            className={`min-h-[44px] px-4 sm:px-5 py-2 text-xs font-bold uppercase tracking-wider border-b-2 transition-all shrink-0 cursor-pointer flex items-center gap-2 ${
-              activeTab === 'coach'
-                ? 'border-[#E10600] text-white'
-                : 'border-transparent text-neutral-400 hover:text-white'
-            }`}
-          >
-            <Shield className="w-3.5 h-3.5 text-[#E10600]" />
-            <span>Coach & Battle Arena</span>
-            {isCoachUser && (
-              <span className="w-1.5 h-1.5 rounded-full bg-[#E10600] shadow-[0_0_6px_#E10600]" />
-            )}
-          </button>
-
-          <button
-            onClick={() => setActiveTab('records')}
-            className={`min-h-[44px] px-4 sm:px-5 py-2 text-xs font-bold uppercase tracking-wider border-b-2 transition-all shrink-0 cursor-pointer flex items-center gap-2 ${
-              activeTab === 'records'
-                ? 'border-[#E10600] text-white'
-                : 'border-transparent text-neutral-400 hover:text-white'
-            }`}
-          >
-            <Trophy className="w-3.5 h-3.5 text-[#E10600]" />
-            <span>Personal Records</span>
-          </button>
-
-          {isOwner && (
+        {/* Tabs */}
+        <div className="flex items-center gap-2 border-b border-line overflow-x-auto no-scrollbar">
+          {[
+            { id: 'overview', label: 'Overview', icon: Activity },
+            { id: 'coach', label: 'Coaching & Events', icon: Shield },
+            { id: 'records', label: 'Personal Records', icon: Trophy },
+            ...(isOwner ? [{ id: 'edit', label: 'Edit Profile', icon: Edit3 }] : []),
+          ].map(({ id, label, icon: Icon }) => (
             <button
-              onClick={() => setActiveTab('edit')}
-              className={`min-h-[44px] px-4 sm:px-5 py-2 text-xs font-bold uppercase tracking-wider border-b-2 transition-all shrink-0 cursor-pointer flex items-center gap-2 ${
-                activeTab === 'edit'
-                  ? 'border-[#E10600] text-white'
-                  : 'border-transparent text-neutral-400 hover:text-white'
+              key={id}
+              onClick={() => setActiveTab(id)}
+              className={`min-h-[44px] px-4 py-2 text-sm font-medium border-b-2 transition-colors shrink-0 cursor-pointer flex items-center gap-2 -mb-px ${
+                activeTab === id
+                  ? 'border-brand text-ink font-semibold'
+                  : 'border-transparent text-ink-2 hover:text-ink'
               }`}
             >
-              <Edit3 className="w-3.5 h-3.5 text-[#E10600]" />
-              <span>Edit Details</span>
+              <Icon className={`w-4 h-4 ${activeTab === id ? 'text-brand' : 'text-muted'}`} />
+              <span>{label}</span>
             </button>
-          )}
+          ))}
         </div>
 
-        {/* ===================== TAB 1: OVERVIEW & BIOMETRICS ===================== */}
+        {/* TAB 1: OVERVIEW */}
         {activeTab === 'overview' && (
-          <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-200">
-            {/* Top Biometrics Cards */}
+          <div className="space-y-6">
             <div>
               <div className="flex items-center justify-between mb-3">
-                <h2 className="text-xs sm:text-sm font-mono font-bold uppercase tracking-wider text-neutral-400 flex items-center gap-2">
-                  <Scale className="w-4 h-4 text-[#E10600]" />
-                  Physical Biometrics & Body Metrics
+                <h2 className="text-sm font-semibold text-ink-2 flex items-center gap-2">
+                  <Scale className="w-4 h-4 text-brand" />
+                  Body metrics
                 </h2>
                 {isOwner && (
                   <button
                     onClick={() => setActiveTab('edit')}
-                    className="text-[11px] font-mono text-[#E10600] hover:underline"
+                    className="text-xs font-medium text-brand-ink hover:underline cursor-pointer"
                   >
-                    Update Metrics
+                    Edit metrics
                   </button>
                 )}
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
-                {/* Weight Card */}
-                <div className="p-4 rounded-2xl bg-[#1F1F1F] border border-[#2E2E2E] space-y-1">
-                  <span className="text-[10px] font-mono uppercase text-neutral-400 tracking-wider">
-                    Current Weight
-                  </span>
-                  <div className="text-lg sm:text-xl font-brand font-black text-white">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                <div className="p-4 rounded-xl bg-surface border border-line space-y-1">
+                  <span className="text-xs text-muted">Weight</span>
+                  <div className="text-lg font-mono font-bold text-ink">
                     {profileData?.weight ? `${profileData.weight} kg` : '--'}
                   </div>
-                  <div className="text-[10px] font-mono text-neutral-400">
-                    {profileData?.weight ? `${Math.round(profileData.weight * 2.20462)} lbs` : 'Not recorded'}
+                  <div className="text-xs font-mono text-muted">
+                    {profileData?.weight ? `${Math.round(profileData.weight * 2.20462)} lbs` : 'Not set'}
                   </div>
                 </div>
 
-                {/* Target Weight Card */}
-                <div className="p-4 rounded-2xl bg-[#1F1F1F] border border-[#2E2E2E] space-y-1">
-                  <span className="text-[10px] font-mono uppercase text-neutral-400 tracking-wider">
-                    Target Weight
-                  </span>
-                  <div className="text-lg sm:text-xl font-brand font-black text-white">
+                <div className="p-4 rounded-xl bg-surface border border-line space-y-1">
+                  <span className="text-xs text-muted">Target weight</span>
+                  <div className="text-lg font-mono font-bold text-ink">
                     {profileData?.targetWeight ? `${profileData.targetWeight} kg` : '--'}
                   </div>
-                  <div className="text-[10px] font-mono text-[#E10600]">
+                  <div className="text-xs font-mono text-brand-ink">
                     {profileData?.targetWeight && profileData?.weight
-                      ? `${(profileData.weight - profileData.targetWeight > 0 ? '-' : '+')}${Math.abs(
+                      ? `${profileData.weight - profileData.targetWeight > 0 ? '-' : '+'}${Math.abs(
                           Math.round((profileData.weight - profileData.targetWeight) * 10) / 10
-                        )} kg delta`
-                      : 'Goal open'}
+                        )} kg`
+                      : 'Open'}
                   </div>
                 </div>
 
-                {/* Height Card */}
-                <div className="p-4 rounded-2xl bg-[#1F1F1F] border border-[#2E2E2E] space-y-1">
-                  <span className="text-[10px] font-mono uppercase text-neutral-400 tracking-wider">
-                    Height
-                  </span>
-                  <div className="text-lg sm:text-xl font-brand font-black text-white">
+                <div className="p-4 rounded-xl bg-surface border border-line space-y-1">
+                  <span className="text-xs text-muted">Height</span>
+                  <div className="text-lg font-mono font-bold text-ink">
                     {profileData?.height ? `${profileData.height} cm` : '--'}
                   </div>
-                  <div className="text-[10px] font-mono text-neutral-400">
-                    {profileData?.height ? formatHeight(profileData.height).split(' ')[1] : 'Not recorded'}
+                  <div className="text-xs font-mono text-muted">
+                    {profileData?.height ? formatHeight(profileData.height).split(' ')[1] : 'Not set'}
                   </div>
                 </div>
 
-                {/* Body Fat % */}
-                <div className="p-4 rounded-2xl bg-[#1F1F1F] border border-[#2E2E2E] space-y-1">
-                  <span className="text-[10px] font-mono uppercase text-neutral-400 tracking-wider">
-                    Body Fat Est.
-                  </span>
-                  <div className="text-lg sm:text-xl font-brand font-black text-white">
+                <div className="p-4 rounded-xl bg-surface border border-line space-y-1">
+                  <span className="text-xs text-muted">Body fat</span>
+                  <div className="text-lg font-mono font-bold text-ink">
                     {profileData?.bodyFatPercentage ? `${profileData.bodyFatPercentage}%` : '--'}
                   </div>
-                  <div className="text-[10px] font-mono text-neutral-400">
-                    {profileData?.bodyFatPercentage ? 'Calibrated' : 'Optional'}
+                  <div className="text-xs text-muted">
+                    {profileData?.bodyFatPercentage ? 'Recorded' : 'Optional'}
                   </div>
                 </div>
 
-                {/* BMI Calculated */}
-                <div className="p-4 rounded-2xl bg-[#1F1F1F] border border-[#2E2E2E] space-y-1">
-                  <span className="text-[10px] font-mono uppercase text-neutral-400 tracking-wider">
-                    Body Mass Index
-                  </span>
-                  <div className="text-lg sm:text-xl font-brand font-black text-white">
+                <div className="p-4 rounded-xl bg-surface border border-line space-y-1">
+                  <span className="text-xs text-muted">BMI</span>
+                  <div className="text-lg font-mono font-bold text-ink">
                     {bmiData ? bmiData.bmi : '--'}
                   </div>
                   <div className="text-xs">
                     {bmiData ? (
-                      <span className={`px-2 py-0.5 rounded text-[11px] font-medium border ${bmiData.color}`}>
+                      <span className={`px-2 py-0.5 rounded text-[11px] font-medium ${bmiData.color}`}>
                         {bmiData.label}
                       </span>
                     ) : (
-                      'Calculates with H+W'
+                      <span className="text-muted">Needs H+W</span>
                     )}
                   </div>
                 </div>
 
-                {/* Age & Gender */}
-                <div className="p-4 rounded-2xl bg-[#1F1F1F] border border-[#2E2E2E] space-y-1">
-                  <span className="text-[10px] font-mono uppercase text-neutral-400 tracking-wider">
-                    Demographics
-                  </span>
-                  <div className="text-base sm:text-lg font-brand font-bold text-white truncate">
+                <div className="p-4 rounded-xl bg-surface border border-line space-y-1">
+                  <span className="text-xs text-muted">Age</span>
+                  <div className="text-lg font-mono font-bold text-ink truncate">
                     {profileData?.age ? `${profileData.age} yrs` : '--'}
                   </div>
-                  <div className="text-[10px] font-mono text-neutral-400 truncate capitalize">
-                    {profileData?.gender ? profileData.gender.toLowerCase() : 'Unspecified'}
+                  <div className="text-xs text-muted truncate capitalize">
+                    {profileData?.gender ? profileData.gender.toLowerCase().replaceAll('_', ' ') : 'Not set'}
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Training Blueprint & Facility */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Card 1: Training Blueprint */}
-              <div className="p-6 rounded-[12px] bg-[#1F1F1F] border border-[#2E2E2E] space-y-4">
-                <div className="flex items-center gap-2 pb-3 border-b border-white/[0.06]">
-                  <Dumbbell className="w-4 h-4 text-[#E10600]" />
-                  <h3 className="font-brand font-bold text-sm uppercase tracking-wider text-white">
-                    Training Blueprint & Schedule
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div className="p-5 sm:p-6 rounded-xl bg-surface border border-line space-y-4">
+                <div className="flex items-center gap-2 pb-3 border-b border-line">
+                  <Dumbbell className="w-4 h-4 text-brand" />
+                  <h3 className="font-brand font-bold text-sm text-ink">
+                    Training preferences
                   </h3>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4 text-xs">
+                <div className="grid grid-cols-2 gap-4 text-xs sm:text-sm">
                   <div>
-                    <span className="text-[10px] font-mono uppercase text-neutral-400 block mb-0.5">
-                      Primary Objective
-                    </span>
-                    <span className="font-bold text-white uppercase tracking-wide">
-                      {profileData?.primaryGoal || 'STRENGTH'}
-                    </span>
+                    <span className="text-xs text-muted block mb-0.5">Goal</span>
+                    <span className="font-semibold text-ink">{profileData?.primaryGoal || 'STRENGTH'}</span>
                   </div>
-
                   <div>
-                    <span className="text-[10px] font-mono uppercase text-neutral-400 block mb-0.5">
-                      Training Split
-                    </span>
-                    <span className="font-bold text-white">
+                    <span className="text-xs text-muted block mb-0.5">Split</span>
+                    <span className="font-semibold text-ink">
                       {profileData?.trainingSplit?.replace(/_/g, ' ') || 'Push / Pull / Legs'}
                     </span>
                   </div>
-
                   <div>
-                    <span className="text-[10px] font-mono uppercase text-neutral-400 block mb-0.5">
-                      Weekly Frequency
-                    </span>
-                    <span className="font-bold text-white">
-                      {profileData?.trainingDaysPerWeek || 4} Days / Week
+                    <span className="text-xs text-muted block mb-0.5">Frequency</span>
+                    <span className="font-semibold text-ink">
+                      {profileData?.trainingDaysPerWeek || 4} days / week
                     </span>
                   </div>
-
                   <div>
-                    <span className="text-[10px] font-mono uppercase text-neutral-400 block mb-0.5">
-                      Experience Tier
-                    </span>
-                    <span className="font-bold text-white uppercase">
-                      {profileData?.experienceLevel || 'INTERMEDIATE'}
+                    <span className="text-xs text-muted block mb-0.5">Experience</span>
+                    <span className="font-semibold text-ink">{profileData?.experienceLevel || 'INTERMEDIATE'}</span>
+                  </div>
+                  <div>
+                    <span className="text-xs text-muted block mb-0.5">Calorie target</span>
+                    <span className="font-semibold text-ink">
+                      {profileData?.dailyCalorieTarget ? `${profileData.dailyCalorieTarget} kcal` : 'Auto'}
                     </span>
                   </div>
-
                   <div>
-                    <span className="text-[10px] font-mono uppercase text-neutral-400 block mb-0.5">
-                      Daily Calorie Target
-                    </span>
-                    <span className="font-bold text-white">
-                      {profileData?.dailyCalorieTarget ? `${profileData.dailyCalorieTarget} kcal` : 'Dynamic Pacing'}
-                    </span>
-                  </div>
-
-                  <div>
-                    <span className="text-[10px] font-mono uppercase text-neutral-400 block mb-0.5">
-                      Daily Hydration
-                    </span>
-                    <span className="font-bold text-white">
-                      {profileData?.dailyWaterTargetLiters
-                        ? `${profileData.dailyWaterTargetLiters} Liters`
-                        : '3.0+ Liters recommended'}
+                    <span className="text-xs text-muted block mb-0.5">Water target</span>
+                    <span className="font-semibold text-ink">
+                      {profileData?.dailyWaterTargetLiters ? `${profileData.dailyWaterTargetLiters} L` : '3.0 L'}
                     </span>
                   </div>
                 </div>
 
                 {profileData?.injuriesOrLimitations && (
-                  <div className="p-3 rounded-2xl bg-amber-950/20 border border-amber-500/20 text-xs">
-                    <span className="text-[10px] font-mono uppercase text-amber-400 font-bold block mb-1">
-                      Physical Restrictions / Recovery Notes
-                    </span>
-                    <p className="text-amber-200/90 leading-relaxed">
-                      {profileData.injuriesOrLimitations}
-                    </p>
+                  <div className="p-3 rounded-lg rr-alert-warn text-xs">
+                    <span className="font-semibold block mb-0.5">Notes / limitations</span>
+                    <p>{profileData.injuriesOrLimitations}</p>
                   </div>
                 )}
               </div>
 
-              {/* Card 2: Gym Facility & Equipment */}
-              <div className="p-6 rounded-[12px] bg-[#1F1F1F] border border-[#2E2E2E] space-y-4">
-                <div className="flex items-center gap-2 pb-3 border-b border-white/[0.06]">
-                  <Building2 className="w-4 h-4 text-[#E10600]" />
-                  <h3 className="font-brand font-bold text-sm uppercase tracking-wider text-white">
-                    Gym Facility & Iron Arsenal
+              <div className="p-5 sm:p-6 rounded-xl bg-surface border border-line space-y-4">
+                <div className="flex items-center gap-2 pb-3 border-b border-line">
+                  <Building2 className="w-4 h-4 text-brand" />
+                  <h3 className="font-brand font-bold text-sm text-ink">
+                    Gym &amp; equipment
                   </h3>
                 </div>
 
                 <div className="space-y-3 text-xs">
-                  <div className="flex items-center justify-between p-3 rounded-2xl bg-[#1A1A1A] border border-white/[0.05]">
+                  <div className="flex items-center justify-between p-3 rounded-lg bg-surface-2 border border-line">
                     <div>
-                      <span className="text-[10px] font-mono uppercase text-neutral-400 block">
-                        Home Gym / Affiliated Facility
-                      </span>
-                      <span className="text-sm font-brand font-bold text-white">
-                        {profileData?.gymAffiliation || 'Independent / Home Gym'}
+                      <span className="text-xs text-muted block">Gym</span>
+                      <span className="text-sm font-semibold text-ink">
+                        {profileData?.gymAffiliation || 'Home / Independent'}
                       </span>
                     </div>
                     {profileData?.gymLocation && (
-                      <span className="text-[11px] font-mono text-neutral-400 flex items-center gap-1">
-                        <MapPin className="w-3.5 h-3.5 text-[#E10600]" />
+                      <span className="text-xs text-ink-2 flex items-center gap-1">
+                        <MapPin className="w-3.5 h-3.5 text-brand" />
                         {profileData.gymLocation}
                       </span>
                     )}
                   </div>
 
                   <div>
-                    <span className="text-[10px] font-mono uppercase text-neutral-400 block mb-2">
-                      Available Equipment Types
-                    </span>
+                    <span className="text-xs text-muted block mb-2">Available equipment</span>
                     <div className="flex flex-wrap gap-1.5">
                       {Array.isArray(profileData?.equipmentAccess) && profileData.equipmentAccess.length > 0 ? (
                         profileData.equipmentAccess.map((item) => (
                           <span
                             key={item}
-                            className="px-2.5 py-1 rounded-xl bg-[#202020] border border-[#2E2E2E] text-[11px] font-mono text-neutral-300"
+                            className="px-2.5 py-1 rounded-md bg-surface-2 border border-line text-xs text-ink-2"
                           >
                             {item.replace(/_/g, ' ')}
                           </span>
                         ))
                       ) : (
-                        <span className="text-xs text-neutral-500">Standard Barbell & Dumbbells</span>
+                        <span className="text-xs text-muted">Barbell &amp; Dumbbells</span>
                       )}
                     </div>
                   </div>
 
-                  <div className="pt-2">
-                    <span className="text-[10px] font-mono uppercase text-neutral-400 block mb-1">
-                      Account Privacy Status
-                    </span>
-                    <span className="text-xs text-neutral-300 flex items-center gap-1.5">
+                  <div className="pt-1">
+                    <span className="text-xs text-muted block mb-1">Profile visibility</span>
+                    <span className="text-xs text-ink-2 flex items-center gap-1.5">
                       {profileData?.privacyVisibility === 'PUBLIC' ? (
                         <>
-                          <Globe className="w-3.5 h-3.5 text-emerald-400" />
-                          Public Athlete Profile
+                          <Globe className="w-3.5 h-3.5 text-emerald-500" />
+                          Public profile
                         </>
                       ) : (
                         <>
-                          <Lock className="w-3.5 h-3.5 text-[#E10600]" />
-                          Private Profile (Shielded from strangers)
+                          <Lock className="w-3.5 h-3.5 text-brand" />
+                          Private profile
                         </>
                       )}
                     </span>
@@ -795,31 +665,30 @@ export const ProfilePage = () => {
           </div>
         )}
 
-        {/* ===================== TAB 2: COACH COMMAND & BATTLE ARENA ===================== */}
+        {/* TAB 2: COACH & EVENTS */}
         {activeTab === 'coach' && (
-          <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-200">
+          <div className="space-y-6">
             {isCoachUser ? (
               <>
-                {/* Coach Banner */}
-                <div className="p-6 sm:p-8 rounded-[12px] bg-gradient-to-r from-red-950/40 via-[#181818] to-[#121212] border border-[#E10600]/30 shadow-2xl space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#2E2E2E]">
+                <div className="p-5 sm:p-7 rounded-xl bg-surface border border-line space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-line">
                     <div className="flex items-center gap-3.5">
-                      <div className="w-12 h-12 rounded-2xl bg-[#E10600] flex items-center justify-center text-white shadow-[0_0_20px_rgba(225,6,0,0.5)]">
-                        <Shield className="w-6 h-6" />
+                      <div className="w-11 h-11 rounded-xl bg-brand flex items-center justify-center text-white shrink-0">
+                        <Shield className="w-5 h-5" />
                       </div>
                       <div>
-                        <div className="flex items-center gap-2">
-                          <h2 className="text-lg sm:text-2xl font-brand font-black text-white uppercase tracking-wide">
-                            Gym Coach & Arena Commander
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h2 className="text-lg font-brand font-bold text-ink">
+                            Coach Account
                           </h2>
-                          <span className="px-2 py-0.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[10px] font-mono font-bold rounded-full uppercase">
-                            Authorized Organizer
+                          <span className="px-2 py-0.5 rr-alert-success text-xs font-medium rounded-md">
+                            Organizer
                           </span>
                         </div>
-                        <p className="text-xs text-neutral-400 mt-0.5">
+                        <p className="text-xs text-ink-2 mt-0.5">
                           {profileData?.gymAffiliation
-                            ? `Head Coach at ${profileData.gymAffiliation}`
-                            : 'Certified Gym Coach & Tournament Director'}
+                            ? `Coach at ${profileData.gymAffiliation}`
+                            : 'Verified event organizer'}
                         </p>
                       </div>
                     </div>
@@ -827,96 +696,81 @@ export const ProfilePage = () => {
                     {isOwner && (
                       <button
                         onClick={() => setCreateModalOpen(true)}
-                        className="px-5 py-2.5 bg-[#E10600] hover:bg-[#C40500] active:scale-95 text-white text-xs font-bold uppercase tracking-wider rounded-xl transition-all shadow-[0_0_15px_rgba(225,6,0,0.4)] flex items-center justify-center gap-2 cursor-pointer shrink-0"
+                        className="px-4 py-2.5 bg-brand hover:bg-brand-hover text-white text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-2 cursor-pointer shrink-0"
                       >
                         <Plus className="w-4 h-4" />
-                        <span>Forge Battle Arena</span>
+                        <span>Create competition</span>
                       </button>
                     )}
                   </div>
 
-                  {/* Coach Credentials & Specialties */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs pt-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs pt-1">
                     <div>
-                      <span className="text-[10px] font-mono uppercase text-neutral-400 block mb-0.5">
-                        Coaching Specialty
-                      </span>
-                      <span className="text-sm font-bold text-white">
-                        {profileData?.coachSpecialty || 'Strength & Conditioning / Powerlifting'}
+                      <span className="text-muted block mb-0.5">Specialty</span>
+                      <span className="text-sm font-semibold text-ink">
+                        {profileData?.coachSpecialty || 'Strength & Conditioning'}
                       </span>
                     </div>
-
                     <div>
-                      <span className="text-[10px] font-mono uppercase text-neutral-400 block mb-0.5">
-                        Experience in the Trenches
-                      </span>
-                      <span className="text-sm font-bold text-white">
+                      <span className="text-muted block mb-0.5">Experience</span>
+                      <span className="text-sm font-semibold text-ink">
                         {profileData?.coachingExperienceYears
-                          ? `${profileData.coachingExperienceYears} Years Active Coaching`
-                          : 'Veteran Practitioner'}
+                          ? `${profileData.coachingExperienceYears} years`
+                          : 'Coach'}
                       </span>
                     </div>
-
                     <div>
-                      <span className="text-[10px] font-mono uppercase text-neutral-400 block mb-0.5">
-                        Gym Homebase
-                      </span>
-                      <span className="text-sm font-bold text-white">
-                        {profileData?.gymAffiliation || 'Independent Facility'}
+                      <span className="text-muted block mb-0.5">Gym</span>
+                      <span className="text-sm font-semibold text-ink">
+                        {profileData?.gymAffiliation || 'Independent'}
                       </span>
                     </div>
                   </div>
 
                   {profileData?.coachBio && (
-                    <div className="pt-2 text-xs text-neutral-300 leading-relaxed border-t border-white/[0.04]">
-                      <span className="text-[10px] font-mono uppercase text-neutral-400 block mb-1">
-                        Coach Philosophy:
-                      </span>
-                      <p className="italic">{profileData.coachBio}</p>
+                    <div className="pt-3 text-xs text-ink-2 leading-relaxed border-t border-line">
+                      <span className="text-muted block mb-1">Coaching bio</span>
+                      <p>{profileData.coachBio}</p>
                     </div>
                   )}
                 </div>
 
-                {/* Tournaments Created by this Coach */}
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h3 className="text-sm sm:text-base font-brand font-black uppercase tracking-wider text-white flex items-center gap-2">
-                        <Trophy className="w-4 h-4 text-[#E10600]" />
-                        Your Battle Arenas & Tournaments
+                      <h3 className="text-base font-brand font-bold text-ink flex items-center gap-2">
+                        <Trophy className="w-4 h-4 text-brand" />
+                        Hosted competitions
                       </h3>
-                      <p className="text-xs text-neutral-400">
-                        Competitive tournaments launched and refereed under your jurisdiction.
+                      <p className="text-xs text-ink-2">
+                        Events you created.
                       </p>
                     </div>
 
                     <button
                       onClick={() => navigate('/competitions')}
-                      className="text-xs font-mono text-neutral-400 hover:text-white flex items-center gap-1"
+                      className="text-xs text-ink-2 hover:text-ink flex items-center gap-1 cursor-pointer"
                     >
-                      <span>Browse All Arenas</span>
-                      <ArrowRight className="w-3.5 h-3.5 text-[#E10600]" />
+                      <span>View all events</span>
+                      <ArrowRight className="w-3.5 h-3.5 text-brand" />
                     </button>
                   </div>
 
                   {hostedArenas.length === 0 ? (
-                    <div className="p-8 rounded-[12px] bg-[#1F1F1F] border border-[#2E2E2E] text-center space-y-3">
-                      <div className="w-12 h-12 rounded-2xl bg-red-950/30 border border-red-500/20 text-[#E10600] flex items-center justify-center mx-auto">
-                        <Shield className="w-6 h-6" />
-                      </div>
-                      <h4 className="font-brand font-bold text-white text-base uppercase">
-                        No Active Arenas Forged Yet
+                    <div className="p-8 rounded-xl bg-surface border border-line text-center space-y-3">
+                      <h4 className="font-brand font-bold text-ink text-base">
+                        No events hosted yet
                       </h4>
-                      <p className="text-xs text-neutral-400 max-w-md mx-auto">
-                        As a gym coach, you have full authority to launch tournaments, set scoring engines, and challenge your members.
+                      <p className="text-xs text-ink-2 max-w-md mx-auto">
+                        Create an open or private competition for your gym members.
                       </p>
                       {isOwner && (
                         <button
                           onClick={() => setCreateModalOpen(true)}
-                          className="px-5 py-2.5 bg-[#E10600] hover:bg-[#C40500] text-white text-xs font-bold uppercase tracking-wider rounded-xl transition-all shadow-[0_0_15px_rgba(225,6,0,0.3)] inline-flex items-center gap-2 cursor-pointer"
+                          className="px-4 py-2 bg-brand hover:bg-brand-hover text-white text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-2 cursor-pointer"
                         >
                           <Plus className="w-4 h-4" />
-                          <span>Forge Your First Arena</span>
+                          <span>Create competition</span>
                         </button>
                       )}
                     </div>
@@ -925,49 +779,41 @@ export const ProfilePage = () => {
                       {hostedArenas.map((arena) => (
                         <div
                           key={arena._id}
-                          className="p-5 rounded-[12px] bg-[#1F1F1F] border border-[#2E2E2E] hover:border-[#E10600]/50 transition-all space-y-3"
+                          className="p-5 rounded-xl bg-surface border border-line hover:border-line-strong transition-colors space-y-3"
                         >
                           <div className="flex items-start justify-between gap-3">
                             <div>
                               <div className="flex items-center gap-2 mb-1">
                                 <span
-                                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wide ${
+                                  className={`px-2 py-0.5 rounded text-xs font-medium ${
                                     arena.status === 'ACTIVE'
-                                      ? 'bg-emerald-950/60 text-emerald-400 border border-emerald-500/30'
-                                      : 'bg-white/[0.06] text-neutral-400'
+                                      ? 'rr-alert-success'
+                                      : 'bg-surface-2 text-ink-2'
                                   }`}
                                 >
                                   {arena.status}
                                 </span>
                                 {arena.gymAffiliation && (
-                                  <span className="text-[10px] font-mono text-neutral-400">
-                                    {arena.gymAffiliation}
-                                  </span>
+                                  <span className="text-xs text-muted">{arena.gymAffiliation}</span>
                                 )}
                               </div>
-                              <h4 className="text-base font-brand font-bold text-white">
-                                {arena.title}
+                              <h4 className="text-base font-brand font-bold text-ink">
+                                {arena.title || arena.name}
                               </h4>
                             </div>
                             <button
                               onClick={() => navigate(`/competitions/${arena._id}`)}
-                              className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-[#E10600] text-neutral-400 hover:text-white flex items-center justify-center transition-all cursor-pointer"
+                              className="w-8 h-8 rounded-lg bg-surface-2 hover:bg-brand text-ink-2 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
                             </button>
                           </div>
-
-                          <p className="text-xs text-neutral-400 line-clamp-2 leading-relaxed">
+                          <p className="text-xs text-ink-2 line-clamp-2 leading-relaxed">
                             {arena.description}
                           </p>
-
-                          <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between text-[11px] font-mono text-neutral-400">
-                            <span>
-                              Scoring: <strong className="text-white">{arena.scoringMode}</strong>
-                            </span>
-                            <span>
-                              Athletes: <strong className="text-white">{arena.participantsCount || 0}</strong>
-                            </span>
+                          <div className="pt-2 border-t border-line flex items-center justify-between text-xs text-muted font-mono">
+                            <span>Scoring: <strong className="text-ink">{arena.scoringMode || arena.scoringType}</strong></span>
+                            <span>Athletes: <strong className="text-ink">{arena.participantsCount || arena.participantCount || 0}</strong></span>
                           </div>
                         </div>
                       ))}
@@ -976,80 +822,74 @@ export const ProfilePage = () => {
                 </div>
               </>
             ) : (
-              /* Non-Coach View: Promote Coach Mode */
-              <div className="p-8 sm:p-12 rounded-[12px] bg-[#1F1F1F] border border-[#2E2E2E] text-center space-y-4 max-w-2xl mx-auto shadow-2xl">
-                <div className="w-16 h-16 rounded-[12px] bg-gradient-to-tr from-[#7A0400] to-[#E10600] flex items-center justify-center text-white mx-auto shadow-[0_0_25px_rgba(225,6,0,0.5)]">
-                  <Shield className="w-8 h-8" />
+              <div className="p-8 sm:p-10 rounded-xl bg-surface border border-line text-center space-y-4 max-w-xl mx-auto">
+                <div className="w-12 h-12 rounded-xl bg-brand text-white flex items-center justify-center mx-auto">
+                  <Shield className="w-6 h-6" />
                 </div>
-                <div className="space-y-2">
-                  <h3 className="text-xl sm:text-2xl font-brand font-black text-white uppercase tracking-wide">
-                    Gym Coach & Arena Commander Program
+                <div className="space-y-1.5">
+                  <h3 className="text-lg font-brand font-bold text-ink">
+                    Coach account mode
                   </h3>
-                  <p className="text-xs sm:text-sm text-neutral-400 leading-relaxed max-w-lg mx-auto">
-                    Are you a gym owner, personal trainer, or strength coach? Switch to Coach Mode to create custom Battle Arenas, host private gym challenges, set verified rules, and crown tournament champions.
+                  <p className="text-xs sm:text-sm text-ink-2 leading-relaxed">
+                    If you run a gym or coach athletes, switch to Coach mode to host private competitions and review video submissions.
                   </p>
                 </div>
 
                 {isOwner && (
-                  <div className="pt-2">
-                    <button
-                      onClick={() => {
-                        setEditForm((prev) => ({
-                          ...prev,
-                          role: 'COACH',
-                          isCoach: true,
-                        }));
-                        setActiveTab('edit');
-                      }}
-                      className="px-6 py-3 bg-[#E10600] hover:bg-[#C40500] active:scale-95 text-white text-xs font-bold uppercase tracking-wider rounded-xl transition-all shadow-[0_0_20px_rgba(225,6,0,0.4)] inline-flex items-center gap-2 cursor-pointer"
-                    >
-                      <UserCheck className="w-4 h-4" />
-                      <span>Register As Gym Coach Now</span>
-                    </button>
-                  </div>
+                  <button
+                    onClick={() => {
+                      setEditForm((prev) => ({
+                        ...prev,
+                        role: 'COACH',
+                        isCoach: true,
+                      }));
+                      setActiveTab('edit');
+                    }}
+                    className="px-5 py-2.5 bg-brand hover:bg-brand-hover text-white text-xs font-semibold rounded-lg transition-colors inline-flex items-center gap-2 cursor-pointer"
+                  >
+                    <UserCheck className="w-4 h-4" />
+                    <span>Switch to Coach mode</span>
+                  </button>
                 )}
               </div>
             )}
           </div>
         )}
 
-        {/* ===================== TAB 3: PERSONAL RECORDS ===================== */}
+        {/* TAB 3: PERSONAL RECORDS */}
         {activeTab === 'records' && (
-          <div className="space-y-6 animate-in fade-in duration-200">
+          <div className="space-y-5">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-sm sm:text-base font-brand font-black uppercase tracking-wider text-white flex items-center gap-2">
-                  <Trophy className="w-4 h-4 text-[#E10600]" />
-                  Verified Personal Records & Benchmark Lifts
+                <h3 className="text-base font-brand font-bold text-ink flex items-center gap-2">
+                  <Trophy className="w-4 h-4 text-brand" />
+                  Personal records
                 </h3>
-                <p className="text-xs text-neutral-400">
-                  All-time peak performance milestones calibrated across your logged workout sets.
+                <p className="text-xs text-ink-2">
+                  Best estimated 1RMs and benchmark sets across your logged workouts.
                 </p>
               </div>
-
               <button
                 onClick={() => navigate('/workouts')}
-                className="text-xs font-mono text-neutral-400 hover:text-white flex items-center gap-1"
+                className="text-xs text-ink-2 hover:text-ink flex items-center gap-1 cursor-pointer"
               >
-                <span>Workout History</span>
-                <ArrowRight className="w-3.5 h-3.5 text-[#E10600]" />
+                <span>Workouts</span>
+                <ArrowRight className="w-3.5 h-3.5 text-brand" />
               </button>
             </div>
 
             {personalRecords.length === 0 ? (
-              <div className="p-8 rounded-[12px] bg-[#1F1F1F] border border-[#2E2E2E] text-center space-y-3">
-                <Dumbbell className="w-10 h-10 text-neutral-600 mx-auto" />
-                <h4 className="font-brand font-bold text-white uppercase text-base">
-                  No Personal Records Recorded Yet
-                </h4>
-                <p className="text-xs text-neutral-400 max-w-sm mx-auto">
-                  Complete your first workout routine to record estimated 1RMs and benchmark strength metrics.
+              <div className="p-8 rounded-xl bg-surface border border-line text-center space-y-3">
+                <Dumbbell className="w-8 h-8 text-muted mx-auto" />
+                <h4 className="font-brand font-bold text-ink text-base">No records yet</h4>
+                <p className="text-xs text-ink-2 max-w-sm mx-auto">
+                  Complete a workout to start tracking your personal records.
                 </p>
                 <button
                   onClick={() => navigate('/workouts')}
-                  className="px-4 py-2 bg-[#E10600] text-white text-xs font-bold uppercase tracking-wider rounded-xl transition-all"
+                  className="px-4 py-2 bg-brand hover:bg-brand-hover text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
                 >
-                  Start Workout
+                  Go to workouts
                 </button>
               </div>
             ) : (
@@ -1057,27 +897,27 @@ export const ProfilePage = () => {
                 {personalRecords.map((rec) => (
                   <div
                     key={rec._id || rec.exerciseId}
-                    className="p-4 sm:p-5 rounded-2xl bg-[#1F1F1F] border border-[#2E2E2E] hover:border-white/20 transition-all space-y-2.5"
+                    className="p-4 sm:p-5 rounded-xl bg-surface border border-line space-y-2"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-mono uppercase text-[#E10600] font-bold">
-                        {rec.metricType ? rec.metricType.replace('_', ' ') : 'MAX 1RM'}
+                      <span className="text-xs font-semibold text-brand-ink">
+                        {rec.metricType ? rec.metricType.replace('_', ' ') : 'Max 1RM'}
                       </span>
-                      <span className="text-[10px] font-mono text-neutral-500">
+                      <span className="text-xs font-mono text-muted">
                         {rec.achievedAt ? new Date(rec.achievedAt).toLocaleDateString() : ''}
                       </span>
                     </div>
 
-                    <h4 className="text-sm font-brand font-bold text-white">
-                      {rec.exerciseName || rec.exerciseId?.canonicalName || 'Benchmark Movement'}
+                    <h4 className="text-sm font-semibold text-ink">
+                      {rec.exerciseName || rec.exerciseId?.canonicalName || 'Exercise'}
                     </h4>
 
-                    <div className="flex items-baseline gap-2 pt-1 border-t border-white/[0.06]">
-                      <span className="text-xl font-brand font-black text-white">
+                    <div className="flex items-baseline gap-2 pt-2 border-t border-line">
+                      <span className="text-xl font-mono font-bold text-ink">
                         {rec.metricValue} {rec.unit || 'kg'}
                       </span>
                       {rec.metricValue && (
-                        <span className="text-xs font-mono text-neutral-400">
+                        <span className="text-xs font-mono text-muted">
                           ({Math.round(rec.metricValue * 2.20462)} lbs)
                         </span>
                       )}
@@ -1089,155 +929,151 @@ export const ProfilePage = () => {
           </div>
         )}
 
-        {/* ===================== TAB 4: EDIT DETAILS ===================== */}
+        {/* TAB 4: EDIT DETAILS */}
         {activeTab === 'edit' && isOwner && (
-          <div className="bg-[#121212] border border-[#2E2E2E] rounded-[12px] p-5 sm:p-8 space-y-6 shadow-2xl animate-in fade-in duration-200">
-            <div className="flex items-center justify-between pb-4 border-b border-[#2E2E2E]">
+          <div className="bg-surface border border-line rounded-xl p-5 sm:p-7 space-y-6 shadow-[var(--shadow-card)]">
+            <div className="flex items-center justify-between pb-4 border-b border-line">
               <div>
-                <h3 className="text-lg font-brand font-black uppercase text-white tracking-wide flex items-center gap-2">
-                  <Edit3 className="w-4 h-4 text-[#E10600]" />
-                  Edit Athlete Profile & Settings
+                <h3 className="text-lg font-brand font-bold text-ink flex items-center gap-2">
+                  <Edit3 className="w-4 h-4 text-brand" />
+                  Edit profile
                 </h3>
-                <p className="text-xs text-neutral-400 mt-0.5">
-                  Update your biometric stats, gym affiliation, coach authority, and workout parameters.
+                <p className="text-xs text-ink-2 mt-0.5">
+                  Update your stats, gym details, and training preferences.
                 </p>
               </div>
 
               {saveSuccess && (
-                <div className="px-3 py-1.5 rounded-xl bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 text-xs font-mono font-bold flex items-center gap-1.5 animate-in fade-in">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Profile Synchronized!</span>
+                <div className="px-3 py-1.5 rounded-lg rr-alert-success text-xs font-semibold flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Saved</span>
                 </div>
               )}
             </div>
 
             {error && (
-              <div className="p-3.5 rounded-2xl bg-red-950/40 border border-red-500/40 text-red-200 text-xs sm:text-sm flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-[#E10600] shrink-0" />
+              <div className="p-3.5 rounded-lg rr-alert-danger text-xs sm:text-sm flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{error}</span>
               </div>
             )}
 
             <form onSubmit={handleSaveProfile} className="space-y-6 text-xs sm:text-sm">
-              {/* SECTION: Identity */}
+              {/* Identity */}
               <div className="space-y-4">
-                <h4 className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#E10600]">
-                  1. Athlete Identity & Bio
+                <h4 className="text-xs font-semibold text-brand-ink uppercase tracking-wider">
+                  1. Basic info
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[11px] font-mono font-bold uppercase text-neutral-300 mb-1.5">
-                      Display Name
+                    <label className="block text-xs font-medium text-ink-2 mb-1.5">
+                      Display name
                     </label>
                     <input
                       type="text"
                       required
                       value={editForm.displayName}
                       onChange={(e) => setEditForm({ ...editForm, displayName: e.target.value })}
-                      className="w-full bg-[#181818] border border-white/[0.1] focus:border-[#E10600] rounded-xl px-3.5 py-2.5 text-white text-xs sm:text-sm outline-none"
+                      className={inputClass}
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-mono font-bold uppercase text-neutral-300 mb-1.5">
-                      Privacy Visibility
+                    <label className="block text-xs font-medium text-ink-2 mb-1.5">
+                      Profile visibility
                     </label>
                     <select
                       value={editForm.privacyVisibility}
                       onChange={(e) => setEditForm({ ...editForm, privacyVisibility: e.target.value })}
-                      className="w-full bg-[#181818] border border-white/[0.1] focus:border-[#E10600] rounded-xl px-3.5 py-2.5 text-white text-xs sm:text-sm outline-none"
+                      className={inputClass}
                     >
-                      <option value="PUBLIC">Public (Visible to Community & Leaderboards)</option>
-                      <option value="PRIVATE">Private (Restricted to Self)</option>
-                      <option value="FRIENDS_ONLY">Friends Only</option>
+                      <option value="PUBLIC">Public (leaderboards &amp; community)</option>
+                      <option value="PRIVATE">Private (only you)</option>
+                      <option value="FRIENDS_ONLY">Friends only</option>
                     </select>
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-mono font-bold uppercase text-neutral-300 mb-1.5">
-                    Bio / Athlete Creed (Max 500 characters)
+                  <label className="block text-xs font-medium text-ink-2 mb-1.5">
+                    Bio
                   </label>
                   <textarea
                     rows={2}
                     value={editForm.bio}
                     onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })}
-                    className="w-full bg-[#181818] border border-white/[0.1] focus:border-[#E10600] rounded-xl p-3 text-white text-xs sm:text-sm outline-none resize-none"
-                    placeholder="Tell the community about your strength journey..."
+                    className={`${inputClass} resize-none`}
+                    placeholder="Short bio or training focus..."
                   />
                 </div>
               </div>
 
-              {/* SECTION: Role & Coaching Authority */}
-              <div className="space-y-4 pt-4 border-t border-[#2E2E2E]">
-                <h4 className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#E10600] flex items-center gap-1.5">
+              {/* Role & Gym */}
+              <div className="space-y-4 pt-4 border-t border-line">
+                <h4 className="text-xs font-semibold text-brand-ink uppercase tracking-wider flex items-center gap-1.5">
                   <Shield className="w-3.5 h-3.5" />
-                  2. Role & Gym Coach Authority
+                  2. Role &amp; gym
                 </h4>
 
-                <div className="p-4 rounded-2xl bg-[#161616] border border-[#2E2E2E] space-y-3">
-                  <label className="block text-[11px] font-mono font-bold uppercase text-neutral-300">
-                    Platform Role
+                <div className="p-4 rounded-xl bg-surface-2 border border-line space-y-3">
+                  <label className="block text-xs font-medium text-ink-2">
+                    Account type
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <button
                       type="button"
                       onClick={() => setEditForm({ ...editForm, role: 'ATHLETE', isCoach: false })}
-                      className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
+                      className={`p-3 rounded-lg border text-left cursor-pointer transition-colors ${
                         editForm.role === 'ATHLETE'
-                          ? 'bg-white/[0.08] border-white/30 text-white font-bold'
-                          : 'bg-[#1C1C1C] border-white/[0.06] text-neutral-400'
+                          ? 'bg-surface border-line-strong text-ink font-semibold'
+                          : 'bg-app border-line text-ink-2'
                       }`}
                     >
-                      <div className="text-xs uppercase font-bold text-white mb-0.5">Reaper Athlete</div>
-                      <div className="text-[10px] text-neutral-400">Log workouts, enter arena tournaments, climb ranks.</div>
+                      <div className="text-xs font-semibold text-ink mb-0.5">Athlete</div>
+                      <div className="text-xs text-muted">Log workouts and enter competitions.</div>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setEditForm({ ...editForm, role: 'COACH', isCoach: true })}
-                      className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
+                      className={`p-3 rounded-lg border text-left cursor-pointer transition-colors ${
                         editForm.role === 'COACH'
-                          ? 'bg-[#E10600]/15 border-[#E10600] text-white font-bold shadow-[0_0_12px_rgba(225,6,0,0.2)]'
-                          : 'bg-[#1C1C1C] border-white/[0.06] text-neutral-400'
+                          ? 'bg-surface border-brand text-ink font-semibold'
+                          : 'bg-app border-line text-ink-2'
                       }`}
                     >
-                      <div className="text-xs uppercase font-bold text-[#E10600] mb-0.5 flex items-center gap-1">
+                      <div className="text-xs font-semibold text-brand-ink mb-0.5 flex items-center gap-1">
                         <Shield className="w-3 h-3" />
-                        Gym Coach & Arena Commander
+                        Coach / Organizer
                       </div>
-                      <div className="text-[10px] text-neutral-400">Authority to create battle arenas, organize gym tournaments, and review athlete lift submissions.</div>
+                      <div className="text-xs text-muted">Host competitions and review lift videos.</div>
                     </button>
                   </div>
                 </div>
 
-                {/* Gym & Coach Details */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[11px] font-mono font-bold uppercase text-neutral-300 mb-1.5 flex items-center gap-1.5">
-                      <Building2 className="w-3.5 h-3.5 text-[#E10600]" />
-                      Gym Name / Affiliation
+                    <label className="block text-xs font-medium text-ink-2 mb-1.5">
+                      Gym name
                     </label>
                     <input
                       type="text"
-                      placeholder="e.g. Metroflex Gym Austin"
+                      placeholder="e.g. Gold's Gym"
                       value={editForm.gymAffiliation}
                       onChange={(e) => setEditForm({ ...editForm, gymAffiliation: e.target.value })}
-                      className="w-full bg-[#181818] border border-white/[0.1] focus:border-[#E10600] rounded-xl px-3.5 py-2.5 text-white text-xs sm:text-sm outline-none"
+                      className={inputClass}
                     />
                   </div>
-
                   <div>
-                    <label className="block text-[11px] font-mono font-bold uppercase text-neutral-300 mb-1.5 flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-[#E10600]" />
-                      Gym City / Location
+                    <label className="block text-xs font-medium text-ink-2 mb-1.5">
+                      City / Location
                     </label>
                     <input
                       type="text"
-                      placeholder="e.g. Austin, Texas"
+                      placeholder="e.g. Bengaluru"
                       value={editForm.gymLocation}
                       onChange={(e) => setEditForm({ ...editForm, gymLocation: e.target.value })}
-                      className="w-full bg-[#181818] border border-white/[0.1] focus:border-[#E10600] rounded-xl px-3.5 py-2.5 text-white text-xs sm:text-sm outline-none"
+                      className={inputClass}
                     />
                   </div>
                 </div>
@@ -1245,21 +1081,20 @@ export const ProfilePage = () => {
                 {editForm.role === 'COACH' && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                     <div>
-                      <label className="block text-[11px] font-mono font-bold uppercase text-neutral-300 mb-1.5">
-                        Coach Specialty
+                      <label className="block text-xs font-medium text-ink-2 mb-1.5">
+                        Coaching specialty
                       </label>
                       <input
                         type="text"
-                        placeholder="e.g. Powerlifting, Hypertrophy, Strongman"
+                        placeholder="e.g. Powerlifting, Hypertrophy"
                         value={editForm.coachSpecialty}
                         onChange={(e) => setEditForm({ ...editForm, coachSpecialty: e.target.value })}
-                        className="w-full bg-[#181818] border border-white/[0.1] focus:border-[#E10600] rounded-xl px-3.5 py-2.5 text-white text-xs sm:text-sm outline-none"
+                        className={inputClass}
                       />
                     </div>
-
                     <div>
-                      <label className="block text-[11px] font-mono font-bold uppercase text-neutral-300 mb-1.5">
-                        Coaching Experience (Years)
+                      <label className="block text-xs font-medium text-ink-2 mb-1.5">
+                        Years coaching
                       </label>
                       <input
                         type="number"
@@ -1267,121 +1102,56 @@ export const ProfilePage = () => {
                         max={60}
                         value={editForm.coachingExperienceYears}
                         onChange={(e) => setEditForm({ ...editForm, coachingExperienceYears: e.target.value })}
-                        className="w-full bg-[#181818] border border-white/[0.1] focus:border-[#E10600] rounded-xl px-3.5 py-2.5 text-white text-xs sm:text-sm outline-none"
+                        className={inputClass}
                       />
                     </div>
-
                     <div className="sm:col-span-2">
-                      <label className="block text-[11px] font-mono font-bold uppercase text-neutral-300 mb-1.5">
-                        Coach Credentials & Bio
+                      <label className="block text-xs font-medium text-ink-2 mb-1.5">
+                        Coaching bio &amp; credentials
                       </label>
                       <textarea
                         rows={2}
-                        placeholder="Certifications (e.g. CSCS, NASM, USAW), coaching philosophy, achievements..."
+                        placeholder="Certifications, coaching background..."
                         value={editForm.coachBio}
                         onChange={(e) => setEditForm({ ...editForm, coachBio: e.target.value })}
-                        className="w-full bg-[#181818] border border-white/[0.1] focus:border-[#E10600] rounded-xl p-3 text-white text-xs sm:text-sm outline-none resize-none"
+                        className={`${inputClass} resize-none`}
                       />
                     </div>
                   </div>
                 )}
               </div>
 
-              {/* SECTION: Physical Biometrics */}
-              <div className="space-y-4 pt-4 border-t border-[#2E2E2E]">
-                <h4 className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#E10600] flex items-center gap-1.5">
+              {/* Body metrics */}
+              <div className="space-y-4 pt-4 border-t border-line">
+                <h4 className="text-xs font-semibold text-brand-ink uppercase tracking-wider flex items-center gap-1.5">
                   <Scale className="w-3.5 h-3.5" />
-                  3. Physical Biometrics & Health Metrics
+                  3. Body metrics
                 </h4>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                   <div>
-                    <label className="block text-[10px] font-mono font-bold uppercase text-neutral-300 mb-1">
-                      Current Wt (kg)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      min={30}
-                      max={400}
-                      placeholder="82.5"
-                      value={editForm.weight}
-                      onChange={(e) => setEditForm({ ...editForm, weight: e.target.value })}
-                      className="w-full bg-[#181818] border border-white/[0.1] focus:border-[#E10600] rounded-xl px-3 py-2 text-white text-xs outline-none"
-                    />
+                    <label className="block text-xs text-ink-2 mb-1">Weight (kg)</label>
+                    <input type="number" step="0.1" min={30} max={400} placeholder="75" value={editForm.weight} onChange={(e) => setEditForm({ ...editForm, weight: e.target.value })} className={inputClass} />
                   </div>
-
                   <div>
-                    <label className="block text-[10px] font-mono font-bold uppercase text-neutral-300 mb-1">
-                      Target Wt (kg)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      min={30}
-                      max={400}
-                      placeholder="80.0"
-                      value={editForm.targetWeight}
-                      onChange={(e) => setEditForm({ ...editForm, targetWeight: e.target.value })}
-                      className="w-full bg-[#181818] border border-white/[0.1] focus:border-[#E10600] rounded-xl px-3 py-2 text-white text-xs outline-none"
-                    />
+                    <label className="block text-xs text-ink-2 mb-1">Target (kg)</label>
+                    <input type="number" step="0.1" min={30} max={400} placeholder="78" value={editForm.targetWeight} onChange={(e) => setEditForm({ ...editForm, targetWeight: e.target.value })} className={inputClass} />
                   </div>
-
                   <div>
-                    <label className="block text-[10px] font-mono font-bold uppercase text-neutral-300 mb-1">
-                      Height (cm)
-                    </label>
-                    <input
-                      type="number"
-                      min={80}
-                      max={260}
-                      placeholder="180"
-                      value={editForm.height}
-                      onChange={(e) => setEditForm({ ...editForm, height: e.target.value })}
-                      className="w-full bg-[#181818] border border-white/[0.1] focus:border-[#E10600] rounded-xl px-3 py-2 text-white text-xs outline-none"
-                    />
+                    <label className="block text-xs text-ink-2 mb-1">Height (cm)</label>
+                    <input type="number" min={80} max={260} placeholder="175" value={editForm.height} onChange={(e) => setEditForm({ ...editForm, height: e.target.value })} className={inputClass} />
                   </div>
-
                   <div>
-                    <label className="block text-[10px] font-mono font-bold uppercase text-neutral-300 mb-1">
-                      Body Fat %
-                    </label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      min={3}
-                      max={60}
-                      placeholder="14.0"
-                      value={editForm.bodyFatPercentage}
-                      onChange={(e) => setEditForm({ ...editForm, bodyFatPercentage: e.target.value })}
-                      className="w-full bg-[#181818] border border-white/[0.1] focus:border-[#E10600] rounded-xl px-3 py-2 text-white text-xs outline-none"
-                    />
+                    <label className="block text-xs text-ink-2 mb-1">Body fat %</label>
+                    <input type="number" step="0.1" min={3} max={60} placeholder="15" value={editForm.bodyFatPercentage} onChange={(e) => setEditForm({ ...editForm, bodyFatPercentage: e.target.value })} className={inputClass} />
                   </div>
-
                   <div>
-                    <label className="block text-[10px] font-mono font-bold uppercase text-neutral-300 mb-1">
-                      Age
-                    </label>
-                    <input
-                      type="number"
-                      min={12}
-                      max={110}
-                      placeholder="26"
-                      value={editForm.age}
-                      onChange={(e) => setEditForm({ ...editForm, age: e.target.value })}
-                      className="w-full bg-[#181818] border border-white/[0.1] focus:border-[#E10600] rounded-xl px-3 py-2 text-white text-xs outline-none"
-                    />
+                    <label className="block text-xs text-ink-2 mb-1">Age</label>
+                    <input type="number" min={12} max={110} placeholder="25" value={editForm.age} onChange={(e) => setEditForm({ ...editForm, age: e.target.value })} className={inputClass} />
                   </div>
-
                   <div>
-                    <label className="block text-[10px] font-mono font-bold uppercase text-neutral-300 mb-1">
-                      Biological Sex
-                    </label>
-                    <select
-                      value={editForm.gender}
-                      onChange={(e) => setEditForm({ ...editForm, gender: e.target.value })}
-                      className="w-full bg-[#181818] border border-white/[0.1] focus:border-[#E10600] rounded-xl px-2.5 py-2 text-white text-xs outline-none"
-                    >
+                    <label className="block text-xs text-ink-2 mb-1">Gender</label>
+                    <select value={editForm.gender} onChange={(e) => setEditForm({ ...editForm, gender: e.target.value })} className={inputClass}>
                       <option value="">Select...</option>
                       <option value="MALE">Male</option>
                       <option value="FEMALE">Female</option>
@@ -1392,51 +1162,35 @@ export const ProfilePage = () => {
                 </div>
               </div>
 
-              {/* SECTION: Training Blueprint */}
-              <div className="space-y-4 pt-4 border-t border-[#2E2E2E]">
-                <h4 className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#E10600] flex items-center gap-1.5">
+              {/* Training preferences */}
+              <div className="space-y-4 pt-4 border-t border-line">
+                <h4 className="text-xs font-semibold text-brand-ink uppercase tracking-wider flex items-center gap-1.5">
                   <Dumbbell className="w-3.5 h-3.5" />
-                  4. Training Program & Targets
+                  4. Training &amp; targets
                 </h4>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
-                    <label className="block text-[11px] font-mono font-bold uppercase text-neutral-300 mb-1.5">
-                      Primary Goal
-                    </label>
-                    <select
-                      value={editForm.primaryGoal}
-                      onChange={(e) => setEditForm({ ...editForm, primaryGoal: e.target.value })}
-                      className="w-full bg-[#181818] border border-white/[0.1] focus:border-[#E10600] rounded-xl px-3 py-2 text-white text-xs outline-none"
-                    >
+                    <label className="block text-xs text-ink-2 mb-1">Goal</label>
+                    <select value={editForm.primaryGoal} onChange={(e) => setEditForm({ ...editForm, primaryGoal: e.target.value })} className={inputClass}>
                       {PRIMARY_GOALS.map((g) => (
-                        <option key={g.id} value={g.id}>
-                          {g.label}
-                        </option>
+                        <option key={g.id} value={g.id}>{g.label}</option>
                       ))}
                     </select>
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-mono font-bold uppercase text-neutral-300 mb-1.5">
-                      Training Split
-                    </label>
-                    <select
-                      value={editForm.trainingSplit}
-                      onChange={(e) => setEditForm({ ...editForm, trainingSplit: e.target.value })}
-                      className="w-full bg-[#181818] border border-white/[0.1] focus:border-[#E10600] rounded-xl px-3 py-2 text-white text-xs outline-none"
-                    >
+                    <label className="block text-xs text-ink-2 mb-1">Split</label>
+                    <select value={editForm.trainingSplit} onChange={(e) => setEditForm({ ...editForm, trainingSplit: e.target.value })} className={inputClass}>
                       {TRAINING_SPLITS.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.label}
-                        </option>
+                        <option key={s.id} value={s.id}>{s.label}</option>
                       ))}
                     </select>
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-mono font-bold uppercase text-neutral-300 mb-1.5">
-                      Training Days Per Week ({editForm.trainingDaysPerWeek} Days)
+                    <label className="block text-xs text-ink-2 mb-1">
+                      Days per week ({editForm.trainingDaysPerWeek})
                     </label>
                     <input
                       type="range"
@@ -1444,45 +1198,24 @@ export const ProfilePage = () => {
                       max={7}
                       value={editForm.trainingDaysPerWeek}
                       onChange={(e) => setEditForm({ ...editForm, trainingDaysPerWeek: e.target.value })}
-                      className="w-full accent-[#E10600] cursor-pointer mt-2"
+                      className="w-full accent-red-600 cursor-pointer mt-2"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[11px] font-mono font-bold uppercase text-neutral-300 mb-1.5">
-                      Daily Calorie Target (kcal)
-                    </label>
-                    <input
-                      type="number"
-                      placeholder="e.g. 2800"
-                      value={editForm.dailyCalorieTarget}
-                      onChange={(e) => setEditForm({ ...editForm, dailyCalorieTarget: e.target.value })}
-                      className="w-full bg-[#181818] border border-white/[0.1] focus:border-[#E10600] rounded-xl px-3.5 py-2 text-white text-xs outline-none"
-                    />
+                    <label className="block text-xs text-ink-2 mb-1">Daily calorie target (kcal)</label>
+                    <input type="number" placeholder="e.g. 2400" value={editForm.dailyCalorieTarget} onChange={(e) => setEditForm({ ...editForm, dailyCalorieTarget: e.target.value })} className={inputClass} />
                   </div>
-
                   <div>
-                    <label className="block text-[11px] font-mono font-bold uppercase text-neutral-300 mb-1.5">
-                      Daily Water Target (Liters)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      placeholder="e.g. 3.5"
-                      value={editForm.dailyWaterTargetLiters}
-                      onChange={(e) => setEditForm({ ...editForm, dailyWaterTargetLiters: e.target.value })}
-                      className="w-full bg-[#181818] border border-white/[0.1] focus:border-[#E10600] rounded-xl px-3.5 py-2 text-white text-xs outline-none"
-                    />
+                    <label className="block text-xs text-ink-2 mb-1">Daily water target (L)</label>
+                    <input type="number" step="0.1" placeholder="e.g. 3.0" value={editForm.dailyWaterTargetLiters} onChange={(e) => setEditForm({ ...editForm, dailyWaterTargetLiters: e.target.value })} className={inputClass} />
                   </div>
                 </div>
 
-                {/* Equipment Checkbox Chips */}
                 <div>
-                  <label className="block text-[11px] font-mono font-bold uppercase text-neutral-300 mb-2">
-                    Available Equipment Access
-                  </label>
+                  <label className="block text-xs text-ink-2 mb-2">Available equipment</label>
                   <div className="flex flex-wrap gap-2">
                     {EQUIPMENT_OPTIONS.map((eq) => {
                       const selected = editForm.equipmentAccess.includes(eq.id);
@@ -1498,10 +1231,10 @@ export const ProfilePage = () => {
                                 : [...prev.equipmentAccess, eq.id],
                             }));
                           }}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-mono transition-all cursor-pointer ${
+                          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                             selected
-                              ? 'bg-[#E10600] text-white font-bold shadow-[0_0_10px_rgba(225,6,0,0.4)]'
-                              : 'bg-[#181818] border border-[#2E2E2E] text-neutral-400 hover:text-white'
+                              ? 'bg-brand text-white'
+                              : 'bg-surface-2 border border-line text-ink-2 hover:text-ink'
                           }`}
                         >
                           {eq.label}
@@ -1512,82 +1245,75 @@ export const ProfilePage = () => {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-mono font-bold uppercase text-neutral-300 mb-1.5">
-                    Injuries, Soreness, or Physical Restrictions
-                  </label>
+                  <label className="block text-xs text-ink-2 mb-1">Injuries or limitations</label>
                   <input
                     type="text"
-                    placeholder="e.g. Mild lower back sensitivity, right rotator cuff precaution..."
+                    placeholder="Optional notes..."
                     value={editForm.injuriesOrLimitations}
                     onChange={(e) => setEditForm({ ...editForm, injuriesOrLimitations: e.target.value })}
-                    className="w-full bg-[#181818] border border-white/[0.1] focus:border-[#E10600] rounded-xl px-3.5 py-2.5 text-white text-xs outline-none"
+                    className={inputClass}
                   />
                 </div>
               </div>
 
-              {/* SECTION: Regional Timezone & Units */}
-              <div className="space-y-4 pt-4 border-t border-[#2E2E2E]">
-                <h4 className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#E10600] flex items-center gap-1.5">
+              {/* Timezone & Units */}
+              <div className="space-y-4 pt-4 border-t border-line">
+                <h4 className="text-xs font-semibold text-brand-ink uppercase tracking-wider flex items-center gap-1.5">
                   <Globe className="w-3.5 h-3.5" />
-                  5. Regional Timezone & Units
+                  5. Timezone &amp; units
                 </h4>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[11px] font-mono font-bold uppercase text-neutral-300 mb-1.5">
-                      IANA Timezone (Daily Caps & Routine Split Sync)
-                    </label>
+                    <label className="block text-xs text-ink-2 mb-1">Timezone</label>
                     <input
                       type="text"
-                      placeholder="e.g. Asia/Kolkata, America/New_York, Europe/London"
+                      placeholder="e.g. Asia/Kolkata"
                       value={editForm.timezone}
                       onChange={(e) => setEditForm({ ...editForm, timezone: e.target.value })}
-                      className="w-full bg-[#181818] border border-white/[0.1] focus:border-[#E10600] rounded-xl px-3.5 py-2.5 text-white text-xs font-mono outline-none"
+                      className={`${inputClass} font-mono`}
                     />
-                    <span className="text-[10px] text-neutral-400 mt-1 block">
-                      Local device detected: {Intl.DateTimeFormat().resolvedOptions().timeZone}
+                    <span className="text-xs text-muted mt-1 block">
+                      Device timezone: {Intl.DateTimeFormat().resolvedOptions().timeZone}
                     </span>
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-mono font-bold uppercase text-neutral-300 mb-1.5">
-                      Measurement System
-                    </label>
+                    <label className="block text-xs text-ink-2 mb-1">Units</label>
                     <select
                       value={editForm.preferredUnits}
                       onChange={(e) => setEditForm({ ...editForm, preferredUnits: e.target.value })}
-                      className="w-full bg-[#181818] border border-white/[0.1] focus:border-[#E10600] rounded-xl px-3 py-2.5 text-white text-xs outline-none"
+                      className={inputClass}
                     >
-                      <option value="METRIC_KG">Metric System (kg, cm)</option>
-                      <option value="IMPERIAL_LBS">Imperial System (lbs, inches)</option>
+                      <option value="METRIC_KG">Metric (kg, cm)</option>
+                      <option value="IMPERIAL_LBS">Imperial (lbs, in)</option>
                     </select>
                   </div>
                 </div>
               </div>
 
-              {/* Submit Buttons */}
-              <div className="pt-6 border-t border-[#2E2E2E] flex items-center justify-end gap-3">
+              <div className="pt-5 border-t border-line flex items-center justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => setActiveTab('overview')}
-                  className="px-5 py-2.5 rounded-xl border border-white/10 text-neutral-400 hover:text-white text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-lg border border-line text-ink-2 hover:text-ink text-xs font-semibold transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-7 py-2.5 bg-[#E10600] hover:bg-[#C40500] disabled:opacity-50 text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-[0_0_20px_rgba(225,6,0,0.4)] transition-all cursor-pointer flex items-center gap-2 active:scale-95"
+                  className="px-6 py-2.5 bg-brand hover:bg-brand-hover disabled:opacity-50 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-2"
                 >
                   {saving ? (
                     <>
                       <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      <span>Saving Profile...</span>
+                      <span>Saving...</span>
                     </>
                   ) : (
                     <>
                       <CheckCircle2 className="w-4 h-4" />
-                      <span>Save Profile Changes</span>
+                      <span>Save changes</span>
                     </>
                   )}
                 </button>
@@ -1597,7 +1323,6 @@ export const ProfilePage = () => {
         )}
       </div>
 
-      {/* Battle Arena Creation Modal */}
       <CreateCompetitionModal
         isOpen={createModalOpen}
         onClose={() => setCreateModalOpen(false)}

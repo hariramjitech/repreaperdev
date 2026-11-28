@@ -23,13 +23,13 @@ import {
 function renderInlineMarkdown(text) {
   return text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g).map((part, index) => {
     if (part.startsWith('**') && part.endsWith('**')) {
-      return <strong key={index} className="text-white font-bold">{part.slice(2, -2)}</strong>;
+      return <strong key={index} className="text-ink font-semibold">{part.slice(2, -2)}</strong>;
     }
     if (part.startsWith('`') && part.endsWith('`')) {
-      return <code key={index} className="rounded bg-black/60 px-1 py-0.5 font-mono text-red-300 text-[11px] border border-white/10">{part.slice(1, -1)}</code>;
+      return <code key={index} className="rounded bg-surface-2 px-1 py-0.5 font-mono text-brand-ink text-[11px] border border-line">{part.slice(1, -1)}</code>;
     }
     if (part.startsWith('*') && part.endsWith('*')) {
-      return <em key={index} className="text-neutral-300 italic">{part.slice(1, -1)}</em>;
+      return <em key={index} className="text-ink-2 italic">{part.slice(1, -1)}</em>;
     }
     return part;
   });
@@ -50,7 +50,7 @@ function MarkdownContent({ content }) {
     if (heading) {
       const HeadingTag = `h${Math.min(4, heading[1].length)}`;
       blocks.push(
-        <HeadingTag key={`heading-${index}`} className="font-brand font-bold text-white text-sm sm:text-base tracking-wide mt-3 mb-1">
+        <HeadingTag key={`heading-${index}`} className="font-brand font-bold text-ink text-sm sm:text-base mt-3 mb-1">
           {renderInlineMarkdown(heading[2])}
         </HeadingTag>
       );
@@ -65,7 +65,7 @@ function MarkdownContent({ content }) {
         index += 1;
       }
       blocks.push(
-        <ul key={`list-${index}`} className="list-disc space-y-1 pl-5 text-xs sm:text-sm text-neutral-300">
+        <ul key={`list-${index}`} className="list-disc space-y-1 pl-5 text-xs sm:text-sm text-ink-2">
           {items.map((item, itemIndex) => <li key={itemIndex}>{renderInlineMarkdown(item)}</li>)}
         </ul>
       );
@@ -84,7 +84,7 @@ function MarkdownContent({ content }) {
       index += 1;
     }
     blocks.push(
-      <p key={`paragraph-${index}`} className="leading-relaxed text-xs sm:text-sm text-neutral-300">
+      <p key={`paragraph-${index}`} className="leading-relaxed text-xs sm:text-sm text-ink-2">
         {renderInlineMarkdown(paragraph.join(' '))}
       </p>
     );
@@ -290,12 +290,12 @@ export const WorkoutSummaryPage = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0B0B0B] text-white py-12 px-4 max-w-4xl mx-auto space-y-6">
-        <div className="h-6 bg-[#1F1F1F] rounded-lg w-1/4 animate-pulse" />
-        <div className="h-40 bg-[#1F1F1F] border border-white/5 rounded-[12px] animate-pulse" />
+      <div className="min-h-screen bg-app text-ink py-12 px-4 max-w-4xl mx-auto space-y-6">
+        <div className="h-6 skeleton w-1/4" />
+        <div className="h-40 skeleton" />
         <div className="space-y-4">
-          <div className="h-28 bg-[#1F1F1F] border border-white/5 rounded-2xl animate-pulse" />
-          <div className="h-28 bg-[#1F1F1F] border border-white/5 rounded-2xl animate-pulse" />
+          <div className="h-28 skeleton" />
+          <div className="h-28 skeleton" />
         </div>
       </div>
     );
@@ -303,13 +303,13 @@ export const WorkoutSummaryPage = () => {
 
   if (error || !workout) {
     return (
-      <div className="min-h-screen bg-[#0B0B0B] text-white py-16 px-4 max-w-md mx-auto text-center space-y-4">
-        <AlertCircle className="w-12 h-12 text-[#E10600] mx-auto" />
-        <h2 className="text-xl font-bold font-brand">Workout Record Not Found</h2>
-        <p className="text-xs text-neutral-400">{error || 'Unable to retrieve this session from the ledger.'}</p>
+      <div className="min-h-screen bg-app text-ink py-16 px-4 max-w-md mx-auto text-center space-y-4">
+        <AlertCircle className="w-10 h-10 text-brand mx-auto" />
+        <h2 className="text-xl font-bold font-brand text-ink">Workout not found</h2>
+        <p className="text-sm text-ink-2">{error || 'Unable to load this workout.'}</p>
         <Link
           to="/workouts"
-          className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 bg-[#1F1F1F] hover:bg-[#1E1E1E] border border-white/10 text-white rounded-xl text-xs font-bold uppercase transition-all"
+          className="inline-flex items-center gap-2 min-h-[42px] px-5 py-2 bg-surface-2 hover:bg-surface-3 border border-line text-ink rounded-lg text-sm font-medium transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Workouts</span>
@@ -323,78 +323,76 @@ export const WorkoutSummaryPage = () => {
   const isDiscarded = workout.status === 'DISCARDED';
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white py-6 sm:py-8 px-3.5 sm:px-6 lg:px-8 pb-36 font-sans">
+    <div className="min-h-screen bg-app text-ink py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-32 font-sans">
       <div className="max-w-4xl mx-auto space-y-6">
-        
-        {/* Navigation Breadcrumb & Actions */}
-        <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-3 border-b border-[#2E2E2E] pb-4">
+        {/* Navigation & Actions */}
+        <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-3 border-b border-line pb-4">
           <button
             onClick={() => navigate('/workouts')}
-            className="min-h-[44px] px-2 text-xs font-semibold uppercase text-neutral-400 hover:text-white flex items-center gap-2 transition-colors cursor-pointer self-start"
+            className="min-h-[40px] px-2 text-xs font-medium text-ink-2 hover:text-ink flex items-center gap-2 transition-colors cursor-pointer self-start"
           >
-            <ArrowLeft className="w-4 h-4 text-[#E10600]" />
-            <span>Back to Armory</span>
+            <ArrowLeft className="w-4 h-4 text-brand" />
+            <span>Back to Workouts</span>
           </button>
 
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs font-mono text-neutral-400 mr-2 hidden sm:inline">
+            <span className="text-xs font-mono text-muted mr-2 hidden sm:inline">
               {formatDate(workout.startedAt || workout.createdAt)}
             </span>
 
             {isInProgress && (
               <button
                 onClick={() => navigate(`/workouts/active?id=${workout._id}`)}
-                className="min-h-[44px] px-3.5 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-black rounded-xl text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-md shadow-emerald-950/40 cursor-pointer active:scale-95"
+                className="min-h-[40px] px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5 fill-current" />
-                <span>Resume Session</span>
+                <span>Resume</span>
               </button>
             )}
 
             {!isDiscarded && (
               <button
                 onClick={handleOpenEditModal}
-                className="min-h-[44px] px-3.5 py-1.5 bg-[#1F1F1F] hover:bg-[#1E1E1E] border border-white/10 hover:border-white/20 text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer active:scale-95"
+                className="min-h-[40px] px-3.5 py-1.5 bg-surface-2 hover:bg-surface-3 border border-line text-ink rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
               >
-                <Edit3 className="w-3.5 h-3.5 text-[#E10600]" />
+                <Edit3 className="w-3.5 h-3.5 text-brand" />
                 <span>Edit</span>
               </button>
             )}
 
             <button
               onClick={() => setIsDeleteModalOpen(true)}
-              aria-label="Delete Session"
-              className="min-h-[44px] px-3.5 py-1.5 bg-red-950/30 hover:bg-red-950/60 border border-red-900/40 hover:border-red-500/50 text-red-300 hover:text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer active:scale-95"
+              aria-label="Delete workout"
+              className="min-h-[40px] px-3.5 py-1.5 rr-alert-danger hover:bg-brand hover:text-white rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <Trash2 className="w-3.5 h-3.5 text-red-400" />
+              <Trash2 className="w-3.5 h-3.5" />
               <span>Delete</span>
             </button>
           </div>
         </div>
 
-        {/* In-Progress Alert Banner */}
         {isInProgress && (
-          <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
+          <div className="rr-alert-warn rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <AlertCircle className="w-5 h-5 text-amber-400 shrink-0" />
+              <AlertCircle className="w-5 h-5 shrink-0" />
               <div>
-                <p className="text-xs sm:text-sm font-bold text-amber-300">Session Currently IN PROGRESS</p>
-                <p className="text-[11px] text-amber-200/80">
-                  You can resume logging sets, edit its parameters, or finalize it into your ledger.
+                <p className="text-xs sm:text-sm font-semibold">Workout in progress</p>
+                <p className="text-xs opacity-90">
+                  Resume logging sets, edit details, or finish this workout.
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <button
                 onClick={() => navigate(`/workouts/active?id=${workout._id}`)}
-                className="min-h-[38px] px-4 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs uppercase rounded-xl flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+                className="min-h-[38px] px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5 fill-current" />
-                <span>Resume Now</span>
+                <span>Resume</span>
               </button>
               <button
                 onClick={() => setIsDeleteModalOpen(true)}
-                className="min-h-[38px] px-3 py-1.5 bg-red-950/60 hover:bg-red-900 border border-red-500/40 text-red-200 text-xs font-bold uppercase rounded-xl flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+                className="min-h-[38px] px-3 py-1.5 rr-alert-danger text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Delete</span>
@@ -403,40 +401,33 @@ export const WorkoutSummaryPage = () => {
           </div>
         )}
 
-        {/* Hero Card */}
-        <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-5 sm:p-7 space-y-6 shadow-xl relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-72 h-72 pointer-events-none bg-[radial-gradient(circle_at_top_right,rgba(225,6,0,0.06),transparent_70%)]" />
-
-          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        {/* Summary Card */}
+        <div className="bg-surface border border-line rounded-xl p-5 sm:p-7 space-y-5 shadow-[var(--shadow-card)]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <div className="flex items-center gap-2 mb-1.5">
-                <Flame className="w-4 h-4 text-[#E10600]" />
-                <span className="text-[11px] font-mono uppercase tracking-widest text-[#E10600] font-bold">
-                  {isInProgress ? 'Active Crucible Session' : 'Completed Crucible Archive'}
+              <div className="flex items-center gap-2 mb-1">
+                <Flame className="w-4 h-4 text-brand" />
+                <span className="text-xs font-medium text-brand-ink">
+                  {isInProgress ? 'In progress' : 'Completed workout'}
                 </span>
-                {isInProgress && (
-                  <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-mono font-bold uppercase">
-                    LIVE
-                  </span>
-                )}
               </div>
-              <h1 className="text-xl sm:text-3xl font-brand font-bold text-white tracking-wide">
-                {workout.title || 'Iron Session'}
+              <h1 className="text-xl sm:text-2xl font-brand font-bold text-ink">
+                {workout.title || 'Workout Session'}
               </h1>
               {workout.notes && (
-                <p className="text-xs text-neutral-400 mt-1.5 italic">"{workout.notes}"</p>
+                <p className="text-xs text-ink-2 mt-1.5 italic">"{workout.notes}"</p>
               )}
             </div>
 
-            <div className={`flex items-center gap-2.5 bg-[#0B0B0B] px-4 py-2.5 rounded-2xl shrink-0 shadow-lg border ${
+            <div className={`flex items-center gap-2.5 bg-surface-2 px-4 py-2.5 rounded-xl shrink-0 border ${
               (workout.bloodAwarded > 0 || workout.completionResult?.bloodAwarded > 0)
-                ? 'border-red-500/50 shadow-red-950/40'
-                : 'border-emerald-500/40'
+                ? 'border-brand/40'
+                : 'border-emerald-500/35'
             }`}>
-              <Trophy className={`w-5 h-5 ${(workout.bloodAwarded > 0 || workout.completionResult?.bloodAwarded > 0) ? 'text-[#E10600]' : 'text-emerald-400'}`} />
+              <Trophy className={`w-5 h-5 ${(workout.bloodAwarded > 0 || workout.completionResult?.bloodAwarded > 0) ? 'text-brand' : 'text-emerald-500'}`} />
               <div>
-                <div className="text-[10px] uppercase font-mono text-neutral-400">Tribute Awarded</div>
-                <div className={`text-base sm:text-lg font-bold font-mono tabular-nums ${(workout.bloodAwarded > 0 || workout.completionResult?.bloodAwarded > 0) ? 'text-[#E10600]' : 'text-emerald-400'}`}>
+                <div className="text-[11px] text-muted">Earned</div>
+                <div className={`text-base sm:text-lg font-bold font-mono tabular-nums ${(workout.bloodAwarded > 0 || workout.completionResult?.bloodAwarded > 0) ? 'text-brand' : 'text-emerald-500'}`}>
                   {(workout.bloodAwarded > 0 || workout.completionResult?.bloodAwarded > 0)
                     ? `+${formatNumber(workout.bloodAwarded || workout.completionResult?.bloodAwarded)} Blood`
                     : `+${formatNumber(workout.xpAwarded ?? 0)} XP`}
@@ -445,79 +436,73 @@ export const WorkoutSummaryPage = () => {
             </div>
           </div>
 
-          {/* Stats Bar */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-white/[0.06]">
-            <div className="bg-[#0B0B0B] border border-white/10 rounded-2xl p-3.5">
-              <div className="text-[10px] font-mono text-neutral-400 uppercase">Net Volume</div>
-              <div className="text-base sm:text-lg font-bold font-mono text-white mt-1 tabular-nums">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-line">
+            <div className="bg-surface-2 border border-line rounded-lg p-3.5">
+              <div className="text-xs text-muted">Volume</div>
+              <div className="text-base sm:text-lg font-bold font-mono text-ink mt-1 tabular-nums">
                 {formatKg(workout.totalVolumeKg)}
               </div>
             </div>
 
-            <div className="bg-[#0B0B0B] border border-white/10 rounded-2xl p-3.5">
-              <div className="text-[10px] font-mono text-neutral-400 uppercase">Duration</div>
-              <div className="text-base sm:text-lg font-bold font-mono text-white mt-1 tabular-nums">
+            <div className="bg-surface-2 border border-line rounded-lg p-3.5">
+              <div className="text-xs text-muted">Duration</div>
+              <div className="text-base sm:text-lg font-bold font-mono text-ink mt-1 tabular-nums">
                 {durationMin}m
               </div>
             </div>
 
-            <div className="bg-[#0B0B0B] border border-white/10 rounded-2xl p-3.5">
-              <div className="text-[10px] font-mono text-neutral-400 uppercase">Movements</div>
-              <div className="text-base sm:text-lg font-bold font-mono text-white mt-1 tabular-nums">
+            <div className="bg-surface-2 border border-line rounded-lg p-3.5">
+              <div className="text-xs text-muted">Exercises</div>
+              <div className="text-base sm:text-lg font-bold font-mono text-ink mt-1 tabular-nums">
                 {workout.exercises?.length || 0}
               </div>
             </div>
 
-            <div className="bg-[#0B0B0B] border border-white/10 rounded-2xl p-3.5">
-              <div className="text-[10px] font-mono text-neutral-400 uppercase">Session RPE</div>
-              <div className="text-base sm:text-lg font-bold font-mono text-white mt-1 tabular-nums">
+            <div className="bg-surface-2 border border-line rounded-lg p-3.5">
+              <div className="text-xs text-muted">RPE</div>
+              <div className="text-base sm:text-lg font-bold font-mono text-ink mt-1 tabular-nums">
                 {workout.perceivedRpe ? `RPE ${workout.perceivedRpe}` : '—'}
               </div>
             </div>
           </div>
         </div>
 
-        {/* ── THE GRIM REAPER'S VERDICT (GEMINI AI AUDIT) ── */}
-        <div className="relative bg-[#1F1F1F] border-2 border-[#E10600]/40 rounded-[12px] p-5 sm:p-7 space-y-4 shadow-2xl overflow-hidden">
-          <div className="absolute top-0 right-0 w-64 h-64 pointer-events-none bg-[radial-gradient(circle_at_top_right,rgba(225,6,0,0.08),transparent_70%)]" />
-
-          <div className="flex items-center justify-between border-b border-white/[0.06] pb-3.5">
+        {/* Workout Feedback */}
+        <div className="bg-surface border border-line rounded-xl p-5 sm:p-6 space-y-4 shadow-[var(--shadow-card)]">
+          <div className="flex items-center justify-between border-b border-line pb-3.5">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-black border border-[#E10600] flex items-center justify-center shadow-md shadow-red-950/60 shrink-0">
-                <Skull className="w-5 h-5 text-[#E10600]" />
+              <div className="w-9 h-9 rounded-lg rr-alert-danger flex items-center justify-center shrink-0">
+                <Skull className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="font-brand font-black text-white text-sm sm:text-base tracking-wider uppercase flex items-center gap-2">
-                  The Reaper's Verdict
+                <h3 className="font-brand font-bold text-ink text-sm sm:text-base">
+                  Workout feedback
                 </h3>
-                <p className="text-[10px] font-mono text-neutral-400">
-                  AI-generated workout feedback; not a biomechanical or medical assessment
+                <p className="text-xs text-muted">
+                  Automated summary based on your sets and volume
                 </p>
               </div>
             </div>
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#E10600]/20 text-[#E10600] border border-[#E10600]/40 font-bold uppercase shrink-0">
-              AI FEEDBACK
-            </span>
           </div>
 
           {loadingVerdict ? (
-            <div className="py-6 flex items-center gap-3 text-xs sm:text-sm text-neutral-400 font-mono">
-              <Loader2 className="w-5 h-5 animate-spin text-[#E10600]" />
-              <span>The Harbinger weighs your volume and intensity in the crucible...</span>
+            <div className="py-5 flex items-center gap-3 text-sm text-ink-2">
+              <Loader2 className="w-4 h-4 animate-spin text-brand" />
+              <span>Reviewing your session...</span>
             </div>
           ) : aiVerdictUnavailable ? (
-            <div className="py-4 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm text-neutral-300">
-              <p role="status">AI feedback is currently unavailable. No AI assessment was generated.</p>
+            <div className="py-3 flex flex-wrap items-center justify-between gap-3 text-sm text-ink-2">
+              <p role="status">Feedback is unavailable right now.</p>
               <button
                 type="button"
                 onClick={() => fetchVerdict(workout)}
-                className="min-h-10 rounded-lg border border-white/15 px-3 text-white hover:bg-white/5"
+                className="min-h-[38px] rounded-lg border border-line px-3 text-xs font-medium text-ink hover:bg-surface-2 cursor-pointer"
               >
                 Try again
               </button>
             </div>
           ) : (
-            <div className="text-neutral-300 text-xs sm:text-sm">
+            <div className="text-ink-2 text-xs sm:text-sm">
               <MarkdownContent content={aiVerdict} />
             </div>
           )}
@@ -526,51 +511,51 @@ export const WorkoutSummaryPage = () => {
         {/* Exercises Breakdown */}
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base sm:text-lg font-bold font-brand text-white uppercase tracking-wider">
-              Movement Performance
+            <h2 className="text-base sm:text-lg font-bold font-brand text-ink">
+              Exercises
             </h2>
             <button
               onClick={handleOpenEditModal}
-              className="text-xs text-[#E10600] hover:underline font-semibold flex items-center gap-1 cursor-pointer"
+              className="text-xs text-brand-ink hover:underline font-medium flex items-center gap-1 cursor-pointer"
             >
               <Edit3 className="w-3.5 h-3.5" />
-              <span>Edit Sets</span>
+              <span>Edit sets</span>
             </button>
           </div>
 
-          <div className="space-y-3 sm:space-y-4">
+          <div className="space-y-3">
             {workout.exercises?.length ? (
               workout.exercises.map((ex, idx) => (
                 <div
                   key={idx}
-                  className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-2xl p-4 sm:p-5 space-y-3 shadow-md"
+                  className="bg-surface border border-line rounded-xl p-4 sm:p-5 space-y-3 shadow-[var(--shadow-card)]"
                 >
-                  <div className="flex items-center justify-between border-b border-white/[0.06] pb-2.5">
-                    <div className="font-bold text-white text-sm sm:text-base">{ex.exerciseName}</div>
-                    <div className="text-[11px] font-mono text-neutral-400 uppercase">
-                      {ex.sets?.length || 0} Sets Logged
+                  <div className="flex items-center justify-between border-b border-line pb-2.5">
+                    <div className="font-semibold text-ink text-sm sm:text-base">{ex.exerciseName}</div>
+                    <div className="text-xs font-mono text-muted">
+                      {ex.sets?.length || 0} sets
                     </div>
                   </div>
 
-                  <div className="divide-y divide-white/[0.04]">
+                  <div className="divide-y divide-line">
                     {ex.sets?.map((set, sIdx) => (
                       <div
                         key={sIdx}
                         className="py-2.5 flex items-center justify-between text-xs font-mono"
                       >
                         <div className="flex items-center gap-3">
-                          <span className="w-6 h-6 rounded-lg bg-[#0B0B0B] border border-white/10 inline-flex items-center justify-center text-[10px] text-white">
+                          <span className="w-6 h-6 rounded-md bg-surface-2 border border-line inline-flex items-center justify-center text-[11px] text-ink">
                             {set.setNumber || sIdx + 1}
                           </span>
-                          <span className="text-white font-bold tabular-nums">
+                          <span className="text-ink font-semibold tabular-nums">
                             {set.weightKg} kg × {set.repsCompleted ?? set.reps ?? 0} reps
                           </span>
                         </div>
 
-                        <div className="flex items-center gap-3 sm:gap-4 text-neutral-400">
+                        <div className="flex items-center gap-3 text-muted">
                           {set.rpe && <span>RPE {set.rpe}</span>}
                           {set.isCompleted && (
-                            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                            <CheckCircle2 className="w-4 h-4 text-emerald-500" />
                           )}
                         </div>
                       </div>
@@ -579,7 +564,7 @@ export const WorkoutSummaryPage = () => {
                 </div>
               ))
             ) : (
-              <p className="rounded-2xl border border-white/10 bg-[#1F1F1F] p-5 text-xs text-neutral-400">
+              <p className="rounded-xl border border-line bg-surface p-5 text-sm text-ink-2">
                 No sets were saved for this workout.
               </p>
             )}
@@ -587,38 +572,36 @@ export const WorkoutSummaryPage = () => {
         </div>
       </div>
 
-      {/* ── EDIT WORKOUT MODAL ── */}
+      {/* Edit Modal */}
       {isEditModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6 animate-in fade-in duration-200">
-          <div className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
-            {/* Modal Header */}
-            <div className="p-4 sm:p-5 border-b border-[#2E2E2E] flex items-center justify-between gap-2">
+        <div className="fixed inset-0 z-50 rr-modal-backdrop flex items-center justify-center p-4">
+          <div className="rr-modal w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
+            <div className="p-4 sm:p-5 border-b border-line flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <Edit3 className="w-5 h-5 text-[#E10600] shrink-0" />
-                <h2 className="text-base sm:text-lg font-bold text-white font-brand truncate">Edit Workout Session</h2>
+                <Edit3 className="w-4 h-4 text-brand shrink-0" />
+                <h2 className="text-base sm:text-lg font-bold text-ink font-brand truncate">Edit workout</h2>
               </div>
               <button
                 onClick={() => setIsEditModalOpen(false)}
                 aria-label="Close modal"
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-neutral-400 hover:text-white rounded-lg transition-colors cursor-pointer shrink-0"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-muted hover:text-ink rounded-lg transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Modal Form */}
-            <form onSubmit={handleSaveEdit} className="p-4 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto scroll-touch flex-1">
+            <form onSubmit={handleSaveEdit} className="p-4 sm:p-6 space-y-4 overflow-y-auto flex-1">
               {editError && (
-                <div className="p-3 bg-red-950/40 border border-red-500/40 rounded-xl text-xs text-red-200 flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 text-[#E10600] shrink-0" />
+                <div className="p-3 rr-alert-danger rounded-lg text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>{editError}</span>
                 </div>
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
-                    Workout Title
+                  <label className="block text-xs font-medium text-ink-2 mb-1">
+                    Title
                   </label>
                   <input
                     type="text"
@@ -626,13 +609,13 @@ export const WorkoutSummaryPage = () => {
                     onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
                     required
                     maxLength={80}
-                    className="w-full min-h-[44px] bg-[#0B0B0B] border border-white/10 rounded-xl px-4 text-xs sm:text-sm text-white focus:outline-none focus:border-[#E10600]"
+                    className="w-full min-h-[42px] bg-input border border-line-strong rounded-lg px-3.5 text-sm text-ink focus:outline-none focus:border-brand"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
-                    Duration (Minutes)
+                  <label className="block text-xs font-medium text-ink-2 mb-1">
+                    Duration (minutes)
                   </label>
                   <input
                     type="number"
@@ -640,70 +623,69 @@ export const WorkoutSummaryPage = () => {
                     max="1440"
                     value={editForm.durationMinutes}
                     onChange={(e) => setEditForm({ ...editForm, durationMinutes: e.target.value })}
-                    className="w-full min-h-[44px] bg-[#0B0B0B] border border-white/10 rounded-xl px-4 text-xs sm:text-sm text-white focus:outline-none focus:border-[#E10600]"
+                    className="w-full min-h-[42px] bg-input border border-line-strong rounded-lg px-3.5 text-sm text-ink focus:outline-none focus:border-brand"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
+                  <label className="block text-xs font-medium text-ink-2 mb-1">
                     Session RPE (1-10)
                   </label>
                   <select
                     value={editForm.perceivedRpe || 8}
                     onChange={(e) => setEditForm({ ...editForm, perceivedRpe: Number(e.target.value) })}
-                    className="w-full min-h-[44px] bg-[#0B0B0B] border border-white/10 rounded-xl px-4 text-xs sm:text-sm text-white focus:outline-none focus:border-[#E10600]"
+                    className="w-full min-h-[42px] bg-input border border-line-strong rounded-lg px-3.5 text-sm text-ink focus:outline-none focus:border-brand"
                   >
                     {[6, 7, 8, 9, 10].map((r) => (
                       <option key={r} value={r}>
-                        RPE {r} {r === 8 ? '(Standard Effort)' : r === 9 ? '(Near Failure)' : r === 10 ? '(Maximal)' : ''}
+                        RPE {r} {r === 8 ? '(Moderate)' : r === 9 ? '(Hard)' : r === 10 ? '(Max)' : ''}
                       </option>
                     ))}
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-mono uppercase text-neutral-400 mb-1">
+                  <label className="block text-xs font-medium text-ink-2 mb-1">
                     Notes
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Felt strong, hydration on point"
+                    placeholder="Optional notes..."
                     value={editForm.notes}
                     onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
                     maxLength={1000}
-                    className="w-full min-h-[44px] bg-[#0B0B0B] border border-white/10 rounded-xl px-4 text-xs sm:text-sm text-white focus:outline-none focus:border-[#E10600]"
+                    className="w-full min-h-[42px] bg-input border border-line-strong rounded-lg px-3.5 text-sm text-ink focus:outline-none focus:border-brand"
                   />
                 </div>
               </div>
 
-              {/* Sets List Editor */}
-              <div className="space-y-4 pt-2 border-t border-[#2E2E2E]">
-                <h3 className="text-xs font-mono uppercase tracking-wider text-white font-bold flex items-center gap-2">
-                  <Dumbbell className="w-4 h-4 text-[#E10600]" />
-                  Exercises & Sets
+              <div className="space-y-4 pt-2 border-t border-line">
+                <h3 className="text-xs font-semibold text-ink flex items-center gap-2">
+                  <Dumbbell className="w-4 h-4 text-brand" />
+                  Exercises &amp; Sets
                 </h3>
 
                 {editForm.exercises.length === 0 ? (
-                  <p className="text-xs text-neutral-400 bg-[#0B0B0B] p-4 rounded-xl border border-white/10">
-                    No exercises logged in this workout session.
+                  <p className="text-xs text-ink-2 bg-surface-2 p-4 rounded-lg border border-line">
+                    No exercises logged in this workout.
                   </p>
                 ) : (
                   editForm.exercises.map((ex, exIdx) => (
                     <div
                       key={exIdx}
-                      className="bg-[#0B0B0B] border border-white/10 rounded-2xl p-3.5 sm:p-4 space-y-3"
+                      className="bg-surface-2 border border-line rounded-xl p-3.5 sm:p-4 space-y-3"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-bold text-xs sm:text-sm text-white">{ex.exerciseName}</span>
+                        <span className="font-semibold text-xs sm:text-sm text-ink">{ex.exerciseName}</span>
                         <button
                           type="button"
                           onClick={() => handleAddSet(exIdx)}
-                          className="min-h-[36px] px-2 text-xs font-mono text-emerald-400 hover:text-emerald-300 flex items-center gap-1 font-bold cursor-pointer"
+                          className="min-h-[34px] px-2 text-xs text-emerald-500 hover:underline flex items-center gap-1 font-medium cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" />
-                          <span>Add Set</span>
+                          <span>Add set</span>
                         </button>
                       </div>
 
@@ -711,9 +693,9 @@ export const WorkoutSummaryPage = () => {
                         {ex.sets.map((set, sIdx) => (
                           <div
                             key={sIdx}
-                            className="flex flex-wrap items-center gap-2 bg-[#1F1F1F] p-2.5 rounded-xl border border-white/5"
+                            className="flex flex-wrap items-center gap-2 bg-surface p-2.5 rounded-lg border border-line"
                           >
-                            <span className="w-6 text-center text-xs font-mono font-bold text-neutral-400">
+                            <span className="w-6 text-center text-xs font-mono font-semibold text-muted">
                               #{sIdx + 1}
                             </span>
 
@@ -725,9 +707,9 @@ export const WorkoutSummaryPage = () => {
                                 step="0.5"
                                 value={set.weightKg}
                                 onChange={(e) => handleUpdateSet(exIdx, sIdx, 'weightKg', e.target.value)}
-                                className="w-20 min-h-[36px] bg-[#0B0B0B] border border-white/10 rounded-lg px-2 py-1 text-xs text-white text-center font-mono"
+                                className="w-20 min-h-[36px] bg-input border border-line-strong rounded-md px-2 py-1 text-xs text-ink text-center font-mono"
                               />
-                              <span className="text-[11px] text-neutral-400">kg</span>
+                              <span className="text-xs text-muted">kg</span>
                             </div>
 
                             <div className="flex items-center gap-1">
@@ -737,16 +719,16 @@ export const WorkoutSummaryPage = () => {
                                 max="100"
                                 value={set.repsCompleted}
                                 onChange={(e) => handleUpdateSet(exIdx, sIdx, 'repsCompleted', e.target.value)}
-                                className="w-16 min-h-[36px] bg-[#0B0B0B] border border-white/10 rounded-lg px-2 py-1 text-xs text-white text-center font-mono"
+                                className="w-16 min-h-[36px] bg-input border border-line-strong rounded-md px-2 py-1 text-xs text-ink text-center font-mono"
                               />
-                              <span className="text-[11px] text-neutral-400">reps</span>
+                              <span className="text-xs text-muted">reps</span>
                             </div>
 
                             <div className="flex items-center gap-1">
                               <select
                                 value={set.rpe ?? 8}
                                 onChange={(e) => handleUpdateSet(exIdx, sIdx, 'rpe', e.target.value)}
-                                className="min-h-[36px] bg-[#0B0B0B] border border-white/10 rounded-lg px-2 py-1 text-xs text-white font-mono"
+                                className="min-h-[36px] bg-input border border-line-strong rounded-md px-2 py-1 text-xs text-ink font-mono"
                               >
                                 {[6, 7, 8, 9, 10].map((r) => (
                                   <option key={r} value={r}>
@@ -756,7 +738,7 @@ export const WorkoutSummaryPage = () => {
                               </select>
                             </div>
 
-                            <label className="flex items-center gap-1.5 text-xs text-neutral-400 cursor-pointer ml-auto min-h-[36px] px-1">
+                            <label className="flex items-center gap-1.5 text-xs text-ink-2 cursor-pointer ml-auto min-h-[36px] px-1">
                               <input
                                 type="checkbox"
                                 checked={set.isCompleted}
@@ -769,7 +751,7 @@ export const WorkoutSummaryPage = () => {
                             <button
                               type="button"
                               onClick={() => handleRemoveSet(exIdx, sIdx)}
-                              className="min-h-[36px] min-w-[36px] flex items-center justify-center text-neutral-400 hover:text-red-400 p-1 cursor-pointer"
+                              className="min-h-[36px] min-w-[36px] flex items-center justify-center text-muted hover:text-brand-ink p-1 cursor-pointer"
                               title="Remove set"
                             >
                               <X className="w-3.5 h-3.5" />
@@ -782,19 +764,18 @@ export const WorkoutSummaryPage = () => {
                 )}
               </div>
 
-              {/* Modal Actions */}
-              <div className="pt-4 border-t border-[#2E2E2E] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3">
+              <div className="pt-4 border-t border-line flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setIsEditModalOpen(false)}
-                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 bg-[#0B0B0B] hover:bg-[#1E1E1E] border border-white/10 rounded-xl text-xs font-bold uppercase text-neutral-300 hover:text-white transition-colors cursor-pointer text-center"
+                  className="w-full sm:w-auto min-h-[42px] px-4 py-2 bg-surface-2 hover:bg-surface-3 border border-line rounded-lg text-xs font-semibold text-ink transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingEdit}
-                  className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-[#C40500] disabled:opacity-50 text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-red-950/50 transition-all cursor-pointer active:scale-95"
+                  className="w-full sm:w-auto min-h-[42px] px-5 py-2 bg-brand hover:bg-brand-hover disabled:opacity-50 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   {savingEdit ? (
                     <>
@@ -804,7 +785,7 @@ export const WorkoutSummaryPage = () => {
                   ) : (
                     <>
                       <Save className="w-3.5 h-3.5" />
-                      <span>Save Changes</span>
+                      <span>Save changes</span>
                     </>
                   )}
                 </button>
@@ -814,49 +795,49 @@ export const WorkoutSummaryPage = () => {
         </div>
       )}
 
-      {/* ── DELETE WORKOUT CONFIRMATION MODAL ── */}
+      {/* Delete Confirmation Modal */}
       {isDeleteModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6 animate-in fade-in duration-200">
-          <div className="bg-[#1F1F1F] border border-red-500/40 rounded-[12px] w-full max-w-md p-5 sm:p-6 space-y-4 sm:space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto scroll-touch">
+        <div className="fixed inset-0 z-50 rr-modal-backdrop flex items-center justify-center p-4">
+          <div className="rr-modal w-full max-w-md p-5 sm:p-6 space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-red-950/60 border border-red-500/50 flex items-center justify-center shrink-0">
-                <Trash2 className="w-5 h-5 text-[#E10600]" />
+              <div className="w-10 h-10 rounded-lg rr-alert-danger flex items-center justify-center shrink-0">
+                <Trash2 className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-white font-brand uppercase tracking-wider">
-                  Delete Workout Session?
+                <h3 className="text-base font-bold text-ink font-brand">
+                  Delete workout?
                 </h3>
-                <p className="text-xs text-neutral-400">This action cannot be undone.</p>
+                <p className="text-xs text-muted">This cannot be undone.</p>
               </div>
             </div>
 
-            <div className="p-4 bg-red-950/20 border border-red-900/40 rounded-2xl space-y-2 text-xs text-red-200 leading-relaxed">
-              <p className="font-bold text-red-300">
-                You are about to delete "{workout.title || 'Iron Session'}".
+            <div className="p-4 rr-alert-danger rounded-xl space-y-2 text-xs leading-relaxed">
+              <p className="font-semibold">
+                Delete "{workout.title || 'Workout Session'}"?
               </p>
-              <ul className="list-disc pl-4 space-y-1 text-neutral-300">
+              <ul className="list-disc pl-4 space-y-1">
                 <li>This workout will be permanently removed from your history.</li>
                 {workout.xpAwarded > 0 && (
                   <li>
-                    <strong className="text-white">+{workout.xpAwarded} XP</strong> earned in this session will be deducted from your lifetime progression balance and ledger.
+                    <strong>+{workout.xpAwarded} XP</strong> earned from this workout will be deducted.
                   </li>
                 )}
-                <li>Any personal records set during this session will be recalculated or reverted.</li>
+                <li>Personal records from this workout will be recalculated.</li>
               </ul>
             </div>
 
             {deleteError && (
-              <p className="text-xs text-red-300 bg-red-950/40 p-2.5 rounded-xl border border-red-500/40">
+              <p className="text-xs rr-alert-danger p-2.5 rounded-lg">
                 {deleteError}
               </p>
             )}
 
-            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 sm:gap-3 pt-2">
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={() => setIsDeleteModalOpen(false)}
                 disabled={deleting}
-                className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 bg-[#0B0B0B] hover:bg-[#1E1E1E] border border-white/10 rounded-xl text-xs font-bold uppercase text-white transition-colors cursor-pointer text-center"
+                className="w-full sm:w-auto min-h-[42px] px-4 py-2 bg-surface-2 hover:bg-surface-3 border border-line rounded-lg text-xs font-semibold text-ink transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -864,7 +845,7 @@ export const WorkoutSummaryPage = () => {
                 type="button"
                 onClick={handleDeleteWorkout}
                 disabled={deleting}
-                className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-red-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-red-950/50 transition-all cursor-pointer active:scale-95"
+                className="w-full sm:w-auto min-h-[42px] px-5 py-2 bg-brand hover:bg-brand-hover disabled:opacity-50 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 {deleting ? (
                   <>
@@ -874,7 +855,7 @@ export const WorkoutSummaryPage = () => {
                 ) : (
                   <>
                     <Trash2 className="w-3.5 h-3.5" />
-                    <span>Confirm Delete</span>
+                    <span>Delete</span>
                   </>
                 )}
               </button>
