@@ -19,8 +19,8 @@ export const Card = ({
   return (
     <div
       className={cn(
-        'bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] transition-colors duration-150',
-        interactive && 'hover:border-[#424242] hover:bg-[#242424]',
+        'relative bg-gradient-to-b from-[#19191D] to-[#121215] border border-[#26262B] rounded-[12px] shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_10px_28px_-14px_rgba(0,0,0,0.7)] transition-all duration-150',
+        interactive && 'hover:border-[#3F3F46] hover:from-[#1E1E23] hover:to-[#151519]',
         accent && 'border-l-2 border-l-[#E10600]',
         paddings[padding] ?? paddings.md,
         className

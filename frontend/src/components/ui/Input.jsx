@@ -15,9 +15,9 @@ export const Input = React.forwardRef(
           ref={ref}
           id={inputId}
           className={cn(
-            'w-full min-h-[44px] px-3.5 py-2.5 bg-[#0B0B0B] border rounded-[8px] text-sm text-white placeholder:text-neutral-500 transition-colors',
-            'focus:outline-none focus:border-[#E10600]',
-            error ? 'border-red-500' : 'border-[#2E2E2E]',
+            'w-full min-h-[44px] px-3.5 py-2.5 bg-[#0C0C0E] border rounded-[8px] text-sm text-white placeholder:text-neutral-500 transition-colors',
+            'focus:outline-none focus:border-[#E10600] focus:bg-[#0F0F12]',
+            error ? 'border-red-500' : 'border-[#28282E] hover:border-[#3A3A42]',
             className
           )}
           {...props}
@@ -45,9 +45,9 @@ export const Select = React.forwardRef(
           ref={ref}
           id={selectId}
           className={cn(
-            'w-full min-h-[44px] px-3.5 py-2.5 bg-[#0B0B0B] border rounded-[8px] text-sm text-white transition-colors',
+            'w-full min-h-[44px] px-3.5 py-2.5 bg-[#0C0C0E] border rounded-[8px] text-sm text-white transition-colors',
             'focus:outline-none focus:border-[#E10600]',
-            error ? 'border-red-500' : 'border-[#2E2E2E]',
+            error ? 'border-red-500' : 'border-[#28282E] hover:border-[#3A3A42]',
             className
           )}
           {...props}

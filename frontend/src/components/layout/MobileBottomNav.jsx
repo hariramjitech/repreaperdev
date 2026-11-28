@@ -37,7 +37,7 @@ export const MobileBottomNav = () => {
   return (
     <nav
       aria-label="Mobile Bottom Navigation"
-      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0B0B0B]/95 backdrop-blur-md border-t border-[#2E2E2E] px-2 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom,8px))] flex items-center justify-around select-none"
+      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0D0D10]/95 backdrop-blur-xl border-t border-white/[0.08] px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom,8px))] flex items-center justify-around select-none shadow-[0_-12px_30px_rgba(0,0,0,0.75)]"
     >
       {navItems.map((item) => {
         const Icon = item.icon;
@@ -48,14 +48,20 @@ export const MobileBottomNav = () => {
             key={item.path}
             to={item.path}
             aria-label={item.label}
-            className={`relative flex-1 min-h-[50px] flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors active:scale-95 cursor-pointer ${
+            className={`relative flex-1 min-h-[50px] flex flex-col items-center justify-center gap-1 rounded-[10px] text-[11px] font-medium transition-all active:scale-95 cursor-pointer ${
               active ? 'text-white font-semibold' : 'text-neutral-400 hover:text-white'
             }`}
           >
             {active && (
-              <span className="absolute top-0 left-1/2 -translate-x-1/2 w-6 h-[2px] bg-[#E10600] rounded-b-sm" />
+              <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-8 h-[2.5px] bg-[#E10600] rounded-b-full shadow-[0_2px_10px_rgba(225,6,0,0.7)]" />
             )}
-            <Icon className={`w-5 h-5 ${active ? 'text-[#E10600]' : 'text-neutral-400'}`} />
+            <div
+              className={`px-3 py-1 rounded-[8px] transition-colors ${
+                active ? 'bg-[#E10600]/12' : 'bg-transparent'
+              }`}
+            >
+              <Icon className={`w-4.5 h-4.5 ${active ? 'text-[#E10600]' : 'text-neutral-400'}`} />
+            </div>
             <span>{item.label}</span>
           </Link>
         );

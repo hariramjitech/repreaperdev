@@ -1,15 +1,15 @@
 @import "tailwindcss";
 
 @theme {
-  --color-obsidian-950: #080808;
-  --color-obsidian-900: #0e0e0e;
-  --color-obsidian-800: #161616;
-  --color-steel-700:    #262626;
-  --color-steel-600:    #383838;
-  --color-steel-400:    #8e8e93;
+  --color-obsidian-950: #070708;
+  --color-obsidian-900: #0b0b0b;
+  --color-obsidian-800: #141416;
+  --color-steel-700:    #26262a;
+  --color-steel-600:    #38383e;
+  --color-steel-400:    #8e8e96;
   --color-crimson-600:  #c40500;
   --color-crimson-500:  #e10600;
-  --color-crimson-glow: rgba(225, 6, 0, 0.12);
+  --color-crimson-glow: rgba(225, 6, 0, 0.14);
 
   --color-obsidian: #0b0b0b;
   --color-steel: #1f1f1f;
@@ -17,29 +17,31 @@
   --color-reaper-red: #e10600;
   --color-reaper-red-hover: #c40500;
   --color-text-white: #ffffff;
-  --color-text-muted: #a3a3a3;
-  --color-border-subtle: #2e2e2e;
-  --color-border-strong: #424242;
+  --color-text-muted: #a1a1aa;
+  --color-border-subtle: #242428;
+  --color-border-strong: #3a3a40;
 
-  --font-brand: 'Space Grotesk', 'Inter', system-ui, -apple-system, sans-serif;
+  --font-brand: 'Orbitron', 'Inter', system-ui, -apple-system, sans-serif;
   --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 :root {
   color-scheme: dark;
-  /* RepReaper Brand Tokens */
+  /* RepReaper Brand Tokens v2.0 */
   --rr-color-obsidian: #0B0B0B;
+  --rr-color-surface-1: #111113;
+  --rr-color-surface-2: #18181B;
+  --rr-color-steel: #1F1F1F;
+  --rr-color-steel-elevated: #27272B;
   --rr-color-white: #FFFFFF;
   --rr-color-reaper-red: #E10600;
   --rr-color-reaper-red-hover: #C40500;
-  --rr-color-steel: #1F1F1F;
-  --rr-color-steel-elevated: #262626;
-  --rr-color-border: #2E2E2E;
-  --rr-color-border-strong: #424242;
-  --rr-color-muted: #A3A3A3;
+  --rr-color-border: #26262B;
+  --rr-color-border-strong: #3F3F46;
+  --rr-color-muted: #A1A1AA;
 
-  --rr-font-display: 'Space Grotesk', 'Inter', system-ui, -apple-system, sans-serif;
+  --rr-font-display: 'Orbitron', 'Inter', system-ui, -apple-system, sans-serif;
   --rr-font-body: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
   --rr-space-1: 4px;
@@ -66,6 +68,7 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   line-height: 1.5;
+  overscroll-behavior-y: none;
 }
 
 /* Global Keyboard Focus Ring (WCAG 2.2 AA) */
@@ -85,7 +88,7 @@ body {
 
 .font-brand {
   font-family: var(--font-brand);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
 }
 
 .tabular-nums {
@@ -104,22 +107,63 @@ body {
   min-height: 44px;
 }
 
-/* Card surfaces */
+/* Precision Athletic Surfaces */
+.rr-surface {
+  background: linear-gradient(180deg, rgba(28, 28, 32, 0.72) 0%, rgba(18, 18, 20, 0.92) 100%);
+  border: 1px solid var(--rr-color-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.rr-surface-solid {
+  background-color: #141416;
+  border: 1px solid #26262B;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
 .reaper-card {
-  background-color: #161616;
-  border: 1px solid #262626;
+  background: linear-gradient(180deg, #19191D 0%, #131316 100%);
+  border: 1px solid #26262B;
   border-radius: 0.75rem;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 24px -12px rgba(0, 0, 0, 0.65);
+  transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
 }
 
 .reaper-card:hover {
-  border-color: #3A3A3A;
+  border-color: #3F3F46;
+}
+
+/* Subtle tactical grid pattern */
+.rr-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+/* Subtle diagonal athletic stripe */
+.rr-diagonal-stripes {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.025) 0px,
+    rgba(255, 255, 255, 0.025) 1px,
+    transparent 1px,
+    transparent 10px
+  );
+}
+
+/* Chamfered corner for high-emphasis athletic badges/panels */
+.rr-chamfer {
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+}
+
+.rr-chamfer-sm {
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%);
 }
 
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
@@ -127,12 +171,12 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #2e2e2e;
+  background: #2b2b30;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #484848;
+  background: #484852;
 }
 
 /* Mobile & Touch Ergonomics */
@@ -147,10 +191,6 @@ button, a, input, select, textarea, [role="button"] {
 html {
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
-}
-
-body {
-  overscroll-behavior-y: none;
 }
 
 /* Prevent auto-zooming on focus in iOS Safari */
@@ -195,7 +235,7 @@ body {
 }
 
 /* ==========================================================================
-   RepReaper Clerk Authentication Design Overrides — Minimal Theme
+   RepReaper Clerk Authentication Design Overrides — Precision Theme
    ========================================================================== */
 .cl-rootBox,
 .cl-cardBox {
@@ -213,7 +253,7 @@ body {
   max-width: 100% !important;
 }
 
-/* Hide duplicate generic header on sign-in & sign-up start views since AuthLayout renders the official Orbitron brand header */
+/* Hide duplicate generic header on sign-in & sign-up start views */
 .cl-signIn-start > .cl-header,
 .cl-signUp-start > .cl-header,
 .cl-signIn-root > .cl-card > .cl-header,
@@ -221,7 +261,6 @@ body {
   display: none !important;
 }
 
-/* Retain and style verification headers */
 .cl-headerTitle {
   font-family: var(--font-brand) !important;
   font-weight: 700 !important;
@@ -233,11 +272,10 @@ body {
 .cl-headerSubtitle {
   font-family: var(--font-sans) !important;
   font-size: 0.85rem !important;
-  color: #a3a3a3 !important;
+  color: #a1a1aa !important;
   text-align: center !important;
 }
 
-/* Minimal Clerk Footer Tuning */
 .cl-footer {
   background: transparent !important;
   padding: 0.5rem 0 0 0 !important;
@@ -245,7 +283,7 @@ body {
 }
 
 .cl-footerActionText {
-  color: #a3a3a3 !important;
+  color: #a1a1aa !important;
   font-size: 0.8125rem !important;
 }
 
@@ -261,7 +299,6 @@ body {
   color: #e10600 !important;
 }
 
-/* Dim Clerk watermark to prevent visual noise while complying with badge requirement */
 .cl-internal-b3fm6y,
 .cl-footerPages,
 .cl-footer > :last-child:not(.cl-footerAction) {
@@ -274,4 +311,3 @@ body {
 .cl-footer > :last-child:not(.cl-footerAction):hover {
   opacity: 0.85;
 }
-

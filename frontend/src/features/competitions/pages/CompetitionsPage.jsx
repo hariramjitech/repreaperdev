@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuthContext } from '../../auth/context/AuthContext';
 import { competitionService } from '../../../services/api';
 import CreateCompetitionModal from '../components/CreateCompetitionModal';
+import { PageHeader, Tabs, Button, Card, EmptyState } from '../../../components/ui';
 import {
   Trophy,
   Shield,
@@ -17,14 +18,12 @@ export const CompetitionsPage = () => {
   const navigate = useNavigate();
   const { role, profile } = useAuthContext();
   const [competitions, setCompetitions] = useState([]);
-  const [activeTab, setActiveTab] = useState('ACTIVE'); // 'ALL' | 'ACTIVE' | 'UPCOMING' | 'COMPLETED'
+  const [activeTab, setActiveTab] = useState('ACTIVE');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Create Modal state
   const [createModalOpen, setCreateModalOpen] = useState(false);
 
-  // Join Modal state
   const [selectedComp, setSelectedComp] = useState(null);
   const [passcode, setPasscode] = useState('');
   const [joining, setJoining] = useState(false);
@@ -86,73 +85,41 @@ export const CompetitionsPage = () => {
     }
   };
 
+  const tabItems = [
+    { value: 'ACTIVE', label: 'Live Tournaments' },
+    { value: 'ALL', label: 'All Arenas' },
+    { value: 'UPCOMING', label: 'Upcoming' },
+    { value: 'COMPLETED', label: 'Concluded' },
+  ];
+
   return (
     <div className="min-h-screen bg-[#0B0B0B] text-white py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-36 font-sans">
       <div className="max-w-7xl mx-auto space-y-6">
-        {/* Header Hero */}
-        <div className="border-b border-[#2E2E2E] pb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <Trophy className="w-4 h-4 text-[#E10600]" />
-              <span className="text-xs uppercase tracking-wider text-[#E10600] font-semibold">
-                Gym &amp; Open Competitions
-              </span>
-            </div>
-            <h1 className="text-2xl sm:text-4xl font-brand font-bold text-white tracking-tight uppercase">
-              Competition Arena
-            </h1>
-            <p className="text-sm text-neutral-400 mt-1.5 max-w-xl leading-relaxed">
-              Join open strength challenges or private gym events. Compete by DOTS relative strength or total volume.
-            </p>
-          </div>
+        <PageHeader
+          kicker="Gym & Open Competitions"
+          icon={Trophy}
+          title="Competition Arena"
+          description="Join open strength challenges or private gym events. Compete by DOTS relative strength or total volume."
+          actions={
+            <>
+              {isCoachOrOrganizer && (
+                <Button onClick={() => setCreateModalOpen(true)}>
+                  <Plus className="w-4 h-4" />
+                  <span>Create competition</span>
+                </Button>
+              )}
+              <Button variant="secondary" onClick={() => navigate('/leaderboards')}>
+                <Shield className="w-4 h-4 text-[#E10600]" />
+                <span>Leaderboards</span>
+              </Button>
+            </>
+          }
+        />
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {isCoachOrOrganizer && (
-              <button
-                onClick={() => setCreateModalOpen(true)}
-                className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-[#C40500] text-white rounded-[8px] text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Create competition</span>
-              </button>
-            )}
+        <Tabs items={tabItems} value={activeTab} onChange={setActiveTab} />
 
-            <button
-              onClick={() => navigate('/leaderboards')}
-              className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-[#1F1F1F] hover:bg-[#292929] text-white border border-[#2E2E2E] rounded-[8px] text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
-            >
-              <Shield className="w-4 h-4 text-[#E10600]" />
-              <span>Leaderboards</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Status Filter Tabs */}
-        <div className="flex gap-2 border-b border-[#2E2E2E] overflow-x-auto no-scrollbar">
-          {['ACTIVE', 'ALL', 'UPCOMING', 'COMPLETED'].map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`min-h-[44px] px-4 py-2 text-xs font-semibold uppercase tracking-wider border-b-2 -mb-px transition-colors shrink-0 cursor-pointer ${
-                activeTab === tab
-                  ? 'border-[#E10600] text-white'
-                  : 'border-transparent text-neutral-400 hover:text-white'
-              }`}
-            >
-              {tab === 'ACTIVE'
-                ? 'Live Tournaments'
-                : tab === 'ALL'
-                ? 'All Arenas'
-                : tab === 'UPCOMING'
-                ? 'Upcoming'
-                : 'Concluded'}
-            </button>
-          ))}
-        </div>
-
-        {/* Error Alert */}
         {error && (
-          <div className="p-4 rounded-[8px] bg-red-950/30 border border-red-500/40 flex items-center justify-between text-sm text-red-200">
+          <div className="p-4 rounded-[10px] bg-red-950/30 border border-red-500/40 flex items-center justify-between text-sm text-red-200">
             <div className="flex items-center gap-2">
               <AlertCircle className="w-5 h-5 text-[#E10600] shrink-0" />
               <span>{error}</span>
@@ -160,36 +127,26 @@ export const CompetitionsPage = () => {
           </div>
         )}
 
-        {/* Competitions Grid */}
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {[1, 2, 3].map((i) => (
-              <div
-                key={i}
-                className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-6 space-y-4 animate-pulse"
-              >
-                <div className="h-6 bg-[#262626] rounded w-2/3" />
-                <div className="h-4 bg-[#262626] rounded w-full" />
-                <div className="h-10 bg-[#262626] rounded-[8px] mt-4" />
-              </div>
+              <Card key={i} className="space-y-4 animate-pulse">
+                <div className="h-6 bg-[#24242A] rounded w-2/3" />
+                <div className="h-4 bg-[#24242A] rounded w-full" />
+                <div className="h-10 bg-[#24242A] rounded-[8px] mt-4" />
+              </Card>
             ))}
           </div>
         ) : filteredCompetitions.length === 0 ? (
-          <div className="text-center py-14 bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] p-8 max-w-md mx-auto">
-            <div className="w-14 h-14 rounded-[8px] bg-[#0B0B0B] border border-[#2E2E2E] mx-auto flex items-center justify-center text-neutral-400 mb-4">
-              <Trophy className="w-7 h-7" />
-            </div>
-            <h3 className="text-lg font-bold text-white">No tournaments in this category</h3>
-            <p className="text-sm text-neutral-400 mt-1.5 mb-5 leading-relaxed">
-              Switch to Live Tournaments to see active competitions currently accepting submissions.
-            </p>
-            <button
-              onClick={() => setActiveTab('ACTIVE')}
-              className="min-h-[44px] px-5 py-2.5 bg-[#E10600] hover:bg-[#C40500] text-white text-sm font-semibold rounded-[8px] transition-colors cursor-pointer"
-            >
-              Show live tournaments
-            </button>
-          </div>
+          <EmptyState
+            icon={Trophy}
+            title="No tournaments in this category"
+            description="Switch to Live Tournaments to see active competitions currently accepting submissions."
+            className="max-w-md mx-auto"
+            action={
+              <Button onClick={() => setActiveTab('ACTIVE')}>Show live tournaments</Button>
+            }
+          />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
             {filteredCompetitions.map((comp) => {
@@ -200,52 +157,50 @@ export const CompetitionsPage = () => {
               );
 
               return (
-                <div
+                <Card
                   key={comp._id}
-                  className="bg-[#1F1F1F] border border-[#2E2E2E] hover:border-[#424242] rounded-[12px] p-5 sm:p-6 flex flex-col justify-between transition-colors group"
+                  interactive
+                  accent={isActive}
+                  className="flex flex-col justify-between group"
                 >
                   <div>
-                    {/* Top Badges */}
-                    <div className="flex items-center justify-between gap-2 mb-3">
+                    <div className="flex items-center justify-between gap-2 mb-3.5">
                       <span
-                        className={`text-[11px] px-2.5 py-0.5 rounded-[4px] uppercase font-semibold tracking-wider border ${
+                        className={`text-[11px] px-2.5 py-0.5 rounded-[5px] uppercase font-semibold tracking-wider border ${
                           isActive
-                            ? 'bg-[#E10600]/15 border-[#E10600]/40 text-[#FF4D47]'
+                            ? 'bg-[#E10600]/15 border-[#E10600]/40 text-[#FF5752]'
                             : comp.status === 'UPCOMING'
                             ? 'bg-amber-500/15 border-amber-500/35 text-amber-300'
-                            : 'bg-[#0B0B0B] border-[#2E2E2E] text-neutral-400'
+                            : 'bg-[#0D0D10] border-[#26262C] text-neutral-400'
                         }`}
                       >
                         {isActive ? `Live · ${daysLeft}d left` : comp.status}
                       </span>
 
                       {comp.isPrivate && (
-                        <span className="flex items-center gap-1 text-[11px] font-medium text-neutral-300 bg-[#0B0B0B] border border-[#2E2E2E] px-2 py-0.5 rounded-[4px]">
+                        <span className="flex items-center gap-1 text-[11px] font-medium text-neutral-300 bg-[#0D0D10] border border-[#26262C] px-2 py-0.5 rounded-[5px]">
                           <Lock className="w-3 h-3 text-amber-400" />
                           <span>Private</span>
                         </span>
                       )}
                     </div>
 
-                    {/* Title */}
-                    <h3 className="text-lg font-bold text-white group-hover:text-[#E10600] transition-colors leading-snug mb-2">
+                    <h3 className="font-brand text-lg font-bold text-white group-hover:text-[#FF4D47] transition-colors leading-snug mb-2">
                       {comp.name}
                     </h3>
 
-                    {/* Description */}
                     <p className="text-xs sm:text-sm text-neutral-400 line-clamp-2 mb-4 leading-relaxed">
                       {comp.description}
                     </p>
 
-                    {/* Metrics Meta */}
-                    <div className="space-y-2 bg-[#0B0B0B] border border-[#2E2E2E] rounded-[8px] p-3.5 mb-5 text-xs tabular-nums">
+                    <div className="space-y-2 bg-[#0C0C0E] border border-[#222228] rounded-[9px] p-3.5 mb-5 text-xs tabular-nums">
                       <div className="flex justify-between items-center">
                         <span className="text-neutral-400">Scoring</span>
-                        <span className="text-white font-semibold">{comp.scoringType}</span>
+                        <span className="text-white font-mono font-semibold">{comp.scoringType}</span>
                       </div>
                       <div className="flex justify-between items-center">
                         <span className="text-neutral-400">Combatants</span>
-                        <span className="text-white font-semibold">{comp.participantCount || 0} Lifters</span>
+                        <span className="text-white font-mono font-semibold">{comp.participantCount || 0} Lifters</span>
                       </div>
                       <div className="flex justify-between items-center">
                         <span className="text-neutral-400">Prize</span>
@@ -256,30 +211,30 @@ export const CompetitionsPage = () => {
                     </div>
                   </div>
 
-                  {/* Action CTAs */}
                   <div className="flex flex-col xs:flex-row items-stretch xs:items-center gap-2 pt-2">
-                    <button
+                    <Button
+                      variant="secondary"
                       onClick={() => navigate(`/competitions/${comp._id}`)}
-                      className="w-full xs:flex-1 min-h-[44px] px-3 py-2 bg-[#0B0B0B] hover:bg-[#292929] border border-[#2E2E2E] rounded-[8px] text-xs font-semibold text-white transition-colors text-center cursor-pointer"
+                      className="w-full xs:flex-1 text-xs"
                     >
                       Podium &amp; Rules
-                    </button>
+                    </Button>
                     {isActive && (
-                      <button
+                      <Button
                         onClick={() => {
                           setJoinError(null);
                           setJoinSuccess(null);
                           setPasscode('');
                           setSelectedComp(comp);
                         }}
-                        className="w-full xs:flex-1 min-h-[44px] px-4 py-2 bg-[#E10600] hover:bg-[#C40500] text-white rounded-[8px] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                        className="w-full xs:flex-1 text-xs"
                       >
                         <span>Enter arena</span>
                         <ArrowRight className="w-4 h-4" />
-                      </button>
+                      </Button>
                     )}
                   </div>
-                </div>
+                </Card>
               );
             })}
           </div>
@@ -288,12 +243,16 @@ export const CompetitionsPage = () => {
 
       {/* Join Passcode Modal */}
       {selectedComp && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <form onSubmit={handleJoinCompetition} className="bg-[#1F1F1F] border border-[#2E2E2E] rounded-[12px] w-full max-w-md p-6 space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto scroll-touch">
-            <div className="flex items-center justify-between border-b border-[#2E2E2E] pb-3.5">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+          <form
+            onSubmit={handleJoinCompetition}
+            className="relative overflow-hidden bg-gradient-to-b from-[#1C1C21] to-[#121215] border border-[#2C2C34] rounded-[14px] w-full max-w-md p-6 space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto scroll-touch"
+          >
+            <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-[#E10600] via-[#FF4D47] to-transparent" />
+            <div className="flex items-center justify-between border-b border-[#24242A] pb-3.5">
               <div className="flex items-center gap-2">
                 <Shield className="w-5 h-5 text-[#E10600]" />
-                <h3 className="text-base font-bold text-white">Enroll in Arena</h3>
+                <h3 className="font-brand text-base font-bold text-white uppercase">Enroll in Arena</h3>
               </div>
               <button
                 type="button"
@@ -319,7 +278,7 @@ export const CompetitionsPage = () => {
                     placeholder="Enter private gym passcode..."
                     value={passcode}
                     onChange={(e) => setPasscode(e.target.value)}
-                    className="w-full min-h-[44px] bg-[#0B0B0B] border border-[#2E2E2E] rounded-[8px] px-4 text-sm text-white focus:outline-none focus:border-[#E10600]"
+                    className="w-full min-h-[44px] bg-[#0C0C0E] border border-[#28282E] rounded-[8px] px-4 text-sm text-white focus:outline-none focus:border-[#E10600]"
                   />
                 </div>
               )}
@@ -337,27 +296,18 @@ export const CompetitionsPage = () => {
               )}
             </div>
 
-            <div className="flex gap-3 pt-3 border-t border-[#2E2E2E]">
-              <button
-                type="button"
-                onClick={() => setSelectedComp(null)}
-                className="flex-1 min-h-[44px] bg-[#0B0B0B] hover:bg-[#292929] border border-[#2E2E2E] rounded-[8px] text-sm font-semibold text-white cursor-pointer"
-              >
+            <div className="flex gap-3 pt-3 border-t border-[#24242A]">
+              <Button type="button" variant="secondary" onClick={() => setSelectedComp(null)} className="flex-1">
                 Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={joining}
-                className="flex-1 min-h-[44px] bg-[#E10600] hover:bg-[#C40500] disabled:opacity-50 text-white rounded-[8px] text-sm font-semibold cursor-pointer"
-              >
-                {joining ? 'Joining...' : 'Confirm entry'}
-              </button>
+              </Button>
+              <Button type="submit" loading={joining} className="flex-1">
+                Confirm entry
+              </Button>
             </div>
           </form>
         </div>
       )}
 
-      {/* Coach Forge Battle Arena Modal */}
       <CreateCompetitionModal
         isOpen={createModalOpen}
         onClose={() => setCreateModalOpen(false)}

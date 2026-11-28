@@ -7,7 +7,7 @@ export const Tabs = ({ items = [], value, onChange, variant = 'underline', class
       <div
         role="tablist"
         className={cn(
-          'inline-flex items-center gap-1 p-1 bg-[#141414] border border-[#2E2E2E] rounded-[8px] overflow-x-auto no-scrollbar max-w-full',
+          'inline-flex items-center gap-1 p-1 bg-[#121215] border border-[#26262B] rounded-[10px] overflow-x-auto no-scrollbar max-w-full',
           className
         )}
       >
@@ -22,9 +22,9 @@ export const Tabs = ({ items = [], value, onChange, variant = 'underline', class
               aria-selected={active}
               onClick={() => onChange(item.value)}
               className={cn(
-                'min-h-[38px] px-3.5 py-1.5 rounded-[6px] text-xs font-semibold tracking-wide transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer',
+                'min-h-[38px] px-3.5 py-1.5 rounded-[7px] text-xs font-semibold tracking-wide transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer',
                 active
-                  ? 'bg-[#E10600] text-white'
+                  ? 'bg-[#E10600] text-white shadow-[0_4px_14px_-4px_rgba(225,6,0,0.6)]'
                   : 'text-neutral-400 hover:text-white hover:bg-white/[0.04]'
               )}
             >
@@ -34,7 +34,7 @@ export const Tabs = ({ items = [], value, onChange, variant = 'underline', class
                 <span
                   className={cn(
                     'px-1.5 py-0.5 rounded-[4px] text-[10px] tabular-nums',
-                    active ? 'bg-black/25 text-white' : 'bg-[#1F1F1F] text-neutral-400'
+                    active ? 'bg-black/25 text-white' : 'bg-[#1F1F24] text-neutral-400'
                   )}
                 >
                   {item.count}
@@ -51,7 +51,7 @@ export const Tabs = ({ items = [], value, onChange, variant = 'underline', class
     <div
       role="tablist"
       className={cn(
-        'flex items-center gap-1 sm:gap-2 border-b border-[#2E2E2E] overflow-x-auto no-scrollbar',
+        'flex items-center gap-1 sm:gap-2 border-b border-[#242429] overflow-x-auto no-scrollbar',
         className
       )}
     >
