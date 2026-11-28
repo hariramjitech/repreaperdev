@@ -7,7 +7,6 @@ import {
   Dumbbell,
   Shield,
   Trophy,
-  Flame,
   TrendingUp,
   ChevronRight,
   Activity,
@@ -79,7 +78,7 @@ export const LandingPage = () => {
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[6px] bg-[#16161B] border border-[#2A2A32] mb-6">
                 <span className="w-2 h-2 rounded-full bg-[#E10600] animate-pulse" />
                 <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-neutral-300">
-                  Strength Telemetry &amp; Verified Arena
+                  Strength &amp; Competition
                 </span>
               </div>
 
@@ -231,11 +230,8 @@ export const LandingPage = () => {
       {/* ── CAPABILITIES BENTO ── */}
       <section className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-24">
         <div className="max-w-2xl mb-10">
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#E10600] mb-2">
-            Engineered For Lifters
-          </p>
           <h2 className="font-brand text-2xl sm:text-3xl font-bold text-white uppercase tracking-[-0.02em]">
-            Precision tools. Zero fluff.
+            Built for daily training
           </h2>
         </div>
 
@@ -271,9 +267,6 @@ export const LandingPage = () => {
       <section className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-20 border-t border-[#1E1E23]">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
           <div className="max-w-xl">
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#E10600] mb-2">
-              Competitive Hierarchy
-            </p>
             <h2 className="font-brand text-2xl sm:text-3xl font-bold text-white uppercase tracking-[-0.02em]">
               Rank progression
             </h2>
@@ -322,15 +315,11 @@ export const LandingPage = () => {
         <div className="relative overflow-hidden rounded-[14px] bg-gradient-to-br from-[#1C1C22] via-[#141418] to-[#0E0E11] border border-[#2C2C34] p-8 sm:p-12 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-[#E10600] via-[#FF4D47] to-transparent" />
           <div className="max-w-xl">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#FF4D47] mb-2">
-              <Flame className="w-4 h-4 text-[#E10600]" />
-              <span>Ready to step onto the platform?</span>
-            </div>
             <h2 className="font-brand text-2xl sm:text-3xl font-bold text-white uppercase tracking-tight">
-              Show your strength.
+              Ready to train?
             </h2>
             <p className="mt-2 text-sm text-neutral-400">
-              Create your athlete profile in 60 seconds and start logging verified sets today.
+              Create your account and start logging sets today.
             </p>
           </div>
           <Link

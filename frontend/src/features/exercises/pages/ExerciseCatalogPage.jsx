@@ -226,10 +226,10 @@ export const ExerciseCatalogPage = () => {
     <div className="min-h-screen bg-[#0B0B0B] text-white py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-36 font-sans">
       <div className="max-w-7xl mx-auto space-y-6">
         <PageHeader
-          kicker="Interactive Anatomy & Exercise Codex"
+          kicker="Exercise Library"
           icon={Dumbbell}
-          title="Exercise Codex"
-          description="Tap any muscle on the body diagram to learn what it does and browse live exercises, coaching cues, and equipment swaps."
+          title="Exercises"
+          description="Tap any muscle on the body map to see what muscles are there and list the exercises for it."
           actions={
             <>
               <Button
@@ -377,11 +377,11 @@ export const ExerciseCatalogPage = () => {
             <span>
               {activeDiagramRegion ? (
                 <>
-                  Showing <strong className="text-white">{activeDiagramRegion.label}</strong> movements ({filteredExercises.length} loaded · {catalogTotal ?? exercises.length} total)
+                  Workouts for <strong className="text-white">{activeDiagramRegion.label}</strong> ({filteredExercises.length} shown · {catalogTotal ?? exercises.length} total)
                 </>
               ) : (
                 <>
-                  {filteredExercises.length} matching exercises · {catalogTotal ?? exercises.length} in the catalogue
+                  {filteredExercises.length} exercises · {catalogTotal ?? exercises.length} in library
                 </>
               )}
             </span>
