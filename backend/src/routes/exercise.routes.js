@@ -26,6 +26,14 @@ router.get('/', validate(queryExercisesSchema), exerciseController.listExercises
 router.get('/smart-search', exerciseController.smartSearchExercises);
 router.post('/smart-search', exerciseController.smartSearchExercises);
 
+// POST /api/v1/exercises/discover — Gemini AI lookup & save to shared exercise catalogue
+router.post(
+  '/discover',
+  requireApiAuth,
+  authenticateAndSyncUser,
+  exerciseController.discoverExercise
+);
+
 router.get(
   '/admin/catalog',
   requireApiAuth,

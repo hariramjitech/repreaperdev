@@ -112,6 +112,7 @@ export const profileService = {
 
 export const exerciseService = {
   list: (params = {}) => apiClient.get('/exercises', { params }),
+  discover: (query) => apiClient.post('/exercises/discover', { query }),
   getById: (id) => apiClient.get(`/exercises/${id}`),
   getLastPerformance: (id) => apiClient.get(`/exercises/${id}/last-performance`),
   adminList: (params = {}) => apiClient.get('/exercises/admin/catalog', { params }),

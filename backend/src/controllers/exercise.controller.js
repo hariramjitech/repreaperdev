@@ -100,6 +100,21 @@ const smartSearchExercises = asyncHandler(async (req, res) => {
 });
 
 /**
+ * @desc    Discover a new exercise via Gemini AI and save it to the shared database
+ * @route   POST /api/v1/exercises/discover
+ * @access  Private (Authenticated)
+ */
+const discoverExercise = asyncHandler(async (req, res) => {
+  const query = req.body?.query || req.body?.name || req.query?.q || '';
+  const result = await exerciseService.discoverAndSaveExercise(query);
+  return ApiResponse.success(
+    res,
+    result,
+    result.created ? 'Exercise added to database via AI' : 'Exercise found in database'
+  );
+});
+
+/**
  * @desc    Get athlete's last performance for an exercise (ghost values)
  * @route   GET /api/v1/exercises/:id/last-performance
  * @access  Private
@@ -115,6 +130,7 @@ module.exports = {
   listExercises,
   listAdminExercises,
   smartSearchExercises,
+  discoverExercise,
   getExerciseById,
   getLastPerformance,
   createExercise,

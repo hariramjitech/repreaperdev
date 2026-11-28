@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { X, Search, Dumbbell, Plus, Loader2, Activity } from 'lucide-react';
+import { X, Search, Dumbbell, Plus, Loader2, Activity, Sparkles } from 'lucide-react';
 import { exerciseService } from '../../../services/api';
 import { matchesExerciseSearch } from '../../../utils/exerciseSearch';
 import InteractiveMuscleMap, { getMuscleRegionById } from '../../../components/shared/InteractiveMuscleMap';
@@ -16,6 +16,8 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
   const [selectedEquipment, setSelectedEquipment] = useState('ALL');
   const [showBodyMap, setShowBodyMap] = useState(false);
   const [selectedDiagramMuscle, setSelectedDiagramMuscle] = useState(null);
+  const [discovering, setDiscovering] = useState(false);
+  const [discoverError, setDiscoverError] = useState('');
 
   useEffect(() => {
     if (!isOpen) return;
@@ -52,17 +54,20 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
   const filteredExercises = useMemo(() => {
     return exercises.filter((ex) => {
       const name = ex.canonicalName || ex.name || '';
+      const aliases = (ex.aliases || []).join(' ');
       const equip = (ex.equipmentRequired || ex.equipment || '').toUpperCase();
       const category = (ex.category || '').toUpperCase();
       const primaryMuscle = (ex.primaryMuscle || '').toUpperCase();
       const muscles = (ex.targetMuscleGroups || []).join(' ').toUpperCase();
 
       if (search.trim()) {
+        const q = search.toLowerCase();
         const matchesQuery =
           matchesExerciseSearch(name, search) ||
-          name.toLowerCase().includes(search.toLowerCase()) ||
-          equip.toLowerCase().includes(search.toLowerCase()) ||
-          primaryMuscle.toLowerCase().includes(search.toLowerCase());
+          name.toLowerCase().includes(q) ||
+          aliases.toLowerCase().includes(q) ||
+          equip.toLowerCase().includes(q) ||
+          primaryMuscle.toLowerCase().includes(q);
         if (!matchesQuery) return false;
       }
 
@@ -81,6 +86,25 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
       return true;
     });
   }, [exercises, search, selectedCategory, selectedEquipment, selectedDiagramMuscle]);
+
+  const handleDiscoverAndSelect = async () => {
+    const q = search.trim();
+    if (q.length < 2 || discovering) return;
+    setDiscovering(true);
+    setDiscoverError('');
+    try {
+      const res = await exerciseService.discover(q);
+      const saved = res?.data?.exercise || res?.exercise;
+      if (!saved) throw new Error('Could not generate exercise.');
+      setExercises((prev) => [saved, ...prev]);
+      onSelectExercise(saved);
+      onClose();
+    } catch (err) {
+      setDiscoverError(err?.response?.data?.message || err?.message || 'AI lookup failed.');
+    } finally {
+      setDiscovering(false);
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -134,8 +158,11 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
             <input
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search exercise name, muscle, or equipment..."
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setDiscoverError('');
+              }}
+              placeholder="Search exercise or common name..."
               autoFocus
               className="w-full min-h-[44px] bg-[#0B0B0D] border border-[#28282E] rounded-[9px] pl-10 pr-4 text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-[#E10600]"
             />
@@ -202,8 +229,24 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
               {fetchError}
             </div>
           ) : filteredExercises.length === 0 ? (
-            <div className="text-center py-12 text-neutral-400 text-sm">
-              No exercises match your search.
+            <div className="text-center py-10 space-y-3">
+              <p className="text-neutral-400 text-sm">
+                {search.trim().length >= 2
+                  ? `"${search.trim()}" wasn't found in the library.`
+                  : 'No exercises match your search.'}
+              </p>
+              {search.trim().length >= 2 && (
+                <button
+                  type="button"
+                  disabled={discovering}
+                  onClick={handleDiscoverAndSelect}
+                  className="min-h-[42px] px-4 py-2 rounded-[9px] bg-[#E10600] hover:bg-[#C90500] text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  {discovering ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                  <span>{discovering ? 'Adding to database...' : `Add "${search.trim()}" with Gemini AI & Use`}</span>
+                </button>
+              )}
+              {discoverError && <p className="text-xs text-red-400">{discoverError}</p>}
             </div>
           ) : (
             <div className="space-y-1.5">
@@ -226,6 +269,11 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
                       <div className="text-sm font-semibold text-white group-hover:text-[#FF4D47] transition-colors truncate">
                         {name}
                       </div>
+                      {Array.isArray(ex.aliases) && ex.aliases.length > 0 && (
+                        <div className="text-[11px] text-neutral-400 truncate">
+                          Also: {ex.aliases.slice(0, 2).join(', ')}
+                        </div>
+                      )}
                       <div className="flex items-center gap-2 text-[11px] font-mono text-neutral-400 mt-0.5">
                         <span className="uppercase">{muscle}</span>
                         <span>•</span>

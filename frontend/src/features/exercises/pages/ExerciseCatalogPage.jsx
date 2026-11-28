@@ -15,7 +15,31 @@ import {
   Play,
   ChevronDown,
   ChevronUp,
+  SlidersHorizontal,
+  Plus,
 } from 'lucide-react';
+
+const EQUIPMENT_OPTIONS = [
+  { value: 'ALL', label: 'All Gear' },
+  { value: 'BARBELL', label: 'Barbell' },
+  { value: 'DUMBBELLS', label: 'Dumbbells' },
+  { value: 'CABLES', label: 'Cables' },
+  { value: 'MACHINES', label: 'Machines' },
+  { value: 'BODYWEIGHT', label: 'Bodyweight' },
+  { value: 'KETTLEBELL', label: 'Kettlebell' },
+  { value: 'PULL_UP_BAR', label: 'Pull-Up Bar' },
+  { value: 'RESISTANCE_BANDS', label: 'Bands' },
+];
+
+const SKILL_OPTIONS = [
+  { value: 'ALL', label: 'All Levels' },
+  { value: 'BEGINNER', label: 'Beginner' },
+  { value: 'INTERMEDIATE', label: 'Intermediate' },
+  { value: 'ADVANCED', label: 'Advanced' },
+];
+
+const REGION_OPTIONS = ['ALL', 'CHEST', 'BACK', 'LEGS', 'SHOULDERS', 'ARMS', 'CORE'];
+const MOVEMENT_OPTIONS = ['ALL', 'SQUAT', 'HINGE', 'PUSH_HORIZONTAL', 'PUSH_VERTICAL', 'PULL_HORIZONTAL', 'PULL_VERTICAL', 'CARRY', 'CORE', 'ISOLATION'];
 
 export const ExerciseCatalogPage = () => {
   const navigate = useNavigate();
@@ -34,6 +58,11 @@ export const ExerciseCatalogPage = () => {
   const [selectedEquipment, setSelectedEquipment] = useState('ALL');
   const [selectedMovement, setSelectedMovement] = useState('ALL');
   const [selectedSkillLevel, setSelectedSkillLevel] = useState('ALL');
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
+
+  // Gemini AI Discovery state
+  const [discovering, setDiscovering] = useState(false);
+  const [discoverMessage, setDiscoverMessage] = useState(null);
 
   // Selected exercise for detail/substitution modal
   const [activeExercise, setActiveExercise] = useState(null);
@@ -47,7 +76,6 @@ export const ExerciseCatalogPage = () => {
   const [hasMore, setHasMore] = useState(false);
   const [debouncedSearch, setDebouncedSearch] = useState('');
 
-  // Debounce search input by 300ms
   useEffect(() => {
     const handler = setTimeout(() => {
       setDebouncedSearch(searchQuery.trim());
@@ -71,7 +99,37 @@ export const ExerciseCatalogPage = () => {
   const handleMovementChange = (val) => { setSelectedMovement(val); setPage(1); };
   const handleSkillLevelChange = (val) => { setSelectedSkillLevel(val); setPage(1); };
 
-  // Server-side paginated & indexed search (100% data-driven from backend API)
+  const formatLoadedExercise = (exercise) => {
+    const muscleGroups = [
+      exercise.primaryMuscle,
+      ...(exercise.secondaryMuscles || []),
+    ].filter(Boolean);
+    const muscleText = muscleGroups.join(' ').toUpperCase();
+    const category = exercise.category || (muscleText.includes('CHEST') || muscleText.includes('PECTOR')
+      ? 'CHEST'
+      : muscleText.includes('BACK') || muscleText.includes('LAT') || muscleText.includes('TRAPEZ')
+        ? 'BACK'
+        : muscleText.includes('QUAD') || muscleText.includes('HAMSTRING') || muscleText.includes('GLUTE') || muscleText.includes('CALF')
+          ? 'LEGS'
+          : muscleText.includes('DELTOID') || muscleText.includes('SHOULDER')
+            ? 'SHOULDERS'
+            : muscleText.includes('BICEP') || muscleText.includes('TRICEP') || muscleText.includes('FOREARM')
+              ? 'ARMS'
+              : muscleText.includes('ABDOM') || muscleText.includes('CORE')
+                ? 'CORE'
+                : 'OTHER');
+    return {
+      ...exercise,
+      name: exercise.canonicalName || exercise.name || 'Exercise',
+      equipment: exercise.equipmentRequired || exercise.equipment || '—',
+      category,
+      targetMuscleGroups: exercise.targetMuscleGroups && exercise.targetMuscleGroups.length > 0
+        ? exercise.targetMuscleGroups
+        : muscleGroups,
+    };
+  };
+
+  // Server-side paginated & relevance-ranked search
   useEffect(() => {
     let isCurrent = true;
     async function fetchExercises() {
@@ -113,35 +171,7 @@ export const ExerciseCatalogPage = () => {
 
         if (!isCurrent) return;
 
-        const formatted = rawExercises.map((exercise) => {
-          const muscleGroups = [
-            exercise.primaryMuscle,
-            ...(exercise.secondaryMuscles || []),
-          ].filter(Boolean);
-          const muscleText = muscleGroups.join(' ').toUpperCase();
-          const category = exercise.category || (muscleText.includes('CHEST') || muscleText.includes('PECTOR')
-            ? 'CHEST'
-            : muscleText.includes('BACK') || muscleText.includes('LAT') || muscleText.includes('TRAPEZ')
-              ? 'BACK'
-              : muscleText.includes('QUAD') || muscleText.includes('HAMSTRING') || muscleText.includes('GLUTE') || muscleText.includes('CALF')
-                ? 'LEGS'
-                : muscleText.includes('DELTOID') || muscleText.includes('SHOULDER')
-                  ? 'SHOULDERS'
-                  : muscleText.includes('BICEP') || muscleText.includes('TRICEP') || muscleText.includes('FOREARM')
-                    ? 'ARMS'
-                    : muscleText.includes('ABDOM') || muscleText.includes('CORE')
-                      ? 'CORE'
-                      : 'OTHER');
-          return {
-            ...exercise,
-            name: exercise.canonicalName || exercise.name || 'Exercise',
-            equipment: exercise.equipmentRequired || exercise.equipment || '—',
-            category,
-            targetMuscleGroups: exercise.targetMuscleGroups && exercise.targetMuscleGroups.length > 0
-              ? exercise.targetMuscleGroups
-              : muscleGroups,
-          };
-        });
+        const formatted = rawExercises.map(formatLoadedExercise);
 
         setCatalogTotal(total);
         setHasMore(more);
@@ -164,6 +194,43 @@ export const ExerciseCatalogPage = () => {
       isCurrent = false;
     };
   }, [debouncedSearch, selectedDiagramMuscle, selectedMuscle, selectedEquipment, selectedMovement, selectedSkillLevel, page]);
+
+  // Discover new exercise via Gemini AI & save to MongoDB for everyone
+  const handleDiscoverWithGemini = async () => {
+    const q = searchQuery.trim();
+    if (q.length < 2 || discovering) return;
+
+    setDiscovering(true);
+    setDiscoverMessage(null);
+    setError(null);
+    try {
+      const res = await exerciseService.discover(q);
+      const data = res?.data || res;
+      const savedExercise = data?.exercise;
+      if (!savedExercise) {
+        throw new Error('No exercise was returned by AI.');
+      }
+      const formatted = formatLoadedExercise(savedExercise);
+      setExercises((prev) => {
+        const exists = prev.some((item) => item._id === formatted._id);
+        return exists ? prev : [formatted, ...prev];
+      });
+      setDiscoverMessage({
+        type: 'SUCCESS',
+        text: data.created
+          ? `Added "${formatted.name}" to the shared database for everyone.`
+          : `Found "${formatted.name}" in the database.`,
+      });
+      setActiveExercise(formatted);
+    } catch (err) {
+      setDiscoverMessage({
+        type: 'ERROR',
+        text: err?.response?.data?.message || err?.message || 'Could not look up this exercise right now.',
+      });
+    } finally {
+      setDiscovering(false);
+    }
+  };
 
   const openExerciseDetails = async (exercise) => {
     const requestId = ++detailRequestRef.current;
@@ -214,13 +281,26 @@ export const ExerciseCatalogPage = () => {
     }
   };
 
+  const resetAllFilters = () => {
+    setSearchQuery('');
+    setSelectedDiagramMuscle(null);
+    setSelectedMuscle('ALL');
+    setSelectedEquipment('ALL');
+    setSelectedMovement('ALL');
+    setSelectedSkillLevel('ALL');
+    setDiscoverMessage(null);
+    setPage(1);
+  };
+
   const filteredExercises = exercises;
   const activeDiagramRegion = selectedDiagramMuscle ? getMuscleRegionById(selectedDiagramMuscle) : null;
-
-  const muscleCategories = ['ALL', 'CHEST', 'BACK', 'LEGS', 'SHOULDERS', 'ARMS', 'CORE', 'OTHER'];
-  const equipmentTypes = ['ALL', 'BARBELL', 'DUMBBELLS', 'CABLES', 'MACHINES', 'BODYWEIGHT', 'KETTLEBELL', 'PULL_UP_BAR', 'RESISTANCE_BANDS', 'FULL_GYM'];
-  const movementPatterns = ['ALL', 'SQUAT', 'HINGE', 'PUSH_HORIZONTAL', 'PUSH_VERTICAL', 'PULL_HORIZONTAL', 'PULL_VERTICAL', 'CARRY', 'CORE', 'ISOLATION'];
-  const skillLevels = ['ALL', 'BEGINNER', 'INTERMEDIATE', 'ADVANCED'];
+  const hasAnyFilter =
+    Boolean(selectedDiagramMuscle) ||
+    selectedMuscle !== 'ALL' ||
+    selectedEquipment !== 'ALL' ||
+    selectedMovement !== 'ALL' ||
+    selectedSkillLevel !== 'ALL' ||
+    Boolean(searchQuery.trim());
 
   return (
     <div className="min-h-screen bg-[#0B0B0B] text-white py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-36 font-sans">
@@ -232,10 +312,7 @@ export const ExerciseCatalogPage = () => {
           description="Tap any muscle on the body map to see what muscles are there and list the exercises for it."
           actions={
             <>
-              <Button
-                variant="secondary"
-                onClick={() => setShowBodyMap((v) => !v)}
-              >
+              <Button variant="secondary" onClick={() => setShowBodyMap((v) => !v)}>
                 {showBodyMap ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                 <span>{showBodyMap ? 'Hide Body Map' : 'Show Body Map'}</span>
               </Button>
@@ -254,7 +331,7 @@ export const ExerciseCatalogPage = () => {
           }
         />
 
-        {/* Interactive Body & Muscle Diagram */}
+        {/* Interactive 3D Body & Muscle Diagram */}
         {showBodyMap && (
           <InteractiveMuscleMap
             selectedMuscleId={selectedDiagramMuscle}
@@ -262,106 +339,165 @@ export const ExerciseCatalogPage = () => {
           />
         )}
 
-        {/* Search & Filters Section */}
-        <Card className="space-y-4">
-          <div className="relative">
-            <Search className="w-4 h-4 text-neutral-400 absolute left-4 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Search exercises, muscles, equipment, or coaching cues..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full min-h-[46px] bg-[#0C0C0E] border border-[#28282E] rounded-[9px] pl-11 pr-12 text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-[#E10600] transition-colors"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery('')}
-                aria-label="Clear search"
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-white p-1 cursor-pointer"
+        {/* Clean Search & Filter Bar */}
+        <Card className="space-y-3.5">
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-neutral-400 absolute left-4 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Search by exercise or common name (e.g. bicep curl, chest fly, squat)..."
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setDiscoverMessage(null);
+                }}
+                className="w-full min-h-[46px] bg-[#0C0C0E] border border-[#28282E] rounded-[9px] pl-11 pr-11 text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-[#E10600] transition-colors"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => {
+                    setSearchQuery('');
+                    setDiscoverMessage(null);
+                  }}
+                  aria-label="Clear search"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-white p-1 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            {searchQuery.trim().length >= 2 && (
+              <Button
+                variant="secondary"
+                loading={discovering}
+                onClick={handleDiscoverWithGemini}
+                className="shrink-0"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <Sparkles className="w-4 h-4 text-[#E10600]" />
+                <span>Add &ldquo;{searchQuery.trim()}&rdquo; with AI</span>
+              </Button>
             )}
           </div>
 
+          {/* Primary Filters: Equipment & Level */}
           <div className="space-y-2.5 pt-1">
             <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar scroll-touch">
-              <span className="text-[11px] font-semibold uppercase text-neutral-400 shrink-0 min-w-[54px]">Region:</span>
+              <span className="text-[11px] font-semibold uppercase text-neutral-400 shrink-0 min-w-[46px]">Gear:</span>
               <div className="flex items-center gap-1.5 shrink-0">
-                {muscleCategories.map((cat) => (
+                {EQUIPMENT_OPTIONS.map((eq) => (
                   <button
-                    key={cat}
-                    onClick={() => handleMuscleChange(cat)}
-                    className={`min-h-[34px] px-3 rounded-[6px] text-[11px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
-                      selectedMuscle === cat && !selectedDiagramMuscle
-                        ? 'bg-[#E10600] text-white'
-                        : 'bg-[#0C0C0E] border border-[#26262C] text-neutral-400 hover:text-white'
+                    key={eq.value}
+                    onClick={() => handleEquipmentChange(eq.value)}
+                    className={`min-h-[34px] px-3 rounded-[7px] text-xs font-medium transition-colors cursor-pointer ${
+                      selectedEquipment === eq.value
+                        ? 'bg-[#E10600] text-white font-semibold'
+                        : 'bg-[#0C0C0E] border border-[#26262C] text-neutral-300 hover:text-white'
                     }`}
                   >
-                    {cat}
+                    {eq.label}
                   </button>
                 ))}
               </div>
             </div>
 
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar scroll-touch">
-              <span className="text-[11px] font-semibold uppercase text-neutral-400 shrink-0 min-w-[54px]">Gear:</span>
-              <div className="flex items-center gap-1.5 shrink-0">
-                {equipmentTypes.map((eq) => (
-                  <button
-                    key={eq}
-                    onClick={() => handleEquipmentChange(eq)}
-                    className={`min-h-[34px] px-3 rounded-[6px] text-[11px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
-                      selectedEquipment === eq
-                        ? 'bg-[#E10600] text-white'
-                        : 'bg-[#0C0C0E] border border-[#26262C] text-neutral-400 hover:text-white'
-                    }`}
-                  >
-                    {eq.replaceAll('_', ' ')}
-                  </button>
-                ))}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar scroll-touch">
+                <span className="text-[11px] font-semibold uppercase text-neutral-400 shrink-0 min-w-[46px]">Level:</span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {SKILL_OPTIONS.map((lvl) => (
+                    <button
+                      key={lvl.value}
+                      onClick={() => handleSkillLevelChange(lvl.value)}
+                      className={`min-h-[34px] px-3 rounded-[7px] text-xs font-medium transition-colors cursor-pointer ${
+                        selectedSkillLevel === lvl.value
+                          ? 'bg-[#E10600] text-white font-semibold'
+                          : 'bg-[#0C0C0E] border border-[#26262C] text-neutral-300 hover:text-white'
+                      }`}
+                    >
+                      {lvl.label}
+                    </button>
+                  ))}
+                </div>
               </div>
+
+              <button
+                type="button"
+                onClick={() => setShowMoreFilters((v) => !v)}
+                className="min-h-[34px] px-3 rounded-[7px] bg-[#121216] border border-[#26262C] text-xs font-medium text-neutral-300 hover:text-white flex items-center gap-1.5 cursor-pointer"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 text-[#E10600]" />
+                <span>{showMoreFilters ? 'Less filters' : 'More filters'}</span>
+              </button>
             </div>
 
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar scroll-touch">
-              <span className="text-[11px] font-semibold uppercase text-neutral-400 shrink-0 min-w-[54px]">Pattern:</span>
-              <div className="flex items-center gap-1.5 shrink-0">
-                {movementPatterns.map((pat) => (
-                  <button
-                    key={pat}
-                    onClick={() => handleMovementChange(pat)}
-                    className={`min-h-[36px] px-3 rounded-[6px] text-[11px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
-                      selectedMovement === pat
-                        ? 'bg-[#E10600] text-white'
-                        : 'bg-[#0C0C0E] border border-[#26262C] text-neutral-400 hover:text-white'
-                    }`}
-                  >
-                    {pat.replaceAll('_', ' ')}
-                  </button>
-                ))}
-              </div>
-            </div>
+            {/* Optional Advanced Filters */}
+            {showMoreFilters && (
+              <div className="pt-2 border-t border-[#222228] space-y-2.5">
+                <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar scroll-touch">
+                  <span className="text-[11px] font-semibold uppercase text-neutral-400 shrink-0 min-w-[54px]">Region:</span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {REGION_OPTIONS.map((cat) => (
+                      <button
+                        key={cat}
+                        onClick={() => handleMuscleChange(cat)}
+                        className={`min-h-[32px] px-2.5 rounded-[6px] text-[11px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+                          selectedMuscle === cat && !selectedDiagramMuscle
+                            ? 'bg-[#E10600] text-white'
+                            : 'bg-[#0C0C0E] border border-[#26262C] text-neutral-400 hover:text-white'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar scroll-touch">
-              <span className="text-[11px] font-semibold uppercase text-neutral-400 shrink-0 min-w-[54px]">Skill:</span>
-              <div className="flex items-center gap-1.5 shrink-0">
-                {skillLevels.map((level) => (
-                  <button
-                    key={level}
-                    onClick={() => handleSkillLevelChange(level)}
-                    className={`min-h-[36px] px-3 rounded-[6px] text-[11px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
-                      selectedSkillLevel === level
-                        ? 'bg-[#E10600] text-white'
-                        : 'bg-[#0C0C0E] border border-[#26262C] text-neutral-400 hover:text-white'
-                    }`}
-                  >
-                    {level}
-                  </button>
-                ))}
+                <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar scroll-touch">
+                  <span className="text-[11px] font-semibold uppercase text-neutral-400 shrink-0 min-w-[54px]">Pattern:</span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {MOVEMENT_OPTIONS.map((pat) => (
+                      <button
+                        key={pat}
+                        onClick={() => handleMovementChange(pat)}
+                        className={`min-h-[32px] px-2.5 rounded-[6px] text-[11px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+                          selectedMovement === pat
+                            ? 'bg-[#E10600] text-white'
+                            : 'bg-[#0C0C0E] border border-[#26262C] text-neutral-400 hover:text-white'
+                        }`}
+                      >
+                        {pat.replaceAll('_', ' ')}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </Card>
+
+        {discoverMessage && (
+          <div
+            className={`p-4 rounded-[10px] border text-xs sm:text-sm flex items-center justify-between ${
+              discoverMessage.type === 'SUCCESS'
+                ? 'bg-emerald-950/30 border-emerald-500/40 text-emerald-200'
+                : 'bg-red-950/30 border-red-500/40 text-red-200'
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 shrink-0" />
+              <span>{discoverMessage.text}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDiscoverMessage(null)}
+              className="text-xs uppercase font-semibold opacity-80 hover:opacity-100 cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         {error && (
           <div className="p-4 rounded-[10px] bg-red-950/40 border border-red-500/40 flex items-center justify-between text-xs sm:text-sm text-red-200">
@@ -385,18 +521,10 @@ export const ExerciseCatalogPage = () => {
                 </>
               )}
             </span>
-            {(selectedDiagramMuscle || selectedMuscle !== 'ALL' || selectedEquipment !== 'ALL' || selectedMovement !== 'ALL' || selectedSkillLevel !== 'ALL' || searchQuery) && (
+            {hasAnyFilter && (
               <button
                 type="button"
-                onClick={() => {
-                  setSearchQuery('');
-                  setSelectedDiagramMuscle(null);
-                  setSelectedMuscle('ALL');
-                  setSelectedEquipment('ALL');
-                  setSelectedMovement('ALL');
-                  setSelectedSkillLevel('ALL');
-                  setPage(1);
-                }}
+                onClick={resetAllFilters}
                 className="text-xs font-semibold text-[#FF5752] hover:text-white transition-colors cursor-pointer"
               >
                 Reset all filters
@@ -418,23 +546,25 @@ export const ExerciseCatalogPage = () => {
         ) : filteredExercises.length === 0 ? (
           <EmptyState
             icon={Dumbbell}
-            title="No Movements Found"
-            description="No exercises match your current muscle or filter combination. Try clearing your search query or reset filters."
-            className="max-w-md mx-auto"
+            title="No Exercises Found"
+            description={
+              searchQuery.trim().length >= 2
+                ? `"${searchQuery.trim()}" isn't in the library yet. Look it up with Gemini AI and add it to the database so everyone can use it.`
+                : 'No exercises match your current filters. Try clearing your filters.'
+            }
+            className="max-w-lg mx-auto"
             action={
-              <Button
-                onClick={() => {
-                  setSearchQuery('');
-                  setSelectedDiagramMuscle(null);
-                  setSelectedMuscle('ALL');
-                  setSelectedEquipment('ALL');
-                  setSelectedMovement('ALL');
-                  setSelectedSkillLevel('ALL');
-                  setPage(1);
-                }}
-              >
-                Reset Filters
-              </Button>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                {searchQuery.trim().length >= 2 && (
+                  <Button loading={discovering} onClick={handleDiscoverWithGemini}>
+                    <Plus className="w-4 h-4" />
+                    <span>Find &amp; Add &ldquo;{searchQuery.trim()}&rdquo; with AI</span>
+                  </Button>
+                )}
+                <Button variant="secondary" onClick={resetAllFilters}>
+                  Reset Filters
+                </Button>
+              </div>
             }
           />
         ) : (
@@ -449,7 +579,7 @@ export const ExerciseCatalogPage = () => {
                   className="text-left w-full reaper-card p-5 flex flex-col justify-between cursor-pointer group active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E10600]"
                 >
                   <div>
-                    <div className="flex items-start justify-between gap-2 mb-2">
+                    <div className="flex items-start justify-between gap-2 mb-1.5">
                       <h3 className="text-sm sm:text-base font-bold text-white group-hover:text-[#FF4D47] transition-colors leading-snug">
                         {ex.canonicalName || ex.name}
                       </h3>
@@ -458,13 +588,19 @@ export const ExerciseCatalogPage = () => {
                       </span>
                     </div>
 
+                    {Array.isArray(ex.aliases) && ex.aliases.length > 0 && (
+                      <p className="text-[11px] text-neutral-400 mb-2 truncate">
+                        Also called: {ex.aliases.slice(0, 2).join(', ')}
+                      </p>
+                    )}
+
                     <div className="flex items-center flex-wrap gap-2 mb-3">
                       <span className="text-[11px] font-mono text-[#E10600] font-semibold uppercase">
-                        {(ex.movementPattern || 'COMPOUND').replaceAll('_', ' ')}
+                        {ex.primaryMuscle || ex.category}
                       </span>
                       <span className="text-neutral-600">•</span>
                       <span className="text-[11px] text-neutral-400 font-mono">
-                        {ex.skillLevel || 'ALL LEVELS'}
+                        {ex.skillLevel || 'BEGINNER'}
                       </span>
                     </div>
 
@@ -495,12 +631,8 @@ export const ExerciseCatalogPage = () => {
 
             {hasMore && (
               <div className="flex justify-center pt-4">
-                <Button
-                  variant="secondary"
-                  loading={loading}
-                  onClick={() => setPage((p) => p + 1)}
-                >
-                  <span>{loading ? 'Retrieving movements...' : 'Load More Movements'}</span>
+                <Button variant="secondary" loading={loading} onClick={() => setPage((p) => p + 1)}>
+                  <span>{loading ? 'Loading...' : 'Load More Exercises'}</span>
                   <ArrowRight className="w-4 h-4 text-[#E10600]" />
                 </Button>
               </div>
@@ -509,7 +641,7 @@ export const ExerciseCatalogPage = () => {
         )}
       </div>
 
-      {/* Exercise Detail & Biomechanical Substitution Modal */}
+      {/* Exercise Detail & Substitution Modal */}
       {activeExercise && (
         <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3.5 sm:p-6 animate-in fade-in duration-200">
           <div className="relative bg-gradient-to-b from-[#1B1B20] to-[#121215] border border-[#2B2B33] rounded-[14px] w-full max-w-xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
@@ -517,11 +649,16 @@ export const ExerciseCatalogPage = () => {
             <div className="p-5 border-b border-[#24242A] flex items-center justify-between">
               <div>
                 <span className="text-[10px] font-mono uppercase tracking-widest text-[#FF5752] font-bold">
-                  {activeExercise.equipmentRequired || activeExercise.equipment} • {activeExercise.skillLevel || 'ALL LEVELS'} • {(activeExercise.movementPattern || 'STRENGTH').replaceAll('_', ' ')}
+                  {activeExercise.equipmentRequired || activeExercise.equipment} • {activeExercise.skillLevel || 'BEGINNER'} • {(activeExercise.movementPattern || 'STRENGTH').replaceAll('_', ' ')}
                 </span>
                 <h2 className="text-lg sm:text-xl font-bold font-brand text-white mt-0.5">
                   {activeExercise.canonicalName || activeExercise.name}
                 </h2>
+                {Array.isArray(activeExercise.aliases) && activeExercise.aliases.length > 0 && (
+                  <p className="text-xs text-neutral-400 mt-0.5">
+                    Common names: {activeExercise.aliases.join(', ')}
+                  </p>
+                )}
               </div>
               <button
                 onClick={() => {

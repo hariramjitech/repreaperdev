@@ -323,6 +323,107 @@ function fallbackHeuristicSearch(query, catalogNames, limit = 10) {
   }));
 }
 
+const VALID_MOVEMENT_PATTERNS = new Set([
+  'SQUAT', 'HINGE', 'PUSH_HORIZONTAL', 'PUSH_VERTICAL',
+  'PULL_HORIZONTAL', 'PULL_VERTICAL', 'CARRY', 'CORE', 'ISOLATION',
+]);
+
+const VALID_EQUIPMENT_TYPES = new Set([
+  'BODYWEIGHT', 'DUMBBELLS', 'BARBELL', 'KETTLEBELL',
+  'CABLES', 'MACHINES', 'RESISTANCE_BANDS', 'PULL_UP_BAR', 'FULL_GYM',
+]);
+
+const VALID_SKILL_LEVELS = new Set(['BEGINNER', 'INTERMEDIATE', 'ADVANCED']);
+
+/**
+ * Generates a structured, beginner-friendly Exercise definition from a user query using Gemini.
+ */
+async function generateExerciseDefinition(query) {
+  const cleanQuery = String(query || '').trim();
+  if (!cleanQuery) return null;
+
+  const prompt = `You are a certified strength & conditioning coach. A user searched for the exercise: "${cleanQuery}".
+Return ONLY a valid JSON object representing this real gym or bodyweight exercise, with beginner-friendly common names and clear cues.
+
+Required JSON schema:
+{
+  "canonicalName": "Standard clean exercise name (e.g. 'Bayesian Cable Curl', 'Barbell Hip Thrust')",
+  "aliases": ["2 to 4 common or beginner names for this exercise, NOT including canonicalName"],
+  "primaryMuscle": "Primary muscle name (e.g. 'Biceps Brachii', 'Gluteus Maximus', 'Pectoralis Major', 'Latissimus Dorsi', 'Quadriceps')",
+  "secondaryMuscles": ["1 to 3 supporting muscles"],
+  "movementPattern": "One of: SQUAT, HINGE, PUSH_HORIZONTAL, PUSH_VERTICAL, PULL_HORIZONTAL, PULL_VERTICAL, CARRY, CORE, ISOLATION",
+  "equipmentRequired": "One of: BODYWEIGHT, DUMBBELLS, BARBELL, KETTLEBELL, CABLES, MACHINES, RESISTANCE_BANDS, PULL_UP_BAR, FULL_GYM",
+  "skillLevel": "One of: BEGINNER, INTERMEDIATE, ADVANCED",
+  "coachingCues": ["3 short, actionable form cues a beginner can understand"],
+  "instructions": ["3 clear step-by-step setup and execution steps"]
+}`;
+
+  const rawText = await callGeminiApi(
+    prompt,
+    'You are an exercise physiology database assistant. Output strictly valid JSON matching the requested schema.',
+    {
+      temperature: 0.2,
+      maxOutputTokens: 700,
+      responseMimeType: 'application/json',
+      timeoutMs: 9000,
+    }
+  );
+
+  if (rawText) {
+    try {
+      const jsonStr = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+      const parsed = JSON.parse(jsonStr);
+      if (parsed && parsed.canonicalName && parsed.primaryMuscle) {
+        const canonicalName = String(parsed.canonicalName).trim();
+        const canonicalLower = canonicalName.toLowerCase();
+        const seenAliases = new Set([canonicalLower]);
+        const aliases = (Array.isArray(parsed.aliases) ? parsed.aliases : [])
+          .map((a) => String(a || '').trim())
+          .filter((a) => {
+            const lower = a.toLowerCase();
+            if (!a || seenAliases.has(lower)) return false;
+            seenAliases.add(lower);
+            return true;
+          })
+          .slice(0, 5);
+
+        const movementPattern = VALID_MOVEMENT_PATTERNS.has(String(parsed.movementPattern || '').toUpperCase())
+          ? String(parsed.movementPattern).toUpperCase()
+          : 'ISOLATION';
+        const equipmentRequired = VALID_EQUIPMENT_TYPES.has(String(parsed.equipmentRequired || '').toUpperCase())
+          ? String(parsed.equipmentRequired).toUpperCase()
+          : 'BODYWEIGHT';
+        const skillLevel = VALID_SKILL_LEVELS.has(String(parsed.skillLevel || '').toUpperCase())
+          ? String(parsed.skillLevel).toUpperCase()
+          : 'BEGINNER';
+
+        return {
+          canonicalName,
+          aliases,
+          primaryMuscle: String(parsed.primaryMuscle).trim(),
+          secondaryMuscles: Array.isArray(parsed.secondaryMuscles)
+            ? parsed.secondaryMuscles.map((m) => String(m).trim()).filter(Boolean).slice(0, 4)
+            : [],
+          movementPattern,
+          equipmentRequired,
+          skillLevel,
+          coachingCues: Array.isArray(parsed.coachingCues)
+            ? parsed.coachingCues.map((c) => String(c).trim()).filter(Boolean).slice(0, 5)
+            : [],
+          instructions: Array.isArray(parsed.instructions)
+            ? parsed.instructions.map((s) => String(s).trim()).filter(Boolean).slice(0, 6)
+            : [],
+          source: 'GEMINI_AI',
+        };
+      }
+    } catch (err) {
+      console.warn('[Gemini Service] Failed to parse generateExerciseDefinition JSON:', err.message);
+    }
+  }
+
+  return null;
+}
+
 module.exports = {
   callGeminiApi,
   getReaperCoachAdvice,
@@ -330,4 +431,5 @@ module.exports = {
   generateAiRoutine,
   smartSearchExercises,
   fallbackHeuristicSearch,
+  generateExerciseDefinition,
 };

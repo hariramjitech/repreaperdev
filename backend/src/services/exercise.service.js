@@ -322,6 +322,60 @@ async function listExercises(query = {}, includeUnpublished = false) {
     );
   }
 
+  // Relevance + beginner-friendly ranking when searching or filtering by muscle
+  if (search || primaryMuscle) {
+    const allMatches = await ExerciseModel.find(filter).lean();
+    const qTerms = search
+      ? search.trim().toLowerCase().split(/[\s,+/&]+/).filter((t) => t.length > 0 && !STOP_WORDS.has(t))
+      : [];
+    const pmTerm = primaryMuscle ? primaryMuscle.trim().toLowerCase() : '';
+
+    const scored = allMatches.map((ex) => {
+      let score = 0;
+      const nameLower = (ex.canonicalName || '').toLowerCase();
+      const aliasesLower = (ex.aliases || []).map((a) => a.toLowerCase());
+      const primaryLower = (ex.primaryMuscle || '').toLowerCase();
+
+      if (pmTerm && primaryLower.includes(pmTerm)) {
+        score += 45;
+      }
+
+      for (const term of qTerms) {
+        const candidates = [term, ...(exerciseSearchSynonyms[term] || [])];
+        if (candidates.some((c) => nameLower.includes(c))) score += 50;
+        if (candidates.some((c) => aliasesLower.some((a) => a.includes(c)))) score += 40;
+        if (candidates.some((c) => primaryLower.includes(c))) score += 35;
+      }
+
+      if (ex.skillLevel === 'BEGINNER') score += 15;
+      else if (ex.skillLevel === 'INTERMEDIATE') score += 5;
+
+      // Demote specialized/tempo/numeric-prefix variations unless explicitly searched
+      if (!search || !/^\d/.test(search.trim())) {
+        if (/^(\d|1\.5|45-degree|pause|tempo)/i.test(nameLower)) {
+          score -= 20;
+        }
+      }
+
+      return { ex, score };
+    });
+
+    scored.sort((a, b) => b.score - a.score || (a.ex.canonicalName || '').localeCompare(b.ex.canonicalName || ''));
+    const total = scored.length;
+    const paged = scored.slice(skip, skip + take).map((item) => formatExercise(item.ex));
+
+    return {
+      exercises: paged,
+      pagination: {
+        total,
+        page: Number(page),
+        limit: take,
+        totalPages: Math.ceil(total / take),
+        hasMore: skip + paged.length < total,
+      },
+    };
+  }
+
   const [exercises, total] = await Promise.all([
     ExerciseModel.find(filter)
       .sort({ canonicalName: 1 })
@@ -696,10 +750,85 @@ async function smartSearchExercises(query, limit = 10) {
   };
 }
 
+/**
+ * Discovers a missing exercise using Gemini AI and saves it to MongoDB
+ * so every athlete in the platform can immediately search and train with it.
+ */
+async function discoverAndSaveExercise(query) {
+  const cleanQuery = String(query || '').trim();
+  if (cleanQuery.length < 2) {
+    throw ApiError.badRequest('Please enter an exercise name (at least 2 characters).');
+  }
+
+  if (mongoose.connection.readyState !== 1) {
+    throw ApiError.serviceUnavailable('Exercise database is currently unavailable.');
+  }
+
+  const exactRegex = new RegExp(`^${escapeRegex(cleanQuery)}$`, 'i');
+  const existing = await ExerciseModel.findOne({
+    $or: [{ canonicalName: exactRegex }, { aliases: exactRegex }],
+    isPublished: { $ne: false },
+  }).lean();
+
+  if (existing) {
+    return {
+      exercise: formatExercise(existing),
+      created: false,
+      source: 'DATABASE',
+    };
+  }
+
+  const generated = await geminiService.generateExerciseDefinition(cleanQuery);
+  if (!generated) {
+    throw ApiError.serviceUnavailable(
+      'AI exercise lookup is temporarily unavailable. Please try again in a moment.'
+    );
+  }
+
+  const canonicalRegex = new RegExp(`^${escapeRegex(generated.canonicalName)}$`, 'i');
+  const existingCanonical = await ExerciseModel.findOne({
+    $or: [{ canonicalName: canonicalRegex }, { aliases: canonicalRegex }],
+  }).lean();
+
+  if (existingCanonical) {
+    return {
+      exercise: formatExercise(existingCanonical),
+      created: false,
+      source: 'DATABASE',
+    };
+  }
+
+  const payload = {
+    canonicalName: generated.canonicalName,
+    aliases: generated.aliases,
+    primaryMuscle: generated.primaryMuscle,
+    secondaryMuscles: generated.secondaryMuscles,
+    movementPattern: generated.movementPattern,
+    equipmentRequired: generated.equipmentRequired,
+    skillLevel: generated.skillLevel,
+    coachingCues: generated.coachingCues,
+    instructions: generated.instructions,
+    isPublished: true,
+  };
+
+  const qg = validateExerciseQuality(payload);
+  if (!qg.valid) {
+    throw ApiError.badRequest(`Could not validate generated exercise: ${qg.errors.join(' ')}`);
+  }
+
+  const created = await ExerciseModel.create(payload);
+  return {
+    exercise: formatExercise(created.toObject ? created.toObject() : created),
+    created: true,
+    source: generated.source || 'GEMINI_AI',
+  };
+}
+
 module.exports = {
   ensureExerciseSubstitutionsSeeded,
   listExercises,
   smartSearchExercises,
+  discoverAndSaveExercise,
   getExerciseById,
   createExercise,
   updateExercise,
