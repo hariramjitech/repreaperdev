@@ -5,28 +5,69 @@
    ===================================================================== */
 
 :root,
+:root {
+  --theme-meta-dark: #0B0B0B;
+  --theme-meta-light: #F7F7F8;
+  --rank-trainee: #FFFFFF;
+  --rank-iron: #94A3B8;
+  --rank-bronze: #CD7F32;
+  --rank-silver: #C0C0C0;
+  --rank-gold: #FFD700;
+  --rank-obsidian: #7C3AED;
+  --rank-platinum: #C0C0C0;
+  --rank-diamond: #7C3AED;
+  --rank-reaper: #E10600;
+  --plate-25: #DC2626;
+  --plate-20: #2563EB;
+  --plate-15: #EAB308;
+  --plate-10: #16A34A;
+  --plate-5: #F4F4F5;
+  --plate-2-5: #18181B;
+  --plate-1-25: #A1A1AA;
+  --plate-ink-light: #FFFFFF;
+  --plate-ink-dark: #18181B;
+  --muscle-stroke: #52525B;
+  --muscle-skin-1: #141418;
+  --muscle-skin-2: #26262F;
+  --muscle-skin-3: #1D1D24;
+  --muscle-skin-4: #101014;
+  --muscle-fill-1: #3B3B46;
+  --muscle-fill-2: #272730;
+  --muscle-fill-3: #15151A;
+  --muscle-active-1: #FF524D;
+  --muscle-active-2: #E10600;
+  --muscle-active-3: #7A0300;
+  --muscle-shadow: #000000;
+  --muscle-glow: #E10600;
+  --muscle-frame-stroke: #34343F;
+  --muscle-joint-stroke: #2E2E38;
+  --muscle-neck-stroke: #3A3A46;
+  --muscle-ankle-stroke: #2D2D36;
+  --muscle-knee-stroke: #2F2F39;
+}
+
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --bg-app:          #0A0A0B;
-  --bg-surface:      #131316;
-  --bg-surface-2:    #1B1B1F;
-  --bg-surface-3:    #24242A;
+  --bg-app:          #0B0B0B;
+  --bg-surface:      #141416;
+  --bg-surface-2:    #1F1F1F;
+  --bg-surface-3:    #28282B;
   --bg-input:        #0F0F12;
-  --bg-overlay:      rgba(0, 0, 0, 0.72);
+  --bg-overlay:      rgba(0, 0, 0, 0.76);
 
-  --border:          #242429;
-  --border-strong:   #34343C;
+  --border:          #262629;
+  --border-strong:   #38383E;
 
-  --text-primary:    #F4F4F5;
+  --text-primary:    #FFFFFF;
   --text-secondary:  #A1A1AA;
   --text-muted:      #71717A;
 
-  --accent:          #DC2626;
-  --accent-hover:    #B91C1C;
-  --accent-soft:     rgba(220, 38, 38, 0.12);
-  --accent-border:   rgba(220, 38, 38, 0.28);
-  --accent-ink:      #F87171;
+  --accent:          #E10600;
+  --accent-hover:    #B80500;
+  --accent-soft:     rgba(225, 6, 0, 0.12);
+  --accent-border:   rgba(225, 6, 0, 0.30);
+  --accent-ink:      #FF5A54;
 
   --success-bg:      rgba(16, 185, 129, 0.12);
   --success-border:  rgba(16, 185, 129, 0.28);
@@ -65,11 +106,11 @@
   --text-secondary:  #4B5563;
   --text-muted:      #6B7280;
 
-  --accent:          #DC2626;
-  --accent-hover:    #B91C1C;
-  --accent-soft:     rgba(220, 38, 38, 0.08);
-  --accent-border:   rgba(220, 38, 38, 0.22);
-  --accent-ink:      #DC2626;
+  --accent:          #E10600;
+  --accent-hover:    #B80500;
+  --accent-soft:     rgba(225, 6, 0, 0.08);
+  --accent-border:   rgba(225, 6, 0, 0.24);
+  --accent-ink:      #E10600;
 
   --success-bg:      #ECFDF5;
   --success-border:  #A7F3D0;
@@ -106,10 +147,10 @@
   --color-brand-hover:   var(--accent-hover);
   --color-brand-ink:     var(--accent-ink);
 
-  --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  --font-display: 'Orbitron', 'Inter', system-ui, -apple-system, sans-serif;
   --font-body:    'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-sans:    'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-brand:   'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  --font-brand:   'Orbitron', 'Inter', system-ui, -apple-system, sans-serif;
   --font-mono:    'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 }
 
@@ -163,8 +204,14 @@ body {
    Typography
    ===================================================================== */
 .font-brand,
-h1, h2, h3 {
+h1 {
   font-family: var(--font-display);
+  letter-spacing: -0.015em;
+}
+
+h2,
+h3 {
+  font-family: var(--font-sans);
   letter-spacing: -0.02em;
 }
 

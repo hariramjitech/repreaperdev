@@ -1,5 +1,5 @@
 const { clerkMiddleware, createClerkClient } = require('@clerk/express');
-const { UserModel, UserRoles } = require('../models/user.model');
+const { UserModel, UserRoles, UserStatuses } = require('../models/user.model');
 const { ProfileModel } = require('../models/profile.model');
 const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
@@ -183,6 +183,15 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
   let primaryEmail = user?.email || '';
   let verifiedPrimaryEmail = '';
 
+  if (user) {
+    if (user.status === UserStatuses.SUSPENDED) {
+      throw ApiError.forbidden('Your account has been suspended. Please contact support.', 'ACCOUNT_SUSPENDED');
+    }
+    if (user.status === UserStatuses.DELETED) {
+      throw ApiError.forbidden('This account is no longer active.', 'ACCOUNT_DELETED');
+    }
+  }
+
   if (!user) {
     let firstName = '';
     let lastName = '';
@@ -329,11 +338,38 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
     await user.save();
   }
 
+  if (user.status === UserStatuses.SUSPENDED) {
+    throw ApiError.forbidden('Your account has been suspended. Please contact support.', 'ACCOUNT_SUSPENDED');
+  }
+  if (user.status === UserStatuses.DELETED) {
+    throw ApiError.forbidden('This account is no longer active.', 'ACCOUNT_DELETED');
+  }
+
   // Attach enriched objects to request
   req.user = user;
   req.profile = profile;
   next();
 });
+
+/**
+ * Optional authentication middleware: attaches req.user/req.profile when a valid
+ * Clerk session is present without failing anonymous requests on public routes.
+ */
+const optionalAuthenticateUser = (req, res, next) => {
+  const auth = extractAuth(req);
+  if (!auth || !auth.userId) {
+    return next();
+  }
+  req.auth = auth;
+  req.userId = auth.userId;
+  return authenticateAndSyncUser(req, res, (err) => {
+    if (err) {
+      req.user = null;
+      req.profile = null;
+    }
+    next();
+  });
+};
 
 /**
  * Role-Based Access Control (RBAC) middleware
@@ -358,6 +394,7 @@ module.exports = {
   clerkAuthMiddleware,
   requireApiAuth,
   authenticateAndSyncUser,
+  optionalAuthenticateUser,
   requireRole,
   clerkClient,
   getClerkClientForRequest,

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuthContext } from '../../auth/context/AuthContext';
+import { useAuthContext } from '../../auth/context/useAuthContext';
 import { competitionService } from '../../../services/api';
 import CreateCompetitionModal from '../components/CreateCompetitionModal';
 import { PageHeader, Tabs, Button, Card, EmptyState } from '../../../components/ui';
@@ -21,6 +21,7 @@ export const CompetitionsPage = () => {
   const [activeTab, setActiveTab] = useState('ACTIVE');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [nowMs] = useState(() => Date.now());
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
 
@@ -148,10 +149,14 @@ export const CompetitionsPage = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
             {filteredCompetitions.map((comp) => {
               const isActive = comp.status === 'ACTIVE';
-              const daysLeft = Math.max(
-                0,
-                Math.ceil((new Date(comp.endDate) - new Date()) / (1000 * 60 * 60 * 24))
-              );
+              const endRaw = comp.endAt || comp.endDate;
+              const endMs = endRaw ? new Date(endRaw).getTime() : NaN;
+              const daysLeft = Number.isFinite(endMs)
+                ? Math.max(0, Math.ceil((endMs - nowMs) / (1000 * 60 * 60 * 24)))
+                : 0;
+              const compTitle = comp.title || comp.name || 'Competition';
+              const compScoring = (comp.scoringMode || comp.scoringType || 'VOLUME_LOAD').replaceAll('_', ' ');
+              const participantTotal = comp.participantsCount ?? comp.participantCount ?? 0;
 
               return (
                 <Card
@@ -183,7 +188,7 @@ export const CompetitionsPage = () => {
                     </div>
 
                     <h3 className="font-brand text-lg font-bold text-ink group-hover:text-brand transition-colors leading-snug mb-2">
-                      {comp.name}
+                      {compTitle}
                     </h3>
 
                     <p className="text-xs sm:text-sm text-muted line-clamp-2 mb-4 leading-relaxed">
@@ -193,16 +198,16 @@ export const CompetitionsPage = () => {
                     <div className="space-y-2 bg-surface-2 border border-line rounded-[9px] p-3.5 mb-5 text-xs tabular-nums">
                       <div className="flex justify-between items-center">
                         <span className="text-muted">Scoring</span>
-                        <span className="text-ink font-mono font-semibold">{comp.scoringType}</span>
+                        <span className="text-ink font-mono font-semibold">{compScoring}</span>
                       </div>
                       <div className="flex justify-between items-center">
                         <span className="text-muted">Participants</span>
-                        <span className="text-ink font-mono font-semibold">{comp.participantCount || 0} athletes</span>
+                        <span className="text-ink font-mono font-semibold">{participantTotal} athletes</span>
                       </div>
                       <div className="flex justify-between items-center">
-                        <span className="text-muted">Prize</span>
+                        <span className="text-muted">Rules / Info</span>
                         <span className="font-semibold text-brand truncate max-w-[170px] text-right">
-                          {comp.prizeDescription || 'XP & standings'}
+                          {comp.prizeDescription || (comp.rules?.length ? `${comp.rules.length} verified rules` : 'XP & standings')}
                         </span>
                       </div>
                     </div>
@@ -261,7 +266,7 @@ export const CompetitionsPage = () => {
             </div>
 
             <div className="space-y-3">
-              <h4 className="text-lg font-bold text-ink">{selectedComp.name}</h4>
+              <h4 className="text-lg font-bold text-ink">{selectedComp.title || selectedComp.name}</h4>
               <p className="text-xs sm:text-sm text-muted leading-relaxed">{selectedComp.description}</p>
 
               {selectedComp.isPrivate && (

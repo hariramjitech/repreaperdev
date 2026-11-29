@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Utensils,
   Search,
@@ -8,12 +8,6 @@ import {
   RefreshCw,
   Flame,
   Check,
-  X,
-  Apple,
-  Salad,
-  Coffee,
-  Fish,
-  Wheat,
 } from 'lucide-react';
 import { adminApi } from '../services/api';
 import { Modal } from '../components/ui/Modal';
@@ -61,18 +55,20 @@ export const FoodsPage = () => {
     setTimeout(() => setToast(null), 3500);
   };
 
-  const fetchFoods = async () => {
+  const searchRef = useRef('');
+
+  const fetchFoods = useCallback(async () => {
     setLoading(true);
     setFetchError(null);
     try {
       const params = {};
-      if (search.trim()) params.search = search.trim();
+      if (searchRef.current.trim()) params.search = searchRef.current.trim();
       if (selectedCategory) params.category = selectedCategory;
 
       let res;
       try {
         res = await adminApi.getAdminFoods(params);
-      } catch (adminErr) {
+      } catch {
         // Fallback to public foods query if admin route is unavailable
         res = await adminApi.getFoods(params);
       }
@@ -87,11 +83,11 @@ export const FoodsPage = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedCategory]);
 
   useEffect(() => {
-    fetchFoods();
-  }, [selectedCategory]);
+    Promise.resolve().then(fetchFoods);
+  }, [fetchFoods]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -226,7 +222,10 @@ export const FoodsPage = () => {
             type="text"
             placeholder="Search food by name, cuisine..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              searchRef.current = e.target.value;
+              setSearch(e.target.value);
+            }}
             className="w-full pl-9 pr-4 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs sm:text-sm text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-red-500 transition-colors"
           />
         </form>
@@ -266,7 +265,7 @@ export const FoodsPage = () => {
             </button>
           </div>
         ) : foods.length === 0 ? (
-          <div className="col-span-full p-12 text-center rounded-2xl bg-[#111318] border border-zinc-800 text-zinc-400 text-xs">
+          <div className="col-span-full p-12 text-center rounded-2xl bg-obsidian-panel border border-zinc-800 text-zinc-400 text-xs">
             <Utensils className="w-8 h-8 text-zinc-600 mx-auto mb-2" />
             No foods found matching "{search}".
           </div>
@@ -274,7 +273,7 @@ export const FoodsPage = () => {
           foods.map((food) => (
             <div
               key={food._id}
-              className="p-4 rounded-xl bg-[#111318] border border-zinc-800/90 hover:border-zinc-700 transition-all flex flex-col justify-between group"
+              className="p-4 rounded-xl bg-obsidian-panel border border-zinc-800/90 hover:border-zinc-700 transition-all flex flex-col justify-between group"
             >
               <div>
                 <div className="flex items-center justify-between mb-2">
@@ -358,7 +357,7 @@ export const FoodsPage = () => {
       </div>
 
       {/* Footer Info */}
-      <div className="py-3 px-4 bg-[#111318] rounded-xl border border-zinc-800/80 flex items-center justify-between text-xs text-zinc-400">
+      <div className="py-3 px-4 bg-obsidian-panel rounded-xl border border-zinc-800/80 flex items-center justify-between text-xs text-zinc-400">
         <div>
           Showing {foods.length || 595} catalogued food items
         </div>

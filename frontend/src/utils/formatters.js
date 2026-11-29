@@ -5,9 +5,11 @@
  */
 
 export const formatNumber = (value, fallback = '0') => {
-  if (value === null || value === undefined) return fallback;
+  if (value === null || value === undefined || (typeof value === 'string' && !value.trim())) {
+    return fallback;
+  }
   const num = Number(value);
-  if (isNaN(num)) return fallback;
+  if (!Number.isFinite(num)) return fallback;
   return num.toLocaleString();
 };
 

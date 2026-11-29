@@ -4,6 +4,8 @@ const { SafetyReportModel, UserBlockModel } = require('../models/safetyReport.mo
 const { ProfileModel } = require('../models/profile.model');
 const { WorkoutSessionModel } = require('../models/workoutSession.model');
 const ApiError = require('../utils/ApiError');
+const { parsePagination } = require('../utils/pagination');
+const { escapeRegex } = require('./exercise/exerciseSearch.helper');
 
 // ───────────────────── Social Feed ─────────────────────
 
@@ -11,9 +13,10 @@ const ApiError = require('../utils/ApiError');
  * Lists community workout posts, excluding content from blocked users.
  */
 async function getSocialFeed(userId, query = {}) {
-  const { page = 1, limit = 20 } = query;
-  const skip = (Math.max(1, Number(page)) - 1) * Math.max(1, Number(limit));
-  const take = Math.min(50, Math.max(1, Number(limit)));
+  const { page: normalizedPage, limit: take, skip } = parsePagination(query, {
+    defaultLimit: 20,
+    maxLimit: 50,
+  });
 
   // Query users blocked by caller
   const blocks = await UserBlockModel.find({ userId }).select('targetUserId').lean();
@@ -26,7 +29,7 @@ async function getSocialFeed(userId, query = {}) {
 
   const [posts, total] = await Promise.all([
     SocialPostModel.find(filter)
-      .populate('userId', 'firstName lastName email imageUrl isMinor')
+      .populate('userId', 'firstName lastName imageUrl isMinor')
       .populate('workoutSessionId', 'title totalVolumeKg totalSetsCount durationSeconds')
       .sort({ createdAt: -1 })
       .skip(skip)
@@ -45,6 +48,7 @@ async function getSocialFeed(userId, query = {}) {
 
   const enrichedPosts = posts.map((post) => {
     const author = post.userId;
+    const isMinor = Boolean(author?.isMinor);
     const profile = author ? profileMap[author._id.toString()] : null;
     const isLikedByMe = userId
       ? post.kudosUsers?.some((kId) => kId.toString() === userId.toString())
@@ -58,9 +62,12 @@ async function getSocialFeed(userId, query = {}) {
       createdAt: post.createdAt,
       workout: post.workoutSessionId,
       author: {
-        userId: author?._id,
-        displayName: profile?.displayName || `${author?.firstName || ''} ${author?.lastName || ''}`.trim() || 'Athlete',
-        avatarUrl: profile?.avatarUrl || author?.imageUrl || null,
+        userId: isMinor ? null : author?._id,
+        isMinor,
+        displayName: isMinor
+          ? 'Reaper Athlete (Minor)'
+          : profile?.displayName || `${author?.firstName || ''} ${author?.lastName || ''}`.trim() || 'Athlete',
+        avatarUrl: isMinor ? null : profile?.avatarUrl || author?.imageUrl || null,
         reaperRank: profile?.reaperRank || 'TRAINEE',
         currentLevel: profile?.currentLevel || 1,
       },
@@ -71,7 +78,7 @@ async function getSocialFeed(userId, query = {}) {
     posts: enrichedPosts,
     pagination: {
       total,
-      page: Number(page),
+      page: normalizedPage,
       limit: take,
       totalPages: Math.ceil(total / take),
       hasMore: skip + posts.length < total,
@@ -141,7 +148,7 @@ const { hashPasscode, verifyPasscode } = require('../utils/passcode');
 
 async function createTeam(userId, data) {
   const existing = await TeamModel.findOne({
-    name: { $regex: new RegExp(`^${data.name.trim()}$`, 'i') },
+    name: { $regex: new RegExp(`^${escapeRegex(data.name.trim())}$`, 'i') },
   });
   if (existing) {
     throw ApiError.conflict('A team with this name already exists');
@@ -162,24 +169,29 @@ async function createTeam(userId, data) {
     role: 'LEADER',
   });
 
-  return team;
+  const safeTeam = team.toObject ? team.toObject() : { ...team };
+  delete safeTeam.passcode;
+  return safeTeam;
 }
 
 /**
  * Lists public teams with member counts and rankings.
  */
 async function listTeams(query = {}) {
-  const { search, page = 1, limit = 20 } = query;
-  const skip = (Math.max(1, Number(page)) - 1) * Math.max(1, Number(limit));
-  const take = Math.min(50, Math.max(1, Number(limit)));
+  const { search } = query;
+  const { page: normalizedPage, limit: take, skip } = parsePagination(query, {
+    defaultLimit: 20,
+    maxLimit: 50,
+  });
 
   const filter = { isPrivate: false };
   if (search) {
-    filter.name = { $regex: search.trim(), $options: 'i' };
+    filter.name = { $regex: escapeRegex(search.trim()), $options: 'i' };
   }
 
   const [teams, total] = await Promise.all([
     TeamModel.find(filter)
+      .select('-passcode')
       .populate('leaderId', 'firstName lastName')
       .sort({ memberCount: -1, totalVolumeKg: -1 })
       .skip(skip)
@@ -192,7 +204,7 @@ async function listTeams(query = {}) {
     teams,
     pagination: {
       total,
-      page: Number(page),
+      page: normalizedPage,
       limit: take,
       totalPages: Math.ceil(total / take),
       hasMore: skip + teams.length < total,

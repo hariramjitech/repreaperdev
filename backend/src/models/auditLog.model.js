@@ -9,6 +9,8 @@ const AuditActions = [
   'DPDP_DATA_EXPORTED',
   'DPDP_DATA_ANONYMIZED',
   'COMPETITION_MODERATED',
+  'MEMBER_INVITATION_SENT',
+  'USER_DELETED',
 ];
 
 const AuditLogSchema = new mongoose.Schema(
@@ -50,7 +52,7 @@ const AuditLogSchema = new mongoose.Schema(
     },
     ipAddress: {
       type: String,
-      default: '127.0.0.1',
+      default: null,
     },
   },
   {

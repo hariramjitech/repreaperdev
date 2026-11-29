@@ -1,6 +1,17 @@
 const { z } = require('zod');
 const { UserRoles, UserStatuses } = require('../constants/roles.constants');
 
+const inviteMemberSchema = z.object({
+  body: z
+    .object({
+      email: z.string().trim().email('Valid email address is required').max(200),
+      firstName: z.string().trim().max(80).optional().default(''),
+      lastName: z.string().trim().max(80).optional().default(''),
+      role: z.enum(Object.values(UserRoles)).default(UserRoles.ATHLETE),
+    })
+    .strict(),
+});
+
 const updateUserRoleSchema = z.object({
   body: z
     .object({
@@ -50,11 +61,25 @@ const reportIdParamSchema = z.object({
   }),
 });
 
+const deleteUserSchema = z.object({
+  params: z.object({
+    userId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid user ID format'),
+  }),
+  body: z
+    .object({
+      reason: z.string().trim().min(3).max(300).optional(),
+    })
+    .optional()
+    .default({}),
+});
+
 module.exports = {
+  inviteMemberSchema,
   updateUserRoleSchema,
   updateUserStatusSchema,
   manualXpAdjustSchema,
   actionReportSchema,
   userIdParamSchema,
   reportIdParamSchema,
+  deleteUserSchema,
 };

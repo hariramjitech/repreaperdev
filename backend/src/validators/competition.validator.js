@@ -58,6 +58,18 @@ const competitionIdParamSchema = z.object({
   }),
 });
 
+const joinCompetitionSchema = z.object({
+  params: z.object({
+    id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid competition ID format'),
+  }),
+  body: z
+    .object({
+      passcode: z.string().trim().min(1).max(60).optional(),
+    })
+    .strict()
+    .optional(),
+});
+
 const submissionIdParamSchema = z.object({
   params: z.object({
     id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid competition ID format'),
@@ -70,5 +82,6 @@ module.exports = {
   submitEntrySchema,
   reviewSubmissionSchema,
   competitionIdParamSchema,
+  joinCompetitionSchema,
   submissionIdParamSchema,
 };

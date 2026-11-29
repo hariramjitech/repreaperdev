@@ -41,8 +41,9 @@ export function SetRow({
   };
 
   const cycleSetType = () => {
-    const order = ['WORKING', 'WARMUP', 'DROP'];
-    const currentIdx = order.indexOf(set.type || 'WORKING');
+    const order = ['WORKING', 'WARMUP', 'DROPSET'];
+    const currentType = set.type === 'DROP' ? 'DROPSET' : (set.type || 'WORKING');
+    const currentIdx = order.indexOf(currentType);
     const nextType = order[(currentIdx + 1) % order.length];
     onUpdateSet(exerciseIndex, setIndex, 'type', nextType);
   };
@@ -71,6 +72,7 @@ export function SetRow({
       case 'WARMUP':
         return <span className="text-amber-500 font-bold">W</span>;
       case 'DROP':
+      case 'DROPSET':
         return <span className="text-purple-500 font-bold">D</span>;
       default:
         return <span className="text-ink font-bold">{set.setNumber || setIndex + 1}</span>;

@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { UserButton } from '@clerk/react';
-import { useAuthContext } from '../../features/auth/context/AuthContext';
+import { useAuthContext } from '../../features/auth/context/useAuthContext';
 import NotificationBell from './NotificationBell';
 import ThemeToggle from '../shared/ThemeToggle';
 import BrandLogo from '../shared/BrandLogo';
+import { formatRankLabel } from '../../constants/progression';
 import {
   Flame,
   Trophy,
@@ -91,8 +92,15 @@ export const Navbar = () => {
     profile?.role === 'ADMIN' ||
     profile?.role === 'SUPER_ADMIN';
 
-  const displayRank  = profile?.bloodRank ? profile.bloodRank.replace('_', ' ') : rank || 'Trainee';
-  const displayLevel = profile?.blood > 0 ? `Blood Lvl ${profile?.bloodLevel || 1}` : `Level ${level || 1}`;
+  const isMaxedBlood = Boolean(profile?.isXpMaxed);
+  const displayRank =
+    isMaxedBlood && profile?.bloodRank && profile.bloodRank !== 'NONE'
+      ? formatRankLabel(profile.bloodRank, 'Sanguine Initiate')
+      : formatRankLabel(rank, 'Trainee');
+  const displayLevel =
+    isMaxedBlood && profile?.blood > 0
+      ? `Blood Lvl ${profile?.bloodLevel || 1}`
+      : `Level ${level || 1}`;
   const closeMobileMenu = () => setMobileMenuOpen(false);
 
   return (

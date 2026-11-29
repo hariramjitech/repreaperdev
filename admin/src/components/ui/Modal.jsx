@@ -27,7 +27,7 @@ export const Modal = ({ isOpen, onClose, title, children, maxWidth = 'max-w-xl' 
       />
 
       {/* Modal Dialog */}
-      <div className={`relative w-full ${maxWidth} bg-[#12161c] border border-zinc-800 rounded-xl shadow-2xl shadow-black/80 p-6 z-10 my-8`}>
+      <div className={`relative w-full ${maxWidth} bg-obsidian-card border border-zinc-800 rounded-xl shadow-2xl shadow-black/80 p-6 z-10 my-8`}>
         <div className="flex items-center justify-between pb-4 border-b border-zinc-800/80 mb-5">
           <h3 className="text-lg font-bold font-brand tracking-wide text-zinc-100 flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-red-600 inline-block" />

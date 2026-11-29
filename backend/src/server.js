@@ -1,53 +1,61 @@
 const app = require('./app');
 const config = require('./config/env');
 const { connectDatabase, disconnectDatabase } = require('./config/database');
+const { closeRedis, getRedisClient } = require('./config/redis');
+const { closeWorkoutQueue } = require('./queues/workoutQueue');
+const { logger } = require('./config/logger');
 
 let server;
 
 async function bootstrap() {
   try {
-    // 1. Initialize MongoDB connection
     await connectDatabase();
+    getRedisClient();
 
-
-    // 2. Start HTTP server
     server = app.listen(config.PORT, '0.0.0.0', () => {
-      console.log('====================================================');
-      console.log(`💀 REPREAPER CORE API ENGINE STARTED`);
-      console.log(`📡 Port:        ${config.PORT}`);
-      console.log(`🌍 Environment: ${config.NODE_ENV}`);
-      console.log(`🔗 API Base:    http://localhost:${config.PORT}${config.API_PREFIX}`);
-      console.log('====================================================');
+      logger.info(
+        {
+          port: config.PORT,
+          env: config.NODE_ENV,
+          apiPrefix: config.API_PREFIX,
+        },
+        'RepReaper core API started'
+      );
     });
   } catch (error) {
-    console.error('❌ Failed to start RepReaper server:', error.message);
+    logger.fatal({ err: error.message }, 'Failed to start RepReaper server');
     process.exit(1);
   }
 }
 
-// Graceful Shutdown Handling
 const handleShutdown = async (signal) => {
-  console.log(`\n🛑 Received ${signal}. Initiating graceful shutdown...`);
+  logger.info({ signal }, 'Initiating graceful shutdown');
+  const finish = async () => {
+    await closeWorkoutQueue();
+    await closeRedis();
+    await disconnectDatabase();
+    process.exit(0);
+  };
+
   if (server) {
-    server.close(async () => {
-      console.log('🔒 HTTP server closed.');
-      await disconnectDatabase();
-      process.exit(0);
+    server.close(() => {
+      logger.info('HTTP server closed');
+      finish();
     });
   } else {
-    process.exit(0);
+    await finish();
   }
 };
 
 process.on('SIGTERM', () => handleShutdown('SIGTERM'));
 process.on('SIGINT', () => handleShutdown('SIGINT'));
 
-process.on('unhandledRejection', (reason, promise) => {
-  console.error('💥 Unhandled Rejection at:', promise, 'reason:', reason);
+process.on('unhandledRejection', (reason) => {
+  logger.error({ reason }, 'Unhandled Rejection');
 });
 
 process.on('uncaughtException', (error) => {
-  console.error('💥 Uncaught Exception thrown:', error);
+  logger.fatal({ err: error }, 'Uncaught Exception');
   process.exit(1);
 });
 

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Trophy, Flame, Zap, Shield, Award, ArrowRight } from 'lucide-react';
 import { formatKg } from '../../../utils/formatters';
+import { getLevelProgressInfo, formatRankLabel } from '../../../constants/progression';
 
 function AnimatedCounter({ value, duration = 1000 }) {
   const [display, setDisplay] = useState(0);
@@ -26,68 +27,6 @@ function AnimatedCounter({ value, duration = 1000 }) {
   }, [end, duration]);
 
   return <>{end <= 0 ? 0 : display}</>;
-}
-
-function getLevelProgressInfo(totalXp, isBlood = false) {
-  if (isBlood) {
-    const blood = Math.max(0, Number(totalXp) || 0);
-    const level = Math.min(7, Math.floor(blood / 1000) + 1);
-    const currentInLevel = blood % 1000;
-    const nextLevelBlood = 1000;
-    const percent = Math.min(100, Math.round((currentInLevel / nextLevelBlood) * 100));
-    const ranks = [
-      'Sanguine Initiate', 'Crimson Stalker', 'Blood Forger',
-      'Gore Executioner', 'Scarlet Sovereign', 'Blood Overlord', 'Ascended Blood God'
-    ];
-    return {
-      level,
-      rankName: ranks[level - 1] || 'Sanguine Initiate',
-      currentInLevel,
-      maxInLevel: nextLevelBlood,
-      percent,
-      isBlood: true,
-    };
-  }
-
-  const xp = Math.max(0, Number(totalXp) || 0);
-  if (xp >= 7440) {
-    return {
-      level: 7,
-      rankName: 'Grim Reaper',
-      currentInLevel: 1500,
-      maxInLevel: 1500,
-      percent: 100,
-      isBlood: false,
-    };
-  }
-
-  const step = 990;
-  if (xp < 5940) {
-    const level = Math.floor(xp / step) + 1;
-    const currentInLevel = xp % step;
-    const percent = Math.min(100, Math.round((currentInLevel / step) * 100));
-    const ranks = ['Trainee', 'Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond'];
-    return {
-      level,
-      rankName: ranks[level - 1] || 'Trainee',
-      currentInLevel,
-      maxInLevel: step,
-      percent,
-      isBlood: false,
-    };
-  }
-
-  const currentInLevel = xp - 5940;
-  const maxInLevel = 1500;
-  const percent = Math.min(100, Math.round((currentInLevel / maxInLevel) * 100));
-  return {
-    level: 7,
-    rankName: 'Grim Reaper',
-    currentInLevel,
-    maxInLevel,
-    percent,
-    isBlood: false,
-  };
 }
 
 export function WorkoutCelebrationModal({ celebration, onViewSummary, onGoDashboard }) {
@@ -163,7 +102,10 @@ export function WorkoutCelebrationModal({ celebration, onViewSummary, onGoDashbo
               Rank promoted
             </div>
             <div className="text-base font-brand font-bold text-ink mt-1">
-              {celebration.promotedBloodRank || celebration.promotedRank || celebration.rank || 'Next Tier'}
+              {formatRankLabel(
+                celebration.promotedBloodRank || celebration.promotedRank || celebration.rank,
+                progressInfo.rankName
+              )}
             </div>
           </div>
         )}

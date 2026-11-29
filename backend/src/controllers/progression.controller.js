@@ -2,7 +2,15 @@ const asyncHandler = require('../utils/asyncHandler');
 const ApiResponse = require('../utils/ApiResponse');
 const ApiError = require('../utils/ApiError');
 const { ProfileModel } = require('../models/profile.model');
-const { calculateLevelFromXp, calculateBloodLevelFromBlood } = require('../constants/ranks.constants');
+const {
+  calculateLevelFromXp,
+  calculateBloodLevelFromBlood,
+  XP_CONSTANTS,
+  RANK_BANDS,
+  BLOOD_BANDS,
+  MAX_XP,
+  MAX_BLOOD,
+} = require('../constants/ranks.constants');
 const progressionService = require('../services/progression.service');
 const personalRecordService = require('../services/personalRecord.service');
 
@@ -12,12 +20,27 @@ const personalRecordService = require('../services/personalRecord.service');
  * @access  Private
  */
 const getMyProgression = asyncHandler(async (req, res) => {
-  const profile = await ProfileModel.findOne({ userId: req.user._id }).lean();
-  if (!profile) {
+  const rawQuery = ProfileModel.findOne({ userId: req.user._id });
+  const rawProfile =
+    rawQuery && typeof rawQuery.then === 'function'
+      ? await rawQuery
+      : typeof rawQuery?.lean === 'function'
+        ? await rawQuery.lean()
+        : rawQuery;
+  if (!rawProfile) {
     throw ApiError.notFound('Profile not found');
   }
+  const reconciled = await progressionService
+    .reconcileProfileFromLedger(req.user._id, { profile: rawProfile })
+    .catch(() => rawProfile);
+  const profile = reconciled?.toObject ? reconciled.toObject() : reconciled;
   const xpData = calculateLevelFromXp(profile.totalXp || 0);
+  const isXpMaxed = Boolean(profile.isXpMaxed || xpData.isMaxXp);
   const bloodData = calculateBloodLevelFromBlood(profile.blood || 0);
+  const dailyBudget = await progressionService.getDailyProgressionBudget(
+    req.user._id,
+    profile.timezone
+  );
 
   return ApiResponse.success(
     res,
@@ -26,11 +49,17 @@ const getMyProgression = asyncHandler(async (req, res) => {
       currentLevel: xpData.level,
       reaperRank: xpData.rankId,
       rankInfo: xpData,
-      isXpMaxed: profile.isXpMaxed || xpData.isMaxXp,
+      isXpMaxed,
       blood: profile.blood || 0,
-      bloodLevel: bloodData.bloodLevel,
-      bloodRank: bloodData.bloodRankId,
-      bloodInfo: bloodData,
+      bloodLevel: isXpMaxed ? bloodData.bloodLevel : 0,
+      bloodRank: isXpMaxed ? bloodData.bloodRankId : 'NONE',
+      bloodInfo: isXpMaxed ? bloodData : null,
+      dailyBudget,
+      maxXp: MAX_XP,
+      maxBlood: MAX_BLOOD,
+      xpRules: XP_CONSTANTS,
+      rankBands: RANK_BANDS,
+      bloodBands: BLOOD_BANDS,
     },
     'Progression status retrieved'
   );

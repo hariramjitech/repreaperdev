@@ -14,7 +14,8 @@ import {
   ChevronRight,
   LogOut,
 } from 'lucide-react';
-import { useAdminAuth } from '../../context/AdminAuthContext';
+import { useAdminAuth } from '../../context/useAdminAuth';
+import { ATHLETE_APP_URL } from '../../config/env';
 
 const navItems = [
   { path: '/', label: 'Overview', icon: LayoutDashboard },
@@ -23,6 +24,7 @@ const navItems = [
   { path: '/templates', label: 'Routine Splits', icon: Layers },
   { path: '/arena', label: 'Battle Arena', icon: Swords },
   { path: '/users', label: 'Users & Athletes', icon: Users },
+  { path: '/governance', label: 'Governance', icon: ShieldCheck },
 ];
 
 export const AdminLayout = () => {
@@ -37,10 +39,10 @@ export const AdminLayout = () => {
   const userRole = dbUser?.role || 'ATHLETE';
 
   return (
-    <div className="min-h-screen bg-[#090a0c] text-zinc-100 font-sans selection:bg-red-600/30">
-      <aside className="fixed inset-y-0 left-0 z-50 hidden w-[248px] flex-col border-r border-white/[0.07] bg-[#0d0f12] lg:flex">
+    <div className="min-h-screen bg-obsidian-shell text-zinc-100 font-sans selection:bg-red-600/30">
+      <aside className="fixed inset-y-0 left-0 z-50 hidden w-[248px] flex-col border-r border-white/[0.07] bg-obsidian-sidebar lg:flex">
         <Link to="/" className="h-[72px] flex items-center gap-3 px-6 border-b border-white/[0.07]">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#e10600] text-sm font-black text-white shadow-[0_8px_24px_-8px_rgba(225,6,0,0.8)]">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-reaper-red text-sm font-black text-white shadow-[0_8px_24px_-8px_rgba(225,6,0,0.8)]">
             RR
           </div>
           <div>
@@ -62,7 +64,7 @@ export const AdminLayout = () => {
                   className={({ isActive }) =>
                     `group flex h-11 items-center gap-3 rounded-lg px-3 text-[13px] font-semibold transition-all ${
                       isActive
-                        ? 'bg-[#1a1d22] text-white shadow-[inset_3px_0_0_#e10600]'
+                        ? 'bg-surface-hover text-white shadow-[inset_3px_0_0_var(--color-reaper-red)]'
                         : 'text-zinc-500 hover:bg-white/[0.04] hover:text-zinc-200'
                     }`
                   }
@@ -85,7 +87,7 @@ export const AdminLayout = () => {
             <div className="mt-1.5 text-[10px] text-zinc-600">All core services connected</div>
           </div>
           <a
-            href="http://localhost:5173"
+            href={ATHLETE_APP_URL}
             target="_blank"
             rel="noreferrer"
             className="flex h-10 items-center justify-center gap-2 rounded-lg border border-white/[0.08] text-xs font-semibold text-zinc-400 transition hover:border-red-500/30 hover:bg-red-500/[0.06] hover:text-white"
@@ -97,9 +99,9 @@ export const AdminLayout = () => {
       </aside>
 
       <div className="lg:pl-[248px]">
-        <header className="sticky top-0 z-40 flex h-[72px] items-center justify-between border-b border-white/[0.07] bg-[#090a0c]/95 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-40 flex h-[72px] items-center justify-between border-b border-white/[0.07] bg-obsidian-shell/95 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
           <div className="flex items-center gap-3 lg:hidden">
-            <Link to="/" className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#e10600] text-xs font-black text-white">RR</Link>
+            <Link to="/" className="flex h-9 w-9 items-center justify-center rounded-lg bg-reaper-red text-xs font-black text-white">RR</Link>
             <span className="text-sm font-black tracking-[0.12em]">REPREAPER</span>
           </div>
 
@@ -163,7 +165,7 @@ export const AdminLayout = () => {
         </main>
       </div>
 
-      <nav className="fixed bottom-0 left-0 right-0 z-50 grid h-[68px] grid-cols-5 border-t border-white/[0.08] bg-[#0d0f12]/95 px-1 backdrop-blur-xl lg:hidden">
+      <nav className="fixed bottom-0 left-0 right-0 z-50 grid h-[68px] grid-cols-5 border-t border-white/[0.08] bg-obsidian-sidebar/95 px-1 backdrop-blur-xl lg:hidden">
         {navItems.slice(0, 5).map((item) => {
           const Icon = item.icon;
           return (

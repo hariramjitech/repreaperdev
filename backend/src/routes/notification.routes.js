@@ -1,9 +1,17 @@
 const express = require('express');
+const { z } = require('zod');
 const {
   requireApiAuth,
   authenticateAndSyncUser,
 } = require('../middleware/auth.middleware');
+const validate = require('../middleware/validate.middleware');
 const notificationController = require('../controllers/notification.controller');
+
+const notificationIdParamSchema = z.object({
+  params: z.object({
+    id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid notification ID format'),
+  }),
+});
 
 const router = express.Router();
 
@@ -16,6 +24,6 @@ router.get('/', notificationController.getNotifications);
 router.post('/read-all', notificationController.markAllAsRead);
 
 // PATCH /api/v1/notifications/:id/read — Mark single as read
-router.patch('/:id/read', notificationController.markAsRead);
+router.patch('/:id/read', validate(notificationIdParamSchema), notificationController.markAsRead);
 
 module.exports = router;

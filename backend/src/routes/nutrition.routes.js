@@ -18,6 +18,7 @@ const {
   updateWaterSchema,
   updateTargetsSchema,
   deleteEntrySchema,
+  clearDailySchema,
   historyQuerySchema,
   copyDaySchema,
 } = require('../validators/nutrition.validator');
@@ -56,7 +57,7 @@ router.post('/copy-day', validate(copyDaySchema), nutritionController.copyDayEnt
 router.get('/daily', validate(dailyQuerySchema), nutritionController.getDailyLog);
 router.post('/entries', validate(createEntrySchema), nutritionController.addEntry);
 router.delete('/entries/:entryId', validate(deleteEntrySchema), nutritionController.removeEntry);
-router.delete('/daily/clear', nutritionController.clearDailyEntries);
+router.delete('/daily/clear', validate(clearDailySchema), nutritionController.clearDailyEntries);
 router.patch('/daily/water', validate(updateWaterSchema), nutritionController.updateWater);
 router.patch('/daily/targets', validate(updateTargetsSchema), nutritionController.updateTargets);
 

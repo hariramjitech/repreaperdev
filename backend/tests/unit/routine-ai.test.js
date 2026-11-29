@@ -261,7 +261,7 @@ describe('AI routine previews', () => {
       assert.equal(result.name, 'Test');
       assert.equal(
         new URL(request.url).pathname,
-        '/v1beta/models/gemini-3.1-flash-lite:generateContent'
+        `/v1beta/models/${env.GEMINI_MODEL}:generateContent`
       );
       assert.equal(
         JSON.parse(request.options.body).generationConfig.responseMimeType,

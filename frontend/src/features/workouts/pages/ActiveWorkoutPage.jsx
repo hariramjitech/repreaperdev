@@ -11,9 +11,10 @@ import {
   AlertTriangle,
   ArrowLeft,
 } from 'lucide-react';
-import { workoutService } from '../../../services/api';
-import { useAuthContext } from '../../auth/context/AuthContext';
+import { workoutService, exerciseService } from '../../../services/api';
+import { useAuthContext } from '../../auth/context/useAuthContext';
 import { formatKg } from '../../../utils/formatters';
+import { calculateSessionXpEstimate } from '../../../constants/progression';
 import { useActiveWorkout, getWorkoutSetPayload } from '../hooks/useActiveWorkout';
 import { useRestTimer } from '../hooks/useRestTimer';
 import ExerciseCard from '../components/ExerciseCard';
@@ -58,6 +59,16 @@ export const ActiveWorkoutPage = () => {
     return { totalVolumeKg: Math.round(volume), completedSetsCount: sets };
   }, [state.exercises]);
 
+  const estimatedXp = useMemo(
+    () =>
+      calculateSessionXpEstimate({
+        completedWorkingSets: completedSetsCount,
+        effortMultiplier: state.effortMultiplier,
+        intensityNumber: state.workoutIntensity,
+      }),
+    [completedSetsCount, state.effortMultiplier, state.workoutIntensity]
+  );
+
   const handleOpenPlates = useCallback((weight) => {
     setPlateInitialWeight(Number(weight) || 100);
     setIsPlatesOpen(true);
@@ -69,6 +80,7 @@ export const ActiveWorkoutPage = () => {
       return;
     }
 
+    actions.cancelPendingAutosave?.();
     setIsCompleting(true);
     setFinishError('');
 
@@ -132,6 +144,7 @@ export const ActiveWorkoutPage = () => {
   };
 
   const handleDiscardWorkout = async () => {
+    actions.cancelPendingAutosave?.();
     setIsDiscarding(true);
     try {
       if (/^[a-f\d]{24}$/i.test(state.workoutId)) {
@@ -141,10 +154,8 @@ export const ActiveWorkoutPage = () => {
       setIsDiscardConfirmOpen(false);
       navigate('/workouts');
     } catch (err) {
-      console.warn('Discard failed:', err);
-      actions.clearSessionBackup();
+      setFinishError(err?.message || 'Unable to discard this workout right now. Please try again.');
       setIsDiscardConfirmOpen(false);
-      navigate('/workouts');
     } finally {
       setIsDiscarding(false);
     }
@@ -269,26 +280,38 @@ export const ActiveWorkoutPage = () => {
             </div>
           </div>
 
-          <div className="col-span-2 bg-surface border border-line rounded-xl p-2 flex items-center justify-between gap-1.5">
-            {[
-              { val: 1.0, label: '1.0x Normal' },
-              { val: 1.5, label: '1.5x Hard' },
-              { val: 2.0, label: '2.0x Max', icon: Zap },
-            ].map((tier) => (
-              <button
-                key={tier.val}
-                type="button"
-                onClick={() => actions.setEffort(tier.val)}
-                className={`flex-1 min-h-[38px] rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1 border ${
-                  state.effortMultiplier === tier.val
-                    ? 'bg-brand border-brand text-white'
-                    : 'bg-surface-2 border-line text-ink-2 hover:text-ink'
-                }`}
-              >
-                {tier.icon && <tier.icon className="w-3.5 h-3.5" />}
-                <span>{tier.label}</span>
-              </button>
-            ))}
+          <div className="col-span-2 bg-surface border border-line rounded-xl p-2 flex flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-1.5">
+              {[
+                { val: 1.0, label: '1.0x Normal' },
+                { val: 1.5, label: '1.5x Hard' },
+                { val: 2.0, label: '2.0x Max', icon: Zap },
+              ].map((tier) => (
+                <button
+                  key={tier.val}
+                  type="button"
+                  onClick={() => actions.setEffort(tier.val)}
+                  className={`flex-1 min-h-[38px] rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-1 border ${
+                    state.effortMultiplier === tier.val
+                      ? 'bg-brand border-brand text-white'
+                      : 'bg-surface-2 border-line text-ink-2 hover:text-ink'
+                  }`}
+                >
+                  {tier.icon && <tier.icon className="w-3.5 h-3.5" />}
+                  <span>{tier.label}</span>
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center justify-between px-1 text-[11px] font-mono text-muted">
+              <span>
+                {completedSetsCount < 3
+                  ? `Complete ${3 - completedSetsCount} more working set${3 - completedSetsCount === 1 ? '' : 's'} to unlock session reward`
+                  : 'PRs during session add +2 base XP'}
+              </span>
+              <span className="font-semibold text-brand-ink">
+                Est. +{estimatedXp} {isXpMaxed ? 'Blood' : 'XP'}
+              </span>
+            </div>
           </div>
         </div>
 
@@ -387,7 +410,20 @@ export const ActiveWorkoutPage = () => {
       <ExercisePickerModal
         isOpen={isPickerOpen}
         onClose={() => setIsPickerOpen(false)}
-        onSelectExercise={(exercise, ghostPerformance) => actions.addExercise(exercise, ghostPerformance)}
+        onSelectExercise={(exercise, ghostPerformance) => {
+          actions.addExercise(exercise, ghostPerformance);
+          const exId = String(exercise?._id || exercise?.id || '');
+          if (!ghostPerformance && /^[a-f\d]{24}$/i.test(exId)) {
+            exerciseService.getLastPerformance(exId)
+              .then((perfRes) => {
+                const data = perfRes?.data || perfRes;
+                if (data?.sets?.length) {
+                  actions.applyGhostPerformance(exId, data);
+                }
+              })
+              .catch(() => {});
+          }
+        }}
       />
 
       <PlateCalculatorModal

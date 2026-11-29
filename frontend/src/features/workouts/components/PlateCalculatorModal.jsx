@@ -1,15 +1,8 @@
 import React, { useState } from 'react';
 import { X, Disc } from 'lucide-react';
+import { PLATE_PALETTE } from '../../../styles/themeTokens';
 
-const STANDARD_PLATES = [
-  { weight: 25,   color: '#DC2626', textColor: '#FFFFFF', height: 'h-24 sm:h-28', border: 'border-red-700' },
-  { weight: 20,   color: '#2563EB', textColor: '#FFFFFF', height: 'h-24 sm:h-28', border: 'border-blue-700' },
-  { weight: 15,   color: '#EAB308', textColor: '#111827', height: 'h-20 sm:h-24', border: 'border-yellow-600' },
-  { weight: 10,   color: '#10B981', textColor: '#FFFFFF', height: 'h-18 sm:h-20', border: 'border-emerald-700' },
-  { weight: 5,    color: '#F4F4F5', textColor: '#111827', height: 'h-14 sm:h-16', border: 'border-zinc-400' },
-  { weight: 2.5,  color: '#3F3F46', textColor: '#FFFFFF', height: 'h-11 sm:h-12', border: 'border-zinc-700' },
-  { weight: 1.25, color: '#A1A1AA', textColor: '#111827', height: 'h-8 sm:h-9',   border: 'border-zinc-500' },
-];
+const STANDARD_PLATES = PLATE_PALETTE;
 
 export function PlateCalculatorModal({ isOpen, onClose, initialWeight = 100 }) {
   const [targetWeight, setTargetWeight] = useState(Number(initialWeight) || 100);

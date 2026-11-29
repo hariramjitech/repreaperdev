@@ -1,8 +1,7 @@
-import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useUser, useAuth, useClerk } from '@clerk/react';
-import { authService, setTokenProvider } from '../../../services/api';
-
-const AuthContext = createContext(null);
+import { authService, setTokenProvider, setAuthReady } from '../../../services/api';
+import { AuthContext } from './authContextValue';
 
 export const AuthProvider = ({ children }) => {
   const { user: clerkUser, isLoaded: isClerkLoaded, isSignedIn } = useUser();
@@ -15,7 +14,7 @@ export const AuthProvider = ({ children }) => {
   const [syncError, setSyncError] = useState(null);
   const syncRequestId = useRef(0);
 
-  // Register token provider with Axios instance immediately and on auth change
+  // Register token provider with Axios instance
   const provideToken = useCallback(async () => {
     try {
       if (isSignedIn) {
@@ -27,11 +26,10 @@ export const AuthProvider = ({ children }) => {
     return null;
   }, [isSignedIn, getToken]);
 
-  setTokenProvider(provideToken);
-
   useEffect(() => {
     setTokenProvider(provideToken);
-  }, [provideToken]);
+    setAuthReady(Boolean(isClerkLoaded));
+  }, [provideToken, isClerkLoaded]);
 
   // Synchronize authenticated Clerk session with MongoDB Atlas
   const syncWithBackend = useCallback(async () => {
@@ -118,7 +116,15 @@ export const AuthProvider = ({ children }) => {
     backendUser,
     profile,
     role: backendUser?.role || 'ATHLETE',
-    rank: profile?.rankInfo?.name || (profile?.reaperRank ? profile.reaperRank.replace('_', ' ') : 'Trainee'),
+    rank:
+      profile?.rankInfo?.name ||
+      (profile?.reaperRank
+        ? profile.reaperRank
+            .toLowerCase()
+            .split('_')
+            .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
+            .join(' ')
+        : 'Trainee'),
     rankInfo: profile?.rankInfo || null,
     levelProgress: profile?.levelProgress || null,
     nextRankInfo: profile?.nextRankInfo || null,
@@ -141,12 +147,4 @@ export const AuthProvider = ({ children }) => {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 
-export const useAuthContext = () => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuthContext must be used within an AuthProvider');
-  }
-  return context;
-};
-
-export default AuthContext;
+export default AuthProvider;

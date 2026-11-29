@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { nutritionService, profileService } from '../../../services/api';
-import { useAuthContext } from '../../auth/context/AuthContext';
+import { useAuthContext } from '../../auth/context/useAuthContext';
 import { formatNumber } from '../../../utils/formatters';
 import {
   Utensils,
@@ -59,19 +59,28 @@ const GOAL_PRESETS = [
 export default function NutritionAnalyticsPage() {
   const { profile, refetchProfile } = useAuthContext();
   const [selectedGoal, setSelectedGoal] = useState('LEAN_BULK');
-  const [customWeight, setCustomWeight] = useState('');
+  const [customWeight, setCustomWeight] = useState(null);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const [currentDailyTargets, setCurrentDailyTargets] = useState(null);
 
-  const weightKg = Number(customWeight) || Number(profile?.weight) || 75;
+  const weightInput = customWeight ?? (profile?.weight ? String(profile.weight) : '');
+  const weightKg = Number(weightInput) || Number(profile?.weight) || 75;
   const heightCm = Number(profile?.height) || 178;
   const age = Number(profile?.age) || 26;
   const gender = profile?.gender || 'MALE';
 
+  const getLocalTodayStr = () => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  };
+
   // Fetch current targets
   useEffect(() => {
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = getLocalTodayStr();
     nutritionService.getDaily(todayStr)
       .then((res) => {
         const d = res?.data?.daily;
@@ -81,12 +90,6 @@ export default function NutritionAnalyticsPage() {
       })
       .catch((err) => console.error('[Nutrition Target Fetch Error]:', err));
   }, []);
-
-  useEffect(() => {
-    if (profile?.weight && !customWeight) {
-      setCustomWeight(String(profile.weight));
-    }
-  }, [profile?.weight]);
 
   // Biomechanical BMR calculation (Mifflin-St Jeor)
   const bmr = useMemo(() => {
@@ -132,7 +135,7 @@ export default function NutritionAnalyticsPage() {
     setSaving(true);
     setFeedback(null);
     try {
-      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayStr = getLocalTodayStr();
       await nutritionService.updateTargets({
         dateKey: todayStr,
         targets: {
@@ -145,7 +148,7 @@ export default function NutritionAnalyticsPage() {
       });
 
       // Also sync to profile dailyCalorieTarget
-      await profileService.update({
+      await profileService.updateProfile({
         dailyCalorieTarget: calibrated.calories,
         dailyWaterTargetLiters: Math.round((calibrated.waterMl / 1000) * 10) / 10,
         weight: weightKg,
@@ -241,7 +244,7 @@ export default function NutritionAnalyticsPage() {
                 type="number"
                 min="35"
                 max="300"
-                value={customWeight}
+                value={weightInput}
                 onChange={(e) => setCustomWeight(e.target.value)}
                 className="w-20 bg-transparent text-2xl sm:text-3xl font-brand font-bold text-ink border-b border-line-strong focus:border-brand outline-none tabular-nums"
               />

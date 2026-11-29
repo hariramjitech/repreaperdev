@@ -1,6 +1,5 @@
 import axios from 'axios';
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+import { API_BASE_URL, API_TIMEOUT_MS } from '../config/env';
 
 // Create Centralized Axios Client
 const apiClient = axios.create({
@@ -9,17 +8,79 @@ const apiClient = axios.create({
     'Content-Type': 'application/json',
   },
   withCredentials: true,
-  timeout: 15000,
+  timeout: API_TIMEOUT_MS,
 });
 
 // Reference to Clerk's getToken function (injected at runtime via AuthContext)
 let tokenProvider = null;
+let authReady = false;
+let resolveAuthReady = null;
+let authReadyPromise = new Promise((resolve) => {
+  resolveAuthReady = resolve;
+});
 
 export const setTokenProvider = (provider) => {
   tokenProvider = provider;
 };
 
+export const setAuthReady = (loaded) => {
+  if (loaded) {
+    authReady = true;
+    if (resolveAuthReady) {
+      resolveAuthReady();
+      resolveAuthReady = null;
+    }
+  } else if (authReady) {
+    authReady = false;
+    authReadyPromise = new Promise((resolve) => {
+      resolveAuthReady = resolve;
+    });
+  }
+};
+
+function generateHex(bytes) {
+  const arr = new Uint8Array(bytes);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(arr);
+  } else {
+    for (let i = 0; i < bytes; i += 1) {
+      arr[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function generateRequestId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `req_${generateHex(8)}`;
+}
+
+function generateTraceparent() {
+  return `00-${generateHex(16)}-${generateHex(8)}-01`;
+}
+
+async function waitForAuthReady(timeoutMs = 2500) {
+  if (authReady) return;
+  let timerId = null;
+  try {
+    await Promise.race([
+      authReadyPromise,
+      new Promise((resolve) => {
+        timerId = setTimeout(resolve, timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timerId) clearTimeout(timerId);
+  }
+}
+
 async function acquireToken() {
+  if (!authReady) {
+    await waitForAuthReady();
+  }
+
   if (tokenProvider) {
     try {
       const token = await tokenProvider();
@@ -42,9 +103,19 @@ async function acquireToken() {
   return null;
 }
 
-// Request Interceptor: Injects Clerk Session Bearer Token
+// Request Interceptor: Injects Correlation IDs & Clerk Session Bearer Token
 apiClient.interceptors.request.use(
   async (config) => {
+    const requestId = generateRequestId();
+    const traceparent = generateTraceparent();
+    if (config.headers && typeof config.headers.set === 'function') {
+      config.headers.set('X-Request-Id', requestId);
+      config.headers.set('traceparent', traceparent);
+    } else if (config.headers) {
+      config.headers['X-Request-Id'] = requestId;
+      config.headers.traceparent = traceparent;
+    }
+
     try {
       const token = await acquireToken();
       if (token) {
@@ -63,11 +134,25 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response Interceptor: Formats Responses & Uniformly Handles Errors
+// Response Interceptor: Formats Responses & Preserves Envelope Metadata
 apiClient.interceptors.response.use(
   (response) => {
-    // Backend standard envelope is { success: true, data: ..., meta: ... }
-    return response.data;
+    const body = response.data;
+    if (body && typeof body === 'object') {
+      const meta = {
+        status: response.status,
+        requestId: response.headers?.['x-request-id'] || body?.meta?.requestId || null,
+        envelopeMeta: body.meta || null,
+      };
+      if (!Object.prototype.hasOwnProperty.call(body, '__responseMeta')) {
+        Object.defineProperty(body, '__responseMeta', {
+          value: meta,
+          enumerable: false,
+          configurable: true,
+        });
+      }
+    }
+    return body;
   },
   (error) => {
     let userMsg =
@@ -89,6 +174,12 @@ apiClient.interceptors.response.use(
       code: error.response?.data?.error?.code || 'SERVICE_UNAVAILABLE',
       message: userMsg,
       details: error.response?.data?.error?.details || [],
+      requestId:
+        error.response?.headers?.['x-request-id'] ||
+        error.response?.data?.meta?.requestId ||
+        error.config?.headers?.['X-Request-Id'] ||
+        (typeof error.config?.headers?.get === 'function' ? error.config.headers.get('X-Request-Id') : null) ||
+        null,
     };
 
     return Promise.reject(errorPayload);
@@ -108,6 +199,7 @@ export const profileService = {
   getPublicProfile: (userId) => apiClient.get(`/profile/${userId}`),
   updateProfile: (profileData) => apiClient.put('/profile', profileData),
   completeOnboarding: (data) => apiClient.post('/profile/onboarding', data),
+  deleteMyAccount: () => apiClient.delete('/profile/me'),
 };
 
 export const exerciseService = {
@@ -140,8 +232,13 @@ export const workoutService = {
   start: (data) => apiClient.post('/workouts', data),
   pause: (id) => apiClient.post(`/workouts/${id}/pause`),
   resume: (id) => apiClient.post(`/workouts/${id}/resume`),
-  syncSets: (id, sets, expectedRevision) =>
-    apiClient.patch(`/workouts/${id}/sets`, { sets, expectedRevision }),
+  syncSets: (id, sets, expectedRevision, meta = {}) =>
+    apiClient.patch(`/workouts/${id}/sets`, {
+      sets,
+      expectedRevision,
+      ...(meta?.title ? { title: meta.title } : {}),
+      ...(meta?.notes !== undefined ? { notes: meta.notes } : {}),
+    }),
   complete: (id, data) => apiClient.post(`/workouts/${id}/complete`, data),
   discard: (id) => apiClient.post(`/workouts/${id}/discard`),
   update: (id, data) => apiClient.put(`/workouts/${id}`, data),
@@ -169,7 +266,8 @@ export const competitionService = {
   getById: (id) => apiClient.get(`/competitions/${id}`),
   create: (data) => apiClient.post('/competitions', data),
   delete: (id) => apiClient.delete(`/competitions/${id}`),
-  join: (id, passcode) => apiClient.post(`/competitions/${id}/join`, { passcode }),
+  join: (id, passcode) =>
+    apiClient.post(`/competitions/${id}/join`, passcode ? { passcode } : {}),
   submit: (id, data) => apiClient.post(`/competitions/${id}/submit`, data),
   getReviewQueue: (id, params = {}) => apiClient.get(`/competitions/${id}/review-queue`, { params }),
   reviewSubmission: (id, subId, data) =>
@@ -181,12 +279,6 @@ export const leaderboardService = {
   getWeekly: (params = {}) => apiClient.get('/leaderboards/weekly', { params }),
   getBlood: (params = {}) => apiClient.get('/leaderboards/blood', { params }),
   getCompetition: (id, params = {}) => apiClient.get(`/leaderboards/competition/${id}`, { params }),
-};
-
-export const aiService = {
-  askCoach: (message) => apiClient.post('/ai/coach', { message }),
-  analyzeWorkout: (session) => apiClient.post('/ai/analyze-workout', { session }),
-  generateRoutine: (options = {}) => apiClient.post('/ai/generate-routine', options),
 };
 
 export const socialService = {

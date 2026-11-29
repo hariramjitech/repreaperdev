@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Users,
@@ -18,7 +18,7 @@ export const OverviewPage = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState('');
 
-  const fetchOverview = async () => {
+  const fetchOverview = useCallback(async () => {
     setLoadError('');
     try {
       const [statsRes, exRes] = await Promise.allSettled([
@@ -48,11 +48,11 @@ export const OverviewPage = () => {
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchOverview();
-  }, []);
+    Promise.resolve().then(fetchOverview);
+  }, [fetchOverview]);
 
   const grossTonnageTons = ((stats?.totalTonnageLiftedKg || 0) / 1000).toFixed(1);
 
@@ -95,7 +95,7 @@ export const OverviewPage = () => {
         {/* Users */}
         <Link
           to="/users"
-          className="p-5 rounded-xl bg-[#111318] border border-zinc-800/90 hover:border-zinc-700 transition-all group"
+          className="p-5 rounded-xl bg-obsidian-panel border border-zinc-800/90 hover:border-zinc-700 transition-all group"
         >
           <div className="flex items-center justify-between text-xs text-zinc-400 mb-2">
             <span>Registered Athletes</span>
@@ -115,7 +115,7 @@ export const OverviewPage = () => {
         {/* Exercises */}
         <Link
           to="/exercises"
-          className="p-5 rounded-xl bg-[#111318] border border-zinc-800/90 hover:border-zinc-700 transition-all group"
+          className="p-5 rounded-xl bg-obsidian-panel border border-zinc-800/90 hover:border-zinc-700 transition-all group"
         >
           <div className="flex items-center justify-between text-xs text-zinc-400 mb-2">
             <span>Movement Arsenal</span>
@@ -133,7 +133,7 @@ export const OverviewPage = () => {
         </Link>
 
         {/* Gross Tonnage */}
-        <div className="p-5 rounded-xl bg-[#111318] border border-zinc-800/90">
+        <div className="p-5 rounded-xl bg-obsidian-panel border border-zinc-800/90">
           <div className="flex items-center justify-between text-xs text-zinc-400 mb-2">
             <span>Gross Tonnage Lifted</span>
             <Weight className="w-4 h-4 text-cyan-400" />
@@ -149,7 +149,7 @@ export const OverviewPage = () => {
         {/* Battle Arenas */}
         <Link
           to="/arena"
-          className="p-5 rounded-xl bg-[#111318] border border-zinc-800/90 hover:border-zinc-700 transition-all group"
+          className="p-5 rounded-xl bg-obsidian-panel border border-zinc-800/90 hover:border-zinc-700 transition-all group"
         >
           <div className="flex items-center justify-between text-xs text-zinc-400 mb-2">
             <span>Battle Arenas</span>
@@ -168,7 +168,7 @@ export const OverviewPage = () => {
       </div>
 
       {/* Fast Operational Shortcuts */}
-      <div className="p-6 rounded-2xl bg-[#111318] border border-zinc-800/90 space-y-4">
+      <div className="p-6 rounded-2xl bg-obsidian-panel border border-zinc-800/90 space-y-4">
         <h2 className="text-sm font-bold text-white tracking-wide">
           Quick Actions
         </h2>

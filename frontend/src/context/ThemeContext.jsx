@@ -1,12 +1,6 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-
-const ThemeContext = createContext({
-  theme: 'dark',
-  isDark: true,
-  isLight: false,
-  setTheme: () => {},
-  toggleTheme: () => {},
-});
+import React, { useEffect, useState, useCallback } from 'react';
+import { ThemeContext } from './themeContextValue';
+import { getThemeMetaColor } from '../styles/themeTokens';
 
 const STORAGE_KEY = 'rr-theme';
 
@@ -33,7 +27,7 @@ export function ThemeProvider({ children }) {
 
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      meta.setAttribute('content', theme === 'light' ? '#F7F7F8' : '#0A0A0B');
+      meta.setAttribute('content', getThemeMetaColor(theme));
     }
 
     try {
@@ -68,8 +62,4 @@ export function ThemeProvider({ children }) {
   );
 }
 
-export function useTheme() {
-  return useContext(ThemeContext);
-}
-
-export default ThemeContext;
+export default ThemeProvider;

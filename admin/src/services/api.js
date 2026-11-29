@@ -1,6 +1,12 @@
 import axios from 'axios';
+import { API_BASE_URL, API_TIMEOUT_MS } from '../config/env';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+function generateRequestId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `req_${crypto.randomUUID()}`;
+  }
+  return `req_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -9,7 +15,7 @@ export const apiClient = axios.create({
     'X-RepReaper-App': 'admin',
   },
   withCredentials: true,
-  timeout: 15000,
+  timeout: API_TIMEOUT_MS,
 });
 
 let tokenGetter = null;
@@ -18,9 +24,10 @@ export const setAuthTokenGetter = (fn) => {
   tokenGetter = fn;
 };
 
-// Request interceptor to attach Bearer token
 apiClient.interceptors.request.use(
   async (config) => {
+    const requestId = generateRequestId();
+    config.headers['X-Request-Id'] = requestId;
     if (tokenGetter) {
       try {
         const token = await tokenGetter();
@@ -36,9 +43,21 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response interceptor
 apiClient.interceptors.response.use(
-  (response) => response.data,
+  (response) => {
+    const payload = response.data;
+    if (payload && typeof payload === 'object') {
+      Object.defineProperty(payload, '__responseMeta', {
+        value: {
+          status: response.status,
+          requestId: response.headers?.['x-request-id'] || payload?.meta?.requestId || null,
+          headers: response.headers,
+        },
+        enumerable: false,
+      });
+    }
+    return payload;
+  },
   (error) => {
     let userMsg = error.response?.data?.error?.message || error.response?.data?.message;
     if (!userMsg) {
@@ -52,6 +71,13 @@ apiClient.interceptors.response.use(
     }
     const errorPayload = {
       ...(error.response?.data || {}),
+      status: error.response?.status || 500,
+      requestId:
+        error.response?.headers?.['x-request-id'] ||
+        error.response?.data?.meta?.requestId ||
+        error.config?.headers?.['X-Request-Id'] ||
+        (typeof error.config?.headers?.get === 'function' ? error.config.headers.get('X-Request-Id') : null) ||
+        null,
       message: userMsg,
     };
     return Promise.reject(errorPayload);
@@ -62,15 +88,17 @@ export const adminApi = {
   // Stats & System
   getStats: () => apiClient.get('/admin/stats'),
   getSystemStatus: () => apiClient.get('/admin/system'),
-  getHealth: () => apiClient.get('/health', { baseURL: API_BASE_URL.replace('/api/v1', '/api/v1') }),
+  getHealth: () => apiClient.get('/health'),
 
   // User Management
   getUsers: (params = {}) => apiClient.get('/admin/users', { params }),
+  getInvitations: () => apiClient.get('/admin/invitations'),
   getUserDetails: (userId) => apiClient.get(`/admin/users/${userId}`),
   createMember: (data) => apiClient.post('/admin/users', data),
   updateUserRole: (userId, data) => apiClient.patch(`/admin/users/${userId}/role`, data),
   updateUserStatus: (userId, data) => apiClient.patch(`/admin/users/${userId}/status`, data),
   adjustUserXp: (userId, data) => apiClient.post(`/admin/users/${userId}/adjust-xp`, data),
+  deleteUser: (userId, data = {}) => apiClient.delete(`/admin/users/${userId}`, { data }),
   exportUserDataDpdp: (userId) => apiClient.get(`/admin/users/${userId}/dpdp-export`),
 
   // Moderation

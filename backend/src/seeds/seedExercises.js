@@ -1,6 +1,6 @@
 const { ExerciseModel } = require('../models/exercise.model');
 const { ExerciseSubstitutionModel } = require('../models/exerciseSubstitution.model');
-const exercisesData = require('./exercises.seed.data');
+const exercisesData = require('./fixtures/exercises.seed.json');
 const { connectDatabase, disconnectDatabase } = require('../config/database');
 const { ensureExerciseSubstitutionsSeeded } = require('../services/exercise.service');
 

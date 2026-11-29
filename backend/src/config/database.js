@@ -2,23 +2,25 @@ const mongoose = require('mongoose');
 const dns = require('dns');
 const config = require('./env');
 
-const PUBLIC_DNS_SERVERS = ['8.8.8.8', '1.1.1.1'];
 const CONNECTION_OPTIONS = {
-  serverSelectionTimeoutMS: 10000,
-  socketTimeoutMS: 45000,
-  maxPoolSize: 50,
-  minPoolSize: 5,
+  serverSelectionTimeoutMS: config.DB_SERVER_SELECTION_TIMEOUT_MS,
+  socketTimeoutMS: config.DB_SOCKET_TIMEOUT_MS,
+  maxPoolSize: config.DB_MAX_POOL_SIZE,
+  minPoolSize: config.DB_MIN_POOL_SIZE,
 };
 
 let listenersRegistered = false;
 
 /**
- * Apply public DNS servers to improve MongoDB Atlas SRV lookup reliability on Windows.
+ * Apply configured DNS servers when explicitly enabled or as an SRV fallback on Windows.
  * @returns {boolean} True if DNS servers were updated successfully.
  */
 function configurePublicDns() {
+  if (!Array.isArray(config.DB_PUBLIC_DNS_SERVERS) || config.DB_PUBLIC_DNS_SERVERS.length === 0) {
+    return false;
+  }
   try {
-    dns.setServers(PUBLIC_DNS_SERVERS);
+    dns.setServers(config.DB_PUBLIC_DNS_SERVERS);
     return true;
   } catch (dnsErr) {
     console.warn('[Database] Could not set custom DNS servers:', dnsErr.message);
@@ -91,7 +93,7 @@ function createFriendlyConnectionError(error) {
 }
 
 /**
- * Connect to MongoDB using the configured MONGODB_URI, with automatic public-DNS fallback for SRV lookups.
+ * Connect to MongoDB using the configured MONGODB_URI, with optional public-DNS fallback for SRV lookups.
  * @returns {Promise<void>}
  */
 async function connectDatabase() {
@@ -101,7 +103,9 @@ async function connectDatabase() {
     );
   }
 
-  configurePublicDns();
+  if (config.DB_USE_PUBLIC_DNS) {
+    configurePublicDns();
+  }
   registerConnectionListeners();
 
   const target = formatDatabaseTarget(config.MONGODB_URI);
@@ -111,9 +115,10 @@ async function connectDatabase() {
     await mongoose.connect(config.MONGODB_URI, CONNECTION_OPTIONS);
   } catch (error) {
     const isSrvLookupError = Boolean(error?.message && error.message.includes('querySrv'));
-    if (isSrvLookupError) {
-      console.warn('⚠️ [Database] SRV DNS lookup failed. Retrying with public DNS (8.8.8.8, 1.1.1.1)...');
-      configurePublicDns();
+    if (isSrvLookupError && configurePublicDns()) {
+      console.warn(
+        `⚠️ [Database] SRV DNS lookup failed. Retrying with configured DNS (${config.DB_PUBLIC_DNS_SERVERS.join(', ')})...`
+      );
       try {
         await mongoose.connect(config.MONGODB_URI, CONNECTION_OPTIONS);
         return;

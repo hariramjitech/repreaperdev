@@ -9,12 +9,12 @@ const workoutService = require('../services/workout.service');
  * @access  Public
  */
 const listExercises = asyncHandler(async (req, res) => {
-  const result = await exerciseService.listExercises(req.query);
+  const result = await exerciseService.listExercises(req.validated?.query || req.query);
   return ApiResponse.success(res, result, 'Exercises retrieved successfully');
 });
 
 const listAdminExercises = asyncHandler(async (req, res) => {
-  const result = await exerciseService.listExercises(req.query, true);
+  const result = await exerciseService.listExercises(req.validated?.query || req.query, true);
   return ApiResponse.success(res, result, 'Exercise catalogue retrieved successfully');
 });
 
@@ -121,7 +121,7 @@ const discoverExercise = asyncHandler(async (req, res) => {
  */
 const getLastPerformance = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const userId = req.userId || req.user?._id;
+  const userId = req.user?._id;
   const data = await workoutService.getExerciseLastPerformance(id, userId);
   return ApiResponse.success(res, data, 'Last exercise performance retrieved successfully');
 });

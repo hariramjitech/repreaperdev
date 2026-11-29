@@ -4,6 +4,7 @@ const { NutritionLogModel } = require('../models/nutritionLog.model');
 const { NutritionSettingsModel } = require('../models/nutritionSettings.model');
 const { ProfileModel } = require('../models/profile.model');
 const { UserModel } = require('../models/user.model');
+const { getLocalDateKey } = require('./progression.service');
 const ApiError = require('../utils/ApiError');
 
 function ensureNutritionDatabaseAvailable() {
@@ -275,39 +276,39 @@ async function updateTargets(userId, dateKey, targets) {
 
 async function getNutritionHistory(userId, days = 14) {
   const limitDays = Math.min(90, Math.max(1, Number(days) || 14));
-  const endDate = new Date();
-  const startDate = new Date();
-  startDate.setDate(endDate.getDate() - (limitDays - 1));
 
-  const formatKey = (d) => {
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  };
-
-  const startDateKey = formatKey(startDate);
-  const endDateKey = formatKey(endDate);
-
-  const [logs, profile, savedSettings] = await Promise.all([
-    NutritionLogModel.find({
-      userId,
-      dateKey: { $gte: startDateKey, $lte: endDateKey },
-    }).sort({ dateKey: -1 }).lean(),
-    ProfileModel.findOne({ userId }).select('weight height age gender activityLevel dailyCalorieTarget dailyWaterTargetLiters').lean(),
+  const [user, profile, savedSettings] = await Promise.all([
+    UserModel.findById(userId).select('isMinor').lean(),
+    ProfileModel.findOne({ userId }).select('timezone weight height age gender activityLevel dailyCalorieTarget dailyWaterTargetLiters').lean(),
     NutritionSettingsModel.findOne({ userId }).lean(),
   ]);
 
-  const defaultRecommendation = calculateNutritionRecommendation(profile || {}, false);
+  const timezone = profile?.timezone || 'UTC';
+  const todayKey = getLocalDateKey(new Date(), timezone);
+  const [y, m, d] = todayKey.split('-').map(Number);
+
+  const dateKeys = [];
+  for (let i = 0; i < limitDays; i++) {
+    const dt = new Date(Date.UTC(y, m - 1, d - i, 12, 0, 0));
+    dateKeys.push(dt.toISOString().slice(0, 10));
+  }
+
+  const endDateKey = dateKeys[0];
+  const startDateKey = dateKeys[dateKeys.length - 1];
+
+  const logs = await NutritionLogModel.find({
+    userId,
+    dateKey: { $gte: startDateKey, $lte: endDateKey },
+  }).sort({ dateKey: -1 }).lean();
+
+  const defaultRecommendation = calculateNutritionRecommendation(profile || {}, Boolean(user?.isMinor));
   const baseTarget = savedSettings?.targets || defaultRecommendation || { calories: 2000, protein: 120, carbs: 250, fat: 65, waterMl: 2500 };
 
   const logMap = new Map();
   logs.forEach((l) => logMap.set(l.dateKey, l));
 
   const history = [];
-  const curr = new Date(endDate);
-  for (let i = 0; i < limitDays; i++) {
-    const key = formatKey(curr);
+  for (const key of dateKeys) {
     const existingLog = logMap.get(key);
 
     let totalCalories = 0;
@@ -351,8 +352,6 @@ async function getNutritionHistory(userId, days = 14) {
         phase: e.phase,
       })),
     });
-
-    curr.setDate(curr.getDate() - 1);
   }
 
   const trackedDays = history.filter((h) => h.hasEntries);

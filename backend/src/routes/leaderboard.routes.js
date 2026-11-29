@@ -1,7 +1,11 @@
 const express = require('express');
 const leaderboardController = require('../controllers/leaderboard.controller');
+const { publicSearchLimiter } = require('../middleware/rateLimit.middleware');
+const validate = require('../middleware/validate.middleware');
+const { competitionIdParamSchema } = require('../validators/competition.validator');
 
 const router = express.Router();
+router.use(publicSearchLimiter);
 
 // ───────────── Public Leaderboard Endpoints ─────────────
 
@@ -15,6 +19,6 @@ router.get('/weekly', leaderboardController.getWeeklyLeaderboard);
 router.get('/blood', leaderboardController.getBloodLeaderboard);
 
 // GET /api/v1/leaderboards/competition/:id — Competition specific leaderboard
-router.get('/competition/:id', leaderboardController.getCompetitionLeaderboard);
+router.get('/competition/:id', validate(competitionIdParamSchema), leaderboardController.getCompetitionLeaderboard);
 
 module.exports = router;

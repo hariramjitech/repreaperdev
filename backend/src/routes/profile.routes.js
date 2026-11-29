@@ -25,6 +25,14 @@ router.get(
   profileController.getMyProfile
 );
 
+// DELETE /api/v1/profile/me — Permanently delete own account and user data
+router.delete(
+  '/me',
+  requireApiAuth,
+  authenticateAndSyncUser,
+  profileController.deleteMyAccount
+);
+
 // PUT /api/v1/profile — Update own profile
 router.put(
   '/',

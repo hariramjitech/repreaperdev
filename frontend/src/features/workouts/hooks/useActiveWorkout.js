@@ -1,40 +1,22 @@
 import { useReducer, useEffect, useRef, useCallback } from 'react';
 import { workoutService, exerciseService } from '../../../services/api';
-
-const BACKUP_PREFIX = 'repreaper_active_session_backup_';
-
-function getBackupKey(workoutId) {
-  return `${BACKUP_PREFIX}${workoutId}`;
-}
+import { useWorkoutStore } from '../../../store/useWorkoutStore';
 
 export function saveLocalBackup(workoutId, state) {
   if (!workoutId || typeof window === 'undefined') return;
   try {
-    const backupData = {
-      timestamp: Date.now(),
-      workoutId,
-      workoutTitle: state.workoutTitle,
-      effortMultiplier: state.effortMultiplier,
-      workoutIntensity: state.workoutIntensity,
-      workoutNotes: state.workoutNotes,
-      elapsedSeconds: state.elapsedSeconds,
-      exercises: state.exercises,
-      revision: state.revision,
-    };
-    localStorage.setItem(getBackupKey(workoutId), JSON.stringify(backupData));
+    useWorkoutStore.getState().saveBackup(workoutId, state);
   } catch (err) {
-    console.warn('Failed to save workout session backup to localStorage:', err);
+    console.warn('Failed to save workout session backup:', err);
   }
 }
 
 export function loadLocalBackup(workoutId) {
   if (!workoutId || typeof window === 'undefined') return null;
   try {
-    const raw = localStorage.getItem(getBackupKey(workoutId));
-    if (!raw) return null;
-    return JSON.parse(raw);
+    return useWorkoutStore.getState().getBackup(workoutId);
   } catch (err) {
-    console.warn('Failed to read workout session backup from localStorage:', err);
+    console.warn('Failed to read workout session backup:', err);
     return null;
   }
 }
@@ -42,7 +24,7 @@ export function loadLocalBackup(workoutId) {
 export function clearLocalBackup(workoutId) {
   if (!workoutId || typeof window === 'undefined') return;
   try {
-    localStorage.removeItem(getBackupKey(workoutId));
+    useWorkoutStore.getState().clearBackup(workoutId);
   } catch (err) {
     console.warn('Failed to clear workout session backup:', err);
   }
@@ -55,7 +37,7 @@ export function getWorkoutSetPayload(exercises = []) {
       exerciseId: exercise.id,
       exerciseName: exercise.name,
       setNumber: Number(set.setNumber) || 1,
-      setType: set.type === 'WARMUP' ? 'WARMUP' : set.type === 'DROP' ? 'DROP' : 'WORKING',
+      setType: set.type === 'WARMUP' ? 'WARMUP' : (set.type === 'DROP' || set.type === 'DROPSET') ? 'DROPSET' : 'WORKING',
       weightKg: Number(set.weightKg) || 0,
       repsCompleted: Number(set.reps) || 0,
       rpe: Number(set.rpe) || 8,
@@ -437,20 +419,63 @@ export function useActiveWorkout(workoutId) {
     };
   }, [workoutId]);
 
-  // Save to LocalStorage immediately on every state modification
+  const {
+    workoutLoaded,
+    workoutId: activeWorkoutId,
+    workoutTitle,
+    effortMultiplier,
+    workoutIntensity,
+    workoutNotes,
+    elapsedSeconds,
+    isPaused,
+    exercises,
+    revision,
+  } = state;
+
+  const revisionRef = useRef(revision);
   useEffect(() => {
-    if (!state.workoutLoaded || !state.workoutId) return;
-    saveLocalBackup(state.workoutId, state);
+    revisionRef.current = revision;
+  }, [revision]);
+
+  const isPausedRef = useRef(isPaused);
+  useEffect(() => {
+    isPausedRef.current = isPaused;
+  }, [isPaused]);
+
+  const hasHandledInitialLoadRef = useRef(false);
+  useEffect(() => {
+    hasHandledInitialLoadRef.current = false;
+  }, [activeWorkoutId]);
+
+  const cancelPendingAutosave = useCallback(() => {
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current);
+      saveTimeoutRef.current = null;
+    }
+  }, []);
+
+  // Save to Zustand persisted workout store immediately on every state modification
+  useEffect(() => {
+    if (!workoutLoaded || !activeWorkoutId) return;
+    saveLocalBackup(activeWorkoutId, {
+      workoutTitle,
+      effortMultiplier,
+      workoutIntensity,
+      workoutNotes,
+      elapsedSeconds,
+      exercises,
+      revision,
+    });
   }, [
-    state.workoutLoaded,
-    state.workoutId,
-    state.workoutTitle,
-    state.effortMultiplier,
-    state.workoutIntensity,
-    state.workoutNotes,
-    state.elapsedSeconds,
-    state.exercises,
-    state.revision,
+    workoutLoaded,
+    activeWorkoutId,
+    workoutTitle,
+    effortMultiplier,
+    workoutIntensity,
+    workoutNotes,
+    elapsedSeconds,
+    exercises,
+    revision,
   ]);
 
   // Debounced network autosave to backend
@@ -459,7 +484,11 @@ export function useActiveWorkout(workoutId) {
       isFirstRender.current = false;
       return;
     }
-    if (!state.workoutLoaded || !state.workoutId || !/^[a-f\d]{24}$/i.test(state.workoutId)) {
+    if (!workoutLoaded || !activeWorkoutId || !/^[a-f\d]{24}$/i.test(activeWorkoutId)) {
+      return;
+    }
+    if (!hasHandledInitialLoadRef.current) {
+      hasHandledInitialLoadRef.current = true;
       return;
     }
 
@@ -470,8 +499,11 @@ export function useActiveWorkout(workoutId) {
     saveTimeoutRef.current = setTimeout(async () => {
       dispatch({ type: 'SET_SAVE_STATUS', payload: 'saving' });
       try {
-        const payload = getWorkoutSetPayload(state.exercises);
-        const res = await workoutService.syncSets(state.workoutId, payload, state.revision);
+        const payload = getWorkoutSetPayload(exercises);
+        const res = await workoutService.syncSets(activeWorkoutId, payload, revisionRef.current, {
+          title: workoutTitle,
+          notes: workoutNotes,
+        });
         const serverRevision = res?.data?.workout?.revision || res?.workout?.revision;
         if (serverRevision) {
           dispatch({ type: 'SET_REVISION', payload: serverRevision });
@@ -488,7 +520,7 @@ export function useActiveWorkout(workoutId) {
     return () => {
       if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
     };
-  }, [state.exercises, state.workoutTitle, state.workoutNotes, state.workoutLoaded, state.workoutId]);
+  }, [exercises, workoutTitle, workoutNotes, workoutLoaded, activeWorkoutId]);
 
   // Elapsed timer tick interval
   useEffect(() => {
@@ -505,7 +537,22 @@ export function useActiveWorkout(workoutId) {
   const updateNotes = useCallback((notes) => dispatch({ type: 'UPDATE_NOTES', payload: notes }), []);
   const setEffort = useCallback((effort) => dispatch({ type: 'SET_EFFORT', payload: effort }), []);
   const setIntensity = useCallback((intensity) => dispatch({ type: 'SET_INTENSITY', payload: intensity }), []);
-  const togglePause = useCallback(() => dispatch({ type: 'TOGGLE_PAUSE' }), []);
+  const togglePause = useCallback(async () => {
+    const nextPaused = !isPausedRef.current;
+    dispatch({ type: 'SET_PAUSED', payload: nextPaused });
+    if (activeWorkoutId && /^[a-f\d]{24}$/i.test(activeWorkoutId)) {
+      try {
+        if (nextPaused) {
+          await workoutService.pause(activeWorkoutId);
+        } else {
+          await workoutService.resume(activeWorkoutId);
+        }
+      } catch (err) {
+        console.warn('Pause/resume sync failed:', err);
+        dispatch({ type: 'SET_PAUSED', payload: !nextPaused });
+      }
+    }
+  }, [activeWorkoutId]);
   
   const updateSet = useCallback((exerciseIndex, setIndex, field, value) => {
     dispatch({ type: 'UPDATE_SET', payload: { exerciseIndex, setIndex, field, value } });
@@ -525,6 +572,10 @@ export function useActiveWorkout(workoutId) {
 
   const addExercise = useCallback((exercise, ghostPerformance) => {
     dispatch({ type: 'ADD_EXERCISE', payload: { exercise, ghostPerformance } });
+  }, []);
+
+  const applyGhostPerformance = useCallback((exerciseId, ghostPerformance) => {
+    dispatch({ type: 'APPLY_GHOST_PERFORMANCE', payload: { exerciseId, ghostPerformance } });
   }, []);
 
   const removeExercise = useCallback((exerciseIndex) => {
@@ -556,9 +607,11 @@ export function useActiveWorkout(workoutId) {
       addSet,
       removeSet,
       addExercise,
+      applyGhostPerformance,
       removeExercise,
       reorderExercises,
       clearSessionBackup,
+      cancelPendingAutosave,
     },
   };
 }

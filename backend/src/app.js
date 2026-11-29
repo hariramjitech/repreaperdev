@@ -3,14 +3,22 @@ const cors = require('cors');
 const helmet = require('helmet');
 const compression = require('compression');
 const cookieParser = require('cookie-parser');
-const morgan = require('morgan');
 const config = require('./config/env');
+const { requestContextMiddleware } = require('./config/logger');
+const { apiLimiter } = require('./middleware/rateLimit.middleware');
 const routes = require('./routes');
 const errorHandler = require('./middleware/error.middleware');
 const notFoundHandler = require('./middleware/not-found.middleware');
 const { clerkAuthMiddleware } = require('./middleware/auth.middleware');
 
 const app = express();
+
+if (config.TRUST_PROXY !== false) {
+  app.set('trust proxy', config.TRUST_PROXY);
+}
+
+// Correlation IDs and structured Pino request logging
+app.use(requestContextMiddleware);
 
 // Security Headers
 app.use(
@@ -19,30 +27,17 @@ app.use(
   })
 );
 
-// CORS configuration for local frontend, admin dashboard, and production domains
-const allowedOrigins = [
-  config.CLIENT_ORIGIN,
-  config.ADMIN_CLIENT_ORIGIN,
-  'http://localhost:5173',
-  'http://localhost:5174',
-  'http://localhost:5175',
-  'http://localhost:5176',
-  'http://localhost:3000',
-  'http://127.0.0.1:5173',
-  'http://127.0.0.1:5174',
-  'http://127.0.0.1:5175',
-  'http://127.0.0.1:5176',
-  'http://127.0.0.1:3000',
-];
+// Env-driven CORS configuration
+const allowedOrigins = new Set(config.CORS_ORIGINS);
+const devOriginPattern = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
 app.use(
   cors({
     origin: (origin, callback) => {
       // Allow requests with no origin (e.g. mobile apps, curl, server-to-server)
       if (!origin) return callback(null, true);
-      if (allowedOrigins.includes(origin)) return callback(null, true);
-      // In development, permit any localhost/127.0.0.1 origin
-      if (config.NODE_ENV === 'development' && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+      if (allowedOrigins.has(origin)) return callback(null, true);
+      if (config.NODE_ENV === 'development' && devOriginPattern.test(origin)) {
         return callback(null, true);
       }
       callback(null, false);
@@ -54,8 +49,12 @@ app.use(
       'Authorization',
       'X-Requested-With',
       'X-RepReaper-App',
+      'X-Request-Id',
+      'X-Idempotency-Key',
+      'traceparent',
       'Accept',
     ],
+    exposedHeaders: ['X-Request-Id', 'RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset'],
   })
 );
 
@@ -65,10 +64,8 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());
 
-// HTTP Request Logging
-if (config.NODE_ENV !== 'test') {
-  app.use(morgan(config.NODE_ENV === 'development' ? 'dev' : 'combined'));
-}
+// Distributed / memory-backed rate limit protection
+app.use(config.API_PREFIX, apiLimiter);
 
 // Verify each portal's Clerk token with that portal's own Clerk application.
 app.use(clerkAuthMiddleware);

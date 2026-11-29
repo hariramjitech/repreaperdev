@@ -1,0 +1,10 @@
+const parsedTimeout = Number.parseInt(import.meta.env?.VITE_API_TIMEOUT_MS || '15000', 10);
+
+export const API_BASE_URL = import.meta.env?.VITE_API_BASE_URL || '/api/v1';
+export const API_TIMEOUT_MS = Number.isFinite(parsedTimeout) ? parsedTimeout : 15000;
+
+export const ATHLETE_APP_URL =
+  import.meta.env?.VITE_ATHLETE_APP_URL ||
+  (typeof window !== 'undefined' && window.location.port === '5174'
+    ? `${window.location.protocol}//${window.location.hostname}:5173`
+    : '/');

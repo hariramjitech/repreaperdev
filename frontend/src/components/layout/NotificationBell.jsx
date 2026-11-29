@@ -1,36 +1,34 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Bell, CheckCheck } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { notificationService } from '../../services/api';
+import { queryClient } from '../../lib/queryClient';
 
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
-  const [items, setItems] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [loading, setLoading] = useState(false);
   const containerRef = useRef(null);
 
-  const loadNotifications = async () => {
-    try {
-      setLoading(true);
+  const {
+    data = { items: [], unreadCount: 0 },
+    isLoading: loading,
+    refetch,
+  } = useQuery({
+    queryKey: ['notifications'],
+    queryFn: async () => {
       const res = await notificationService.list({ limit: 15 });
-      const data = res?.data || res;
-      const list = Array.isArray(data?.notifications) ? data.notifications : [];
-      setItems(list);
-      setUnreadCount(
-        typeof data?.unreadCount === 'number'
-          ? data.unreadCount
-          : list.filter((n) => !n.isRead).length
-      );
-    } catch {
-      // ignore in navbar
-    } finally {
-      setLoading(false);
-    }
-  };
+      const payload = res?.data || res;
+      const list = Array.isArray(payload?.notifications) ? payload.notifications : [];
+      const unreadCount =
+        typeof payload?.unreadCount === 'number'
+          ? payload.unreadCount
+          : list.filter((n) => !n.isRead).length;
+      return { items: list, unreadCount };
+    },
+    staleTime: 30 * 1000,
+    retry: false,
+  });
 
-  useEffect(() => {
-    loadNotifications();
-  }, []);
+  const { items, unreadCount } = data;
 
   useEffect(() => {
     if (!open) return;
@@ -46,14 +44,19 @@ export function NotificationBell() {
   const handleToggle = () => {
     const next = !open;
     setOpen(next);
-    if (next) loadNotifications();
+    if (next) refetch();
   };
 
   const handleMarkRead = async (id) => {
     try {
       await notificationService.markAsRead(id);
-      setItems((prev) => prev.map((n) => (n._id === id ? { ...n, isRead: true } : n)));
-      setUnreadCount((c) => Math.max(0, c - 1));
+      queryClient.setQueryData(['notifications'], (prev) => {
+        const prevItems = prev?.items || [];
+        return {
+          items: prevItems.map((n) => (n._id === id ? { ...n, isRead: true } : n)),
+          unreadCount: Math.max(0, (prev?.unreadCount || 0) - 1),
+        };
+      });
     } catch {
       // ignore
     }
@@ -62,8 +65,10 @@ export function NotificationBell() {
   const handleMarkAllRead = async () => {
     try {
       await notificationService.markAllAsRead();
-      setItems((prev) => prev.map((n) => ({ ...n, isRead: true })));
-      setUnreadCount(0);
+      queryClient.setQueryData(['notifications'], (prev) => ({
+        items: (prev?.items || []).map((n) => ({ ...n, isRead: true })),
+        unreadCount: 0,
+      }));
     } catch {
       // ignore
     }

@@ -18,7 +18,7 @@ const root = createRoot(document.getElementById('root'));
 
 if (!CLERK_PUBLISHABLE_KEY) {
   root.render(
-    <div role="alert" className="min-h-screen bg-[#08090a] p-8 text-center text-zinc-100">
+    <div role="alert" className="min-h-screen bg-obsidian p-8 text-center text-zinc-100">
       Admin sign-in is not configured. Set VITE_ADMIN_CLERK_PUBLISHABLE_KEY in the admin app environment.
     </div>
   );

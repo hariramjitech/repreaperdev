@@ -13,6 +13,7 @@ const {
   calculateSessionXp,
 } = require('../constants/ranks.constants');
 const ApiError = require('../utils/ApiError');
+const { parsePagination } = require('../utils/pagination');
 
 function getLocalDateKey(date = new Date(), timezone) {
   const safeTimezone = timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -122,14 +123,24 @@ async function awardProgressionXpInTransaction({
   let todayWorkout = 0;
   let todayQuest = 0;
   let todayTotal = 0;
+  let todayMaxWorkoutIntensity = 1.0;
 
   for (const tx of todayTxs) {
     if (!tx.createdAt || getLocalDateKey(tx.createdAt, timezone) !== todayKey) continue;
     const amount = isAlreadyMaxed ? (tx.bloodDelta || 0) : (tx.xpDelta || 0);
+    const effectiveSource = tx.metadata?.originalSourceType || tx.sourceType;
     todayTotal += amount;
-    if (tx.sourceType === 'WORKOUT_COMPLETE' || tx.sourceType === 'PR_ACHIEVED' || tx.sourceType === 'BLOOD_GAIN') {
+    if (
+      effectiveSource === 'WORKOUT_COMPLETE' ||
+      effectiveSource === 'PR_ACHIEVED' ||
+      effectiveSource === 'WORKOUT_EDIT_CORRECTION'
+    ) {
       todayWorkout += amount;
-    } else if (tx.sourceType === 'QUEST_COMPLETE') {
+      const txIntensity = Number(tx.metadata?.intensityNumber || tx.metadata?.effortMultiplier || 1.0);
+      if (Number.isFinite(txIntensity) && txIntensity > todayMaxWorkoutIntensity) {
+        todayMaxWorkoutIntensity = txIntensity;
+      }
+    } else if (effectiveSource === 'QUEST_COMPLETE') {
       todayQuest += amount;
     }
   }
@@ -140,13 +151,14 @@ async function awardProgressionXpInTransaction({
     1.0,
     Number(metadata?.intensityNumber || metadata?.effortMultiplier || 1.0)
   );
+  const effectiveIntensity = Math.max(sessionIntensity, todayMaxWorkoutIntensity);
 
   const effectiveWorkoutCap = sessionIntensity > 1.0
     ? Math.min(22, Math.round(XP_CONSTANTS.DAILY_WORKOUT_XP_CAP * sessionIntensity))
     : XP_CONSTANTS.DAILY_WORKOUT_XP_CAP;
 
-  const effectiveTotalCap = sessionIntensity > 1.0
-    ? Math.min(26, Math.round(XP_CONSTANTS.DAILY_TOTAL_XP_CAP * sessionIntensity))
+  const effectiveTotalCap = effectiveIntensity > 1.0
+    ? Math.min(26, Math.round(XP_CONSTANTS.DAILY_TOTAL_XP_CAP * effectiveIntensity))
     : XP_CONSTANTS.DAILY_TOTAL_XP_CAP;
 
   if (sourceType === 'WORKOUT_COMPLETE' || sourceType === 'PR_ACHIEVED') {
@@ -350,9 +362,206 @@ async function claimSanctuaryOfRest(userId, timezone) {
     newTotalBlood: result.newTotalBlood,
     isXpMaxed: result.isXpMaxed,
     message: result.isXpMaxed
-      ? `Sanctuary of Rest claimed! +${result.bloodGranted || 5} Blood Essence added to your blood ledger.`
-      : `Sanctuary of Rest claimed! +${result.xpGranted || 5} Recovery XP added to your ledger.`,
+      ? (result.bloodGranted > 0
+          ? `Sanctuary of Rest claimed! +${result.bloodGranted} Blood Essence added to your blood ledger.`
+          : 'Sanctuary of Rest checked in for today. Daily Blood cap already reached.')
+      : (result.xpGranted > 0
+          ? `Sanctuary of Rest claimed! +${result.xpGranted} Recovery XP added to your ledger.`
+          : 'Sanctuary of Rest checked in for today. Daily XP cap already reached.'),
     celebration: result.celebration,
+  };
+}
+
+/**
+ * Reconciles a user's ProfileModel totals/rank against ProgressionLedgerModel
+ * whenever ledger entries exist and have drifted from the stored profile summary.
+ */
+async function reconcileProfileFromLedger(userId, { profile = null, session = null } = {}) {
+  if (!userId) return profile;
+
+  let query = ProgressionLedgerModel.find({ userId });
+  if (!query) return profile;
+  if (typeof query.sort === 'function') query = query.sort({ createdAt: 1 });
+  if (session && typeof query.session === 'function') query = query.session(session);
+  const rawEntries = typeof query.lean === 'function' ? await query.lean() : await query;
+  if (!Array.isArray(rawEntries) || rawEntries.length === 0) {
+    return profile;
+  }
+
+  const entries = [...rawEntries].sort(
+    (a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime()
+  );
+
+  let runningXp = 0;
+  let runningBlood = 0;
+  const staleSnapshotUpdates = [];
+
+  for (const entry of entries) {
+    runningXp = Math.min(MAX_XP, Math.max(0, runningXp + (Number(entry.xpDelta) || 0)));
+    runningBlood = Math.min(MAX_BLOOD, Math.max(0, runningBlood + (Number(entry.bloodDelta) || 0)));
+    if (
+      entry._id &&
+      (entry.balanceSnapshot !== runningXp || (entry.bloodSnapshot || 0) !== runningBlood) &&
+      typeof ProgressionLedgerModel.updateOne === 'function'
+    ) {
+      staleSnapshotUpdates.push(
+        ProgressionLedgerModel.updateOne(
+          { _id: entry._id },
+          { $set: { balanceSnapshot: runningXp, bloodSnapshot: runningBlood } },
+          session ? { session } : undefined
+        )
+      );
+    }
+  }
+
+  if (staleSnapshotUpdates.length > 0) {
+    await Promise.all(staleSnapshotUpdates);
+  }
+
+  let targetProfile = profile;
+  if (!targetProfile) {
+    const profileQuery = bindSession(ProfileModel.findOne({ userId }), session);
+    targetProfile = await profileQuery;
+  }
+  if (!targetProfile) return null;
+
+  const isXpMaxed = runningXp >= MAX_XP;
+  const levelData = calculateLevelFromXp(runningXp);
+  const rankData = getRankForXp(runningXp);
+  const bloodData = calculateBloodLevelFromBlood(runningBlood);
+  const expectedBloodLevel = isXpMaxed ? bloodData.bloodLevel : 0;
+  const expectedBloodRank = isXpMaxed ? bloodData.bloodRankId : 'NONE';
+
+  const hasDrift =
+    (Number(targetProfile.totalXp) || 0) !== runningXp ||
+    (Number(targetProfile.blood) || 0) !== runningBlood ||
+    (Number(targetProfile.currentLevel) || 1) !== levelData.level ||
+    (targetProfile.reaperRank || 'TRAINEE') !== rankData.id ||
+    Boolean(targetProfile.isXpMaxed) !== isXpMaxed ||
+    (Number(targetProfile.bloodLevel) || 0) !== expectedBloodLevel ||
+    (targetProfile.bloodRank || 'NONE') !== expectedBloodRank;
+
+  if (hasDrift) {
+    targetProfile.totalXp = runningXp;
+    targetProfile.blood = runningBlood;
+    targetProfile.currentLevel = levelData.level;
+    targetProfile.reaperRank = rankData.id;
+    targetProfile.isXpMaxed = isXpMaxed;
+    targetProfile.bloodLevel = expectedBloodLevel;
+    targetProfile.bloodRank = expectedBloodRank;
+
+    if (typeof targetProfile.save === 'function') {
+      await targetProfile.save(session ? { session } : undefined);
+    } else if (typeof ProfileModel.updateOne === 'function') {
+      await ProfileModel.updateOne(
+        { userId },
+        {
+          $set: {
+            totalXp: runningXp,
+            blood: runningBlood,
+            currentLevel: levelData.level,
+            reaperRank: rankData.id,
+            isXpMaxed,
+            bloodLevel: expectedBloodLevel,
+            bloodRank: expectedBloodRank,
+          },
+        },
+        session ? { session } : undefined
+      );
+    }
+  }
+
+  return targetProfile;
+}
+
+/**
+ * Returns today's XP / Blood daily allocation breakdown and remaining capacity.
+ */
+async function getDailyProgressionBudget(userId, timezone = 'UTC') {
+  const profileQuery = ProfileModel.findOne({ userId });
+  const selectedQuery =
+    profileQuery && typeof profileQuery.select === 'function'
+      ? profileQuery.select('totalXp isXpMaxed recoveryXpClaimedAt timezone')
+      : profileQuery;
+  const profile = selectedQuery && typeof selectedQuery.lean === 'function'
+    ? await selectedQuery.lean()
+    : await selectedQuery;
+  const safeTimezone = timezone || profile?.timezone || 'UTC';
+  const isXpMaxed = Boolean(profile?.isXpMaxed || (profile?.totalXp || 0) >= MAX_XP);
+  const todayKey = getLocalDateKey(new Date(), safeTimezone);
+
+  let ledgerQuery = ProgressionLedgerModel.find({ userId });
+  if (ledgerQuery && typeof ledgerQuery.sort === 'function') ledgerQuery = ledgerQuery.sort({ createdAt: -1 });
+  if (ledgerQuery && typeof ledgerQuery.limit === 'function') ledgerQuery = ledgerQuery.limit(100);
+  const recentLedger = ledgerQuery && typeof ledgerQuery.lean === 'function'
+    ? await ledgerQuery.lean()
+    : (Array.isArray(ledgerQuery) ? ledgerQuery : []);
+
+  let workoutEarned = 0;
+  let questEarned = 0;
+  let restEarned = 0;
+  let totalEarned = 0;
+  let todayMaxIntensity = 1.0;
+
+  for (const tx of recentLedger) {
+    if (!tx.createdAt || getLocalDateKey(tx.createdAt, safeTimezone) !== todayKey) continue;
+    const amount = isXpMaxed ? (tx.bloodDelta || 0) : (tx.xpDelta || 0);
+    const effectiveSource = tx.metadata?.originalSourceType || tx.sourceType;
+    totalEarned += amount;
+    if (
+      effectiveSource === 'WORKOUT_COMPLETE' ||
+      effectiveSource === 'PR_ACHIEVED' ||
+      effectiveSource === 'WORKOUT_EDIT_CORRECTION'
+    ) {
+      workoutEarned += amount;
+      const txIntensity = Number(tx.metadata?.intensityNumber || tx.metadata?.effortMultiplier || 1.0);
+      if (Number.isFinite(txIntensity) && txIntensity > todayMaxIntensity) {
+        todayMaxIntensity = txIntensity;
+      }
+    } else if (effectiveSource === 'QUEST_COMPLETE') {
+      questEarned += amount;
+    } else if (effectiveSource === 'REST_DAY_ADHERENCE') {
+      restEarned += amount;
+    }
+  }
+
+  const restDayClaimedToday = Boolean(
+    profile?.recoveryXpClaimedAt &&
+      getLocalDateKey(profile.recoveryXpClaimedAt, safeTimezone) === todayKey
+  );
+
+  const scaledWorkoutCap = todayMaxIntensity > 1.0
+    ? Math.min(22, Math.round(XP_CONSTANTS.DAILY_WORKOUT_XP_CAP * todayMaxIntensity))
+    : XP_CONSTANTS.DAILY_WORKOUT_XP_CAP;
+  const scaledTotalCap = todayMaxIntensity > 1.0
+    ? Math.min(26, Math.round(XP_CONSTANTS.DAILY_TOTAL_XP_CAP * todayMaxIntensity))
+    : XP_CONSTANTS.DAILY_TOTAL_XP_CAP;
+
+  const workoutCap = Math.max(XP_CONSTANTS.DAILY_WORKOUT_XP_CAP, scaledWorkoutCap, workoutEarned);
+  const totalCap = Math.max(XP_CONSTANTS.DAILY_TOTAL_XP_CAP, scaledTotalCap, totalEarned);
+
+  return {
+    dateKey: todayKey,
+    timezone: safeTimezone,
+    isXpMaxed,
+    currency: isXpMaxed ? 'BLOOD' : 'XP',
+    workoutEarned,
+    workoutCap,
+    baseWorkoutCap: XP_CONSTANTS.DAILY_WORKOUT_XP_CAP,
+    maxWorkoutCap: 22,
+    questEarned,
+    questCap: XP_CONSTANTS.DAILY_QUEST_XP_CAP,
+    restEarned,
+    restDayXp: XP_CONSTANTS.REST_DAY_XP,
+    restDayClaimedToday,
+    totalEarned,
+    totalCap,
+    baseTotalCap: XP_CONSTANTS.DAILY_TOTAL_XP_CAP,
+    maxTotalCap: 26,
+    activeIntensityMultiplier: todayMaxIntensity,
+    remainingDailyTotal: Math.max(0, totalCap - totalEarned),
+    remainingWorkoutCap: Math.max(0, workoutCap - workoutEarned),
+    remainingQuestCap: Math.max(0, XP_CONSTANTS.DAILY_QUEST_XP_CAP - questEarned),
   };
 }
 
@@ -360,9 +569,10 @@ async function claimSanctuaryOfRest(userId, timezone) {
  * Retrieves the progression history (ledger statement) for an athlete.
  */
 async function getProgressionHistory(userId, query = {}) {
-  const { page = 1, limit = 20 } = query;
-  const skip = (Math.max(1, Number(page)) - 1) * Math.max(1, Number(limit));
-  const take = Math.min(50, Math.max(1, Number(limit)));
+  const { page: normalizedPage, limit: take, skip } = parsePagination(query, {
+    defaultLimit: 20,
+    maxLimit: 50,
+  });
 
   const [ledgerEntries, total] = await Promise.all([
     ProgressionLedgerModel.find({ userId })
@@ -377,7 +587,7 @@ async function getProgressionHistory(userId, query = {}) {
     entries: ledgerEntries,
     pagination: {
       total,
-      page: Number(page),
+      page: normalizedPage,
       limit: take,
       totalPages: Math.ceil(total / take),
       hasMore: skip + ledgerEntries.length < total,
@@ -388,5 +598,8 @@ async function getProgressionHistory(userId, query = {}) {
 module.exports = {
   awardProgressionXp,
   claimSanctuaryOfRest,
+  reconcileProfileFromLedger,
   getProgressionHistory,
+  getDailyProgressionBudget,
+  getLocalDateKey,
 };

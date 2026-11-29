@@ -1,4 +1,6 @@
 const express = require('express');
+const config = require('../config/env');
+const ApiError = require('../utils/ApiError');
 const authRoutes = require('./auth.routes');
 const profileRoutes = require('./profile.routes');
 const exerciseRoutes = require('./exercise.routes');
@@ -22,6 +24,7 @@ router.get('/health', (req, res) => {
   res.json({
     status: 'ONLINE',
     uptime: Math.floor(process.uptime()),
+    requestId: req.requestId || null,
     database: {
       status: mongoose.connection.readyState === 1 ? 'CONNECTED' : 'DISCONNECTED',
     },
@@ -41,7 +44,20 @@ router.use('/leaderboards', leaderboardRoutes);
 router.use('/social', socialRoutes);
 router.use('/admin', adminRoutes);
 router.use('/notifications', notificationRoutes);
-router.use('/ai', aiRoutes);
 router.use('/nutrition', nutritionRoutes);
+
+if (config.ENABLE_AI_ENDPOINTS) {
+  router.use('/ai', aiRoutes);
+} else {
+  router.use('/ai', (req, res, next) => {
+    next(
+      new ApiError(
+        410,
+        'AI Coach and assistant endpoints are deprecated and disabled by configuration.',
+        'FEATURE_DEPRECATED'
+      )
+    );
+  });
+}
 
 module.exports = router;

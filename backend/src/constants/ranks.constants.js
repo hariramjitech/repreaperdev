@@ -268,7 +268,7 @@ const XP_CONSTANTS = Object.freeze({
   EFFORT_MAXIMAL: 2.0, // RPE 10 (2x XP / 2xp Max Effort)
 
   DAILY_WORKOUT_XP_CAP: 8,
-  DAILY_QUEST_XP_CAP: 2,
+  DAILY_QUEST_XP_CAP: 3,
   DAILY_TOTAL_XP_CAP: 10,
 
   REST_DAY_XP: 5,
@@ -435,6 +435,75 @@ function calculateSessionXp({
   return Math.min(totalXp, dynamicCap);
 }
 
+/**
+ * Builds canonical enriched profile metadata shared across /auth/me, /profile/me,
+ * and progression state endpoints so rank, XP, and Blood Ascendance never diverge.
+ */
+function buildEnrichedProfilePayload(profile) {
+  if (!profile) return null;
+  const profileObj = typeof profile.toObject === 'function' ? profile.toObject() : { ...profile };
+  const totalXp = Math.max(0, Number(profileObj.totalXp) || 0);
+  const blood = Math.max(0, Number(profileObj.blood) || 0);
+  const xpData = calculateLevelFromXp(totalXp);
+  const currentRank = getRankForXp(totalXp);
+  const isXpMaxed = Boolean(xpData.isMaxXp || profileObj.isXpMaxed);
+  const bloodData = calculateBloodLevelFromBlood(blood);
+
+  const currentRankIndex = RANK_BANDS.findIndex((b) => b.id === currentRank.id);
+  const nextRank = currentRankIndex >= 0 && currentRankIndex < RANK_BANDS.length - 1
+    ? RANK_BANDS[currentRankIndex + 1]
+    : null;
+
+  const rankXpEarned = totalXp - currentRank.minXp;
+  const rankXpRange = currentRank.nextBandXp
+    ? currentRank.nextBandXp - currentRank.minXp
+    : null;
+  const rankProgressPercent = rankXpRange
+    ? Math.min(100, Math.round((rankXpEarned / rankXpRange) * 100))
+    : 100;
+
+  return {
+    ...profileObj,
+    totalXp,
+    currentLevel: xpData.level,
+    reaperRank: xpData.rankId,
+    rankInfo: {
+      id: currentRank.id,
+      stage: xpData.stage,
+      name: xpData.rank,
+      title: currentRank.title,
+      description: xpData.description,
+      feats: xpData.feats,
+      badgeColor: currentRank.badgeColor,
+      borderStyle: currentRank.borderStyle,
+      cosmetics: currentRank.cosmetics,
+      rankProgressPercent,
+    },
+    levelProgress: {
+      ...xpData,
+      level: xpData.level,
+      currentLevelXp: xpData.currentLevelXp,
+      nextLevelXp: xpData.nextLevelXp,
+      progressPercent: xpData.progressPercent,
+    },
+    nextRankInfo: nextRank
+      ? {
+          id: nextRank.id,
+          stage: nextRank.stage,
+          name: nextRank.name,
+          minXp: nextRank.minXp,
+          nextBandXp: nextRank.nextBandXp,
+          xpRemaining: Math.max(0, nextRank.minXp - totalXp),
+        }
+      : null,
+    isXpMaxed,
+    blood,
+    bloodLevel: isXpMaxed ? bloodData.bloodLevel : 0,
+    bloodRank: isXpMaxed ? bloodData.bloodRankId : 'NONE',
+    bloodInfo: isXpMaxed ? bloodData : null,
+  };
+}
+
 module.exports = {
   REAPER_RANKS: RANK_BANDS,
   RANK_BANDS,
@@ -448,4 +517,5 @@ module.exports = {
   getRankForXp,
   getEffortMultiplier,
   calculateSessionXp,
+  buildEnrichedProfilePayload,
 };

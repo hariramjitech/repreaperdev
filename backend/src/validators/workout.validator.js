@@ -8,7 +8,7 @@ const workoutSetInputSchema = z.object({
   exerciseId: z.string().min(1, 'Invalid exercise ID'),
   exerciseName: z.string().trim().min(1).max(100),
   setNumber: z.number().int().min(1).max(GUARDRAIL_CONSTANTS.MAX_SETS_PER_EXERCISE),
-  setType: z.enum(SetTypes).optional(),
+  setType: z.preprocess((val) => (val === 'DROP' ? 'DROPSET' : val), z.enum(SetTypes)).optional(),
   type: z.string().optional(),
   weightKg: z
     .number()
@@ -29,7 +29,7 @@ const workoutSetInputSchema = z.object({
   rpe: z.number().min(1).max(10).nullable().optional(),
   rir: z.number().min(0).max(10).nullable().optional(),
   isCompleted: z.boolean().default(true),
-  completedAt: z.union([z.string(), z.date()]).optional(),
+  completedAt: z.union([z.string(), z.date()]).nullable().optional(),
 });
 
 const startWorkoutSchema = z.object({
@@ -49,15 +49,17 @@ const syncSetsSchema = z.object({
     .object({
       expectedRevision: z.number().int().min(1),
       sets: z.array(workoutSetInputSchema),
+      title: z.string().trim().min(1).max(80).optional(),
+      notes: z.string().trim().max(1000).optional(),
     })
-    .strict(),
+    .passthrough(),
 });
 
 const completeWorkoutSchema = z.object({
   body: z
     .object({
       title: z.string().trim().min(1).max(80).optional(),
-      endedAt: z.string().datetime().optional(),
+      endedAt: z.string().datetime({ offset: true }).optional(),
       durationSeconds: z.number().int().min(0).max(86400).optional(),
       perceivedRpe: z.number().min(1).max(10).optional(),
       effortRating: z.number().optional(),

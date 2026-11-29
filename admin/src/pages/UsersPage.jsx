@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Users,
   Search,
@@ -11,6 +11,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Check,
+  Eye,
+  Download,
+  Trash2,
 } from 'lucide-react';
 import { adminApi } from '../services/api';
 import { RoleBadge, StatusBadge } from '../components/ui/Badge';
@@ -43,6 +46,14 @@ export const UsersPage = () => {
   const [xpDelta, setXpDelta] = useState(100);
   const [xpReason, setXpReason] = useState('');
 
+  const [detailModalUser, setDetailModalUser] = useState(null);
+  const [detailData, setDetailData] = useState(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [exportingDpdp, setExportingDpdp] = useState(false);
+  const [deleteModalUser, setDeleteModalUser] = useState(null);
+  const [deleteReason, setDeleteReason] = useState('');
+  const [modalError, setModalError] = useState('');
+
   const [submitting, setSubmitting] = useState(false);
 
   const showToast = (msg) => {
@@ -50,15 +61,17 @@ export const UsersPage = () => {
     setTimeout(() => setToast(null), 3500);
   };
 
-  const fetchUsers = async (page = 1) => {
+  const searchRef = useRef('');
+
+  const fetchUsers = useCallback(async (page = 1) => {
     const requestId = ++fetchRequestId.current;
     setLoading(true);
     setLoadError('');
     try {
       const res = await adminApi.getUsers({
         page,
-        limit: pagination.limit,
-        search: search.trim() || undefined,
+        limit: 12,
+        search: searchRef.current.trim() || undefined,
         role: roleFilter || undefined,
       });
 
@@ -75,11 +88,11 @@ export const UsersPage = () => {
     } finally {
       if (requestId === fetchRequestId.current) setLoading(false);
     }
-  };
+  }, [roleFilter]);
 
   useEffect(() => {
-    fetchUsers(1);
-  }, [roleFilter]);
+    Promise.resolve().then(() => fetchUsers(1));
+  }, [fetchUsers]);
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -90,6 +103,7 @@ export const UsersPage = () => {
   const handleEnroll = async (e) => {
     e.preventDefault();
     setSubmitting(true);
+    setModalError('');
     try {
       await adminApi.createMember(enrollForm);
       showToast(`Member ${enrollForm.email} registered!`);
@@ -97,7 +111,7 @@ export const UsersPage = () => {
       setEnrollForm({ firstName: '', lastName: '', email: '', role: 'ATHLETE' });
       fetchUsers(1);
     } catch (err) {
-      alert(err.message || 'Failed to enroll member');
+      setModalError(err.message || 'Failed to enroll member');
     } finally {
       setSubmitting(false);
     }
@@ -108,6 +122,7 @@ export const UsersPage = () => {
     e.preventDefault();
     if (!roleModalUser) return;
     setSubmitting(true);
+    setModalError('');
     try {
       await adminApi.updateUserRole(roleModalUser._id, {
         role: newRole,
@@ -118,7 +133,7 @@ export const UsersPage = () => {
       setRoleReason('');
       fetchUsers(pagination.page);
     } catch (err) {
-      alert(err.message || 'Failed to update role');
+      setModalError(err.message || 'Failed to update role');
     } finally {
       setSubmitting(false);
     }
@@ -136,7 +151,7 @@ export const UsersPage = () => {
       showToast(`User set to ${nextStatus}`);
       fetchUsers(pagination.page);
     } catch (err) {
-      alert(err.message || 'Failed to update status');
+      setLoadError(err.message || 'Failed to update status');
     }
   };
 
@@ -145,6 +160,7 @@ export const UsersPage = () => {
     e.preventDefault();
     if (!xpModalUser) return;
     setSubmitting(true);
+    setModalError('');
     try {
       await adminApi.adjustUserXp(xpModalUser._id, {
         xpDelta: Number(xpDelta),
@@ -156,7 +172,66 @@ export const UsersPage = () => {
       setXpReason('');
       fetchUsers(pagination.page);
     } catch (err) {
-      alert(err.message || 'Failed to adjust XP');
+      setModalError(err.message || 'Failed to adjust XP');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleOpenUserDetail = async (user) => {
+    setDetailModalUser(user);
+    setDetailData(null);
+    setModalError('');
+    setLoadingDetail(true);
+    try {
+      const res = await adminApi.getUserDetails(user._id);
+      setDetailData(res?.data || null);
+    } catch (err) {
+      setModalError(err?.message || 'Failed to load athlete dossier.');
+    } finally {
+      setLoadingDetail(false);
+    }
+  };
+
+  const handleExportDpdp = async (user) => {
+    if (!user?._id) return;
+    setExportingDpdp(true);
+    setModalError('');
+    try {
+      const res = await adminApi.exportUserDataDpdp(user._id);
+      const exportPayload = res?.data || res;
+      const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `dpdp-export-${user.email || user._id}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`DPDP data exported for ${user.email || 'user'}`);
+    } catch (err) {
+      setModalError(err?.message || 'Failed to export DPDP dossier.');
+    } finally {
+      setExportingDpdp(false);
+    }
+  };
+
+  const handleDeleteUser = async (e) => {
+    e.preventDefault();
+    if (!deleteModalUser) return;
+    setSubmitting(true);
+    setModalError('');
+    try {
+      await adminApi.deleteUser(deleteModalUser._id, {
+        reason: deleteReason.trim() || 'Permanent account cleanup by Admin',
+      });
+      showToast(`Deleted user ${deleteModalUser.email || deleteModalUser._id}`);
+      setDeleteModalUser(null);
+      setDeleteReason('');
+      fetchUsers(pagination.page);
+    } catch (err) {
+      setModalError(err?.message || 'Failed to delete user');
     } finally {
       setSubmitting(false);
     }
@@ -184,7 +259,10 @@ export const UsersPage = () => {
         </div>
 
         <button
-          onClick={() => setEnrollModalOpen(true)}
+          onClick={() => {
+            setModalError('');
+            setEnrollModalOpen(true);
+          }}
           className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition-all shadow-md shadow-red-600/20 cursor-pointer self-start sm:self-auto"
         >
           <UserPlus className="w-4 h-4" />
@@ -200,7 +278,10 @@ export const UsersPage = () => {
             type="text"
             placeholder="Search by name or email..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              searchRef.current = e.target.value;
+              setSearch(e.target.value);
+            }}
             className="w-full pl-9 pr-4 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs sm:text-sm text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-red-500 transition-colors"
           />
         </form>
@@ -213,6 +294,7 @@ export const UsersPage = () => {
           <option value="">All Roles</option>
           <option value="SUPER_ADMIN">SUPER_ADMIN</option>
           <option value="ADMIN">ADMIN</option>
+          <option value="ORGANIZER">ORGANIZER</option>
           <option value="COACH">COACH</option>
           <option value="ATHLETE">ATHLETE</option>
           <option value="MINOR_ATHLETE">MINOR_ATHLETE</option>
@@ -220,7 +302,7 @@ export const UsersPage = () => {
       </div>
 
       {/* Users Table */}
-      <div className="rounded-xl bg-[#111318] border border-zinc-800/90 overflow-hidden">
+      <div className="rounded-xl bg-obsidian-panel border border-zinc-800/90 overflow-hidden">
         {loadError && (
           <div className="flex items-center justify-between gap-4 border-b border-red-500/30 bg-red-950/30 px-4 py-3 text-sm text-red-200" role="alert">
             <span>{loadError}</span>
@@ -299,7 +381,16 @@ export const UsersPage = () => {
                       <td className="py-3 px-4 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <button
+                            onClick={() => handleOpenUserDetail(u)}
+                            title="Inspect User & DPDP Export"
+                            className="p-1.5 rounded-md hover:bg-zinc-800 text-zinc-300 hover:text-white transition-colors cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+
+                          <button
                             onClick={() => {
+                              setModalError('');
                               setXpModalUser(u);
                               setXpDelta(100);
                               setXpReason('');
@@ -312,6 +403,7 @@ export const UsersPage = () => {
 
                           <button
                             onClick={() => {
+                              setModalError('');
                               setRoleModalUser(u);
                               setNewRole(u.role);
                               setRoleReason('');
@@ -331,6 +423,20 @@ export const UsersPage = () => {
                           >
                             {u.status === 'ACTIVE' ? <UserX className="w-3.5 h-3.5" /> : <UserCheck className="w-3.5 h-3.5" />}
                           </button>
+
+                          {u.role !== 'SUPER_ADMIN' && (
+                            <button
+                              onClick={() => {
+                                setModalError('');
+                                setDeleteModalUser(u);
+                                setDeleteReason('');
+                              }}
+                              title="Permanently Delete User"
+                              className="p-1.5 rounded-md hover:bg-zinc-800 text-zinc-400 hover:text-red-400 transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -429,9 +535,16 @@ export const UsersPage = () => {
             >
               <option value="ATHLETE">ATHLETE</option>
               <option value="COACH">COACH</option>
+              <option value="ORGANIZER">ORGANIZER</option>
               <option value="ADMIN">ADMIN</option>
             </select>
           </div>
+
+          {modalError && enrollModalOpen && (
+            <div className="p-2.5 rounded-lg bg-red-950/40 border border-red-500/40 text-red-200 text-xs" role="alert">
+              {modalError}
+            </div>
+          )}
 
           <div className="flex justify-end gap-2 pt-2">
             <button
@@ -475,10 +588,30 @@ export const UsersPage = () => {
             >
               <option value="SUPER_ADMIN">SUPER_ADMIN</option>
               <option value="ADMIN">ADMIN</option>
+              <option value="ORGANIZER">ORGANIZER</option>
               <option value="COACH">COACH</option>
               <option value="ATHLETE">ATHLETE</option>
             </select>
           </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-zinc-300 mb-1">
+              Audit Reason (min 3 chars):
+            </label>
+            <input
+              type="text"
+              placeholder="Role modification by Super Admin"
+              value={roleReason}
+              onChange={(e) => setRoleReason(e.target.value)}
+              className="w-full px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-lg text-xs text-zinc-100"
+            />
+          </div>
+
+          {modalError && roleModalUser && (
+            <div className="p-2.5 rounded-lg bg-red-950/40 border border-red-500/40 text-red-200 text-xs" role="alert">
+              {modalError}
+            </div>
+          )}
 
           <div className="flex justify-end gap-2 pt-2">
             <button
@@ -537,6 +670,25 @@ export const UsersPage = () => {
             </div>
           </div>
 
+          <div>
+            <label className="block text-xs font-semibold text-zinc-300 mb-1">
+              Audit Reason (min 5 chars):
+            </label>
+            <input
+              type="text"
+              placeholder="Admin manual XP calibration"
+              value={xpReason}
+              onChange={(e) => setXpReason(e.target.value)}
+              className="w-full px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-lg text-xs text-zinc-100"
+            />
+          </div>
+
+          {modalError && xpModalUser && (
+            <div className="p-2.5 rounded-lg bg-red-950/40 border border-red-500/40 text-red-200 text-xs" role="alert">
+              {modalError}
+            </div>
+          )}
+
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
@@ -551,6 +703,146 @@ export const UsersPage = () => {
               className="px-5 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold cursor-pointer"
             >
               {submitting ? 'Applying...' : 'Apply XP'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal 4: User Details & DPDP Export */}
+      <Modal
+        isOpen={!!detailModalUser}
+        onClose={() => setDetailModalUser(null)}
+        title="Athlete Dossier & DPDP Compliance"
+        maxWidth="max-w-lg"
+      >
+        <div className="space-y-4 text-xs">
+          {modalError && detailModalUser && (
+            <div className="p-2.5 rounded-lg bg-red-950/40 border border-red-500/40 text-red-200" role="alert">
+              {modalError}
+            </div>
+          )}
+
+          {loadingDetail ? (
+            <div className="py-8 text-center text-zinc-400">Loading athlete dossier...</div>
+          ) : detailData ? (
+            <>
+              <div className="p-3.5 rounded-lg bg-zinc-900 border border-zinc-800 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-sm text-white">
+                    {detailData.profile?.displayName || `${detailData.user?.firstName || ''} ${detailData.user?.lastName || ''}`.trim() || 'Athlete'}
+                  </span>
+                  <RoleBadge role={detailData.user?.role} />
+                </div>
+                <div className="font-mono text-zinc-400">{detailData.user?.email}</div>
+                <div className="text-zinc-400">
+                  Minor Account: <strong className="text-zinc-200">{detailData.user?.isMinor ? 'Yes' : 'No'}</strong> · Timezone:{' '}
+                  <strong className="text-zinc-200">{detailData.profile?.timezone || 'UTC'}</strong>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-800">
+                  <div className="text-zinc-500">Workouts</div>
+                  <div className="text-base font-bold text-white font-mono">
+                    {detailData.performance?.completedWorkouts ?? 0}
+                  </div>
+                </div>
+                <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-800">
+                  <div className="text-zinc-500">Total Tonnage</div>
+                  <div className="text-base font-bold text-white font-mono">
+                    {Math.round(detailData.performance?.totalTonnageKg || 0).toLocaleString()} kg
+                  </div>
+                </div>
+                <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-800">
+                  <div className="text-zinc-500">PRs</div>
+                  <div className="text-base font-bold text-white font-mono">
+                    {detailData.performance?.personalRecordsCount ?? 0}
+                  </div>
+                </div>
+              </div>
+
+              {Array.isArray(detailData.recentWorkouts) && detailData.recentWorkouts.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="font-semibold text-zinc-300">Recent Completed Workouts</div>
+                  {detailData.recentWorkouts.map((wk) => (
+                    <div key={wk._id} className="p-2.5 rounded-lg bg-zinc-900/70 border border-zinc-800/80 flex items-center justify-between">
+                      <span className="text-zinc-200 font-medium">{wk.title || 'Workout'}</span>
+                      <span className="font-mono text-zinc-400">
+                        {Math.round(wk.totalVolumeKg || 0)} kg · {wk.endedAt ? new Date(wk.endedAt).toLocaleDateString() : '—'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex items-center justify-between pt-3 border-t border-zinc-800">
+                <button
+                  type="button"
+                  disabled={exportingDpdp}
+                  onClick={() => handleExportDpdp(detailModalUser)}
+                  className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{exportingDpdp ? 'Exporting...' : 'Export DPDP Data JSON'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDetailModalUser(null)}
+                  className="px-4 py-2 rounded-lg bg-zinc-800 text-zinc-300 cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </>
+          ) : null}
+        </div>
+      </Modal>
+
+      {/* Modal 5: Delete User */}
+      <Modal
+        isOpen={!!deleteModalUser}
+        onClose={() => setDeleteModalUser(null)}
+        title="Permanently Delete User"
+        maxWidth="max-w-md"
+      >
+        <form onSubmit={handleDeleteUser} className="space-y-4 text-xs">
+          <p className="text-zinc-300 leading-relaxed">
+            Permanently delete <strong className="text-white">{deleteModalUser?.email || deleteModalUser?._id}</strong> and erase their profile, workouts, XP ledger, PRs, nutrition logs, and Clerk login? This cannot be undone.
+          </p>
+
+          <div>
+            <label className="block text-xs font-semibold text-zinc-300 mb-1">
+              Audit Reason (min 3 chars):
+            </label>
+            <input
+              type="text"
+              placeholder="Permanent account cleanup"
+              value={deleteReason}
+              onChange={(e) => setDeleteReason(e.target.value)}
+              className="w-full px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-lg text-xs text-zinc-100"
+            />
+          </div>
+
+          {modalError && deleteModalUser && (
+            <div className="p-2.5 rounded-lg bg-red-950/40 border border-red-500/40 text-red-200 text-xs" role="alert">
+              {modalError}
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setDeleteModalUser(null)}
+              className="px-4 py-2 rounded-lg bg-zinc-800 text-zinc-300 text-xs cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="px-5 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+            >
+              {submitting ? 'Deleting...' : 'Delete Permanently'}
             </button>
           </div>
         </form>

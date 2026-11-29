@@ -1,0 +1,200 @@
+import React from 'react';
+import { Plus, Trash2, X } from 'lucide-react';
+
+export function EditRoutineModal({
+  editDraft,
+  setEditDraft,
+  exercisesList,
+  savingEdit,
+  onClose,
+  onSave,
+  onUpdateDay,
+  onUpdateExercise,
+  onAddDay,
+  onRemoveDay,
+  onAddExercise,
+}) {
+  if (!editDraft) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 rr-modal-backdrop flex items-center justify-center p-4">
+      <div className="rr-modal w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-line flex items-center justify-between">
+          <h2 className="text-base sm:text-lg font-bold text-ink font-brand">Edit routine</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={savingEdit}
+            aria-label="Close editor"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center text-muted hover:text-ink rounded-lg cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={onSave} className="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="space-y-1 text-xs font-medium text-ink-2">
+              Routine name
+              <input
+                required
+                minLength={2}
+                maxLength={80}
+                value={editDraft.name}
+                onChange={(event) => setEditDraft((current) => ({ ...current, name: event.target.value }))}
+                className="w-full min-h-[42px] mt-1 bg-input border border-line-strong rounded-lg px-3.5 text-sm text-ink focus:outline-none focus:border-brand"
+              />
+            </label>
+            <label className="space-y-1 text-xs font-medium text-ink-2">
+              Description
+              <input
+                maxLength={500}
+                value={editDraft.description}
+                onChange={(event) => setEditDraft((current) => ({ ...current, description: event.target.value }))}
+                className="w-full min-h-[42px] mt-1 bg-input border border-line-strong rounded-lg px-3.5 text-sm text-ink focus:outline-none focus:border-brand"
+              />
+            </label>
+          </div>
+
+          <div className="space-y-4">
+            {editDraft.schedule.map((day, dayIndex) => (
+              <section key={day.dayNumber} className="rounded-xl border border-line bg-surface-2 p-4 space-y-3">
+                <div className="flex items-center gap-2">
+                  <input
+                    aria-label={`Day ${day.dayNumber} name`}
+                    required
+                    maxLength={60}
+                    value={day.dayName}
+                    onChange={(event) => onUpdateDay(dayIndex, { dayName: event.target.value })}
+                    className="flex-1 min-h-[40px] bg-input border border-line-strong rounded-lg px-3 text-sm text-ink focus:outline-none focus:border-brand"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => onRemoveDay(dayIndex)}
+                    disabled={editDraft.schedule.length <= 1}
+                    aria-label={`Remove ${day.dayName}`}
+                    title="Remove day"
+                    className="min-h-[40px] min-w-[40px] rounded-lg text-muted hover:text-brand-ink disabled:opacity-40 cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4 mx-auto" />
+                  </button>
+                </div>
+
+                <div className="space-y-2">
+                  {day.exercises.map((exercise, exerciseIndex) => (
+                    <div key={`${day.dayNumber}-${exerciseIndex}`} className="grid grid-cols-2 sm:grid-cols-6 gap-2 items-center">
+                      <select
+                        aria-label="Exercise"
+                        value={exercise.exerciseId}
+                        onChange={(event) => {
+                          const selected = exercisesList.find((item) => String(item._id) === event.target.value);
+                          if (selected) {
+                            onUpdateExercise(dayIndex, exerciseIndex, {
+                              exerciseId: String(selected._id),
+                              exerciseName: selected.canonicalName || selected.name || 'Exercise',
+                            });
+                          }
+                        }}
+                        className="col-span-2 sm:col-span-2 min-h-[40px] bg-input border border-line-strong rounded-lg px-2 text-xs text-ink"
+                      >
+                        {!exercisesList.some((item) => String(item._id) === exercise.exerciseId) && (
+                          <option value={exercise.exerciseId}>{exercise.exerciseName} (unavailable)</option>
+                        )}
+                        {exercisesList.map((item) => (
+                          <option key={item._id} value={String(item._id)}>
+                            {item.canonicalName || item.name || 'Exercise'}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        aria-label="Sets"
+                        type="number"
+                        min="1"
+                        max="12"
+                        value={exercise.targetSets}
+                        onChange={(event) => onUpdateExercise(dayIndex, exerciseIndex, { targetSets: Number(event.target.value) })}
+                        className="min-h-[40px] bg-input border border-line-strong rounded-lg px-2 text-xs text-ink"
+                      />
+                      <input
+                        aria-label="Minimum reps"
+                        type="number"
+                        min="1"
+                        max="100"
+                        value={exercise.targetRepsMin}
+                        onChange={(event) => onUpdateExercise(dayIndex, exerciseIndex, { targetRepsMin: Number(event.target.value) })}
+                        className="min-h-[40px] bg-input border border-line-strong rounded-lg px-2 text-xs text-ink"
+                      />
+                      <input
+                        aria-label="Maximum reps"
+                        type="number"
+                        min="1"
+                        max="100"
+                        value={exercise.targetRepsMax}
+                        onChange={(event) => onUpdateExercise(dayIndex, exerciseIndex, { targetRepsMax: Number(event.target.value) })}
+                        className="min-h-[40px] bg-input border border-line-strong rounded-lg px-2 text-xs text-ink"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdateDay(dayIndex, {
+                            exercises: day.exercises
+                              .filter((_, index) => index !== exerciseIndex)
+                              .map((item, index) => ({ ...item, orderIndex: index })),
+                          })
+                        }
+                        aria-label={`Remove ${exercise.exerciseName}`}
+                        title="Remove exercise"
+                        className="min-h-[40px] min-w-[40px] rounded-lg text-muted hover:text-brand-ink cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4 mx-auto" />
+                      </button>
+                    </div>
+                  ))}
+
+                  <button
+                    type="button"
+                    onClick={() => onAddExercise(dayIndex)}
+                    className="min-h-[38px] px-3 rounded-lg border border-line bg-surface text-xs font-medium text-ink-2 hover:text-ink flex items-center gap-2 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Add exercise
+                  </button>
+                </div>
+              </section>
+            ))}
+
+            <button
+              type="button"
+              onClick={onAddDay}
+              disabled={editDraft.schedule.length >= 7}
+              className="min-h-[40px] px-3 rounded-lg border border-line bg-surface-2 text-xs font-medium text-ink-2 hover:text-ink disabled:opacity-40 flex items-center gap-2 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add day
+            </button>
+          </div>
+
+          <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 border-t border-line pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={savingEdit}
+              className="min-h-[42px] px-4 rounded-lg border border-line bg-surface-2 text-xs font-semibold text-ink cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={savingEdit}
+              className="min-h-[42px] px-5 rounded-lg bg-brand hover:bg-brand-hover text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
+            >
+              {savingEdit ? 'Saving...' : 'Save changes'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+export default EditRoutineModal;

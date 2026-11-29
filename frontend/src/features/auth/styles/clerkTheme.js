@@ -1,14 +1,22 @@
+import { getClerkPalette } from '../../../styles/themeTokens';
+
 /**
  * Clerk appearance helper synchronized with Light & Dark themes.
  */
 export function getClerkAppearance(isLight = false) {
-  const bg = isLight ? '#FFFFFF' : '#131316';
-  const inputBg = isLight ? '#FFFFFF' : '#0F0F12';
-  const surface2 = isLight ? '#F1F2F4' : '#1B1B1F';
-  const border = isLight ? '#D4D4D8' : '#2E2E36';
-  const ink = isLight ? '#111827' : '#F4F4F5';
-  const ink2 = isLight ? '#4B5563' : '#A1A1AA';
-  const accent = '#DC2626';
+  const {
+    bg,
+    inputBg,
+    surface2,
+    border,
+    ink,
+    ink2,
+    accent,
+    accentHover,
+    textOnAccent,
+    alertBg,
+    alertBorder,
+  } = getClerkPalette(isLight);
 
   return {
     layout: {
@@ -23,7 +31,7 @@ export function getClerkAppearance(isLight = false) {
       colorInputText: ink,
       colorText: ink,
       colorTextSecondary: ink2,
-      colorTextOnPrimaryBackground: '#FFFFFF',
+      colorTextOnPrimaryBackground: textOnAccent,
       colorDanger: accent,
       colorNeutral: ink,
       borderRadius: '0.5rem',
@@ -62,7 +70,7 @@ export function getClerkAppearance(isLight = false) {
       formButtonPrimary: {
         backgroundColor: accent,
         border: '1px solid transparent',
-        color: '#FFFFFF',
+        color: textOnAccent,
         fontFamily: "'Inter', sans-serif",
         fontWeight: '600',
         fontSize: '0.875rem',
@@ -71,7 +79,7 @@ export function getClerkAppearance(isLight = false) {
         borderRadius: '0.5rem',
         boxShadow: 'none',
         cursor: 'pointer',
-        '&:hover': { backgroundColor: '#B91C1C' },
+        '&:hover': { backgroundColor: accentHover },
       },
       formFieldInput: {
         backgroundColor: inputBg,
@@ -156,8 +164,8 @@ export function getClerkAppearance(isLight = false) {
         marginTop: '0.2rem',
       },
       alert: {
-        backgroundColor: isLight ? '#FEF2F2' : 'rgba(220,38,38,0.12)',
-        border: `1px solid ${isLight ? '#FECACA' : 'rgba(220,38,38,0.35)'}`,
+        backgroundColor: alertBg,
+        border: `1px solid ${alertBorder}`,
         borderRadius: '0.5rem',
         color: ink,
       },

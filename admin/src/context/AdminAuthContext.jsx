@@ -1,8 +1,7 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useUser, useAuth } from '@clerk/react';
 import { apiClient, setAuthTokenGetter } from '../services/api';
-
-const AdminAuthContext = createContext(null);
+import { AdminAuthContext } from './adminAuthContextValue';
 
 export const AdminAuthProvider = ({ children }) => {
   const { user: clerkUser, isLoaded: clerkLoaded, isSignedIn } = useUser();
@@ -14,7 +13,6 @@ export const AdminAuthProvider = ({ children }) => {
   const [authError, setAuthError] = useState(null);
   const requestId = useRef(0);
 
-  // Register token getter with our API client
   useEffect(() => {
     setAuthTokenGetter(async () => {
       if (!isSignedIn) return null;
@@ -57,7 +55,6 @@ export const AdminAuthProvider = ({ children }) => {
     }
   }, [clerkLoaded, isSignedIn]);
 
-  // Recheck on identity changes; ignore responses from an older session.
   useEffect(() => {
     if (clerkLoaded) Promise.resolve().then(refreshUser);
     return () => {
@@ -88,12 +85,4 @@ export const AdminAuthProvider = ({ children }) => {
   };
 
   return <AdminAuthContext.Provider value={value}>{children}</AdminAuthContext.Provider>;
-};
-
-export const useAdminAuth = () => {
-  const context = useContext(AdminAuthContext);
-  if (!context) {
-    throw new Error('useAdminAuth must be used within an AdminAuthProvider');
-  }
-  return context;
 };

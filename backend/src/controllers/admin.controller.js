@@ -1,6 +1,7 @@
 const asyncHandler = require('../utils/asyncHandler');
 const ApiResponse = require('../utils/ApiResponse');
 const adminService = require('../services/admin.service');
+const { getClientIp } = require('../utils/requestIp');
 
 /**
  * @desc    Get Admin Dashboard platform overview statistics
@@ -30,7 +31,7 @@ const listUsers = asyncHandler(async (req, res) => {
 const updateUserRole = asyncHandler(async (req, res) => {
   const { userId } = req.params;
   const { role, reason } = req.validated?.body || req.body;
-  const ipAddress = req.ip || '127.0.0.1';
+  const ipAddress = getClientIp(req);
   const user = await adminService.updateUserRole(req.user._id, userId, role, reason, ipAddress);
   return ApiResponse.success(res, { user }, 'User role updated successfully');
 });
@@ -43,7 +44,7 @@ const updateUserRole = asyncHandler(async (req, res) => {
 const updateUserStatus = asyncHandler(async (req, res) => {
   const { userId } = req.params;
   const { status, reason } = req.validated?.body || req.body;
-  const ipAddress = req.ip || '127.0.0.1';
+  const ipAddress = getClientIp(req);
   const user = await adminService.updateUserStatus(req.user._id, userId, status, reason, ipAddress);
   return ApiResponse.success(res, { user }, 'User status updated successfully');
 });
@@ -56,7 +57,7 @@ const updateUserStatus = asyncHandler(async (req, res) => {
 const adjustUserXp = asyncHandler(async (req, res) => {
   const { userId } = req.params;
   const { xpDelta, reason } = req.validated?.body || req.body;
-  const ipAddress = req.ip || '127.0.0.1';
+  const ipAddress = getClientIp(req);
   const result = await adminService.adjustUserXp(req.user._id, userId, xpDelta, reason, ipAddress);
   return ApiResponse.success(res, result, 'User XP adjusted successfully');
 });
@@ -79,7 +80,7 @@ const getAuditLogs = asyncHandler(async (req, res) => {
 const resolveReport = asyncHandler(async (req, res) => {
   const { id } = req.params;
   const data = req.validated?.body || req.body;
-  const ipAddress = req.ip || '127.0.0.1';
+  const ipAddress = getClientIp(req);
   const report = await adminService.resolveReport(req.user._id, id, data, ipAddress);
   return ApiResponse.success(res, { report }, 'Report resolved successfully');
 });
@@ -132,7 +133,7 @@ const getUserDetails = asyncHandler(async (req, res) => {
  * @access  Private (Admin / Super Admin)
  */
 const inviteMember = asyncHandler(async (req, res) => {
-  const ipAddress = req.ip || '127.0.0.1';
+  const ipAddress = getClientIp(req);
   const result = await adminService.inviteMember(req.user._id, req.body, ipAddress);
   return ApiResponse.created(res, result, 'Invitation sent successfully');
 });
@@ -147,6 +148,19 @@ const listPendingInvitations = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, result, 'Pending invitations retrieved');
 });
 
+/**
+ * @desc    Permanently delete a user and all associated data
+ * @route   DELETE /api/v1/admin/users/:userId
+ * @access  Private (Admin / Super Admin)
+ */
+const deleteUser = asyncHandler(async (req, res) => {
+  const { userId } = req.params;
+  const { reason } = req.validated?.body || req.body || {};
+  const ipAddress = getClientIp(req);
+  const result = await adminService.deleteUser(req.user._id, userId, reason, ipAddress);
+  return ApiResponse.success(res, result, 'User and all associated records permanently deleted');
+});
+
 module.exports = {
   getPlatformStats,
   listUsers,
@@ -156,6 +170,7 @@ module.exports = {
   updateUserRole,
   updateUserStatus,
   adjustUserXp,
+  deleteUser,
   getAuditLogs,
   resolveReport,
   listReports,

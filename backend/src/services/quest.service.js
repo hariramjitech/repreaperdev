@@ -1,35 +1,37 @@
 const { UserQuestProgressModel } = require('../models/userQuestProgress.model');
-const { awardProgressionXp } = require('./progression.service');
+const { ProfileModel } = require('../models/profile.model');
+const { awardProgressionXp, getLocalDateKey } = require('./progression.service');
 const ApiError = require('../utils/ApiError');
 
 // ── Daily Quest Archetype Templates ──
+// Rewards are calibrated to XP_CONSTANTS (~10 XP/day daily cap across training + quests).
 const QUEST_TEMPLATES = [
   {
     id: 'chest_scythe',
-    title: 'Scythe of the Chest',
-    description: 'Complete at least 4 working sets of horizontal pressing.',
+    title: 'Iron Volume I',
+    description: 'Complete at least 4 working sets in a workout session.',
     archetype: 'MOVEMENT_FOCUS',
     targetMetric: 'SETS_COUNT',
     targetValue: 4,
-    xpReward: 75,
+    xpReward: 1,
   },
   {
     id: 'edge_of_abyss',
     title: 'Edge of the Abyss',
-    description: 'Record at least 1 working set with a verified RIR ≤ 2.',
+    description: 'Record at least 1 working set at high effort (RPE ≥ 8 or RIR ≤ 2).',
     archetype: 'INTENSITY_EXECUTION',
     targetMetric: 'RIR_THRESHOLD',
     targetValue: 2,
-    xpReward: 50,
+    xpReward: 1,
   },
   {
     id: 'iron_toll',
     title: 'The Iron Toll',
-    description: 'Accumulate over 2,500 kg total volume in a single session.',
+    description: 'Accumulate at least 2,500 kg total volume in a single session.',
     archetype: 'VOLUME_TARGET',
     targetMetric: 'VOLUME_KG',
     targetValue: 2500,
-    xpReward: 75,
+    xpReward: 1,
   },
   {
     id: 'forge_session',
@@ -38,16 +40,16 @@ const QUEST_TEMPLATES = [
     archetype: 'CONSISTENCY',
     targetMetric: 'SESSION_COMPLETED',
     targetValue: 1,
-    xpReward: 50,
+    xpReward: 1,
   },
   {
     id: 'volume_surge',
     title: 'Tithe of Steel',
-    description: 'Accumulate at least 10 completed working sets today.',
+    description: 'Accumulate at least 10 completed working sets in a workout.',
     archetype: 'VOLUME_TARGET',
     targetMetric: 'SETS_COUNT',
     targetValue: 10,
-    xpReward: 75,
+    xpReward: 2,
   },
 ];
 
@@ -58,11 +60,21 @@ function getCurrentUtcDateKey() {
   return new Date().toISOString().split('T')[0];
 }
 
+async function resolveAthleteTimezone(userId, explicitTimezone) {
+  if (explicitTimezone) return explicitTimezone;
+  if (!userId || !ProfileModel || typeof ProfileModel.findOne !== 'function') return 'UTC';
+  const query = ProfileModel.findOne({ userId });
+  const selected = typeof query?.select === 'function' ? query.select('timezone') : query;
+  const profile = typeof selected?.lean === 'function' ? await selected.lean() : await selected;
+  return profile?.timezone || 'UTC';
+}
+
 /**
  * Deterministically generates or retrieves today's 3 quests for an athlete.
  */
-async function getDailyQuests(userId) {
-  const dateKey = getCurrentUtcDateKey();
+async function getDailyQuests(userId, timezone) {
+  const athleteTimezone = await resolveAthleteTimezone(userId, timezone);
+  const dateKey = getLocalDateKey(new Date(), athleteTimezone);
 
   let quests = await UserQuestProgressModel.find({ userId, dateKey }).lean();
 
@@ -114,8 +126,9 @@ async function getDailyQuests(userId) {
 /**
  * Automatically updates quest progress following a completed workout.
  */
-async function evaluateQuestsFromWorkout(userId, workout, session) {
-  const dateKey = getCurrentUtcDateKey();
+async function evaluateQuestsFromWorkout(userId, workout, session, timezone) {
+  const athleteTimezone = timezone || 'UTC';
+  const dateKey = getLocalDateKey(new Date(), athleteTimezone);
   let query = UserQuestProgressModel.find({
     userId,
     dateKey,
@@ -142,9 +155,16 @@ async function evaluateQuestsFromWorkout(userId, workout, session) {
       }
       await quest.save({ session });
     } else if (quest.targetMetric === 'RIR_THRESHOLD') {
-      const hasRirThreshold = workout.sets.some(
-        (s) => s.isCompleted && s.rir !== null && s.rir <= quest.targetValue
-      );
+      const hasRirThreshold = (workout.sets || []).some((s) => {
+        if (!s?.isCompleted || s.setType === 'WARMUP') return false;
+        if (s.rir !== null && s.rir !== undefined && Number(s.rir) <= quest.targetValue) {
+          return true;
+        }
+        if (s.rpe !== null && s.rpe !== undefined && Number.isFinite(Number(s.rpe))) {
+          return 10 - Number(s.rpe) <= quest.targetValue;
+        }
+        return false;
+      });
       if (hasRirThreshold) {
         quest.currentValue = 1;
         quest.isCompleted = true;
@@ -175,11 +195,13 @@ async function claimQuestReward(userId, questDocId) {
     throw ApiError.badRequest('Quest reward has already been claimed');
   }
 
+  const athleteTimezone = await resolveAthleteTimezone(userId);
   const progressionResult = await awardProgressionXp({
     userId,
     sourceType: 'QUEST_COMPLETE',
     sourceId: quest._id,
     xpDelta: quest.xpReward,
+    timezone: athleteTimezone,
     metadata: {
       questId: quest.questId,
       questTitle: quest.title,
@@ -191,10 +213,14 @@ async function claimQuestReward(userId, questDocId) {
   quest.claimedAt = new Date();
   await quest.save();
 
+  const rewardMessage = progressionResult.isXpMaxed || progressionResult.bloodGranted > 0
+    ? `Quest claimed! +${progressionResult.bloodGranted || 0} Blood added to your progression ledger.`
+    : `Quest claimed! +${progressionResult.xpGranted} XP added to your progression ledger.`;
+
   return {
     quest,
     progression: progressionResult,
-    message: `Quest claimed! +${progressionResult.xpGranted} XP added to your progression ledger.`,
+    message: rewardMessage,
   };
 }
 

@@ -14,17 +14,18 @@ const {
   createSubstitutionSchema,
 } = require('../validators/exercise.validator');
 const exerciseController = require('../controllers/exercise.controller');
+const { publicSearchLimiter } = require('../middleware/rateLimit.middleware');
 
 const router = express.Router();
 
 // ───────────── Public Catalog Endpoints ─────────────
 
 // GET /api/v1/exercises — search, filter, paginate
-router.get('/', validate(queryExercisesSchema), exerciseController.listExercises);
+router.get('/', publicSearchLimiter, validate(queryExercisesSchema), exerciseController.listExercises);
 
 // GET & POST /api/v1/exercises/smart-search — AI smart search for exercises (Gemini + Heuristic)
-router.get('/smart-search', exerciseController.smartSearchExercises);
-router.post('/smart-search', exerciseController.smartSearchExercises);
+router.get('/smart-search', publicSearchLimiter, exerciseController.smartSearchExercises);
+router.post('/smart-search', publicSearchLimiter, exerciseController.smartSearchExercises);
 
 // POST /api/v1/exercises/discover — Gemini AI lookup & save to shared exercise catalogue
 router.post(

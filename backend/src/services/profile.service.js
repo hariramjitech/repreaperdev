@@ -1,6 +1,8 @@
 const { ProfileModel } = require('../models/profile.model');
 const { UserModel, UserRoles } = require('../models/user.model');
-const { getRankForXp, calculateLevelFromXp } = require('../constants/ranks.constants');
+const { buildEnrichedProfilePayload } = require('../constants/ranks.constants');
+const progressionService = require('./progression.service');
+const { cascadeDeleteUser } = require('./userDeletion.service');
 const ApiError = require('../utils/ApiError');
 
 // ───────────────── Equipment Access Values ─────────────────
@@ -23,19 +25,27 @@ const VALID_EQUIPMENT = [
  * Retrieves the authenticated user's own profile with rank metadata.
  */
 async function getMyProfile(userId) {
-  const [profile, user] = await Promise.all([
-    ProfileModel.findOne({ userId }).lean(),
+  const rawProfileQuery = ProfileModel.findOne({ userId });
+  const [rawProfile, user] = await Promise.all([
+    rawProfileQuery && typeof rawProfileQuery.then === 'function'
+      ? rawProfileQuery
+      : typeof rawProfileQuery?.lean === 'function'
+        ? rawProfileQuery.lean()
+        : rawProfileQuery,
     UserModel.findById(userId).select('role email firstName lastName imageUrl isMinor').lean(),
   ]);
-  if (!profile) {
+  if (!rawProfile) {
     throw ApiError.notFound('Profile not found. Please sync your account first.');
   }
-  const enriched = enrichProfileWithRankData(profile);
+  const reconciled = await progressionService
+    .reconcileProfileFromLedger(userId, { profile: rawProfile })
+    .catch(() => rawProfile);
+  const enriched = enrichProfileWithRankData(reconciled || rawProfile);
   return {
     ...enriched,
     user,
-    role: user?.role || (profile.isCoach ? 'COACH' : 'ATHLETE'),
-    isCoach: user?.role === 'COACH' || Boolean(profile.isCoach),
+    role: user?.role || (reconciled?.isCoach ? 'COACH' : 'ATHLETE'),
+    isCoach: user?.role === 'COACH' || Boolean(reconciled?.isCoach),
   };
 }
 
@@ -278,59 +288,24 @@ async function getProfileByUserIdAdmin(targetUserId) {
 
 /**
  * Enriches a profile document with computed rank metadata:
- * level progress, rank info, next rank threshold.
+ * level progress, rank info, next rank threshold, and Blood Ascendance gating.
  */
 function enrichProfileWithRankData(profile) {
-  const totalXp = profile.totalXp || 0;
-  const levelData = calculateLevelFromXp(totalXp);
-  const currentRank = getRankForXp(totalXp);
+  return buildEnrichedProfilePayload(profile);
+}
 
-  // Find next rank (if exists)
-  const { REAPER_RANKS } = require('../constants/ranks.constants');
-  const currentRankIndex = REAPER_RANKS.findIndex((r) => r.id === currentRank.id);
-  const nextRank = currentRankIndex < REAPER_RANKS.length - 1
-    ? REAPER_RANKS[currentRankIndex + 1]
-    : null;
-
-  // Compute rank progress percent (XP within current rank tier)
-  const rankXpEarned = totalXp - currentRank.minXp;
-  const rankXpRange = currentRank.nextBandXp
-    ? currentRank.nextBandXp - currentRank.minXp
-    : null;
-  const rankProgressPercent = rankXpRange
-    ? Math.min(100, Math.round((rankXpEarned / rankXpRange) * 100))
-    : 100;
-
-  return {
-    ...profile,
-    // Computed rank fields
-    currentLevel: levelData.level,
-    reaperRank: currentRank.id,
-    rankInfo: {
-      id: currentRank.id,
-      name: currentRank.name,
-      title: currentRank.title,
-      badgeColor: currentRank.badgeColor,
-      borderStyle: currentRank.borderStyle,
-      cosmetics: currentRank.cosmetics,
-      estimatedTime: currentRank.estimatedTime,
-      rankProgressPercent,
-    },
-    levelProgress: {
-      level: levelData.level,
-      currentLevelXp: levelData.currentLevelXp,
-      nextLevelXp: levelData.nextLevelXp,
-      progressPercent: levelData.progressPercent,
-    },
-    nextRankInfo: nextRank
-      ? {
-          id: nextRank.id,
-          name: nextRank.name,
-          minXp: nextRank.minXp,
-          xpRemaining: Math.max(0, nextRank.minXp - totalXp),
-        }
-      : null,
-  };
+/**
+ * Permanently deletes an authenticated user's own account and cascades across all data.
+ */
+async function deleteMyAccount(userId, ipAddress = null) {
+  return cascadeDeleteUser(userId, {
+    actorId: userId,
+    ipAddress,
+    reason: 'Self-service DPDP account deletion',
+    deleteClerk: true,
+    allowDeleteSuperAdmin: false,
+    writeAuditLog: false,
+  });
 }
 
 /**
@@ -345,6 +320,7 @@ module.exports = {
   getPublicProfile,
   updateProfile,
   completeOnboarding,
+  deleteMyAccount,
   getProfileByUserIdAdmin,
   enrichProfileWithRankData,
   VALID_EQUIPMENT,

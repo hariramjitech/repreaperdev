@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { leaderboardService } from '../../../services/api';
 import { formatNumber } from '../../../utils/formatters';
+import { formatRankLabel } from '../../../constants/progression';
 import { PageHeader, Tabs, Card } from '../../../components/ui';
 import {
   Trophy,
@@ -44,8 +45,8 @@ export const LeaderboardPage = () => {
             level: activeBoard === 'BLOOD' ? r.bloodLevel || 1 : r.currentLevel || 1,
             reaperRank:
               activeBoard === 'BLOOD'
-                ? r.bloodInfo?.bloodRank || r.bloodRank || 'Sanguine Initiate'
-                : r.rankInfo?.name || r.reaperRank || 'Trainee',
+                ? formatRankLabel(r.bloodInfo?.bloodRank || r.bloodRank, 'Sanguine Initiate')
+                : formatRankLabel(r.rankInfo?.name || r.reaperRank, 'Trainee'),
             xp: Number(r.totalXp ?? 0),
             weeklyXp: Number(r.weeklyXp ?? 0),
             blood: Number(r.blood ?? 0),

@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { useAuthContext } from '../../auth/context/AuthContext';
+import { useAuthContext } from '../../auth/context/useAuthContext';
 import { profileService, routineService } from '../../../services/api';
 import {
   Flame,

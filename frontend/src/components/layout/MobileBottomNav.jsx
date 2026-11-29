@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { useAuthContext } from '../../features/auth/context/AuthContext';
+import { useAuthContext } from '../../features/auth/context/useAuthContext';
 import { Flame, Dumbbell, Trophy, Utensils, Shield } from 'lucide-react';
 
 export const MobileBottomNav = () => {

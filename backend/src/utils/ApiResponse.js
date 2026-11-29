@@ -11,12 +11,16 @@ class ApiResponse {
   }
 
   static success(res, data, message = 'Success', statusCode = 200, meta = {}) {
-    const response = new ApiResponse(statusCode, data, message, meta);
+    const requestId = res?.req?.requestId;
+    const mergedMeta = requestId ? { requestId, ...meta } : meta;
+    const response = new ApiResponse(statusCode, data, message, mergedMeta);
     return res.status(statusCode).json(response);
   }
 
   static created(res, data, message = 'Resource created successfully', meta = {}) {
-    const response = new ApiResponse(201, data, message, meta);
+    const requestId = res?.req?.requestId;
+    const mergedMeta = requestId ? { requestId, ...meta } : meta;
+    const response = new ApiResponse(201, data, message, mergedMeta);
     return res.status(201).json(response);
   }
 }

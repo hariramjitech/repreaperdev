@@ -12,11 +12,12 @@ const {
   workoutIdParamSchema,
 } = require('../validators/workout.validator');
 const workoutController = require('../controllers/workout.controller');
+const { workoutSyncLimiter } = require('../middleware/rateLimit.middleware');
 
 const router = express.Router();
 
 // All workout endpoints require authentication & synced profile
-router.use(requireApiAuth, authenticateAndSyncUser);
+router.use(requireApiAuth, authenticateAndSyncUser, workoutSyncLimiter);
 
 // GET /api/v1/workouts/active — Current active in-progress workout
 router.get('/active', workoutController.getActiveWorkout);

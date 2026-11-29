@@ -1,7 +1,7 @@
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const { ExerciseModel } = require('../../src/models/exercise.model');
-const allExercises = require('../../src/seeds/exercises.seed.data');
+const allExercises = require('../../src/seeds/fixtures/exercises.seed.json');
 const { queryExercisesSchema } = require('../../src/validators/exercise.validator');
 const { ExerciseSubstitutionModel } = require('../../src/models/exerciseSubstitution.model');
 const { getExerciseById } = require('../../src/services/exercise.service');

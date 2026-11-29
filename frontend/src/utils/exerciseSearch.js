@@ -182,7 +182,8 @@ export function scoreExercise(exercise, query) {
       if (exName === cand) {
         termScore = Math.max(termScore, 100);
       } else if (exName.includes(cand)) {
-        const isWord = new RegExp(`\\b${cand}\\b`, 'i').test(exName);
+        const escapedCand = cand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const isWord = new RegExp(`\\b${escapedCand}\\b`, 'i').test(exName);
         termScore = Math.max(termScore, isWord ? 80 : 60);
       }
 

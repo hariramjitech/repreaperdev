@@ -1,5 +1,5 @@
 const { NutritionFoodModel } = require('../models/nutritionFood.model');
-const foodsData = require('./foods.seed.data');
+const foodsData = require('./fixtures/foods.seed.json');
 const { connectDatabase } = require('../config/database');
 const mongoose = require('mongoose');
 

@@ -102,6 +102,19 @@ const deleteEntrySchema = z.object({
   query: z.object({ date: dateKeySchema }),
 });
 
+const clearDailySchema = z.object({
+  query: z.object({ date: dateKeySchema.optional() }).optional(),
+  body: z
+    .object({
+      date: dateKeySchema.optional(),
+      dateKey: dateKeySchema.optional(),
+    })
+    .optional(),
+}).refine(
+  (data) => Boolean(data.query?.date || data.body?.date || data.body?.dateKey),
+  { message: 'A valid YYYY-MM-DD date is required', path: ['query', 'date'] }
+);
+
 const historyQuerySchema = z.object({
   query: z.object({
     days: z.coerce.number().int().min(1).max(90).default(14),
@@ -127,6 +140,7 @@ module.exports = {
   updateWaterSchema,
   updateTargetsSchema,
   deleteEntrySchema,
+  clearDailySchema,
   historyQuerySchema,
   copyDaySchema,
 };

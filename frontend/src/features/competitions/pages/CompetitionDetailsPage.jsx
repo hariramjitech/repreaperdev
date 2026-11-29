@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { competitionService, leaderboardService } from '../../../services/api';
+import { competitionService, leaderboardService, workoutService } from '../../../services/api';
 import { formatNumber } from '../../../utils/formatters';
 import {
   Trophy,
@@ -11,6 +11,7 @@ import {
   Award,
   X,
   Loader2,
+  UserPlus,
 } from 'lucide-react';
 
 export const CompetitionDetailsPage = () => {
@@ -21,13 +22,22 @@ export const CompetitionDetailsPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [daysRemaining, setDaysRemaining] = useState(0);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  // Join Competition State
+  const [joinPasscode, setJoinPasscode] = useState('');
+  const [joining, setJoining] = useState(false);
+  const [joinError, setJoinError] = useState(null);
 
   // Submit Lift Modal
   const [isSubmitOpen, setIsSubmitOpen] = useState(false);
+  const [completedWorkouts, setCompletedWorkouts] = useState([]);
+  const [loadingWorkouts, setLoadingWorkouts] = useState(false);
+  const [selectedWorkoutId, setSelectedWorkoutId] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
-  const [weightKg, setWeightKg] = useState('');
-  const [reps, setReps] = useState('');
+  const [proofNotes, setProofNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState(null);
   const [submitSuccess, setSubmitSuccess] = useState(null);
 
   useEffect(() => {
@@ -35,12 +45,9 @@ export const CompetitionDetailsPage = () => {
       try {
         setLoading(true);
         setError(null);
-        setCompetition(null);
-        setLeaderboard([]);
-        setDaysRemaining(0);
         const [compRes, boardRes] = await Promise.allSettled([
           competitionService.getById(id),
-          leaderboardService.getCompetition(id)
+          leaderboardService.getCompetition(id),
         ]);
 
         const cData = compRes.value?.data?.competition || compRes.value?.competition || compRes.value?.data;
@@ -51,6 +58,7 @@ export const CompetitionDetailsPage = () => {
             setDaysRemaining(Math.max(0, Math.ceil((targetDate - Date.now()) / (1000 * 60 * 60 * 24))));
           }
         } else {
+          setCompetition(null);
           setError(
             compRes.status === 'rejected'
               ? compRes.reason?.message || 'Could not load tournament details.'
@@ -80,27 +88,66 @@ export const CompetitionDetailsPage = () => {
       }
     }
     fetchCompAndBoard();
-  }, [id]);
+  }, [id, reloadKey]);
+
+  const handleOpenSubmitModal = async () => {
+    setSubmitError(null);
+    setSubmitSuccess(null);
+    setIsSubmitOpen(true);
+    setLoadingWorkouts(true);
+    try {
+      const res = await workoutService.getHistory({ status: 'COMPLETED', limit: 20 });
+      const workouts = res?.data?.workouts || res?.workouts || [];
+      setCompletedWorkouts(workouts);
+      if (workouts.length > 0 && !selectedWorkoutId) {
+        setSelectedWorkoutId(workouts[0]._id);
+      }
+    } catch (err) {
+      setSubmitError(err?.message || 'Could not load your completed workouts.');
+    } finally {
+      setLoadingWorkouts(false);
+    }
+  };
+
+  const handleJoinCompetition = async () => {
+    setJoining(true);
+    setJoinError(null);
+    try {
+      await competitionService.join(id, competition?.isPrivate ? joinPasscode : undefined);
+      setJoinPasscode('');
+      setReloadKey((k) => k + 1);
+    } catch (err) {
+      setJoinError(err?.message || 'Unable to join this competition.');
+    } finally {
+      setJoining(false);
+    }
+  };
 
   const handleSubmitLift = async (e) => {
     e.preventDefault();
-    if (!videoUrl.trim() || !weightKg || !reps) return;
+    if (!selectedWorkoutId) {
+      setSubmitError('Select a completed workout session to submit.');
+      return;
+    }
 
     try {
       setSubmitting(true);
+      setSubmitError(null);
       await competitionService.submit(id, {
-        videoUrl,
-        weightKg: Number(weightKg),
-        reps: Number(reps)
+        workoutSessionId: selectedWorkoutId,
+        ...(videoUrl.trim() ? { proofVideoUrl: videoUrl.trim() } : {}),
+        ...(proofNotes.trim() ? { proofNotes: proofNotes.trim() } : {}),
       });
       setSubmitSuccess('Lift submitted for referee review.');
+      setReloadKey((k) => k + 1);
       setTimeout(() => {
         setSubmitSuccess(null);
         setIsSubmitOpen(false);
         setVideoUrl('');
+        setProofNotes('');
       }, 1500);
     } catch (err) {
-      setError(err?.message || 'Unable to submit this lift.');
+      setSubmitError(err?.message || 'Unable to submit this lift.');
     } finally {
       setSubmitting(false);
     }
@@ -171,7 +218,7 @@ export const CompetitionDetailsPage = () => {
                 </span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-brand font-bold text-ink tracking-tight">
-                {competition?.name}
+                {competition?.title || competition?.name}
               </h1>
               <p className="text-xs sm:text-sm text-muted leading-relaxed">
                 {competition?.description}
@@ -179,16 +226,45 @@ export const CompetitionDetailsPage = () => {
             </div>
 
             <div className="flex flex-col sm:flex-row md:flex-col gap-3 shrink-0">
-              <button
-                type="button"
-                onClick={() => setIsSubmitOpen(true)}
-                className="min-h-[46px] px-5 py-2.5 bg-brand hover:bg-brand-hover text-white rounded-[10px] text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
-              >
-                <Video className="w-4 h-4" />
-                <span>Submit lift</span>
-              </button>
+              {competition?.userRegistration?.status === 'REGISTERED' ? (
+                <button
+                  type="button"
+                  onClick={handleOpenSubmitModal}
+                  className="min-h-[46px] px-5 py-2.5 bg-brand hover:bg-brand-hover text-white rounded-[10px] text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <Video className="w-4 h-4" />
+                  <span>Submit lift</span>
+                </button>
+              ) : (
+                <div className="space-y-2">
+                  {competition?.isPrivate && (
+                    <input
+                      type="password"
+                      placeholder="Private event passcode..."
+                      value={joinPasscode}
+                      onChange={(e) => setJoinPasscode(e.target.value)}
+                      className="w-full min-h-[38px] bg-input border border-line-strong rounded-[8px] px-3 text-xs text-ink"
+                    />
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleJoinCompetition}
+                    disabled={joining || competition?.status === 'COMPLETED' || competition?.status === 'ARCHIVED'}
+                    className="w-full min-h-[46px] px-5 py-2.5 bg-brand hover:bg-brand-hover disabled:opacity-50 text-white rounded-[10px] text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  >
+                    {joining ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />}
+                    <span>{joining ? 'Joining...' : 'Join competition'}</span>
+                  </button>
+                  {joinError && (
+                    <p className="text-xs text-brand-ink">{joinError}</p>
+                  )}
+                </div>
+              )}
               <div className="text-xs font-mono text-muted text-center">
-                Scoring: <span className="text-ink font-semibold">{competition?.scoringType}</span>
+                Scoring:{' '}
+                <span className="text-ink font-semibold">
+                  {(competition?.scoringMode || competition?.scoringType || 'VOLUME_LOAD').replaceAll('_', ' ')}
+                </span>
               </div>
             </div>
           </div>
@@ -201,12 +277,16 @@ export const CompetitionDetailsPage = () => {
                 <span>Rules</span>
               </div>
               <ul className="space-y-1.5 text-xs text-ink-2 leading-relaxed">
-                {competition?.rules?.map((rule, idx) => (
-                  <li key={idx} className="flex items-start gap-2">
-                    <span className="text-brand">•</span>
-                    <span>{rule}</span>
-                  </li>
-                ))}
+                {competition?.rules?.length ? (
+                  competition.rules.map((rule, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      <span className="text-brand">•</span>
+                      <span>{rule}</span>
+                    </li>
+                  ))
+                ) : (
+                  <li className="text-muted">Standard verified workout rules apply.</li>
+                )}
               </ul>
             </div>
 
@@ -214,10 +294,10 @@ export const CompetitionDetailsPage = () => {
               <div>
                 <div className="text-xs font-semibold text-brand-ink mb-2 flex items-center gap-1.5">
                   <Award className="w-4 h-4" />
-                  <span>Prize</span>
+                  <span>Prizes &amp; recognition</span>
                 </div>
                 <div className="text-xs sm:text-sm font-semibold text-ink">
-                  {competition?.prizeDescription}
+                  {competition?.prizeDescription || 'Official leaderboard ranking & verified badge'}
                 </div>
               </div>
               <div className="text-xs text-muted mt-3">
@@ -375,11 +455,36 @@ export const CompetitionDetailsPage = () => {
             <form onSubmit={handleSubmitLift} className="space-y-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-ink-2 block">
-                  Proof video URL (YouTube, Vimeo, Cloudinary) *
+                  Completed workout session *
+                </label>
+                {loadingWorkouts ? (
+                  <div className="text-xs text-muted py-2">Loading your completed workouts...</div>
+                ) : completedWorkouts.length === 0 ? (
+                  <div className="p-3 rounded-[10px] rr-alert-warn text-xs">
+                    Log and complete a workout session first before submitting an entry.
+                  </div>
+                ) : (
+                  <select
+                    required
+                    value={selectedWorkoutId}
+                    onChange={(e) => setSelectedWorkoutId(e.target.value)}
+                    className="w-full min-h-[44px] bg-input border border-line-strong rounded-[10px] px-3 text-xs sm:text-sm text-ink focus:outline-none focus:border-brand"
+                  >
+                    {completedWorkouts.map((wk) => (
+                      <option key={wk._id} value={wk._id}>
+                        {wk.title || 'Workout'} · {Math.round(wk.totalVolumeKg || 0)} kg · {wk.totalSetsCount || 0} sets
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-ink-2 block">
+                  Proof video URL (optional, YouTube / Vimeo / Cloudinary)
                 </label>
                 <input
                   type="url"
-                  required
                   placeholder="https://..."
                   value={videoUrl}
                   onChange={(e) => setVideoUrl(e.target.value)}
@@ -387,36 +492,25 @@ export const CompetitionDetailsPage = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-ink-2 block">
-                    Weight (kg) *
-                  </label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    required
-                    placeholder="140"
-                    value={weightKg}
-                    onChange={(e) => setWeightKg(e.target.value)}
-                    className="w-full min-h-[44px] bg-input border border-line-strong rounded-[10px] px-4 text-xs sm:text-sm text-ink placeholder:text-muted focus:outline-none focus:border-brand"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-ink-2 block">
-                    Reps *
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    placeholder="5"
-                    value={reps}
-                    onChange={(e) => setReps(e.target.value)}
-                    className="w-full min-h-[44px] bg-input border border-line-strong rounded-[10px] px-4 text-xs sm:text-sm text-ink placeholder:text-muted focus:outline-none focus:border-brand"
-                  />
-                </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-ink-2 block">
+                  Notes for referee (optional)
+                </label>
+                <textarea
+                  rows="2"
+                  maxLength={500}
+                  placeholder="Belt/sleeves used, timestamp of top set..."
+                  value={proofNotes}
+                  onChange={(e) => setProofNotes(e.target.value)}
+                  className="w-full bg-input border border-line-strong rounded-[10px] p-3 text-xs sm:text-sm text-ink placeholder:text-muted focus:outline-none focus:border-brand"
+                />
               </div>
+
+              {submitError && (
+                <div className="p-3 rr-alert-danger rounded-[10px] text-xs font-semibold" role="alert">
+                  {submitError}
+                </div>
+              )}
 
               {submitSuccess && (
                 <div className="p-3 rr-alert-success rounded-[10px] text-xs font-semibold text-center">
@@ -434,7 +528,7 @@ export const CompetitionDetailsPage = () => {
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || completedWorkouts.length === 0 || !selectedWorkoutId}
                   className="flex-1 min-h-[44px] bg-brand hover:bg-brand-hover disabled:opacity-50 text-white rounded-[10px] text-xs font-semibold cursor-pointer flex items-center justify-center gap-1.5"
                 >
                   {submitting ? (

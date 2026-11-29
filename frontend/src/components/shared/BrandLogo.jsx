@@ -1,5 +1,5 @@
 import React from 'react';
-import { useTheme } from '../../context/ThemeContext';
+import { useTheme } from '../../context/useTheme';
 import { cn } from '../../lib/utils';
 
 export function BrandLogo({ showWordmark = true, iconSize = 22, wordmarkClassName, className }) {

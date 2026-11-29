@@ -1,6 +1,6 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { useAuthContext } from '../features/auth/context/AuthContext';
+import { useAuthContext } from '../features/auth/context/useAuthContext';
 import BrandLoadingScreen from '../components/shared/BrandLoadingScreen';
 
 export const ProtectedRoute = ({ children, requiredRole = null }) => {

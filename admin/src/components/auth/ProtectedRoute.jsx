@@ -1,6 +1,6 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { useAdminAuth } from '../../context/AdminAuthContext';
+import { useAdminAuth } from '../../context/useAdminAuth';
 
 export const ProtectedRoute = ({ children }) => {
   const { isSignedIn, loading, isAdmin, authError, refreshUser } = useAdminAuth();
@@ -16,7 +16,7 @@ export const ProtectedRoute = ({ children }) => {
 
   if (authError) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#08090a] p-6 text-zinc-100">
+      <div className="min-h-screen flex items-center justify-center bg-obsidian p-6 text-zinc-100">
         <div className="max-w-lg space-y-4 text-center">
           <h1 className="text-xl font-bold">Could not verify administrator access</h1>
           <p className="text-sm text-red-300" role="alert">{authError}</p>

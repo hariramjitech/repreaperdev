@@ -1,7 +1,8 @@
 import React from 'react';
 import { Navigate } from 'react-router-dom';
 import { ShieldAlert, LogOut, ExternalLink } from 'lucide-react';
-import { useAdminAuth } from '../context/AdminAuthContext';
+import { useAdminAuth } from '../context/useAdminAuth';
+import { ATHLETE_APP_URL } from '../config/env';
 import { RoleBadge } from '../components/ui/Badge';
 
 export const UnauthorizedPage = () => {
@@ -12,8 +13,8 @@ export const UnauthorizedPage = () => {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-[#08090a] text-zinc-100 font-sans">
-      <div className="w-full max-w-md p-8 rounded-2xl bg-[#12161c] border border-red-500/30 text-center space-y-6 shadow-2xl shadow-red-950/20">
+    <div className="min-h-screen flex items-center justify-center p-4 bg-obsidian text-zinc-100 font-sans">
+      <div className="w-full max-w-md p-8 rounded-2xl bg-obsidian-card border border-red-500/30 text-center space-y-6 shadow-2xl shadow-red-950/20">
         <div className="w-14 h-14 rounded-2xl bg-red-600/15 border border-red-500/40 text-red-500 flex items-center justify-center mx-auto">
           <ShieldAlert className="w-7 h-7" />
         </div>
@@ -46,7 +47,7 @@ export const UnauthorizedPage = () => {
           </button>
 
           <a
-            href="http://localhost:5173"
+            href={ATHLETE_APP_URL}
             className="w-full py-2.5 px-4 rounded-xl bg-transparent hover:bg-zinc-900 border border-zinc-800 text-xs font-medium text-zinc-400 hover:text-white flex items-center justify-center gap-1.5 transition-colors"
           >
             Return to Athlete Platform <ExternalLink className="w-3.5 h-3.5" />

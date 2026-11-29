@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Dumbbell,
   Search,
@@ -12,7 +12,6 @@ import {
   Upload,
   Download,
   Check,
-  X,
 } from 'lucide-react';
 import { adminApi } from '../services/api';
 import { Modal } from '../components/ui/Modal';
@@ -86,21 +85,23 @@ export const ExercisesPage = () => {
     setTimeout(() => setToast(null), 3500);
   };
 
-  const fetchExercises = async (page = 1) => {
+  const searchRef = useRef('');
+
+  const fetchExercises = useCallback(async (page = 1) => {
     setLoading(true);
     setFetchError(null);
     try {
       const params = {
         page,
-        limit: pagination.limit,
-        search: search.trim() || undefined,
+        limit: 18,
+        search: searchRef.current.trim() || undefined,
         equipmentRequired: selectedCategory || undefined,
       };
 
       let res;
       try {
         res = await adminApi.getAdminExercises(params);
-      } catch (err) {
+      } catch {
         // Fallback to standard exercises endpoint if admin catalog route errors
         res = await adminApi.getExercises(params);
       }
@@ -117,11 +118,11 @@ export const ExercisesPage = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedCategory]);
 
   useEffect(() => {
-    fetchExercises(1);
-  }, [selectedCategory]);
+    Promise.resolve().then(() => fetchExercises(1));
+  }, [fetchExercises]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -341,7 +342,10 @@ export const ExercisesPage = () => {
             type="text"
             placeholder="Search exercises by name..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              searchRef.current = e.target.value;
+              setSearch(e.target.value);
+            }}
             className="w-full pl-9 pr-4 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs sm:text-sm text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-red-500 transition-colors"
           />
         </form>
@@ -382,7 +386,7 @@ export const ExercisesPage = () => {
             </button>
           </div>
         ) : exercises.length === 0 ? (
-          <div className="col-span-full p-12 text-center rounded-2xl bg-[#111318] border border-zinc-800 text-zinc-400 text-xs">
+          <div className="col-span-full p-12 text-center rounded-2xl bg-obsidian-panel border border-zinc-800 text-zinc-400 text-xs">
             <Dumbbell className="w-8 h-8 text-zinc-600 mx-auto mb-2" />
             No exercises found matching "{search}".
           </div>
@@ -390,7 +394,7 @@ export const ExercisesPage = () => {
           exercises.map((ex) => (
             <div
               key={ex._id}
-              className="p-4 rounded-xl bg-[#111318] border border-zinc-800/90 hover:border-zinc-700 transition-all flex flex-col justify-between group"
+              className="p-4 rounded-xl bg-obsidian-panel border border-zinc-800/90 hover:border-zinc-700 transition-all flex flex-col justify-between group"
             >
               <div>
                 <div className="flex items-center justify-between mb-2">
@@ -453,7 +457,7 @@ export const ExercisesPage = () => {
       </div>
 
       {/* Pagination */}
-      <div className="py-3 px-4 bg-[#111318] rounded-xl border border-zinc-800/80 flex items-center justify-between text-xs text-zinc-400">
+      <div className="py-3 px-4 bg-obsidian-panel rounded-xl border border-zinc-800/80 flex items-center justify-between text-xs text-zinc-400">
         <div>
           Showing {exercises.length} of {pagination.total || 200} catalogued movements
         </div>

@@ -114,7 +114,7 @@ describe('Nutrition data and recommendations', () => {
   });
 
   test('indian food catalogue seed contains 500+ unique validated items with proper nutrition charts', async () => {
-    const foodsSeed = require('../../src/seeds/foods.seed.data');
+    const foodsSeed = require('../../src/seeds/fixtures/foods.seed.json');
     const indianFoods = foodsSeed.filter((food) => food.cuisine === 'Indian');
     assert.ok(indianFoods.length >= 500, `Expected at least 500 items, got ${indianFoods.length}`);
 

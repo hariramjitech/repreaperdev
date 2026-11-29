@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const { UserModel } = require('../models/user.model');
 const { ProfileModel } = require('../models/profile.model');
 const { clerkClient } = require('../middleware/auth.middleware');
@@ -8,8 +9,16 @@ const { SocialPostModel } = require('../models/socialPost.model');
 const { AuditLogModel } = require('../models/auditLog.model');
 const { ProgressionLedgerModel } = require('../models/progressionLedger.model');
 const { PersonalRecordModel } = require('../models/personalRecord.model');
-const { calculateLevelFromXp, getRankForXp } = require('../constants/ranks.constants');
+const {
+  MAX_XP,
+  calculateLevelFromXp,
+  calculateBloodLevelFromBlood,
+  getRankForXp,
+} = require('../constants/ranks.constants');
 const ApiError = require('../utils/ApiError');
+const { parsePagination } = require('../utils/pagination');
+const { escapeRegex } = require('./exercise/exerciseSearch.helper');
+const { cascadeDeleteUser } = require('./userDeletion.service');
 const config = require('../config/env');
 
 /**
@@ -46,18 +55,21 @@ async function getPlatformStats() {
  * Searches and lists users with pagination and role/status filters.
  */
 async function listUsers(query = {}) {
-  const { search, role, status, page = 1, limit = 20 } = query;
-  const skip = (Math.max(1, Number(page)) - 1) * Math.max(1, Number(limit));
-  const take = Math.min(50, Math.max(1, Number(limit)));
+  const { search, role, status } = query;
+  const { page: normalizedPage, limit: take, skip } = parsePagination(query, {
+    defaultLimit: 20,
+    maxLimit: 50,
+  });
 
   const filter = {};
   if (role) filter.role = role;
   if (status) filter.status = status;
   if (search) {
+    const escapedSearch = escapeRegex(search.trim());
     filter.$or = [
-      { email: { $regex: search.trim(), $options: 'i' } },
-      { firstName: { $regex: search.trim(), $options: 'i' } },
-      { lastName: { $regex: search.trim(), $options: 'i' } },
+      { email: { $regex: escapedSearch, $options: 'i' } },
+      { firstName: { $regex: escapedSearch, $options: 'i' } },
+      { lastName: { $regex: escapedSearch, $options: 'i' } },
     ];
   }
 
@@ -93,7 +105,7 @@ async function listUsers(query = {}) {
     users: enrichedUsers,
     pagination: {
       total,
-      page: Number(page),
+      page: normalizedPage,
       limit: take,
       totalPages: Math.ceil(total / take),
       hasMore: skip + users.length < total,
@@ -162,61 +174,91 @@ async function updateUserStatus(adminUserId, targetUserId, newStatus, reason, ip
  * Admin: manual XP adjustment with immutable ledger + audit trail.
  */
 async function adjustUserXp(adminUserId, targetUserId, xpDelta, reason, ipAddress) {
-  const profile = await ProfileModel.findOne({ userId: targetUserId });
-  if (!profile) throw ApiError.notFound('Athlete profile not found');
+  const session = await mongoose.startSession();
+  let result;
 
-  const prevXp = profile.totalXp || 0;
-  const newXp = Math.max(0, prevXp + xpDelta);
-  const newLevelData = calculateLevelFromXp(newXp);
-  const newRank = getRankForXp(newXp);
+  try {
+    await session.withTransaction(async () => {
+      const profile = await ProfileModel.findOne({ userId: targetUserId }).session(session);
+      if (!profile) throw ApiError.notFound('Athlete profile not found');
 
-  const eventKey = `evt_ADMIN_ADJUST_${Date.now()}_${targetUserId}`;
+      const prevXp = profile.totalXp || 0;
+      const newXp = Math.min(MAX_XP, Math.max(0, prevXp + xpDelta));
+      const appliedDelta = newXp - prevXp;
+      const newLevelData = calculateLevelFromXp(newXp);
+      const newRank = getRankForXp(newXp);
+      const isXpMaxed = newXp >= MAX_XP;
+      const bloodData = calculateBloodLevelFromBlood(profile.blood || 0);
 
-  // 1. Write to progression ledger
-  await ProgressionLedgerModel.create({
-    userId: targetUserId,
-    eventKey,
-    sourceType: 'ADMIN_ADJUST',
-    sourceId: adminUserId,
-    xpDelta,
-    balanceSnapshot: newXp,
-    metadata: { reason, adjustedBy: adminUserId },
-  });
+      const eventKey = `evt_ADMIN_ADJUST_${Date.now()}_${targetUserId}`;
 
-  // 2. Update profile
-  profile.totalXp = newXp;
-  profile.currentLevel = newLevelData.level;
-  profile.reaperRank = newRank.id;
-  await profile.save();
+      await ProgressionLedgerModel.create(
+        [
+          {
+            userId: targetUserId,
+            eventKey,
+            sourceType: 'ADMIN_ADJUST',
+            sourceId: adminUserId,
+            xpDelta: appliedDelta,
+            balanceSnapshot: newXp,
+            bloodDelta: 0,
+            bloodSnapshot: profile.blood || 0,
+            metadata: { reason, requestedDelta: xpDelta, adjustedBy: adminUserId },
+          },
+        ],
+        { session }
+      );
 
-  // 3. Record in audit trail
-  await AuditLogModel.create({
-    actorId: adminUserId,
-    action: 'XP_MANUAL_ADJUSTMENT',
-    targetType: 'USER',
-    targetId: targetUserId,
-    reason,
-    beforeState: { totalXp: prevXp },
-    afterState: { totalXp: newXp, xpDelta },
-    ipAddress,
-  });
+      profile.totalXp = newXp;
+      profile.currentLevel = newLevelData.level;
+      profile.reaperRank = newRank.id;
+      profile.isXpMaxed = isXpMaxed;
+      profile.bloodLevel = isXpMaxed ? bloodData.bloodLevel : 0;
+      profile.bloodRank = isXpMaxed ? bloodData.bloodRankId : 'NONE';
+      await profile.save({ session });
 
-  return {
-    userId: targetUserId,
-    previousXp: prevXp,
-    newTotalXp: newXp,
-    currentLevel: newLevelData.level,
-    reaperRank: newRank.id,
-  };
+      await AuditLogModel.create(
+        [
+          {
+            actorId: adminUserId,
+            action: 'XP_MANUAL_ADJUSTMENT',
+            targetType: 'USER',
+            targetId: targetUserId,
+            reason,
+            beforeState: { totalXp: prevXp },
+            afterState: { totalXp: newXp, xpDelta: appliedDelta },
+            ipAddress,
+          },
+        ],
+        { session }
+      );
+
+      result = {
+        userId: targetUserId,
+        previousXp: prevXp,
+        newTotalXp: newXp,
+        appliedDelta,
+        isXpMaxed,
+        currentLevel: newLevelData.level,
+        reaperRank: newRank.id,
+      };
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  return result;
 }
 
 /**
  * Lists immutable audit logs for compliance review.
  */
 async function getAuditLogs(query = {}) {
-  const { action, page = 1, limit = 50 } = query;
-  const skip = (Math.max(1, Number(page)) - 1) * Math.max(1, Number(limit));
-  const take = Math.min(100, Math.max(1, Number(limit)));
+  const { action } = query;
+  const { page: normalizedPage, limit: take, skip } = parsePagination(query, {
+    defaultLimit: 50,
+    maxLimit: 100,
+  });
 
   const filter = {};
   if (action) filter.action = action;
@@ -235,7 +277,7 @@ async function getAuditLogs(query = {}) {
     logs,
     pagination: {
       total,
-      page: Number(page),
+      page: normalizedPage,
       limit: take,
       totalPages: Math.ceil(total / take),
       hasMore: skip + logs.length < total,
@@ -299,9 +341,11 @@ async function exportUserDataDpdp(targetUserId) {
  * Lists safety/moderation reports with pagination and filter by status.
  */
 async function listReports(query = {}) {
-  const { status, page = 1, limit = 20 } = query;
-  const skip = (Math.max(1, Number(page)) - 1) * Math.max(1, Number(limit));
-  const take = Math.min(50, Math.max(1, Number(limit)));
+  const { status } = query;
+  const { page: normalizedPage, limit: take, skip } = parsePagination(query, {
+    defaultLimit: 20,
+    maxLimit: 50,
+  });
 
   const filter = {};
   if (status) filter.status = status;
@@ -321,7 +365,7 @@ async function listReports(query = {}) {
     reports,
     pagination: {
       total,
-      page: Number(page),
+      page: normalizedPage,
       limit: take,
       totalPages: Math.ceil(total / take),
       hasMore: skip + reports.length < total,
@@ -369,13 +413,12 @@ async function getSystemStatus() {
  * Admin: Get detailed dossier for an athlete including performance stats.
  */
 async function getUserDetails(targetUserId) {
-  const mongoose = require('mongoose');
   const [user, profile, workoutStats, prCount, recentWorkouts] = await Promise.all([
     UserModel.findById(targetUserId).lean(),
     ProfileModel.findOne({ userId: targetUserId }).lean(),
     WorkoutSessionModel.aggregate([
       { $match: { userId: new mongoose.Types.ObjectId(targetUserId), status: 'COMPLETED' } },
-      { $group: { _id: null, count: { $sum: 1 }, totalTonnage: { $sum: '$totalVolumeKg' }, lastSession: { $max: '$completedAt' } } },
+      { $group: { _id: null, count: { $sum: 1 }, totalTonnage: { $sum: '$totalVolumeKg' }, lastSession: { $max: '$endedAt' } } },
     ]),
     PersonalRecordModel.countDocuments({ userId: targetUserId }),
     WorkoutSessionModel.find({ userId: targetUserId, status: 'COMPLETED' })
@@ -461,6 +504,23 @@ async function listPendingInvitations() {
   return { invitations, total: invitations.length };
 }
 
+/**
+ * Admin: Permanently deletes an account and cascades across user collections & Clerk.
+ */
+async function deleteUser(adminUserId, targetUserId, reason, ipAddress) {
+  if (String(adminUserId) === String(targetUserId)) {
+    throw ApiError.badRequest('Administrators cannot delete their own account from the admin console.');
+  }
+  return cascadeDeleteUser(targetUserId, {
+    actorId: adminUserId,
+    ipAddress,
+    reason: reason || 'Deleted by Admin',
+    deleteClerk: true,
+    allowDeleteSuperAdmin: false,
+    writeAuditLog: true,
+  });
+}
+
 module.exports = {
   getPlatformStats,
   listUsers,
@@ -470,6 +530,7 @@ module.exports = {
   updateUserRole,
   updateUserStatus,
   adjustUserXp,
+  deleteUser,
   getAuditLogs,
   resolveReport,
   listReports,

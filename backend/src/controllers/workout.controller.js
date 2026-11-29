@@ -40,8 +40,8 @@ const resumeWorkout = asyncHandler(async (req, res) => {
  */
 const syncSets = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const { sets, expectedRevision } = req.validated?.body || req.body;
-  const workout = await workoutService.syncWorkoutSets(id, req.user._id, sets, expectedRevision);
+  const { sets, expectedRevision, title, notes } = req.validated?.body || req.body;
+  const workout = await workoutService.syncWorkoutSets(id, req.user._id, sets, expectedRevision, { title, notes });
   return ApiResponse.success(res, { workout }, 'Workout sets synchronized');
 });
 

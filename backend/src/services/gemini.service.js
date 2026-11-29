@@ -1,7 +1,7 @@
 const env = require('../config/env');
 const { ROUTINE_TARGET_MUSCLES } = require('../constants/routine.constants');
 
-const GEMINI_API_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
+const GEMINI_API_ENDPOINT = env.GEMINI_API_BASE_URL;
 
 /**
  * Base prompt persona for the RepReaper AI Grim Coach
@@ -25,14 +25,14 @@ async function callGeminiApi(prompt, systemInstruction = REAPER_SYSTEM_INSTRUCTI
 
   if (apiKey) {
     const candidateModels = options.model
-      ? [options.model, 'gemini-3.1-flash-lite', 'gemini-3.5-flash-lite']
-      : ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+      ? [...new Set([options.model, ...env.GEMINI_FALLBACK_MODELS])]
+      : [...new Set(env.GEMINI_FALLBACK_MODELS)];
 
     for (const model of candidateModels) {
       try {
         const url = `${GEMINI_API_ENDPOINT}/${model}:generateContent?key=${apiKey}`;
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), options.timeoutMs ?? 7000);
+        const timeoutId = setTimeout(() => controller.abort(), options.timeoutMs ?? env.GEMINI_TIMEOUT_MS);
 
         const response = await fetch(url, {
           method: 'POST',
@@ -178,7 +178,7 @@ Return exactly ${daysPerWeek} training days, with 3-6 exercises per day. Do not 
     prompt,
     'Return only valid JSON. Follow the requested schema and use only the provided exercise catalogue.',
     {
-      model: 'gemini-3.1-flash-lite',
+      model: env.GEMINI_MODEL,
       timeoutMs: 12000,
       maxOutputTokens: 3000,
       responseMimeType: 'application/json',
@@ -232,7 +232,7 @@ Return ONLY valid JSON in this format:
     prompt,
     'You are an expert exercise physiologist and AI search engine for a gym app. Return only valid JSON array.',
     {
-      model: 'gemini-3.1-flash-lite',
+      model: env.GEMINI_MODEL,
       timeoutMs: 8000,
       maxOutputTokens: 1000,
       responseMimeType: 'application/json',

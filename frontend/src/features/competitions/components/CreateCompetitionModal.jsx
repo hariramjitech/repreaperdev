@@ -45,37 +45,32 @@ export const CreateCompetitionModal = ({ isOpen, onClose, onSuccess, defaultGym 
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
 
-  // Form state
-  const tomorrow = new Date(Date.now() + 86400000);
-  const twoWeeksLater = new Date(Date.now() + 14 * 86400000);
-
-  const [formData, setFormData] = useState({
-    title: '',
-    gymAffiliation: defaultGym || '',
-    description: '',
-    scoringMode: 'VOLUME_LOAD',
-    startAt: tomorrow.toISOString().slice(0, 16),
-    endAt: twoWeeksLater.toISOString().slice(0, 16),
-    registrationDeadline: tomorrow.toISOString().slice(0, 16),
-    participantLimit: 100,
-    isPrivate: false,
-    passcode: '',
-    targetExerciseIds: [],
-    rules: [
-      'Record full video proof of every qualifying set.',
-      'Maintain standard competition depth on squats and chest touches on presses.',
-      'Entries without video link will be denied during referee review.',
-    ],
+  const [formData, setFormData] = useState(() => {
+    const now = Date.now();
+    const tomorrow = new Date(now + 86400000);
+    const twoWeeksLater = new Date(now + 14 * 86400000);
+    return {
+      title: '',
+      gymAffiliation: null,
+      description: '',
+      scoringMode: 'VOLUME_LOAD',
+      startAt: tomorrow.toISOString().slice(0, 16),
+      endAt: twoWeeksLater.toISOString().slice(0, 16),
+      registrationDeadline: tomorrow.toISOString().slice(0, 16),
+      participantLimit: 100,
+      isPrivate: false,
+      passcode: '',
+      targetExerciseIds: [],
+      rules: [
+        'Record full video proof of every qualifying set.',
+        'Maintain standard competition depth on squats and chest touches on presses.',
+        'Entries without video link will be denied during referee review.',
+      ],
+    };
   });
 
   const [newRuleInput, setNewRuleInput] = useState('');
-
-  // Update default gym if prop updates
-  useEffect(() => {
-    if (defaultGym && !formData.gymAffiliation) {
-      setFormData((prev) => ({ ...prev, gymAffiliation: defaultGym }));
-    }
-  }, [defaultGym]);
+  const effectiveGymAffiliation = formData.gymAffiliation ?? defaultGym ?? '';
 
   // Load exercises for target exercise selector
   useEffect(() => {
@@ -160,7 +155,7 @@ export const CreateCompetitionModal = ({ isOpen, onClose, onSuccess, defaultGym 
       setSubmitting(true);
       const payload = {
         title: formData.title.trim(),
-        gymAffiliation: formData.gymAffiliation.trim() || undefined,
+        gymAffiliation: effectiveGymAffiliation.trim() || undefined,
         description: formData.description.trim(),
         scoringMode: formData.scoringMode,
         startAt: start.toISOString(),
@@ -262,7 +257,7 @@ export const CreateCompetitionModal = ({ isOpen, onClose, onSuccess, defaultGym 
               <input
                 type="text"
                 placeholder="e.g. Metroflex Austin"
-                value={formData.gymAffiliation}
+                value={effectiveGymAffiliation}
                 onChange={(e) => setFormData({ ...formData, gymAffiliation: e.target.value })}
                 className="w-full bg-input border border-line-strong focus:border-brand rounded-[10px] px-3.5 py-2.5 text-ink placeholder:text-muted text-xs sm:text-sm outline-none transition-colors"
               />

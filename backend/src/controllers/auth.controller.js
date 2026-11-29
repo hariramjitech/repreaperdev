@@ -8,37 +8,13 @@ const {
   findUserByClerkIdentity,
   linkClerkIdentity,
 } = require('../middleware/auth.middleware');
-const { calculateLevelFromXp, calculateBloodLevelFromBlood, RANK_BANDS } = require('../constants/ranks.constants');
+const { buildEnrichedProfilePayload } = require('../constants/ranks.constants');
+const progressionService = require('../services/progression.service');
 const profileService = require('../services/profile.service');
 const config = require('../config/env');
 
 function enrichProfile(profile) {
-  if (!profile) return null;
-  const profileObj = profile.toObject ? profile.toObject() : { ...profile };
-  const xpData = calculateLevelFromXp(profileObj.totalXp || 0);
-  const bloodData = calculateBloodLevelFromBlood(profileObj.blood || 0);
-  const nextRank = RANK_BANDS.find((b) => b.stage === xpData.stage + 1) || null;
-
-  return {
-    ...profileObj,
-    currentLevel: xpData.level,
-    reaperRank: xpData.rankId,
-    rankInfo: {
-      name: xpData.rank,
-      id: xpData.rankId,
-      stage: xpData.stage,
-      badgeColor: xpData.stage === 7 ? '#E10600' : '#FFFFFF',
-      description: xpData.description,
-      feats: xpData.feats,
-    },
-    levelProgress: xpData,
-    nextRankInfo: nextRank,
-    isXpMaxed: xpData.isMaxXp || profileObj.isXpMaxed || false,
-    blood: profileObj.blood || 0,
-    bloodLevel: bloodData.bloodLevel,
-    bloodRank: bloodData.bloodRankId,
-    bloodInfo: bloodData,
-  };
+  return buildEnrichedProfilePayload(profile);
 }
 
 /**
@@ -48,7 +24,12 @@ function enrichProfile(profile) {
  */
 const getMe = asyncHandler(async (req, res) => {
   const user = req.user;
-  const profile = enrichProfile(req.profile);
+  const reconciledProfile = req.profile
+    ? await progressionService
+        .reconcileProfileFromLedger(user._id, { profile: req.profile })
+        .catch(() => req.profile)
+    : req.profile;
+  const profile = enrichProfile(reconciledProfile || req.profile);
 
   return ApiResponse.success(res, {
     user,
@@ -181,9 +162,15 @@ const syncUser = asyncHandler(async (req, res) => {
     }
   }
 
+  const reconciledProfile = profile
+    ? await progressionService
+        .reconcileProfileFromLedger(user._id, { profile })
+        .catch(() => profile)
+    : profile;
+
   return ApiResponse.success(res, {
     user,
-    profile: enrichProfile(profile),
+    profile: enrichProfile(reconciledProfile || profile),
   }, 'User synchronized successfully');
 });
 
@@ -218,6 +205,7 @@ const completeOnboarding = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  enrichProfile,
   getMe,
   syncUser,
   updateProfile,

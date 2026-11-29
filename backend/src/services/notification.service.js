@@ -1,4 +1,5 @@
 const { NotificationModel } = require('../models/notification.model');
+const { parsePagination } = require('../utils/pagination');
 
 /**
  * Creates and delivers an in-app notification.
@@ -27,9 +28,11 @@ async function sendNotification({
  * Retrieves notifications for an athlete with unread count badge.
  */
 async function getNotifications(userId, query = {}) {
-  const { page = 1, limit = 20, unreadOnly = false } = query;
-  const skip = (Math.max(1, Number(page)) - 1) * Math.max(1, Number(limit));
-  const take = Math.min(50, Math.max(1, Number(limit)));
+  const { unreadOnly = false } = query;
+  const { page: normalizedPage, limit: take, skip } = parsePagination(query, {
+    defaultLimit: 20,
+    maxLimit: 50,
+  });
 
   const filter = { userId };
   if (unreadOnly === 'true' || unreadOnly === true) {
@@ -51,7 +54,7 @@ async function getNotifications(userId, query = {}) {
     unreadCount,
     pagination: {
       total,
-      page: Number(page),
+      page: normalizedPage,
       limit: take,
       totalPages: Math.ceil(total / take),
       hasMore: skip + notifications.length < total,

@@ -1,13 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
-  CalendarDays,
   Search,
   Plus,
   Trash2,
   Edit2,
   RefreshCw,
   Check,
-  Dumbbell,
   Layers,
 } from 'lucide-react';
 import { adminApi } from '../services/api';
@@ -56,7 +54,7 @@ export const TemplatesPage = () => {
     setTimeout(() => setToast(null), 3500);
   };
 
-  const fetchTemplates = async () => {
+  const fetchTemplates = useCallback(async () => {
     setLoading(true);
     setFetchError(null);
     try {
@@ -71,11 +69,11 @@ export const TemplatesPage = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchTemplates();
-  }, []);
+    Promise.resolve().then(fetchTemplates);
+  }, [fetchTemplates]);
 
   const openCreateModal = () => {
     setEditingItem(null);
@@ -238,7 +236,7 @@ export const TemplatesPage = () => {
             </button>
           </div>
         ) : filteredTemplates.length === 0 ? (
-          <div className="col-span-full p-12 text-center rounded-2xl bg-[#111318] border border-zinc-800 text-zinc-400 text-xs">
+          <div className="col-span-full p-12 text-center rounded-2xl bg-obsidian-panel border border-zinc-800 text-zinc-400 text-xs">
             <Layers className="w-8 h-8 text-zinc-600 mx-auto mb-2" />
             No routine templates found.
           </div>
@@ -246,7 +244,7 @@ export const TemplatesPage = () => {
           filteredTemplates.map((tpl) => (
             <div
               key={tpl._id}
-              className="p-4 rounded-xl bg-[#111318] border border-zinc-800/90 hover:border-zinc-700 transition-all flex flex-col justify-between group"
+              className="p-4 rounded-xl bg-obsidian-panel border border-zinc-800/90 hover:border-zinc-700 transition-all flex flex-col justify-between group"
             >
               <div>
                 <div className="flex items-center justify-between mb-2">

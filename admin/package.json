@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
+    "test": "node --import ./tests/setup-esm.mjs --test tests/*.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

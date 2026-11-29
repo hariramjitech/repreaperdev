@@ -89,13 +89,13 @@ async function updateRoutine(id, userId, updates) {
     throw ApiError.notFound('Workout routine not found');
   }
 
-  if (routine.userId.toString() !== userId.toString()) {
+  if (routine.isTemplate || !routine.userId || routine.userId.toString() !== userId.toString()) {
     throw ApiError.forbidden('You are not authorized to modify this routine');
   }
 
   Object.assign(routine, updates);
   await routine.save();
-  return routine;
+  return formatRoutine(routine);
 }
 
 /**

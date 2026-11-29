@@ -8,15 +8,22 @@ const {
   MAX_XP,
 } = require('../constants/ranks.constants');
 const ApiError = require('../utils/ApiError');
+const config = require('../config/env');
+const cache = require('../utils/cache');
+const { parsePagination } = require('../utils/pagination');
 
 /**
  * Global all-time XP Leaderboard.
  * Excludes private profiles and shields minor accounts per India DPDP Act.
  */
 async function getGlobalLeaderboard(query = {}) {
-  const { page = 1, limit = 50 } = query;
-  const skip = (Math.max(1, Number(page)) - 1) * Math.max(1, Number(limit));
-  const take = Math.min(100, Math.max(1, Number(limit)));
+  const { page: normalizedPage, limit: take, skip } = parsePagination(query, {
+    defaultLimit: 50,
+    maxLimit: 100,
+  });
+  const cacheKey = `leaderboard:global:${normalizedPage}:${take}`;
+  const cached = await cache.getJson(cacheKey);
+  if (cached) return cached;
 
   const filter = {
     privacyVisibility: 'PUBLIC',
@@ -59,16 +66,18 @@ async function getGlobalLeaderboard(query = {}) {
     };
   });
 
-  return {
+  const payload = {
     rankings,
     pagination: {
       total,
-      page: Number(page),
+      page: normalizedPage,
       limit: take,
       totalPages: Math.ceil(total / take),
       hasMore: skip + profiles.length < total,
     },
   };
+  await cache.setJson(cacheKey, payload, config.CACHE_TTL_LEADERBOARD_SECONDS);
+  return payload;
 }
 
 /**
@@ -76,8 +85,13 @@ async function getGlobalLeaderboard(query = {}) {
  * Aggregates verified ledger transactions from the last 7 days.
  */
 async function getWeeklyLeaderboard(query = {}) {
-  const { limit = 50 } = query;
-  const take = Math.min(100, Math.max(1, Number(limit)));
+  const { limit: take } = parsePagination(query, {
+    defaultLimit: 50,
+    maxLimit: 100,
+  });
+  const cacheKey = `leaderboard:weekly:${take}`;
+  const cached = await cache.getJson(cacheKey);
+  if (cached) return cached;
 
   const sevenDaysAgo = new Date();
   sevenDaysAgo.setUTCDate(sevenDaysAgo.getUTCDate() - 7);
@@ -144,10 +158,12 @@ async function getWeeklyLeaderboard(query = {}) {
     };
   });
 
-  return {
+  const payload = {
     rankings,
     window: '7_DAYS_ROLLING',
   };
+  await cache.setJson(cacheKey, payload, config.CACHE_TTL_LEADERBOARD_SECONDS);
+  return payload;
 }
 
 /**
@@ -155,9 +171,10 @@ async function getWeeklyLeaderboard(query = {}) {
  * Ranks registered participants by approved cumulative score.
  */
 async function getCompetitionLeaderboard(competitionId, query = {}) {
-  const { page = 1, limit = 50 } = query;
-  const skip = (Math.max(1, Number(page)) - 1) * Math.max(1, Number(limit));
-  const take = Math.min(100, Math.max(1, Number(limit)));
+  const { page: normalizedPage, limit: take, skip } = parsePagination(query, {
+    defaultLimit: 50,
+    maxLimit: 100,
+  });
 
   const filter = {
     competitionId,
@@ -166,7 +183,7 @@ async function getCompetitionLeaderboard(competitionId, query = {}) {
 
   const [participants, total] = await Promise.all([
     CompetitionParticipantModel.find(filter)
-      .populate('userId', 'firstName lastName email imageUrl isMinor')
+      .populate('userId', 'firstName lastName imageUrl isMinor')
       .sort({ currentScore: -1, registeredAt: 1 })
       .skip(skip)
       .limit(take)
@@ -184,14 +201,18 @@ async function getCompetitionLeaderboard(competitionId, query = {}) {
 
   const rankings = participants.map((p, index) => {
     const user = p.userId;
+    const isMinor = Boolean(user?.isMinor);
     const profile = user ? profileMap[user._id.toString()] : null;
     const rankInfo = getRankForXp(profile?.totalXp || 0);
 
     return {
       rankPosition: skip + index + 1,
-      userId: user?._id,
-      displayName: profile?.displayName || `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || 'Athlete',
-      avatarUrl: profile?.avatarUrl || user?.imageUrl || null,
+      isMinor,
+      userId: isMinor ? null : user?._id || null,
+      displayName: isMinor
+        ? 'Reaper Athlete (Minor)'
+        : profile?.displayName || `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || 'Athlete',
+      avatarUrl: isMinor ? null : profile?.avatarUrl || user?.imageUrl || null,
       score: p.currentScore,
       approvedSubmissionsCount: p.approvedSubmissionsCount,
       reaperRank: rankInfo.id,
@@ -206,7 +227,7 @@ async function getCompetitionLeaderboard(competitionId, query = {}) {
     rankings,
     pagination: {
       total,
-      page: Number(page),
+      page: normalizedPage,
       limit: take,
       totalPages: Math.ceil(total / take),
       hasMore: skip + participants.length < total,
@@ -219,9 +240,13 @@ async function getCompetitionLeaderboard(competitionId, query = {}) {
  * Ranks public athletes who reached Max XP by their accumulated Blood.
  */
 async function getBloodLeaderboard(query = {}) {
-  const { page = 1, limit = 50 } = query;
-  const skip = (Math.max(1, Number(page)) - 1) * Math.max(1, Number(limit));
-  const take = Math.min(100, Math.max(1, Number(limit)));
+  const { page: normalizedPage, limit: take, skip } = parsePagination(query, {
+    defaultLimit: 50,
+    maxLimit: 100,
+  });
+  const cacheKey = `leaderboard:blood:${normalizedPage}:${take}`;
+  const cached = await cache.getJson(cacheKey);
+  if (cached) return cached;
 
   const filter = {
     privacyVisibility: 'PUBLIC',
@@ -258,16 +283,18 @@ async function getBloodLeaderboard(query = {}) {
     };
   });
 
-  return {
+  const payload = {
     rankings,
     pagination: {
       total,
-      page: Number(page),
+      page: normalizedPage,
       limit: take,
       totalPages: Math.ceil(total / take),
       hasMore: skip + profiles.length < total,
     },
   };
+  await cache.setJson(cacheKey, payload, config.CACHE_TTL_LEADERBOARD_SECONDS);
+  return payload;
 }
 
 module.exports = {

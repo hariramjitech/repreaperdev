@@ -2,7 +2,7 @@ import React from 'react';
 import { SignIn } from '@clerk/react';
 import AuthLayout from '../components/AuthLayout';
 import { getClerkAppearance } from '../styles/clerkTheme';
-import { useTheme } from '../../../context/ThemeContext';
+import { useTheme } from '../../../context/useTheme';
 
 export const LoginPage = () => {
   const { isLight } = useTheme();

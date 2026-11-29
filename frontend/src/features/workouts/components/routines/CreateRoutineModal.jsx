@@ -1,0 +1,250 @@
+import React, { useMemo } from 'react';
+import { useForm } from 'react-hook-form';
+import { Check, Plus, Search, Trash2, X } from 'lucide-react';
+import { EQUIPMENT_FILTERS } from '../../../../constants/equipmentFilters';
+import { matchesExerciseSearch } from '../../../../utils/exerciseSearch';
+
+export function CreateRoutineModal({
+  isOpen,
+  exercisesList,
+  loadingExercises,
+  exerciseError,
+  exerciseSearch,
+  onSearchChange,
+  equipmentFilter,
+  onEquipmentFilterChange,
+  selectedExercises,
+  onAddExercise,
+  onRemoveExercise,
+  savingRoutine,
+  onClose,
+  onSubmitRoutine,
+}) {
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { isValid },
+  } = useForm({
+    mode: 'onChange',
+    defaultValues: {
+      name: '',
+      description: '',
+    },
+  });
+
+  const filteredExercisesList = useMemo(() => {
+    return exercisesList.filter((ex) => {
+      const searchMatch = matchesExerciseSearch(ex, exerciseSearch);
+      const equip = (ex.equipmentRequired || ex.equipment || '').toUpperCase();
+      const equipMatch = equipmentFilter === 'ALL' || equip.includes(equipmentFilter);
+      return searchMatch && equipMatch;
+    });
+  }, [exercisesList, exerciseSearch, equipmentFilter]);
+
+  if (!isOpen) return null;
+
+  const onFormSubmit = async (values) => {
+    const ok = await onSubmitRoutine(values.name, values.description);
+    if (ok) {
+      reset();
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 rr-modal-backdrop flex items-center justify-center p-4">
+      <div className="rr-modal w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-line flex items-center justify-between">
+          <h2 className="text-base sm:text-lg font-bold text-ink font-brand">New routine</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center text-muted hover:text-ink rounded-lg transition-colors cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit(onFormSubmit)} className="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1">
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-ink-2">
+              Routine name *
+            </label>
+            <input
+              type="text"
+              placeholder="e.g., Upper Body A"
+              {...register('name', { required: true, validate: (v) => v.trim().length > 0 })}
+              className="w-full min-h-[42px] bg-input border border-line-strong rounded-lg px-3.5 text-sm text-ink focus:outline-none focus:border-brand"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-ink-2">
+              Description
+            </label>
+            <input
+              type="text"
+              placeholder="Optional notes"
+              {...register('description')}
+              className="w-full min-h-[42px] bg-input border border-line-strong rounded-lg px-3.5 text-sm text-ink focus:outline-none focus:border-brand"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs font-medium text-ink-2">
+              <span>Selected exercises ({selectedExercises.length})</span>
+              <span className="text-brand-ink">At least 1</span>
+            </div>
+
+            {selectedExercises.length === 0 ? (
+              <div className="p-4 bg-surface-2 border border-line rounded-lg text-center text-xs text-muted">
+                Tap exercises below to add them.
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                {selectedExercises.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="bg-surface-2 border border-line p-3 rounded-lg flex items-center justify-between gap-3 text-xs"
+                  >
+                    <span className="font-semibold text-ink truncate">{item.exerciseName}</span>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span className="font-mono text-muted">
+                        {item.targetSets} × {item.targetRepsMin}-{item.targetRepsMax}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onRemoveExercise(item.exerciseId)}
+                        className="min-h-[34px] min-w-[34px] flex items-center justify-center text-brand-ink p-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-medium text-ink-2">
+                Exercises ({filteredExercisesList.length})
+              </label>
+            </div>
+
+            <div className="space-y-2">
+              <div className="relative">
+                <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={exerciseSearch}
+                  onChange={(e) => onSearchChange(e.target.value)}
+                  placeholder="Search exercises..."
+                  className="w-full min-h-[42px] pl-9 pr-14 bg-input border border-line-strong focus:border-brand rounded-lg text-sm text-ink placeholder:text-muted outline-none"
+                />
+                {exerciseSearch && (
+                  <button
+                    type="button"
+                    onClick={() => onSearchChange('')}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted hover:text-ink cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                {EQUIPMENT_FILTERS.map((cat) => (
+                  <button
+                    type="button"
+                    key={cat}
+                    onClick={() => onEquipmentFilterChange(cat)}
+                    className={`min-h-[34px] px-3 rounded-lg text-xs font-medium shrink-0 transition-colors cursor-pointer ${
+                      equipmentFilter === cat
+                        ? 'bg-brand text-white'
+                        : 'bg-surface-2 text-ink-2 hover:text-ink border border-line'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="max-h-56 overflow-y-auto border border-line rounded-xl bg-surface-2 divide-y divide-line">
+              {loadingExercises ? (
+                <div className="p-6 text-center text-xs text-muted">
+                  Loading exercises...
+                </div>
+              ) : exerciseError ? (
+                <div className="p-6 text-center text-xs text-brand-ink">
+                  {exerciseError}
+                </div>
+              ) : filteredExercisesList.length === 0 ? (
+                <div className="p-6 text-center text-xs text-muted">
+                  {exercisesList.length === 0
+                    ? 'No exercises available.'
+                    : `No exercises matching "${exerciseSearch}".`}
+                </div>
+              ) : (
+                filteredExercisesList.map((ex) => {
+                  const isAdded = selectedExercises.some((s) => s.exerciseId === (ex._id || ex.canonicalName));
+                  const exName = ex.canonicalName || ex.name || 'Exercise';
+                  const equip = ex.equipmentRequired || ex.equipment || 'BARBELL';
+                  const muscle = ex.primaryMuscle || ex.movementPattern || 'STRENGTH';
+                  return (
+                    <div
+                      key={ex._id || exName}
+                      className={`p-3 flex items-center justify-between hover:bg-surface-3 transition-colors cursor-pointer text-xs ${
+                        isAdded ? 'rr-alert-success' : ''
+                      }`}
+                      onClick={() => onAddExercise(ex)}
+                    >
+                      <div>
+                        <div className="font-medium text-ink">{exName}</div>
+                        <div className="text-[11px] text-muted font-mono flex items-center gap-2 mt-0.5">
+                          <span>{equip}</span>
+                          <span>·</span>
+                          <span>{muscle}</span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className={`min-h-[38px] min-w-[38px] flex items-center justify-center font-bold cursor-pointer ${
+                          isAdded ? 'text-emerald-500' : 'text-brand'
+                        }`}
+                      >
+                        {isAdded ? <Check className="w-4 h-4 stroke-[2.5]" /> : <Plus className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          <div className="pt-4 border-t border-line flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full sm:w-auto min-h-[42px] px-4 py-2 bg-surface-2 hover:bg-surface-3 border border-line rounded-lg text-xs font-semibold text-ink cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={savingRoutine || !isValid || selectedExercises.length === 0}
+              className="w-full sm:w-auto min-h-[42px] px-5 py-2 bg-brand hover:bg-brand-hover disabled:opacity-50 text-white rounded-lg text-xs font-semibold cursor-pointer"
+            >
+              {savingRoutine ? 'Saving...' : 'Save routine'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+export default CreateRoutineModal;

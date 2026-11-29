@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useAuthContext } from '../../auth/context/AuthContext';
+import { useAuthContext } from '../../auth/context/useAuthContext';
 import { ArrowRight, Check, Dumbbell, Shield, TrendingUp, ChevronRight } from 'lucide-react';
 import BrandLogo from '../../../components/shared/BrandLogo';
 import ThemeToggle from '../../../components/shared/ThemeToggle';
+import { LANDING_RANK_SUMMARY } from '../../../constants/progression';
 
 export const LandingPage = () => {
   const { isSignedIn } = useAuthContext();
@@ -21,15 +22,7 @@ export const LandingPage = () => {
     .filter((s) => s.done)
     .reduce((acc, s) => acc + s.weight * s.reps, 0);
 
-  const ranks = [
-    { level: '01', name: 'Trainee',     xp: '0 – 989 XP',       focus: 'Exercise library & offline-safe set logger',      color: '#94A3B8' },
-    { level: '02', name: 'Bronze',      xp: '990 – 1,979 XP',   focus: 'Custom routines & automatic PR tracking',         color: '#CD7F32' },
-    { level: '03', name: 'Silver',      xp: '1,980 – 2,969 XP', focus: 'Public athlete profile & global leaderboards',    color: '#9CA3AF' },
-    { level: '04', name: 'Gold',        xp: '2,970 – 3,959 XP', focus: 'Open gym events & video verification',            color: '#EAB308' },
-    { level: '05', name: 'Platinum',    xp: '3,960 – 4,949 XP', focus: 'Overload tracking & team rosters',                color: '#0EA5E9' },
-    { level: '06', name: 'Diamond',     xp: '4,950 – 5,939 XP', focus: 'Private gym challenges & strength history',       color: '#9333EA' },
-    { level: '07', name: 'Grim Reaper', xp: '5,940 – 7,440 XP', focus: 'Unlocks 7-tier Blood Ascendance ladder',          color: '#DC2626' },
-  ];
+  const ranks = LANDING_RANK_SUMMARY;
 
   const capabilities = [
     {
@@ -255,7 +248,7 @@ export const LandingPage = () => {
             >
               <div className="col-span-2 sm:col-span-1 font-mono text-xs text-muted tabular-nums">{r.level}</div>
               <div className="col-span-5 sm:col-span-3 flex items-center gap-2.5 font-semibold text-ink">
-                <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ backgroundColor: r.color }} />
+                <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ backgroundColor: r.colorVar }} />
                 <span>{r.name}</span>
               </div>
               <div className="col-span-5 sm:col-span-3 font-mono text-xs text-ink-2 tabular-nums text-right sm:text-left">{r.xp}</div>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Swords,
   Plus,
@@ -7,6 +7,10 @@ import {
   Trash2,
   RefreshCw,
   Check,
+  ClipboardCheck,
+  CheckCircle2,
+  XCircle,
+  ExternalLink,
 } from 'lucide-react';
 import { adminApi } from '../services/api';
 import { Modal } from '../components/ui/Modal';
@@ -19,18 +23,11 @@ const SCORING_MODES = [
   { value: 'RELATIVE_STRENGTH', label: 'Relative Strength' },
 ];
 
-export const BattleArenaPage = () => {
-  const [competitions, setCompetitions] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [createModalOpen, setCreateModalOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [toast, setToast] = useState(null);
-
+function createDefaultCompetitionForm() {
   const defaultStart = new Date(Date.now() + 86400000).toISOString().slice(0, 16);
   const defaultEnd = new Date(Date.now() + 86400000 * 14).toISOString().slice(0, 16);
   const defaultDeadline = new Date(Date.now() + 86400000 * 3).toISOString().slice(0, 16);
-
-  const [form, setForm] = useState({
+  return {
     title: '',
     description: '',
     scoringMode: 'VOLUME_LOAD',
@@ -39,14 +36,59 @@ export const BattleArenaPage = () => {
     registrationDeadline: defaultDeadline,
     participantLimit: 500,
     rulesInput: 'Full lockout required on every rep.\nVideo proof mandatory for verification.',
-  });
+  };
+}
+
+export const BattleArenaPage = () => {
+  const [competitions, setCompetitions] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [toast, setToast] = useState(null);
+
+  const [form, setForm] = useState(createDefaultCompetitionForm);
+  const [reviewArena, setReviewArena] = useState(null);
+  const [reviewQueue, setReviewQueue] = useState([]);
+  const [loadingQueue, setLoadingQueue] = useState(false);
+  const [reviewingId, setReviewingId] = useState(null);
+  const [reviewError, setReviewError] = useState('');
 
   const showToast = (msg) => {
     setToast(msg);
     setTimeout(() => setToast(null), 3500);
   };
 
-  const fetchCompetitions = async () => {
+  const openReviewQueue = async (comp) => {
+    setReviewArena(comp);
+    setReviewQueue([]);
+    setReviewError('');
+    setLoadingQueue(true);
+    try {
+      const res = await adminApi.getReviewQueue(comp._id);
+      setReviewQueue(res?.data?.submissions || []);
+    } catch (err) {
+      setReviewError(err?.message || 'Failed to load submission review queue.');
+    } finally {
+      setLoadingQueue(false);
+    }
+  };
+
+  const handleReviewSubmission = async (subId, status) => {
+    if (!reviewArena) return;
+    setReviewingId(subId);
+    setReviewError('');
+    try {
+      await adminApi.reviewSubmission(reviewArena._id, subId, { status });
+      setReviewQueue((prev) => prev.filter((s) => s._id !== subId));
+      showToast(`Submission ${status.toLowerCase()}`);
+    } catch (err) {
+      setReviewError(err?.message || 'Failed to submit review decision.');
+    } finally {
+      setReviewingId(null);
+    }
+  };
+
+  const fetchCompetitions = useCallback(async () => {
     setLoading(true);
     try {
       const res = await adminApi.getCompetitions({ limit: 50 });
@@ -58,11 +100,11 @@ export const BattleArenaPage = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchCompetitions();
-  }, []);
+    Promise.resolve().then(fetchCompetitions);
+  }, [fetchCompetitions]);
 
   const handleCreate = async (e) => {
     e.preventDefault();
@@ -89,16 +131,7 @@ export const BattleArenaPage = () => {
       await adminApi.createCompetition(payload);
       showToast(`Battle Arena "${form.title}" launched!`);
       setCreateModalOpen(false);
-      setForm({
-        title: '',
-        description: '',
-        scoringMode: 'VOLUME_LOAD',
-        startAt: defaultStart,
-        endAt: defaultEnd,
-        registrationDeadline: defaultDeadline,
-        participantLimit: 500,
-        rulesInput: 'Full lockout required on every rep.\nVideo proof mandatory.',
-      });
+      setForm(createDefaultCompetitionForm());
       fetchCompetitions();
     } catch (err) {
       alert(err.message || 'Failed to create battle arena');
@@ -156,7 +189,7 @@ export const BattleArenaPage = () => {
             Loading Battle Arenas...
           </div>
         ) : competitions.length === 0 ? (
-          <div className="col-span-full p-12 text-center rounded-2xl bg-[#111318] border border-zinc-800 text-zinc-400 text-xs">
+          <div className="col-span-full p-12 text-center rounded-2xl bg-obsidian-panel border border-zinc-800 text-zinc-400 text-xs">
             <Swords className="w-8 h-8 text-zinc-600 mx-auto mb-2" />
             No Battle Arenas created yet. Click above to launch one.
           </div>
@@ -164,7 +197,7 @@ export const BattleArenaPage = () => {
           competitions.map((comp) => (
             <div
               key={comp._id}
-              className="p-5 rounded-xl bg-[#111318] border border-zinc-800/90 hover:border-zinc-700 transition-all flex flex-col justify-between"
+              className="p-5 rounded-xl bg-obsidian-panel border border-zinc-800/90 hover:border-zinc-700 transition-all flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-center justify-between mb-3">
@@ -198,7 +231,14 @@ export const BattleArenaPage = () => {
                 </div>
               </div>
 
-              <div className="mt-4 pt-3 border-t border-zinc-800/80 flex items-center justify-end">
+              <div className="mt-4 pt-3 border-t border-zinc-800/80 flex items-center justify-between">
+                <button
+                  onClick={() => openReviewQueue(comp)}
+                  className="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-200 flex items-center gap-1.5 cursor-pointer"
+                >
+                  <ClipboardCheck className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Review Queue</span>
+                </button>
                 <button
                   onClick={() => handleDelete(comp)}
                   title="Delete Arena"
@@ -338,6 +378,81 @@ export const BattleArenaPage = () => {
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(reviewArena)}
+        onClose={() => setReviewArena(null)}
+        title={`Review Queue: ${reviewArena?.title || ''}`}
+        maxWidth="max-w-2xl"
+      >
+        <div className="space-y-3">
+          {reviewError && (
+            <div className="p-3 rounded-lg bg-red-950/40 border border-red-500/40 text-red-200 text-xs" role="alert">
+              {reviewError}
+            </div>
+          )}
+
+          {loadingQueue ? (
+            <div className="py-10 text-center text-xs text-zinc-400">Loading pending submissions...</div>
+          ) : reviewQueue.length === 0 ? (
+            <div className="py-10 text-center text-xs text-zinc-400">
+              All pending submissions for this arena have been reviewed.
+            </div>
+          ) : (
+            <div className="space-y-2.5 max-h-[60vh] overflow-y-auto pr-1">
+              {reviewQueue.map((sub) => (
+                <div
+                  key={sub._id}
+                  className="p-3.5 rounded-xl bg-zinc-900 border border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="space-y-1 text-xs">
+                    <div className="font-semibold text-white">
+                      {sub.userId?.email || `${sub.userId?.firstName || ''} ${sub.userId?.lastName || ''}`.trim() || 'Athlete'}
+                    </div>
+                    <div className="text-zinc-400 font-mono">
+                      Score: <strong className="text-amber-400">{sub.scoreCalculated}</strong> ·{' '}
+                      {sub.workoutSessionId?.title || 'Workout'} ({sub.workoutSessionId?.totalVolumeKg || 0} kg)
+                    </div>
+                    {sub.proofNotes && <div className="text-zinc-300">Note: {sub.proofNotes}</div>}
+                    {sub.proofVideoUrl && (
+                      <a
+                        href={sub.proofVideoUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-red-400 hover:text-red-300 underline"
+                      >
+                        <span>Watch proof video</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={reviewingId === sub._id}
+                      onClick={() => handleReviewSubmission(sub._id, 'APPROVED')}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Approve</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={reviewingId === sub._id}
+                      onClick={() => handleReviewSubmission(sub._id, 'REJECTED')}
+                      className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                    >
+                      <XCircle className="w-3.5 h-3.5" />
+                      <span>Reject</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </Modal>
     </div>
   );

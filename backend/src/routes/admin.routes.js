@@ -7,12 +7,14 @@ const {
 const validate = require('../middleware/validate.middleware');
 const { UserRoles } = require('../constants/roles.constants');
 const {
+  inviteMemberSchema,
   updateUserRoleSchema,
   updateUserStatusSchema,
   manualXpAdjustSchema,
   actionReportSchema,
   userIdParamSchema,
   reportIdParamSchema,
+  deleteUserSchema,
 } = require('../validators/admin.validator');
 const adminController = require('../controllers/admin.controller');
 
@@ -30,8 +32,9 @@ router.get('/stats', adminController.getPlatformStats);
 
 // User management
 router.get('/users', adminController.listUsers);
-router.post('/users', adminController.inviteMember);
+router.post('/users', validate(inviteMemberSchema), adminController.inviteMember);
 router.get('/users/:userId', validate(userIdParamSchema), adminController.getUserDetails);
+router.delete('/users/:userId', validate(deleteUserSchema), adminController.deleteUser);
 
 // Pending invitations
 router.get('/invitations', adminController.listPendingInvitations);

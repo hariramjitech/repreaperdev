@@ -1,16 +1,18 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { X, Search, Dumbbell, Plus, Loader2, Activity } from 'lucide-react';
 import { exerciseService } from '../../../services/api';
 import { matchesExerciseSearch } from '../../../utils/exerciseSearch';
-import InteractiveMuscleMap, { getMuscleRegionById } from '../../../components/shared/InteractiveMuscleMap';
+import InteractiveMuscleMap from '../../../components/shared/InteractiveMuscleMap';
+import { getMuscleRegionById } from '../../../components/shared/muscleRegions';
 
 const CATEGORY_CHIPS = ['ALL', 'CHEST', 'BACK', 'LEGS', 'SHOULDERS', 'ARMS', 'CORE'];
-const EQUIPMENT_CHIPS = ['ALL', 'BARBELL', 'DUMBBELL', 'CABLE', 'MACHINE', 'BODYWEIGHT'];
+const EQUIPMENT_CHIPS = ['ALL', 'BARBELL', 'DUMBBELL', 'KETTLEBELL', 'CABLE', 'MACHINE', 'BODYWEIGHT'];
 
 export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
-  const [exercises, setExercises] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [fetchError, setFetchError] = useState('');
+  'use no memo';
+  const [addedExercises, setAddedExercises] = useState([]);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [selectedEquipment, setSelectedEquipment] = useState('ALL');
@@ -18,38 +20,35 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
   const [selectedDiagramMuscle, setSelectedDiagramMuscle] = useState(null);
   const [discovering, setDiscovering] = useState(false);
   const [discoverError, setDiscoverError] = useState('');
+  const listParentRef = useRef(null);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    let isMounted = true;
-    async function fetchExercises() {
-      setLoading(true);
-      setFetchError('');
-      try {
-        const params = { limit: 200 };
-        const region = selectedDiagramMuscle ? getMuscleRegionById(selectedDiagramMuscle) : null;
-        if (region?.query?.search) {
-          params.search = region.query.search;
-        }
-        const res = await exerciseService.list(params);
-        const list = res?.data?.exercises || res?.exercises || [];
-        if (isMounted) {
-          setExercises(Array.isArray(list) ? list : []);
-        }
-      } catch (err) {
-        if (isMounted) {
-          setExercises([]);
-          setFetchError(err?.message || 'Unable to load exercises.');
-        }
-      } finally {
-        if (isMounted) setLoading(false);
+  const {
+    data: fetchedExercises = [],
+    isLoading: loading,
+    error: queryError,
+  } = useQuery({
+    queryKey: ['exercise-picker', selectedDiagramMuscle || 'ALL'],
+    enabled: isOpen,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      const params = { limit: 200 };
+      const region = selectedDiagramMuscle ? getMuscleRegionById(selectedDiagramMuscle) : null;
+      if (region?.query?.search) {
+        params.search = region.query.search;
       }
-    }
-    fetchExercises();
-    return () => {
-      isMounted = false;
-    };
-  }, [isOpen, selectedDiagramMuscle]);
+      const res = await exerciseService.list(params);
+      const list = res?.data?.exercises || res?.exercises || [];
+      return Array.isArray(list) ? list : [];
+    },
+  });
+
+  const fetchError = queryError ? (queryError.message || 'Unable to load exercises.') : '';
+
+  const exercises = useMemo(() => {
+    if (!addedExercises.length) return fetchedExercises;
+    const seen = new Set(addedExercises.map((ex) => ex._id || ex.id || ex.canonicalName || ex.name));
+    return [...addedExercises, ...fetchedExercises.filter((ex) => !seen.has(ex._id || ex.id || ex.canonicalName || ex.name))];
+  }, [addedExercises, fetchedExercises]);
 
   const filteredExercises = useMemo(() => {
     return exercises.filter((ex) => {
@@ -87,6 +86,14 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
     });
   }, [exercises, search, selectedCategory, selectedEquipment, selectedDiagramMuscle]);
 
+  // oxlint-disable-next-line react/incompatible-library
+  const virtualizer = useVirtualizer({
+    count: filteredExercises.length,
+    getScrollElement: () => listParentRef.current,
+    estimateSize: () => 84,
+    overscan: 8,
+  });
+
   const handleDiscoverAndSelect = async () => {
     const q = search.trim();
     if (q.length < 2 || discovering) return;
@@ -96,7 +103,7 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
       const res = await exerciseService.discover(q);
       const saved = res?.data?.exercise || res?.exercise;
       if (!saved) throw new Error('Could not create exercise.');
-      setExercises((prev) => [saved, ...prev]);
+      setAddedExercises((prev) => [saved, ...prev]);
       onSelectExercise(saved);
       onClose();
     } catch (err) {
@@ -203,8 +210,8 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3">
-          {showBodyMap && (
+        {showBodyMap && (
+          <div className="shrink-0 px-3 sm:px-4 pt-3 pb-2 border-b border-line max-h-[40vh] overflow-y-auto">
             <InteractiveMuscleMap
               compact
               selectedMuscleId={selectedDiagramMuscle}
@@ -213,8 +220,10 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
                 setSelectedCategory('ALL');
               }}
             />
-          )}
+          </div>
+        )}
 
+        <div ref={listParentRef} className="flex-1 overflow-y-auto p-3 sm:p-4">
           {loading ? (
             <div className="flex flex-col items-center justify-center py-12 text-muted gap-2">
               <Loader2 className="w-6 h-6 animate-spin text-brand" />
@@ -245,42 +254,54 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
               {discoverError && <p className="text-xs text-brand-ink">{discoverError}</p>}
             </div>
           ) : (
-            <div className="space-y-1.5">
-              {filteredExercises.map((ex) => {
+            <div
+              className="relative w-full"
+              style={{ height: `${virtualizer.getTotalSize()}px` }}
+            >
+              {virtualizer.getVirtualItems().map((virtualRow) => {
+                const ex = filteredExercises[virtualRow.index];
+                if (!ex) return null;
                 const name = ex.canonicalName || ex.name;
                 const equip = ex.equipmentRequired || ex.equipment || 'BARBELL';
                 const muscle = ex.primaryMuscle || ex.category || 'STRENGTH';
 
                 return (
-                  <button
-                    key={ex._id || ex.id || name}
-                    type="button"
-                    onClick={() => {
-                      onSelectExercise(ex);
-                      onClose();
-                    }}
-                    className="w-full p-3.5 rounded-lg bg-surface-2 hover:bg-surface-3 border border-line hover:border-line-strong flex items-center justify-between gap-3 text-left transition-colors cursor-pointer group"
+                  <div
+                    key={ex._id || ex.id || `${name}-${virtualRow.index}`}
+                    data-index={virtualRow.index}
+                    ref={virtualizer.measureElement}
+                    className="absolute top-0 left-0 w-full pb-1.5"
+                    style={{ transform: `translateY(${virtualRow.start}px)` }}
                   >
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-ink group-hover:text-brand transition-colors truncate">
-                        {name}
-                      </div>
-                      {Array.isArray(ex.aliases) && ex.aliases.length > 0 && (
-                        <div className="text-xs text-muted truncate">
-                          Also: {ex.aliases.slice(0, 2).join(', ')}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectExercise(ex);
+                        onClose();
+                      }}
+                      className="w-full p-3.5 rounded-lg bg-surface-2 hover:bg-surface-3 border border-line hover:border-line-strong flex items-center justify-between gap-3 text-left transition-colors cursor-pointer group"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-ink group-hover:text-brand transition-colors truncate">
+                          {name}
                         </div>
-                      )}
-                      <div className="flex items-center gap-2 text-xs font-mono text-ink-2 mt-0.5">
-                        <span className="uppercase">{muscle}</span>
-                        <span>·</span>
-                        <span className="uppercase text-muted">{equip.replaceAll('_', ' ')}</span>
+                        {Array.isArray(ex.aliases) && ex.aliases.length > 0 && (
+                          <div className="text-xs text-muted truncate">
+                            Also: {ex.aliases.slice(0, 2).join(', ')}
+                          </div>
+                        )}
+                        <div className="flex items-center gap-2 text-xs font-mono text-ink-2 mt-0.5">
+                          <span className="uppercase">{muscle}</span>
+                          <span>·</span>
+                          <span className="uppercase text-muted">{equip.replaceAll('_', ' ')}</span>
+                        </div>
                       </div>
-                    </div>
 
-                    <div className="w-8 h-8 rounded-lg bg-surface border border-line group-hover:border-brand group-hover:bg-brand flex items-center justify-center text-muted group-hover:text-white transition-colors shrink-0">
-                      <Plus className="w-4 h-4" />
-                    </div>
-                  </button>
+                      <div className="w-8 h-8 rounded-lg bg-surface border border-line group-hover:border-brand group-hover:bg-brand flex items-center justify-center text-muted group-hover:text-white transition-colors shrink-0">
+                        <Plus className="w-4 h-4" />
+                      </div>
+                    </button>
+                  </div>
                 );
               })}
             </div>

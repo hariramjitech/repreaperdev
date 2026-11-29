@@ -2,6 +2,7 @@ const express = require('express');
 const {
   requireApiAuth,
   authenticateAndSyncUser,
+  optionalAuthenticateUser,
   requireRole,
 } = require('../middleware/auth.middleware');
 const validate = require('../middleware/validate.middleware');
@@ -11,6 +12,7 @@ const {
   submitEntrySchema,
   reviewSubmissionSchema,
   competitionIdParamSchema,
+  joinCompetitionSchema,
   submissionIdParamSchema,
 } = require('../validators/competition.validator');
 const competitionController = require('../controllers/competition.controller');
@@ -25,8 +27,8 @@ router.get('/', competitionController.listCompetitions);
 // GET /api/v1/competitions/:id/leaderboard — Competition leaderboard
 router.get('/:id/leaderboard', validate(competitionIdParamSchema), competitionController.getCompetitionLeaderboard);
 
-// GET /api/v1/competitions/:id — Competition details
-router.get('/:id', validate(competitionIdParamSchema), competitionController.getCompetitionById);
+// GET /api/v1/competitions/:id — Competition details (attaches caller registration when signed in)
+router.get('/:id', validate(competitionIdParamSchema), optionalAuthenticateUser, competitionController.getCompetitionById);
 
 // ───────────── Athlete Actions (Private) ─────────────
 
@@ -35,7 +37,7 @@ router.post(
   '/:id/join',
   requireApiAuth,
   authenticateAndSyncUser,
-  validate(competitionIdParamSchema),
+  validate(joinCompetitionSchema),
   competitionController.joinCompetition
 );
 
