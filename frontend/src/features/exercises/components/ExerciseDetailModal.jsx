@@ -12,6 +12,7 @@ import {
   ListPlus,
 } from 'lucide-react';
 import { Button } from '../../../components/ui';
+import ExerciseDemoMedia from './ExerciseDemoMedia';
 import {
   formatEnumLabel,
   normalizeContraindications,
@@ -141,6 +142,8 @@ export function ExerciseDetailModal({
             </div>
           ) : (
             <>
+              <ExerciseDemoMedia exercise={activeExercise} />
+
               <div>
                 <h4 className="text-xs font-semibold text-ink-2 mb-2 flex items-center gap-1.5">
                   <Flame className="w-4 h-4 text-brand" />

@@ -16,7 +16,7 @@ async function handleWorkoutJob(jobData) {
 }
 
 function getWorkoutQueue() {
-  if (!config.REDIS_URL || config.NODE_ENV === 'test') {
+  if (!config.REDIS_URL || config.NODE_ENV === 'test' || process.env.VERCEL === '1') {
     return null;
   }
   if (!workoutQueue) {

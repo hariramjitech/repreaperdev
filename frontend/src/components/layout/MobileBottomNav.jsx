@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuthContext } from '../../features/auth/context/useAuthContext';
-import { Flame, Dumbbell, Trophy, Utensils, Shield } from 'lucide-react';
+import { Flame, Dumbbell, TrendingUp, Utensils, BookOpen } from 'lucide-react';
 
 export const MobileBottomNav = () => {
   const { isSignedIn } = useAuthContext();
@@ -13,19 +13,19 @@ export const MobileBottomNav = () => {
   if (hiddenRoutes.includes(location.pathname)) return null;
 
   const isActive = (path) => {
-    if (path === '/workouts'     && location.pathname.startsWith('/workouts'))     return true;
-    if (path === '/competitions' && location.pathname.startsWith('/competitions')) return true;
-    if (path === '/nutrition'    && location.pathname.startsWith('/nutrition'))    return true;
-    if (path === '/leaderboards' && location.pathname.startsWith('/leaderboards')) return true;
+    if (path === '/workouts'  && location.pathname.startsWith('/workouts'))  return true;
+    if (path === '/overload'  && location.pathname.startsWith('/overload'))  return true;
+    if (path === '/nutrition' && location.pathname.startsWith('/nutrition')) return true;
+    if (path === '/exercises' && location.pathname.startsWith('/exercises')) return true;
     return location.pathname === path;
   };
 
   const navItems = [
-    { label: 'Home',     path: '/dashboard',    icon: Flame    },
-    { label: 'Workouts', path: '/workouts',     icon: Dumbbell },
-    { label: 'Events',   path: '/competitions', icon: Shield   },
-    { label: 'Food',     path: '/nutrition',    icon: Utensils },
-    { label: 'Ranks',    path: '/leaderboards', icon: Trophy   },
+    { label: 'Home',      path: '/dashboard', icon: Flame },
+    { label: 'Workouts',  path: '/workouts',  icon: Dumbbell },
+    { label: 'Progress',  path: '/overload',  icon: TrendingUp },
+    { label: 'Food',      path: '/nutrition', icon: Utensils },
+    { label: 'Exercises', path: '/exercises', icon: BookOpen },
   ];
 
   return (

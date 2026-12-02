@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Skull, Sparkles, Loader2, RefreshCw } from 'lucide-react';
 import { workoutService } from '../../../services/api';
 import { buildDeterministicSessionFeedback } from '../utils/sessionFeedback';
@@ -77,10 +77,12 @@ function MarkdownContent({ content }) {
 }
 
 export function WorkoutFeedbackCard({ workout, autoAnalyze = false }) {
-  const [aiVerdict, setAiVerdict] = useState(workout?.aiVerdict || '');
+  const [generatedVerdict, setGeneratedVerdict] = useState('');
   const [loadingAi, setLoadingAi] = useState(false);
   const [aiError, setAiError] = useState('');
+  const autoTriggeredForRef = useRef(null);
 
+  const aiVerdict = generatedVerdict || workout?.aiVerdict || '';
   const deterministicFeedback = buildDeterministicSessionFeedback(workout);
 
   const requestAiVerdict = useCallback(async () => {
@@ -105,7 +107,7 @@ export function WorkoutFeedbackCard({ workout, autoAnalyze = false }) {
       });
       const verdict = res?.data?.verdict || res?.verdict;
       if (verdict) {
-        setAiVerdict(verdict);
+        setGeneratedVerdict(verdict);
       }
     } catch (err) {
       setAiError(err?.message || 'AI Coach unavailable; showing local breakdown.');
@@ -115,14 +117,20 @@ export function WorkoutFeedbackCard({ workout, autoAnalyze = false }) {
   }, [workout, loadingAi]);
 
   useEffect(() => {
-    if (workout?.aiVerdict) {
-      setAiVerdict(workout.aiVerdict);
-      return;
-    }
-    if (autoAnalyze && workout?.status === 'COMPLETED' && !aiVerdict) {
-      requestAiVerdict();
-    }
-  }, [workout?._id, workout?.aiVerdict, workout?.status, autoAnalyze, aiVerdict, requestAiVerdict]);
+    if (!autoAnalyze || workout?.status !== 'COMPLETED' || aiVerdict) return;
+    if (autoTriggeredForRef.current === workout?._id) return;
+    autoTriggeredForRef.current = workout?._id || 'pending';
+
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) {
+        requestAiVerdict();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [workout?._id, workout?.status, autoAnalyze, aiVerdict, requestAiVerdict]);
 
   const activeContent = aiVerdict || deterministicFeedback;
 

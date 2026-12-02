@@ -137,17 +137,17 @@ export function NutritionHeaderControls({
       </div>
 
       {pageView === 'LOG' && (
-        <div className="bg-surface border border-line rounded-xl p-2 flex items-center justify-between gap-1.5 overflow-x-auto">
+        <div className="bg-surface border border-line rounded-xl p-1.5 sm:p-2 flex items-center justify-between gap-1">
           <button
             type="button"
             onClick={() => onShiftDate(-1)}
             title="Previous Day"
             aria-label="Previous Day"
-            className="min-h-[42px] min-w-[36px] flex items-center justify-center text-muted hover:text-ink rounded-lg hover:bg-surface-2 transition-colors cursor-pointer shrink-0"
+            className="min-h-[40px] min-w-[32px] sm:min-w-[36px] flex items-center justify-center text-muted hover:text-ink rounded-lg hover:bg-surface-2 transition-colors cursor-pointer shrink-0"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
-          <div className="flex items-center gap-1.5 flex-1 justify-around">
+          <div className="flex items-center gap-1 flex-1 min-w-0">
             {quickDateStrip.map((item) => {
               const isSelected = item.iso === selectedDate;
               return (
@@ -157,14 +157,14 @@ export function NutritionHeaderControls({
                   onClick={() => {
                     if (item.iso !== selectedDate) onSelectDate(item.iso);
                   }}
-                  className={`flex-1 min-w-[48px] max-w-[120px] py-1.5 px-1 rounded-lg text-center flex flex-col items-center justify-center transition-colors cursor-pointer border ${
+                  className={`flex-1 min-w-0 py-1.5 px-0.5 sm:px-1 rounded-lg text-center flex flex-col items-center justify-center transition-colors cursor-pointer border ${
                     isSelected
                       ? 'bg-surface-2 border-brand text-ink'
                       : 'bg-transparent border-transparent hover:bg-surface-2/60 text-muted hover:text-ink'
                   }`}
                 >
-                  <span className="text-[11px] font-medium">{item.dayName}</span>
-                  <span className="text-sm font-bold text-ink mt-0.5 tabular-nums">{item.dayNum}</span>
+                  <span className="text-[10px] sm:text-[11px] font-medium truncate max-w-full">{item.dayName}</span>
+                  <span className="text-xs sm:text-sm font-bold text-ink mt-0.5 tabular-nums">{item.dayNum}</span>
                   {item.isToday && <span className="w-1 h-1 rounded-full bg-brand mt-0.5" />}
                 </button>
               );
@@ -175,7 +175,7 @@ export function NutritionHeaderControls({
             onClick={() => onShiftDate(1)}
             title="Next Day"
             aria-label="Next Day"
-            className="min-h-[42px] min-w-[36px] flex items-center justify-center text-muted hover:text-ink rounded-lg hover:bg-surface-2 transition-colors cursor-pointer shrink-0"
+            className="min-h-[40px] min-w-[32px] sm:min-w-[36px] flex items-center justify-center text-muted hover:text-ink rounded-lg hover:bg-surface-2 transition-colors cursor-pointer shrink-0"
           >
             <ChevronRight className="w-4 h-4" />
           </button>

@@ -1,6 +1,7 @@
-import React, { useMemo } from 'react';
-import { Dumbbell, Plus, Trash2, Disc, TrendingUp } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Dumbbell, Plus, Trash2, Disc, TrendingUp, Video } from 'lucide-react';
 import SetRow from './SetRow';
+import ExerciseDemoMedia from '../../exercises/components/ExerciseDemoMedia';
 
 export function ExerciseCard({
   exercise,
@@ -13,6 +14,8 @@ export function ExerciseCard({
   onOpenPlates,
   onStartRestTimer,
 }) {
+  const [showDemo, setShowDemo] = useState(false);
+
   const estimated1RM = useMemo(() => {
     let best = 0;
     for (const set of exercise.sets || []) {
@@ -36,9 +39,25 @@ export function ExerciseCard({
       {/* Header */}
       <div className="p-3.5 sm:p-4 border-b border-line bg-surface-2 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <div className="w-9 h-9 rounded-lg bg-surface border border-line flex items-center justify-center text-ink-2 shrink-0">
-            <Dumbbell className="w-4 h-4" />
-          </div>
+          {exercise.imageDemoUrl ? (
+            <button
+              type="button"
+              onClick={() => setShowDemo((v) => !v)}
+              title="Toggle form demo"
+              className="w-10 h-10 rounded-lg border border-line overflow-hidden bg-surface shrink-0 cursor-pointer"
+            >
+              <img
+                src={exercise.imageDemoUrl}
+                alt=""
+                className="w-full h-full object-cover"
+                onError={(e) => { e.currentTarget.style.display = 'none'; }}
+              />
+            </button>
+          ) : (
+            <div className="w-9 h-9 rounded-lg bg-surface border border-line flex items-center justify-center text-ink-2 shrink-0">
+              <Dumbbell className="w-4 h-4" />
+            </div>
+          )}
           <div className="min-w-0">
             <h3 className="text-sm sm:text-base font-semibold text-ink tracking-tight truncate">
               {exercise.canonicalName || exercise.name || 'Exercise'}
@@ -49,7 +68,20 @@ export function ExerciseCard({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setShowDemo((v) => !v)}
+            title="Show exercise image & video guide"
+            className={`min-h-[38px] px-2.5 rounded-lg border flex items-center gap-1 text-xs font-medium transition-colors cursor-pointer ${
+              showDemo
+                ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-brand-ink'
+                : 'bg-surface hover:bg-surface-3 border-line text-ink-2 hover:text-ink'
+            }`}
+          >
+            <Video className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Guide</span>
+          </button>
           {estimated1RM > 0 && (
             <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface border border-line text-ink-2 text-xs font-semibold tabular-nums">
               <TrendingUp className="w-3.5 h-3.5 text-brand" />
@@ -87,14 +119,27 @@ export function ExerciseCard({
         </div>
       </div>
 
+      {showDemo && (
+        <div className="p-3 sm:p-4 border-b border-line bg-surface-2/60 space-y-3">
+          <ExerciseDemoMedia exercise={exercise} compact />
+          {Array.isArray(exercise.coachingCues) && exercise.coachingCues.length > 0 && (
+            <ul className="space-y-1 text-xs text-ink-2 list-disc pl-4">
+              {exercise.coachingCues.slice(0, 3).map((cue, idx) => (
+                <li key={idx}>{cue}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
       {/* Column Headers */}
-      <div className="flex items-center gap-1.5 sm:gap-3 px-3 sm:px-4 py-2 text-xs font-medium text-muted border-b border-line bg-surface-2/40">
+      <div className="flex items-center gap-1.5 sm:gap-3 px-2.5 sm:px-4 py-2 text-[11px] sm:text-xs font-medium text-muted border-b border-line bg-surface-2/40">
         <div className="w-8 text-center shrink-0">Set</div>
-        <div className="w-14 sm:w-20 text-center shrink-0 hidden xs:block">Prev</div>
-        <div className="flex-1 min-w-[68px] text-center">Weight (kg)</div>
-        <div className="flex-1 min-w-[60px] text-center">Reps</div>
+        <div className="w-20 text-center shrink-0 hidden sm:block">Prev</div>
+        <div className="flex-1 min-w-[64px] text-center">Weight (kg)</div>
+        <div className="flex-1 min-w-[56px] text-center">Reps</div>
         <div className="w-14 text-center shrink-0 hidden sm:block">RPE</div>
-        <div className="w-12 text-center shrink-0">Done</div>
+        <div className="w-11 sm:w-12 text-center shrink-0">Done</div>
         <div className="w-8 shrink-0" />
       </div>
 

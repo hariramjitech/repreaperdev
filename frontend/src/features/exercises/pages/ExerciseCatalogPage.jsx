@@ -78,6 +78,7 @@ export const ExerciseCatalogPage = () => {
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [usingAiMatches, setUsingAiMatches] = useState(false);
 
   useEffect(() => {
     const handler = setTimeout(() => {
@@ -170,10 +171,27 @@ export const ExerciseCatalogPage = () => {
 
         if (!isCurrent) return;
 
-        const formatted = rawExercises.map(formatLoadedExercise);
+        let formatted = rawExercises.map(formatLoadedExercise);
+        let aiFallbackUsed = false;
 
-        setCatalogTotal(total);
-        setHasMore(more);
+        if (formatted.length === 0 && debouncedSearch.length >= 2 && page === 1) {
+          try {
+            const smartRes = await exerciseService.smartSearch(debouncedSearch, 18);
+            const smartList = smartRes?.data?.exercises || smartRes?.exercises || [];
+            if (Array.isArray(smartList) && smartList.length > 0) {
+              formatted = smartList.map(formatLoadedExercise);
+              aiFallbackUsed = true;
+            }
+          } catch {
+            // Keep empty list if smart search also fails
+          }
+        }
+
+        if (!isCurrent) return;
+
+        setUsingAiMatches(aiFallbackUsed);
+        setCatalogTotal(aiFallbackUsed ? formatted.length : total);
+        setHasMore(aiFallbackUsed ? false : more);
         if (page === 1) {
           setExercises(formatted);
         } else {
@@ -409,6 +427,11 @@ export const ExerciseCatalogPage = () => {
                   ) : (
                     <>
                       Showing <strong className="text-ink">{filteredExercises.length}</strong> of {catalogTotal ?? exercises.length} exercises
+                      {usingAiMatches && (
+                        <span className="ml-1.5 px-2 py-0.5 rounded bg-[var(--accent-soft)] border border-[var(--accent-border)] text-brand-ink font-medium">
+                          AI related matches
+                        </span>
+                      )}
                     </>
                   )}
                 </span>

@@ -101,10 +101,25 @@ export function ExerciseCardGrid({
                 aria-label={`View details for ${ex.canonicalName || ex.name}`}
                 className="text-left w-full cursor-pointer"
               >
-                <div className="flex items-start justify-between gap-2.5 mb-2">
-                  <h3 className="text-sm sm:text-base font-semibold text-ink group-hover:text-brand-ink transition-colors leading-snug">
-                    {ex.canonicalName || ex.name}
-                  </h3>
+                <div className="flex items-start justify-between gap-2.5 mb-2.5">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    {ex.imageDemoUrl ? (
+                      <img
+                        src={ex.imageDemoUrl}
+                        alt=""
+                        loading="lazy"
+                        className="w-11 h-11 rounded-lg object-cover border border-line bg-surface-2 shrink-0"
+                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                      />
+                    ) : (
+                      <div className="w-11 h-11 rounded-lg border border-line bg-surface-2 flex items-center justify-center text-muted shrink-0">
+                        <Dumbbell className="w-4 h-4" />
+                      </div>
+                    )}
+                    <h3 className="text-sm sm:text-base font-semibold text-ink group-hover:text-brand-ink transition-colors leading-snug line-clamp-2">
+                      {ex.canonicalName || ex.name}
+                    </h3>
+                  </div>
                   <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-md bg-surface-2 border border-line text-ink-2 shrink-0">
                     {equipLabel}
                   </span>

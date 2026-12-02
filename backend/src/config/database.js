@@ -2,14 +2,17 @@ const mongoose = require('mongoose');
 const dns = require('dns');
 const config = require('./env');
 
+const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+
 const CONNECTION_OPTIONS = {
   serverSelectionTimeoutMS: config.DB_SERVER_SELECTION_TIMEOUT_MS,
   socketTimeoutMS: config.DB_SOCKET_TIMEOUT_MS,
-  maxPoolSize: config.DB_MAX_POOL_SIZE,
-  minPoolSize: config.DB_MIN_POOL_SIZE,
+  maxPoolSize: isServerless ? Math.min(10, config.DB_MAX_POOL_SIZE) : config.DB_MAX_POOL_SIZE,
+  minPoolSize: isServerless ? 0 : config.DB_MIN_POOL_SIZE,
 };
 
 let listenersRegistered = false;
+let connectPromise = null;
 
 /**
  * Apply configured DNS servers when explicitly enabled or as an SRV fallback on Windows.
@@ -97,6 +100,12 @@ function createFriendlyConnectionError(error) {
  * @returns {Promise<void>}
  */
 async function connectDatabase() {
+  if (mongoose.connection.readyState === 1) {
+    return;
+  }
+  if (connectPromise) {
+    return connectPromise;
+  }
   if (!config.MONGODB_URI) {
     throw new Error(
       'MONGODB_URI is missing. Add it to backend/.env (e.g. MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/repreaper).'
@@ -111,24 +120,32 @@ async function connectDatabase() {
   const target = formatDatabaseTarget(config.MONGODB_URI);
   console.log(`⏳ [Database] Connecting to ${target}...`);
 
-  try {
-    await mongoose.connect(config.MONGODB_URI, CONNECTION_OPTIONS);
-  } catch (error) {
-    const isSrvLookupError = Boolean(error?.message && error.message.includes('querySrv'));
-    if (isSrvLookupError && configurePublicDns()) {
-      console.warn(
-        `⚠️ [Database] SRV DNS lookup failed. Retrying with configured DNS (${config.DB_PUBLIC_DNS_SERVERS.join(', ')})...`
-      );
-      try {
-        await mongoose.connect(config.MONGODB_URI, CONNECTION_OPTIONS);
-        return;
-      } catch (retryErr) {
-        throw createFriendlyConnectionError(retryErr);
+  connectPromise = (async () => {
+    try {
+      await mongoose.connect(config.MONGODB_URI, CONNECTION_OPTIONS);
+    } catch (error) {
+      const isSrvLookupError = Boolean(error?.message && error.message.includes('querySrv'));
+      if (isSrvLookupError && configurePublicDns()) {
+        console.warn(
+          `⚠️ [Database] SRV DNS lookup failed. Retrying with configured DNS (${config.DB_PUBLIC_DNS_SERVERS.join(', ')})...`
+        );
+        try {
+          await mongoose.connect(config.MONGODB_URI, CONNECTION_OPTIONS);
+          return;
+        } catch (retryErr) {
+          throw createFriendlyConnectionError(retryErr);
+        }
+      }
+
+      throw createFriendlyConnectionError(error);
+    } finally {
+      if (mongoose.connection.readyState !== 1) {
+        connectPromise = null;
       }
     }
+  })();
 
-    throw createFriendlyConnectionError(error);
-  }
+  return connectPromise;
 }
 
 /**

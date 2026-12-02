@@ -43,7 +43,7 @@ const corsOrigins = [
   ]),
 ];
 
-const defaultGeminiModel = process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite';
+const defaultGeminiModel = process.env.GEMINI_MODEL || 'gemini-flash-lite-latest';
 const fallbackModels = parseCsvList(process.env.GEMINI_FALLBACK_MODELS);
 
 const config = {
@@ -96,7 +96,9 @@ const config = {
     process.env.GEMINI_API_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/models',
   GEMINI_MODEL: defaultGeminiModel,
   GEMINI_FALLBACK_MODELS:
-    fallbackModels.length > 0 ? fallbackModels : [defaultGeminiModel, 'gemini-2.5-flash'],
+    fallbackModels.length > 0
+      ? fallbackModels
+      : [defaultGeminiModel, 'gemini-flash-latest'],
   GEMINI_TIMEOUT_MS: parseIntWithDefault(process.env.GEMINI_TIMEOUT_MS, 7000),
   ENABLE_AI_ENDPOINTS: process.env.ENABLE_AI_ENDPOINTS === 'true',
 

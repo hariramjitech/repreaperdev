@@ -23,6 +23,7 @@ export function FoodPickerModal({
   foods,
   filteredFoods,
   isFoodsLoading,
+  usingAiMatches = false,
   isSaving,
   customFood,
   onCustomFoodChange,
@@ -43,8 +44,8 @@ export function FoodPickerModal({
   if (!activePhase) return null;
 
   return (
-    <div className="fixed inset-0 z-50 rr-modal-backdrop flex items-center justify-center p-3.5 sm:p-6">
-      <div className="rr-modal w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 rr-modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-6">
+      <div className="rr-modal w-full max-w-xl max-h-[92dvh] sm:max-h-[90vh] rounded-t-2xl sm:rounded-xl flex flex-col overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-line flex items-center justify-between">
           <div>
             <span className="text-xs font-semibold text-brand-ink">
@@ -201,15 +202,23 @@ export function FoodPickerModal({
                 </select>
               </label>
 
+              {usingAiMatches && filteredFoods.length > 0 && (
+                <div className="px-3 py-1.5 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[11px] font-medium text-brand-ink">
+                  Showing closest related foods from library (AI matched)
+                </div>
+              )}
+
               <div
                 ref={listParentRef}
                 className="h-72 overflow-y-auto border border-line rounded-[10px] bg-surface-2"
               >
                 {filteredFoods.length === 0 ? (
                   <div className="p-6 text-center text-xs text-muted">
-                    {foods.length === 0
-                      ? (isFoodsLoading ? 'Loading food library…' : 'Food library unavailable. Check your connection and reload.')
-                      : `No foods match "${searchQuery}". Try another category or add a custom food.`}
+                    {isFoodsLoading
+                      ? 'Searching food library with AI…'
+                      : foods.length === 0
+                        ? 'Food library unavailable. Check your connection and reload.'
+                        : `No close foods found for "${searchQuery}". Switch to "Custom food" above to log it directly.`}
                   </div>
                 ) : (
                   <div

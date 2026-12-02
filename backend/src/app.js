@@ -30,7 +30,11 @@ app.use(
 
 // Env-driven CORS configuration
 const allowedOrigins = new Set(config.CORS_ORIGINS);
+if (process.env.VERCEL_URL) {
+  allowedOrigins.add(`https://${process.env.VERCEL_URL}`);
+}
 const devOriginPattern = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+const vercelPreviewPattern = /^https:\/\/[a-z0-9-]+\.vercel\.app$/i;
 
 app.use(
   cors({
@@ -38,6 +42,9 @@ app.use(
       // Allow requests with no origin (e.g. mobile apps, curl, server-to-server)
       if (!origin) return callback(null, true);
       if (allowedOrigins.has(origin)) return callback(null, true);
+      if (process.env.ALLOW_VERCEL_PREVIEW_ORIGINS === 'true' && vercelPreviewPattern.test(origin)) {
+        return callback(null, true);
+      }
       if (config.NODE_ENV === 'development' && devOriginPattern.test(origin)) {
         return callback(null, true);
       }

@@ -1,0 +1,92 @@
+const { test, describe } = require('node:test');
+const assert = require('node:assert/strict');
+const { WARRIOR_BADGES, evaluateWorkoutBadges } = require('../../src/constants/badges.constants');
+const {
+  calculateSessionXpBreakdown,
+  calculateParagonFromOverflow,
+  MAX_XP,
+  MAX_BLOOD,
+} = require('../../src/constants/ranks.constants');
+const { scoreFoodCandidates } = require('../../src/services/nutrition.service');
+const { fallbackHeuristicSearch } = require('../../src/services/gemini.service');
+const foodsSeed = require('../../src/seeds/fixtures/foods.seed.json');
+
+describe('Warrior Badges & Breakdown Engine', () => {
+  test('defines 42 unique Warrior Badges across 4 categories', () => {
+    assert.equal(WARRIOR_BADGES.length, 42);
+    const ids = new Set(WARRIOR_BADGES.map((b) => b.id));
+    assert.equal(ids.size, 42);
+  });
+
+  test('evaluateWorkoutBadges unlocks effort, tonnage, PR, and milestone badges and computes next targets', () => {
+    const res = evaluateWorkoutBadges({
+      profile: { totalXp: 500, blood: 0, isXpMaxed: false, badges: [] },
+      workout: {
+        totalVolumeKg: 5200,
+        durationSeconds: 3900,
+        effortMultiplier: 2.0,
+        perceivedRpe: 9.5,
+        sets: [
+          { exerciseId: 'ex-1', exerciseName: 'Barbell Back Squat', weightKg: 140, repsCompleted: 5, setType: 'WORKING', rpe: 9, isCompleted: true },
+          { exerciseId: 'ex-1', exerciseName: 'Barbell Back Squat', weightKg: 140, repsCompleted: 5, setType: 'WORKING', rpe: 9, isCompleted: true },
+          { exerciseId: 'ex-1', exerciseName: 'Barbell Back Squat', weightKg: 140, repsCompleted: 5, setType: 'WORKING', rpe: 9.5, isCompleted: true },
+          { exerciseId: 'ex-2', exerciseName: 'Bench Press', weightKg: 100, repsCompleted: 8, setType: 'DROPSET', rpe: 9, isCompleted: true },
+        ],
+      },
+      newPrsCount: 2,
+      totalCompletedWorkouts: 1,
+      cumulativeVolumeKg: 5200,
+      totalPrRecordsCount: 2,
+      maxEffortWorkoutsCount: 1,
+      timezone: 'UTC',
+    });
+
+    const unlockedIds = new Set(res.newlyUnlocked.map((b) => b.badgeId));
+    assert.ok(unlockedIds.has('FIRST_BLOOD_EFFORT'));
+    assert.ok(unlockedIds.has('ABYSS_BREAKER'));
+    assert.ok(unlockedIds.has('DROPSET_DESTROYER'));
+    assert.ok(unlockedIds.has('FIVE_TON_TITAN'));
+    assert.ok(unlockedIds.has('DOUBLE_PR_STRIKE'));
+    assert.ok(unlockedIds.has('PLATE_140'));
+    assert.ok(unlockedIds.has('WARRIOR_AWAKENED'));
+    assert.ok(res.nextClosestBadges.length > 0);
+  });
+
+  test('calculateSessionXpBreakdown returns itemized components and cap details', () => {
+    const breakdown = calculateSessionXpBreakdown({
+      completedWorkingSets: 6,
+      newPrCount: 1,
+      intensityNumber: 1.5,
+    });
+    assert.equal(breakdown.baseXp, 6);
+    assert.equal(breakdown.setsBonus, 2);
+    assert.equal(breakdown.prBonus, 2);
+    assert.equal(breakdown.rawXp, 10);
+    assert.equal(breakdown.multiplier, 1.5);
+    assert.equal(breakdown.totalXp, 15);
+    assert.equal(breakdown.wasCapped, false);
+  });
+
+  test('calculateParagonFromOverflow tracks infinite prestige after 7,440 XP and 7,000 Blood', () => {
+    assert.equal(MAX_XP, 7440);
+    assert.equal(MAX_BLOOD, 7000);
+    const p = calculateParagonFromOverflow(2450);
+    assert.equal(p.paragonLevel, 2);
+    assert.equal(p.paragonTitle, 'Eternal Paragon 2');
+    assert.equal(p.currentInTier, 450);
+  });
+});
+
+describe('Smart Food & Exercise Candidate Scoring', () => {
+  test('scoreFoodCandidates matches "normal dosa" to real dosa dishes in the food database', () => {
+    const matches = scoreFoodCandidates(foodsSeed, 'normal dosa');
+    assert.ok(matches.length >= 10, 'Expected dosa matches for "normal dosa"');
+    assert.ok(matches.slice(0, 10).every((f) => /dosa/i.test(f.name)));
+  });
+
+  test('fallbackHeuristicSearch strips filler words like "normal" and matches pushups', () => {
+    const matches = fallbackHeuristicSearch('normal pushup', ['Barbell Squat', 'Pushups (Close and Wide Hand Positions)', 'Dumbbell Push-Up'], 5);
+    assert.ok(matches.length >= 2);
+    assert.ok(matches.every((m) => /push-?up/i.test(m.canonicalName)));
+  });
+});

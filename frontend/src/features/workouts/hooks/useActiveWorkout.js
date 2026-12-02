@@ -274,6 +274,9 @@ function activeWorkoutReducer(state, action) {
         name: exercise.canonicalName || exercise.name || 'Exercise',
         equipment: exercise.equipmentRequired || exercise.equipment || 'BARBELL',
         movementPattern: exercise.movementPattern || 'COMPOUND',
+        imageDemoUrl: exercise.imageDemoUrl || null,
+        videoDemoUrl: exercise.videoDemoUrl || null,
+        coachingCues: Array.isArray(exercise.coachingCues) ? exercise.coachingCues : [],
         sets: defaultSets,
       };
 

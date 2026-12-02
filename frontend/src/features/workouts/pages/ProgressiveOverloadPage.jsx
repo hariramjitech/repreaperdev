@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { workoutService } from '../../../services/api';
 import { formatKg, formatNumber } from '../../../utils/formatters';
+import OverloadCharts from '../components/OverloadCharts';
 import {
   TrendingUp,
   Dumbbell,
@@ -168,8 +169,29 @@ export default function ProgressiveOverloadPage() {
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-          {/* Exercise Selector */}
-          <div className="lg:col-span-1 bg-surface border border-line rounded-xl p-4 sm:p-5 space-y-4 shadow-[var(--shadow-card)]">
+          {/* Mobile Quick Exercise Switcher */}
+          {(data?.exercises || []).length > 0 && (
+            <div className="lg:hidden bg-surface border border-line rounded-xl p-3.5 space-y-2 shadow-[var(--shadow-card)]">
+              <label htmlFor="mobile-overload-select" className="text-xs font-semibold text-ink-2 block">
+                Select tracked exercise ({data.exercises.length})
+              </label>
+              <select
+                id="mobile-overload-select"
+                value={selectedExerciseId || selectedEx?.exerciseId || selectedEx?.exerciseName || ''}
+                onChange={(e) => handleSelectExercise(e.target.value)}
+                className="w-full min-h-[42px] bg-input border border-line-strong rounded-lg px-3 text-sm text-ink focus:outline-none focus:border-brand"
+              >
+                {data.exercises.map((ex) => (
+                  <option key={ex.exerciseId || ex.exerciseName} value={ex.exerciseId || ex.exerciseName}>
+                    {ex.exerciseName} ({ex.totalSessions} sessions · 1RM {formatKg(ex.bestEstimated1RM)})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* Exercise Selector (Desktop) */}
+          <div className="hidden lg:block lg:col-span-1 bg-surface border border-line rounded-xl p-4 sm:p-5 space-y-4 shadow-[var(--shadow-card)]">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
                 <Dumbbell className="w-4 h-4 text-muted" />
@@ -253,6 +275,12 @@ export default function ProgressiveOverloadPage() {
               </div>
             ) : (
               <>
+                <OverloadCharts
+                  history={historyList}
+                  nextTarget={nextTarget}
+                  weeklyTrends={data?.weeklyTrends || []}
+                />
+
                 <div className="bg-surface border border-line rounded-xl p-5 sm:p-6 space-y-4 shadow-[var(--shadow-card)]">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
@@ -413,7 +441,7 @@ export default function ProgressiveOverloadPage() {
                   <div className="bg-surface border border-line rounded-xl p-5 sm:p-6 space-y-3 shadow-[var(--shadow-card)]">
                     <h3 className="text-sm font-semibold text-ink flex items-center gap-2">
                       <TrendingUp className="w-4 h-4 text-muted" />
-                      Weekly total volume (last 8 weeks)
+                      Weekly volume breakdown
                     </h3>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
                       {data.weeklyTrends.map((wTrend) => (

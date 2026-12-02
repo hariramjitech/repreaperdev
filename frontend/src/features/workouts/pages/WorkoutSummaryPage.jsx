@@ -244,7 +244,7 @@ export const WorkoutSummaryPage = () => {
   return (
     <div className="min-h-screen bg-app text-ink py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-32 font-sans">
       <div className="max-w-4xl mx-auto space-y-6">
-        <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-3 border-b border-line pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line pb-4">
           <button
             onClick={() => navigate('/workouts')}
             className="min-h-[40px] px-2 text-xs font-medium text-ink-2 hover:text-ink flex items-center gap-2 transition-colors cursor-pointer self-start"

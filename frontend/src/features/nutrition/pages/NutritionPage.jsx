@@ -130,6 +130,16 @@ export const NutritionPage = () => {
     staleTime: 60 * 1000,
   });
 
+  const smartFoodsQuery = useQuery({
+    queryKey: ['nutrition-smart-foods', foodCategory, debouncedFoodSearch],
+    enabled: Boolean(activePhase && debouncedFoodSearch.length >= 2),
+    queryFn: async () => {
+      const res = await nutritionService.smartSearchFoods(debouncedFoodSearch, foodCategory, 15);
+      return res?.data?.foods || res?.foods || [];
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+
   const browserTimeZone = useMemo(() => {
     try {
       return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
@@ -329,14 +339,41 @@ export const NutritionPage = () => {
     };
   }, [meals]);
 
-  const filteredFoods = useMemo(() => {
-    const q = searchQuery.toLowerCase();
-    return foods.filter((food) =>
+  const { filteredFoods, usingAiMatches } = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const direct = foods.filter((food) =>
       (foodCategory === 'ALL' || food.category === foodCategory) &&
       (!q || [food.name, food.category, food.cuisine, food.portion]
         .some((value) => String(value || '').toLowerCase().includes(q)))
     );
-  }, [foods, searchQuery, foodCategory]);
+
+    if (!q || direct.length >= 8) {
+      return { filteredFoods: direct, usingAiMatches: false };
+    }
+
+    const aiList = Array.isArray(smartFoodsQuery.data) ? smartFoodsQuery.data : [];
+    if (aiList.length === 0) {
+      // Fall back to backend-scored foods even if literal substring didn't match
+      if (foods.length > 0 && direct.length === 0) {
+        return { filteredFoods: foods, usingAiMatches: true };
+      }
+      return { filteredFoods: direct, usingAiMatches: false };
+    }
+
+    const seen = new Set(direct.map((f) => String(f._id || f.slug || f.name)));
+    const extra = aiList.filter((f) => {
+      const key = String(f._id || f.slug || f.name);
+      if (seen.has(key)) return false;
+      if (foodCategory !== 'ALL' && f.category && f.category !== foodCategory) return false;
+      seen.add(key);
+      return true;
+    });
+
+    return {
+      filteredFoods: [...direct, ...extra],
+      usingAiMatches: direct.length === 0 && extra.length > 0,
+    };
+  }, [foods, searchQuery, foodCategory, smartFoodsQuery.data]);
 
   const handleCreateCustomFood = async (e) => {
     e.preventDefault();
@@ -519,7 +556,8 @@ export const NutritionPage = () => {
         foodCategories={FOOD_CATEGORIES}
         foods={foods}
         filteredFoods={filteredFoods}
-        isFoodsLoading={foodsQuery.isLoading}
+        isFoodsLoading={foodsQuery.isLoading || smartFoodsQuery.isFetching}
+        usingAiMatches={usingAiMatches}
         isSaving={isSaving}
         customFood={customFood}
         onCustomFoodChange={setCustomFood}

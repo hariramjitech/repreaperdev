@@ -1,8 +1,9 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
-import { Check, Plus, Search, Trash2, X } from 'lucide-react';
+import { Check, Plus, Search, Trash2, X, Sparkles } from 'lucide-react';
 import { EQUIPMENT_FILTERS } from '../../../../constants/equipmentFilters';
 import { matchesExerciseSearch } from '../../../../utils/exerciseSearch';
+import { exerciseService } from '../../../../services/api';
 
 export function CreateRoutineModal({
   isOpen,
@@ -33,7 +34,9 @@ export function CreateRoutineModal({
     },
   });
 
-  const filteredExercisesList = useMemo(() => {
+  const [aiState, setAiState] = useState({ query: '', matches: [] });
+
+  const directMatches = useMemo(() => {
     return exercisesList.filter((ex) => {
       const searchMatch = matchesExerciseSearch(ex, exerciseSearch);
       const equip = (ex.equipmentRequired || ex.equipment || '').toUpperCase();
@@ -41,6 +44,49 @@ export function CreateRoutineModal({
       return searchMatch && equipMatch;
     });
   }, [exercisesList, exerciseSearch, equipmentFilter]);
+
+  const trimmedSearch = (exerciseSearch || '').trim();
+  const shouldFetchAi = Boolean(isOpen && trimmedSearch.length >= 2 && directMatches.length < 4);
+
+  useEffect(() => {
+    if (!shouldFetchAi) return undefined;
+    let active = true;
+    const timer = setTimeout(() => {
+      exerciseService
+        .smartSearch(trimmedSearch, 12)
+        .then((res) => {
+          if (!active) return;
+          const list = res?.data?.exercises || res?.exercises || [];
+          setAiState({ query: trimmedSearch, matches: Array.isArray(list) ? list : [] });
+        })
+        .catch(() => {
+          if (active) setAiState({ query: trimmedSearch, matches: [] });
+        });
+    }, 300);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [shouldFetchAi, trimmedSearch]);
+
+  const aiMatches = useMemo(
+    () => (shouldFetchAi && aiState.query === trimmedSearch ? aiState.matches : []),
+    [shouldFetchAi, aiState, trimmedSearch]
+  );
+
+  const filteredExercisesList = useMemo(() => {
+    if (directMatches.length >= 4 || aiMatches.length === 0) return directMatches;
+    const seen = new Set(directMatches.map((e) => String(e._id || e.canonicalName)));
+    const extra = aiMatches.filter((e) => {
+      const key = String(e._id || e.canonicalName);
+      if (seen.has(key)) return false;
+      const equip = (e.equipmentRequired || e.equipment || '').toUpperCase();
+      if (equipmentFilter !== 'ALL' && !equip.includes(equipmentFilter)) return false;
+      seen.add(key);
+      return true;
+    });
+    return [...directMatches, ...extra];
+  }, [directMatches, aiMatches, equipmentFilter]);
 
   if (!isOpen) return null;
 
@@ -52,8 +98,8 @@ export function CreateRoutineModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 rr-modal-backdrop flex items-center justify-center p-4">
-      <div className="rr-modal w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 rr-modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="rr-modal w-full max-w-2xl max-h-[92dvh] sm:max-h-[92vh] rounded-t-2xl sm:rounded-xl flex flex-col overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-line flex items-center justify-between">
           <h2 className="text-base sm:text-lg font-semibold text-ink">New routine</h2>
           <button
@@ -132,6 +178,11 @@ export function CreateRoutineModal({
               <label className="text-xs font-medium text-ink-2">
                 Exercises ({filteredExercisesList.length})
               </label>
+              {directMatches.length === 0 && aiMatches.length > 0 && (
+                <span className="text-[11px] font-medium text-brand-ink flex items-center gap-1">
+                  <Sparkles className="w-3 h-3" /> AI matched
+                </span>
+              )}
             </div>
 
             <div className="space-y-2">

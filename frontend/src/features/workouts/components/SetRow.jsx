@@ -92,12 +92,12 @@ export function SetRow({
           type="button"
           onClick={cycleSetType}
           title="Tap to switch Warmup / Working / Drop set"
-          className="w-8 h-10 rounded-md bg-surface hover:bg-surface-2 border border-line flex items-center justify-center text-xs font-bold tabular-nums transition-colors cursor-pointer shrink-0"
+          className="w-8 h-11 rounded-md bg-surface hover:bg-surface-2 border border-line flex items-center justify-center text-xs font-bold tabular-nums transition-colors cursor-pointer shrink-0"
         >
           {setTypeBadge()}
         </button>
 
-        <div className="w-14 sm:w-20 text-center shrink-0 hidden xs:block">
+        <div className="w-20 text-center shrink-0 hidden sm:block">
           <button
             type="button"
             onClick={handleGhostClick}
@@ -113,7 +113,7 @@ export function SetRow({
           </button>
         </div>
 
-        <div className="relative flex-1 min-w-[68px]">
+        <div className="relative flex-1 min-w-[64px]">
           <input
             type="number"
             inputMode="decimal"
@@ -129,13 +129,13 @@ export function SetRow({
               setShowSteppers(true);
             }}
             onBlur={() => {
-              stepperHideTimeout.current = setTimeout(() => setShowSteppers(false), 300);
+              stepperHideTimeout.current = setTimeout(() => setShowSteppers(false), 350);
             }}
-            className="w-full h-11 px-2 text-center text-lg font-bold tabular-nums rounded-lg border bg-input text-ink border-line-strong focus:border-brand focus:outline-none transition-colors"
+            className="w-full h-11 px-1.5 sm:px-2 text-center text-base sm:text-lg font-bold tabular-nums rounded-lg border bg-input text-ink border-line-strong focus:border-brand focus:outline-none transition-colors"
           />
         </div>
 
-        <div className="relative flex-1 min-w-[60px]">
+        <div className="relative flex-1 min-w-[56px]">
           <input
             type="number"
             inputMode="numeric"
@@ -151,9 +151,9 @@ export function SetRow({
               setShowSteppers(true);
             }}
             onBlur={() => {
-              stepperHideTimeout.current = setTimeout(() => setShowSteppers(false), 300);
+              stepperHideTimeout.current = setTimeout(() => setShowSteppers(false), 350);
             }}
-            className="w-full h-11 px-2 text-center text-lg font-bold tabular-nums rounded-lg border bg-input text-ink border-line-strong focus:border-brand focus:outline-none transition-colors"
+            className="w-full h-11 px-1.5 sm:px-2 text-center text-base sm:text-lg font-bold tabular-nums rounded-lg border bg-input text-ink border-line-strong focus:border-brand focus:outline-none transition-colors"
           />
         </div>
 
@@ -176,7 +176,7 @@ export function SetRow({
           type="button"
           onClick={handleCheckmarkClick}
           aria-label={set.isCompleted ? 'Mark set incomplete' : 'Complete set'}
-          className={`min-w-[46px] min-h-[44px] w-12 h-11 rounded-lg flex items-center justify-center transition-colors cursor-pointer shrink-0 active:scale-95 border ${
+          className={`min-w-[44px] min-h-[44px] w-11 sm:w-12 h-11 rounded-lg flex items-center justify-center transition-colors cursor-pointer shrink-0 active:scale-95 border ${
             set.isCompleted
               ? 'bg-brand border-brand text-white'
               : 'bg-surface hover:bg-surface-2 border-line text-muted hover:text-ink'
@@ -189,10 +189,41 @@ export function SetRow({
           type="button"
           onClick={() => onRemoveSet(exerciseIndex, setIndex)}
           aria-label="Remove set"
-          className="min-w-[34px] min-h-[44px] w-8 rounded-lg text-muted hover:text-brand-ink hover:bg-surface-2 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+          className="min-w-[32px] min-h-[44px] w-8 rounded-lg text-muted hover:text-brand-ink hover:bg-surface-2 flex items-center justify-center transition-colors cursor-pointer shrink-0"
         >
           <Trash2 className="w-4 h-4" />
         </button>
+      </div>
+
+      {/* Mobile Prev & RPE quick strip */}
+      <div className="sm:hidden flex items-center justify-between gap-2 px-2.5 pb-2 text-[11px] text-muted">
+        <button
+          type="button"
+          onClick={handleGhostClick}
+          disabled={!set.prev || set.prev === '—'}
+          className={`truncate tabular-nums ${
+            set.prev && set.prev !== '—'
+              ? 'text-ink-2 underline decoration-dotted cursor-pointer'
+              : 'text-muted cursor-default'
+          }`}
+        >
+          Prev: {set.prev || '—'}
+        </button>
+        <label className="inline-flex items-center gap-1 shrink-0">
+          <span>RPE</span>
+          <select
+            value={set.rpe || 8}
+            onChange={handleRpeChange}
+            aria-label="Mobile set RPE"
+            className="px-1.5 py-0.5 rounded bg-surface border border-line text-ink font-semibold tabular-nums text-[11px]"
+          >
+            {[6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((val) => (
+              <option key={val} value={val}>
+                @{val}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
 
       {showSteppers && (
