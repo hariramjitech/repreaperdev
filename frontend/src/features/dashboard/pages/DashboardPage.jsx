@@ -1,15 +1,14 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuthContext } from '../../auth/context/useAuthContext';
-import { formatNumber } from '../../../utils/formatters';
 import {
   questService,
   progressionService,
   workoutService,
 } from '../../../services/api';
+import { useToast } from '../../../hooks/useToast';
 import {
   Flame,
-  Trophy,
   CheckCircle2,
   ArrowRight,
   AlertCircle,
@@ -98,6 +97,7 @@ export const DashboardPage = () => {
   } = useAuthContext();
 
   const navigate = useNavigate();
+  const toast = useToast();
 
   const [quests, setQuests] = useState([]);
   const [personalRecords, setPersonalRecords] = useState([]);
@@ -177,10 +177,12 @@ export const DashboardPage = () => {
     setFeedbackMessage(null);
     try {
       const res = await progressionService.claimSanctuaryOfRest();
+      const msg = res?.data?.message || res?.message || 'Rest day credit claimed (+5 XP).';
       setFeedbackMessage({
         type: 'SUCCESS',
-        text: res.message || 'Rest day credit claimed (+5 XP).',
+        text: msg,
       });
+      toast.success(msg);
       await refetchProfile();
       progressionService.getState().then((s) => s?.data && setProgressionState(s.data)).catch(() => {});
     } catch (err) {
@@ -198,10 +200,12 @@ export const DashboardPage = () => {
     setFeedbackMessage(null);
     try {
       const res = await questService.claim(questId);
+      const msg = res?.data?.message || res?.message || 'Goal reward claimed.';
       setFeedbackMessage({
         type: 'SUCCESS',
-        text: res.message || 'Goal reward claimed.',
+        text: msg,
       });
+      toast.success(msg);
       const [updatedQuests, stateRes] = await Promise.allSettled([
         questService.getDaily(),
         progressionService.getState(),
@@ -273,6 +277,7 @@ export const DashboardPage = () => {
 
   const progressPercent = levelProgress?.progressPercent || 0;
   const completedQuestsCount = quests.filter((q) => q.isCompleted || q.isClaimed).length;
+  const dailyBudget = progressionState?.dailyBudget || null;
 
   return (
     <div className="min-h-screen bg-app text-ink pb-28 lg:pb-12">
@@ -281,6 +286,7 @@ export const DashboardPage = () => {
           <div className="flex flex-col gap-3 rounded-xl rr-alert-warn p-4 text-sm sm:flex-row sm:items-center sm:justify-between" role="alert">
             <span>{dashboardError}</span>
             <button
+              type="button"
               onClick={() => setDashboardReloadKey((key) => key + 1)}
               disabled={isLoadingDashboard}
               className="min-h-[38px] rounded-lg bg-surface border border-line px-4 py-1.5 text-xs font-semibold text-ink hover:bg-surface-2 disabled:opacity-50 cursor-pointer shrink-0"
@@ -291,7 +297,7 @@ export const DashboardPage = () => {
         )}
 
         {!isOnboardingCompleted && (
-          <div className="p-4 sm:p-5 rounded-xl bg-surface border border-brand/35 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[var(--shadow-card)]">
+          <div className="p-4 sm:p-5 rounded-xl bg-surface border border-l-[3px] border-l-brand border-line flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[var(--shadow-card)]">
             <div>
               <h3 className="font-semibold text-ink text-sm sm:text-base">Finish setting up your profile</h3>
               <p className="text-xs text-ink-2 mt-0.5">
@@ -323,6 +329,7 @@ export const DashboardPage = () => {
               <span>{feedbackMessage.text}</span>
             </div>
             <button
+              type="button"
               onClick={() => setFeedbackMessage(null)}
               className="text-xs font-medium opacity-80 hover:opacity-100 ml-3 cursor-pointer"
             >
@@ -342,7 +349,7 @@ export const DashboardPage = () => {
           levelProgress={levelProgress}
           progressPercent={progressPercent}
           nextRankInfo={nextRankInfo}
-          dailyBudget={progressionState?.dailyBudget || null}
+          dailyBudget={dailyBudget}
           activeWorkout={activeWorkout}
           activeSessionDateInfo={activeSessionDateInfo}
           onStartWorkout={handleStartWorkout}
@@ -351,48 +358,45 @@ export const DashboardPage = () => {
           onOpenRankModal={(tab) => setRankModalTab(tab || 'LADDER')}
         />
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
-          <button
-            type="button"
-            onClick={() => setRankModalTab('LADDER')}
-            className="text-left cursor-pointer group"
-          >
-            <StatCard
-              label="Reaper Rank"
-              value={rank || 'Trainee'}
-              sublabel={`Level ${level || 1} · View roadmap`}
-              icon={Trophy}
-              highlight
-            />
-          </button>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">
           <button
             type="button"
             onClick={() => setRankModalTab('ALLOCATION')}
-            className="text-left cursor-pointer group"
+            className="text-left cursor-pointer"
           >
             <StatCard
-              label="Total XP"
-              value={formatNumber(xp || 0)}
-              sublabel={nextRankInfo ? `Next: ${nextRankInfo.name}` : 'Blood Ascendance'}
+              label={`Daily ${dailyBudget?.currency || (isXpMaxed ? 'Blood' : 'XP')}`}
+              value={
+                dailyBudget
+                  ? `${dailyBudget.totalEarned} / ${dailyBudget.totalCap}`
+                  : '0 / 10'
+              }
+              sublabel="View daily allocation & simulator"
               icon={Flame}
+              highlight
             />
           </button>
+
           <StatCard
             label="Today's goals"
             value={`${completedQuestsCount} / ${quests.length || 0}`}
             sublabel={
-              progressionState?.dailyBudget
-                ? `${progressionState.dailyBudget.questEarned}/${progressionState.dailyBudget.questCap} ${isXpMaxed ? 'Blood' : 'XP'} earned`
-                : 'Daily targets'
+              dailyBudget
+                ? `${dailyBudget.questEarned}/${dailyBudget.questCap} ${dailyBudget.currency} from goals`
+                : 'Daily training targets'
             }
             icon={Target}
           />
-          <StatCard
-            label="Personal records"
-            value={personalRecords.length}
-            sublabel="Logged PRs"
-            icon={TrendingUp}
-          />
+
+          <Link to="/overload" className="block">
+            <StatCard
+              label="Personal records"
+              value={personalRecords.length}
+              sublabel="View strength overload →"
+              icon={TrendingUp}
+              className="hover:border-line-strong transition-colors"
+            />
+          </Link>
         </div>
 
         <DailyGoalsSection
@@ -403,7 +407,7 @@ export const DashboardPage = () => {
           isClaimingRest={isClaimingRest}
           onClaimRest={handleClaimRest}
           isXpMaxed={isXpMaxed}
-          dailyBudget={progressionState?.dailyBudget || null}
+          dailyBudget={dailyBudget}
         />
 
         <RecentRecordsSection personalRecords={personalRecords} />
@@ -419,7 +423,7 @@ export const DashboardPage = () => {
         isXpMaxed={isXpMaxed}
         blood={blood}
         bloodLevel={bloodLevel}
-        dailyBudget={progressionState?.dailyBudget || null}
+        dailyBudget={dailyBudget}
       />
 
       <ConfirmModal

@@ -7,6 +7,14 @@ const listFoods = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, { foods }, 'Nutrition foods retrieved successfully');
 });
 
+const smartSearchFoods = asyncHandler(async (req, res) => {
+  const query = req.query.q || req.query.search || req.body?.query || req.body?.q || '';
+  const category = req.query.category || req.body?.category || 'ALL';
+  const limit = req.query.limit || req.body?.limit || 15;
+  const result = await nutritionService.smartSearchFoods(query, { category, limit });
+  return ApiResponse.success(res, result, 'Smart nutrition search completed');
+});
+
 const listAdminFoods = asyncHandler(async (req, res) => {
   const foods = await nutritionService.listAdminFoods(req.validated?.query || req.query);
   return ApiResponse.success(res, { foods }, 'Nutrition catalogue retrieved successfully');
@@ -41,6 +49,13 @@ const addEntry = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, { daily }, 'Food added to nutrition log');
 });
 
+const updateEntry = asyncHandler(async (req, res) => {
+  const { entryId } = req.validated?.params || req.params;
+  const payload = req.validated?.body || req.body;
+  const daily = await nutritionService.updateEntry(req.user._id, payload.dateKey, entryId, payload);
+  return ApiResponse.success(res, { daily }, 'Food entry updated');
+});
+
 const removeEntry = asyncHandler(async (req, res) => {
   const { entryId } = req.validated?.params || req.params;
   const date = req.validated?.query?.date || req.query?.date || req.body?.date || req.body?.dateKey;
@@ -67,8 +82,8 @@ const updateTargets = asyncHandler(async (req, res) => {
 });
 
 const getNutritionHistory = asyncHandler(async (req, res) => {
-  const { days = 14 } = req.validated?.query || req.query;
-  const result = await nutritionService.getNutritionHistory(req.user._id, days);
+  const { days = 14, timezone } = req.validated?.query || req.query;
+  const result = await nutritionService.getNutritionHistory(req.user._id, days, timezone);
   return ApiResponse.success(res, result, 'Nutrition history retrieved successfully');
 });
 
@@ -80,6 +95,7 @@ const copyDayEntries = asyncHandler(async (req, res) => {
 
 module.exports = {
   listFoods,
+  smartSearchFoods,
   listAdminFoods,
   createFood,
   updateFood,
@@ -88,6 +104,7 @@ module.exports = {
   getNutritionHistory,
   copyDayEntries,
   addEntry,
+  updateEntry,
   removeEntry,
   clearDailyEntries,
   updateWater,

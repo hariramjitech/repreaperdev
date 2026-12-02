@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ShieldCheck, Dumbbell, Trophy, ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import BrandLogo from '../../../components/shared/BrandLogo';
 import ThemeToggle from '../../../components/shared/ThemeToggle';
 
@@ -16,9 +16,9 @@ export const AuthLayout = ({ children, mode, title, subtitle }) => {
       : 'login');
 
   const defaultTitles = {
-    login:            { title: 'Sign in',            subtitle: 'Access your workouts, nutrition log, and rankings.' },
-    register:         { title: 'Create an account',  subtitle: 'Start logging workouts and tracking your progress.' },
-    'forgot-password':{ title: 'Reset password',     subtitle: 'Recover access to your RepReaper account.' },
+    login:            { title: 'Sign in',           subtitle: 'Access your workouts, nutrition log, and rankings.' },
+    register:         { title: 'Create account',    subtitle: 'Start logging workouts and tracking your progress.' },
+    'forgot-password':{ title: 'Reset password',    subtitle: 'Recover access to your RepReaper account.' },
   };
 
   const resolvedTitle    = title    ?? defaultTitles[currentMode]?.title;
@@ -26,40 +26,39 @@ export const AuthLayout = ({ children, mode, title, subtitle }) => {
 
   return (
     <div className="min-h-screen lg:h-screen w-full bg-app text-ink flex flex-col lg:flex-row font-sans">
-      {/* Left panel (desktop) */}
-      <div className="hidden lg:flex lg:w-5/12 xl:w-1/2 h-full flex-col justify-between p-8 xl:p-12 border-r border-line bg-surface select-none">
+      {/* Left editorial panel (desktop) */}
+      <div className="hidden lg:flex lg:w-5/12 xl:w-1/2 h-full flex-col justify-between p-10 xl:p-14 border-r border-line bg-surface select-none">
         <div>
           <Link to="/" className="inline-flex items-center">
-            <BrandLogo iconSize={26} wordmarkClassName="h-4.5" />
+            <BrandLogo iconSize={28} wordmarkClassName="h-7" />
           </Link>
         </div>
 
-        <div className="max-w-md my-auto py-6 space-y-6">
+        <div className="max-w-md my-auto space-y-8">
           <div>
-            <h1 className="font-brand text-3xl xl:text-4xl font-extrabold tracking-tight text-ink leading-tight">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-ink-2 mb-4">
+              <span className="w-4 h-[2px] bg-brand" />
+              <span>RepReaper Training System</span>
+            </div>
+            <h1 className="font-display text-3xl xl:text-4xl font-bold tracking-tight text-ink leading-tight">
               Train consistently.
               <br />
-              <span className="text-brand">See real progress.</span>
+              <span className="text-brand">Measure every rep.</span>
             </h1>
             <p className="mt-3 text-sm text-ink-2 leading-relaxed">
-              Log your sets and weights at the gym, track progressive overload, and join verified gym events.
+              Built for disciplined training on the gym floor, transparent progressive overload, and verified strength rankings.
             </p>
           </div>
 
-          <div className="space-y-3">
+          <div className="border-t border-line divide-y divide-line">
             {[
-              { icon: Dumbbell,    title: 'Fast workout logging',   desc: 'Weights, reps, RPE, plate calculator, and rest timers.' },
-              { icon: Trophy,      title: 'Gym competitions',       desc: 'Leaderboards scored by total volume or DOTS.' },
-              { icon: ShieldCheck, title: 'No streak penalties',    desc: 'Scheduled rest days never drop your progress.' },
-            ].map(({ icon: Icon, title: t, desc }) => (
-              <div key={t} className="flex items-start gap-3 p-3.5 rounded-xl bg-surface-2 border border-line">
-                <div className="p-2 rounded-lg bg-surface border border-line shrink-0">
-                  <Icon className="w-4 h-4 text-brand" />
-                </div>
-                <div>
-                  <h4 className="text-sm font-semibold text-ink">{t}</h4>
-                  <p className="text-xs text-ink-2 mt-0.5">{desc}</p>
-                </div>
+              { title: 'Fast workout logger',  desc: 'Offline-capable set logging, rest timer, and barbell plate calculator.' },
+              { title: 'Verified competitions', desc: 'Open leaderboards and private gym events scored by volume or DOTS.' },
+              { title: 'No streak penalties',  desc: 'Rest days and scheduled deloads protect your rank.' },
+            ].map((item) => (
+              <div key={item.title} className="py-3.5">
+                <h4 className="text-sm font-semibold text-ink">{item.title}</h4>
+                <p className="text-xs text-ink-2 mt-0.5">{item.desc}</p>
               </div>
             ))}
           </div>
@@ -71,7 +70,7 @@ export const AuthLayout = ({ children, mode, title, subtitle }) => {
         </div>
       </div>
 
-      {/* Right panel */}
+      {/* Right form panel */}
       <div className="w-full lg:w-7/12 xl:w-1/2 min-h-screen lg:min-h-0 flex flex-col justify-between p-4 sm:p-6 lg:p-10 overflow-y-auto bg-app">
         <div className="flex items-center justify-between gap-3 shrink-0">
           <Link
@@ -83,43 +82,18 @@ export const AuthLayout = ({ children, mode, title, subtitle }) => {
           </Link>
 
           <div className="lg:hidden">
-            <BrandLogo iconSize={20} />
+            <BrandLogo iconSize={22} wordmarkClassName="h-5" />
           </div>
 
-          <div className="flex items-center gap-3">
-            <ThemeToggle />
-            <div className="hidden sm:block text-xs text-ink-2">
-              {currentMode === 'login' && (
-                <span>
-                  New here?{' '}
-                  <Link to="/register" className="text-ink hover:text-brand font-semibold transition-colors">
-                    Sign up
-                  </Link>
-                </span>
-              )}
-              {currentMode === 'register' && (
-                <span>
-                  Have an account?{' '}
-                  <Link to="/login" className="text-ink hover:text-brand font-semibold transition-colors">
-                    Sign in
-                  </Link>
-                </span>
-              )}
-              {currentMode === 'forgot-password' && (
-                <Link to="/login" className="text-ink-2 hover:text-ink font-semibold transition-colors">
-                  Back to sign in
-                </Link>
-              )}
-            </div>
-          </div>
+          <ThemeToggle />
         </div>
 
         <div className="w-full max-w-[420px] mx-auto my-auto py-6 flex flex-col items-center">
           {(currentMode === 'login' || currentMode === 'register') && (
-            <div className="flex p-1 bg-surface-2 rounded-xl border border-line mb-5 w-full max-w-[260px] select-none">
+            <div className="flex p-1 bg-surface-2 rounded-lg border border-line mb-5 w-full max-w-[260px] select-none">
               <Link
                 to="/login"
-                className={`flex-1 py-1.5 text-center text-xs font-semibold rounded-lg transition-colors ${
+                className={`flex-1 py-1.5 text-center text-xs font-semibold rounded-md transition-colors ${
                   currentMode === 'login'
                     ? 'bg-surface text-ink shadow-[var(--shadow-card)] border border-line'
                     : 'text-ink-2 hover:text-ink'
@@ -129,7 +103,7 @@ export const AuthLayout = ({ children, mode, title, subtitle }) => {
               </Link>
               <Link
                 to="/register"
-                className={`flex-1 py-1.5 text-center text-xs font-semibold rounded-lg transition-colors ${
+                className={`flex-1 py-1.5 text-center text-xs font-semibold rounded-md transition-colors ${
                   currentMode === 'register'
                     ? 'bg-brand text-white'
                     : 'text-ink-2 hover:text-ink'
@@ -140,10 +114,10 @@ export const AuthLayout = ({ children, mode, title, subtitle }) => {
             </div>
           )}
 
-          <div className="w-full bg-surface border border-line rounded-2xl shadow-[var(--shadow-card)] p-5 sm:p-7">
+          <div className="w-full bg-surface border border-line rounded-xl shadow-[var(--shadow-card)] p-5 sm:p-7">
             {resolvedTitle && (
               <div className="text-center mb-5">
-                <h2 className="font-brand text-xl font-bold text-ink">
+                <h2 className="text-xl font-bold text-ink">
                   {resolvedTitle}
                 </h2>
                 {resolvedSubtitle && (

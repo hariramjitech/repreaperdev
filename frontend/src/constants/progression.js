@@ -1,5 +1,6 @@
 export const MAX_XP = 7440;
 export const MAX_BLOOD = 7000;
+export const PARAGON_STEP = 1000;
 export const XP_LEVEL_STEP = 990;
 export const FINAL_LEVEL_THRESHOLD = 5940;
 export const FINAL_LEVEL_XP = 1500;
@@ -146,19 +147,50 @@ export function formatRankLabel(rankValue, fallback = 'Trainee') {
     .join(' ');
 }
 
-export function calculateSessionXpEstimate({
+export function calculateSessionXpBreakdown({
   completedWorkingSets = 0,
   effortMultiplier = 1.0,
   intensityNumber = 1.0,
   newPrCount = 0,
 } = {}) {
-  if (completedWorkingSets < 3) return 0;
-  const setBonus = Math.min(2, Math.floor(completedWorkingSets / 3));
-  const prBonus = Math.min(1, Number(newPrCount) || 0) * 2;
-  const rawXp = 6 + setBonus + prBonus;
   const multiplier = Math.max(Number(effortMultiplier) || 1.0, Number(intensityNumber) || 1.0);
-  const dynamicCap = multiplier > 1.0 ? 22 : DAILY_WORKOUT_CAP;
-  return Math.min(Math.floor(rawXp * multiplier), dynamicCap);
+  const cap = multiplier > 1.0 ? 22 : DAILY_WORKOUT_CAP;
+  if (completedWorkingSets < 3) {
+    return {
+      totalXp: 0,
+      baseXp: 0,
+      setsBonus: 0,
+      prBonus: 0,
+      rawXp: 0,
+      multiplier,
+      uncappedTotal: 0,
+      cap,
+      wasCapped: false,
+      metMinSets: false,
+    };
+  }
+  const baseXp = 6;
+  const setsBonus = Math.min(2, Math.floor(completedWorkingSets / 3));
+  const prBonus = Math.min(1, Number(newPrCount) || 0) * 2;
+  const rawXp = baseXp + setsBonus + prBonus;
+  const uncappedTotal = Math.floor(rawXp * multiplier);
+  const totalXp = Math.min(uncappedTotal, cap);
+  return {
+    totalXp,
+    baseXp,
+    setsBonus,
+    prBonus,
+    rawXp,
+    multiplier,
+    uncappedTotal,
+    cap,
+    wasCapped: uncappedTotal > cap,
+    metMinSets: true,
+  };
+}
+
+export function calculateSessionXpEstimate(params = {}) {
+  return calculateSessionXpBreakdown(params).totalXp;
 }
 
 export function getLevelProgressInfo(totalXp, isBlood = false) {

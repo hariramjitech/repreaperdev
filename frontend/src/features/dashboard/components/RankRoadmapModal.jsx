@@ -175,11 +175,11 @@ function RankRoadmapModalContent({
       <div className="rr-modal w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-line flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg rr-alert-danger flex items-center justify-center">
+            <div className="w-9 h-9 rounded-lg bg-brand/10 border border-brand/25 text-brand-ink flex items-center justify-center">
               <Trophy className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-bold font-brand text-ink">
+              <h2 className="text-base sm:text-lg font-bold text-ink">
                 Rank &amp; XP Progression
               </h2>
               <p className="text-xs text-muted tabular-nums">
@@ -331,7 +331,7 @@ function RankRoadmapModalContent({
                           </div>
 
                           {isUnlocked ? (
-                            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                            <CheckCircle2 className="w-4 h-4 text-brand-ink shrink-0" />
                           ) : (
                             <Lock className="w-3.5 h-3.5 text-muted shrink-0" />
                           )}
@@ -363,7 +363,7 @@ function RankRoadmapModalContent({
                           <div className="text-[11px] font-mono text-muted uppercase tracking-wider">
                             {ladderMode === 'XP' ? `Reaper Stage ${selected.level}` : `Blood Tier ${selected.level}`}
                           </div>
-                          <h3 className="text-lg font-brand font-bold text-ink mt-0.5">
+                          <h3 className="text-lg font-bold text-ink mt-0.5">
                             {selected.name}
                           </h3>
                           <p className="text-xs text-ink-2 mt-1.5 leading-relaxed">
@@ -373,8 +373,8 @@ function RankRoadmapModalContent({
 
                         <div className="p-3 rounded-lg bg-surface border border-line text-xs space-y-1">
                           {unlocked ? (
-                            <span className="text-emerald-500 font-semibold flex items-center gap-1.5">
-                              <CheckCircle2 className="w-4 h-4" />
+                            <span className="text-ink font-semibold flex items-center gap-1.5">
+                              <CheckCircle2 className="w-4 h-4 text-brand-ink" />
                               Tier unlocked
                             </span>
                           ) : ladderMode === 'BLOOD' && !isXpMaxed ? (
@@ -444,7 +444,7 @@ function RankRoadmapModalContent({
                       Today&apos;s Daily Allocation ({dailyBudget.currency})
                     </span>
                     <span className="font-mono text-ink-2 tabular-nums">
-                      {dailyBudget.totalEarned} / {dailyBudget.totalCap} earned today
+                      {dailyBudget.totalEarned} / {dailyBudget.totalCap} earned · {dailyBudget.remainingDailyTotal} left
                     </span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
@@ -474,6 +474,33 @@ function RankRoadmapModalContent({
                   </div>
                 </div>
               )}
+
+              <div className="p-4 rounded-xl bg-surface-2 border border-line space-y-2.5 text-xs">
+                <div className="font-semibold text-ink flex items-center gap-1.5">
+                  <Droplets className="w-3.5 h-3.5 text-brand" />
+                  <span>What happens after crossing Max XP (7,440 XP)?</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div className="p-3 rounded-lg bg-surface border border-line space-y-1">
+                    <div className="font-semibold text-ink">1. Mortal Crucible (0–7,440 XP)</div>
+                    <p className="text-[11px] text-ink-2 leading-relaxed">
+                      Climb 7 Reaper Ranks from Trainee to Grim Reaper. Unlock core analytics, custom splits, and arena entry.
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-lg bg-surface border border-line space-y-1">
+                    <div className="font-semibold text-brand-ink">2. Blood Ascendance (0–7,000 Blood)</div>
+                    <p className="text-[11px] text-ink-2 leading-relaxed">
+                      At 7,440 XP, all XP converts 1:1 into Blood Essence across 7 Blood Tiers, unlocking Crimson Heraldry &amp; the Blood Realm leaderboard.
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-lg bg-surface border border-line space-y-1">
+                    <div className="font-semibold text-ink">3. Eternal Paragon (7,000+ Blood)</div>
+                    <p className="text-[11px] text-ink-2 leading-relaxed">
+                      After maxing Blood, overflow converts 1:1 into infinite Paragon Essence (1,000 per Paragon Tier) + Mythic Warrior Badges.
+                    </p>
+                  </div>
+                </div>
+              </div>
 
               <div className="p-4 sm:p-5 rounded-xl bg-surface-2 border border-line space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -651,8 +678,11 @@ function RankRoadmapModalContent({
               ) : (
                 <div className="divide-y divide-line border border-line rounded-xl bg-surface overflow-hidden">
                   {filteredLedger.map((entry) => {
-                    const isBloodEntry = Number(entry.bloodDelta || 0) !== 0 && Number(entry.xpDelta || 0) === 0;
-                    const delta = isBloodEntry ? entry.bloodDelta : entry.xpDelta;
+                    const isParagonEntry = Number(entry.paragonDelta || 0) !== 0 && Number(entry.xpDelta || 0) === 0 && Number(entry.bloodDelta || 0) === 0;
+                    const isBloodEntry = !isParagonEntry && Number(entry.bloodDelta || 0) !== 0 && Number(entry.xpDelta || 0) === 0;
+                    const delta = isParagonEntry ? entry.paragonDelta : isBloodEntry ? entry.bloodDelta : entry.xpDelta;
+                    const unit = isParagonEntry ? 'Paragon' : isBloodEntry ? 'Blood' : 'XP';
+                    const balance = isParagonEntry ? entry.paragonSnapshot : isBloodEntry ? entry.bloodSnapshot : entry.balanceSnapshot;
                     const sourceLabel = formatRankLabel(entry.metadata?.originalSourceType || entry.sourceType, 'Activity');
                     return (
                       <div key={entry._id} className="px-4 py-3 flex items-center justify-between gap-3 text-xs">
@@ -665,11 +695,11 @@ function RankRoadmapModalContent({
                           </div>
                         </div>
                         <div className="text-right font-mono shrink-0 tabular-nums">
-                          <div className={`font-bold ${delta >= 0 ? 'text-emerald-500' : 'text-brand'}`}>
-                            {delta >= 0 ? `+${delta}` : delta} {isBloodEntry ? 'Blood' : 'XP'}
+                          <div className={`font-bold ${delta >= 0 ? 'text-ink' : 'text-brand-ink'}`}>
+                            {delta >= 0 ? `+${delta}` : delta} {unit}
                           </div>
                           <div className="text-[11px] text-muted">
-                            Bal: {formatNumber(isBloodEntry ? entry.bloodSnapshot : entry.balanceSnapshot)}
+                            Bal: {formatNumber(balance)}
                           </div>
                         </div>
                       </div>

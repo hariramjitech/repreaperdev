@@ -64,19 +64,20 @@ export const OverviewPage = () => {
             <span className="h-px w-5 bg-red-600" />
             Command overview
           </div>
-          <h1 className="text-2xl font-black tracking-tight text-white sm:text-[30px]">Good to have you back.</h1>
+          <h1 className="text-2xl font-display font-bold tracking-tight text-white sm:text-[30px]">Good to have you back.</h1>
           <p className="mt-1.5 text-sm text-zinc-500">
             Monitor athletes, catalogues, and competitions from one workspace.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={() => {
               setRefreshing(true);
               fetchOverview();
             }}
             disabled={loading || refreshing}
-            className="flex h-9 items-center gap-2 rounded-lg border border-white/[0.08] bg-white/[0.025] px-3 text-xs font-semibold text-zinc-300 transition hover:border-white/[0.14] hover:bg-white/[0.05] disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex h-9 items-center gap-2 rounded-lg border border-white/[0.08] bg-white/[0.025] px-3 text-xs font-semibold text-zinc-300 transition hover:border-white/[0.14] hover:bg-white/[0.05] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading || refreshing ? 'animate-spin text-red-500' : ''}`} />
             {loading || refreshing ? 'Refreshing...' : 'Refresh'}
@@ -119,7 +120,7 @@ export const OverviewPage = () => {
         >
           <div className="flex items-center justify-between text-xs text-zinc-400 mb-2">
             <span>Movement Arsenal</span>
-            <Dumbbell className="w-4 h-4 text-emerald-400 group-hover:scale-110 transition-transform" />
+            <Dumbbell className="w-4 h-4 text-zinc-300 group-hover:scale-110 transition-transform" />
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-white">
             {exercisesCount ?? '—'}
@@ -136,7 +137,7 @@ export const OverviewPage = () => {
         <div className="p-5 rounded-xl bg-obsidian-panel border border-zinc-800/90">
           <div className="flex items-center justify-between text-xs text-zinc-400 mb-2">
             <span>Gross Tonnage Lifted</span>
-            <Weight className="w-4 h-4 text-cyan-400" />
+            <Weight className="w-4 h-4 text-zinc-300" />
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-white">
             {stats ? `${grossTonnageTons} T` : '—'}
@@ -153,7 +154,7 @@ export const OverviewPage = () => {
         >
           <div className="flex items-center justify-between text-xs text-zinc-400 mb-2">
             <span>Battle Arenas</span>
-            <Swords className="w-4 h-4 text-amber-400 group-hover:scale-110 transition-transform" />
+            <Swords className="w-4 h-4 text-red-500 group-hover:scale-110 transition-transform" />
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-white">
             {stats?.totalCompetitions ?? '—'}
@@ -176,9 +177,9 @@ export const OverviewPage = () => {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <Link
             to="/exercises"
-            className="p-4 rounded-xl bg-zinc-900 hover:bg-zinc-850 border border-zinc-800/80 hover:border-emerald-500/40 transition-all flex items-start gap-3"
+            className="p-4 rounded-xl bg-zinc-900 hover:bg-zinc-800/80 border border-zinc-800/80 hover:border-zinc-600 transition-all flex items-start gap-3"
           >
-            <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400 mt-0.5">
+            <div className="p-2 rounded-lg bg-zinc-800 text-zinc-200 mt-0.5">
               <Plus className="w-4 h-4" />
             </div>
             <div>
@@ -191,9 +192,9 @@ export const OverviewPage = () => {
 
           <Link
             to="/arena"
-            className="p-4 rounded-xl bg-zinc-900 hover:bg-zinc-850 border border-zinc-800/80 hover:border-amber-500/40 transition-all flex items-start gap-3"
+            className="p-4 rounded-xl bg-zinc-900 hover:bg-zinc-800/80 border border-zinc-800/80 hover:border-red-500/40 transition-all flex items-start gap-3"
           >
-            <div className="p-2 rounded-lg bg-amber-500/10 text-amber-400 mt-0.5">
+            <div className="p-2 rounded-lg bg-red-500/10 text-red-400 mt-0.5">
               <Swords className="w-4 h-4" />
             </div>
             <div>
@@ -206,7 +207,7 @@ export const OverviewPage = () => {
 
           <Link
             to="/users"
-            className="p-4 rounded-xl bg-zinc-900 hover:bg-zinc-850 border border-zinc-800/80 hover:border-red-500/40 transition-all flex items-start gap-3"
+            className="p-4 rounded-xl bg-zinc-900 hover:bg-zinc-800/80 border border-zinc-800/80 hover:border-red-500/40 transition-all flex items-start gap-3"
           >
             <div className="p-2 rounded-lg bg-red-500/10 text-red-400 mt-0.5">
               <Users className="w-4 h-4" />

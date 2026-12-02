@@ -28,8 +28,8 @@ export function EditWorkoutModal({
       <div className="rr-modal w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-line flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <Edit3 className="w-4 h-4 text-brand shrink-0" />
-            <h2 className="text-base sm:text-lg font-bold text-ink font-brand truncate">Edit workout</h2>
+            <Edit3 className="w-4 h-4 text-ink-2 shrink-0" />
+            <h2 className="text-base sm:text-lg font-semibold text-ink truncate">Edit workout</h2>
           </div>
           <button
             type="button"
@@ -133,9 +133,9 @@ export function EditWorkoutModal({
                     <button
                       type="button"
                       onClick={() => onAddSet(exIdx)}
-                      className="min-h-[34px] px-2 text-xs text-emerald-500 hover:underline flex items-center gap-1 font-medium cursor-pointer"
+                      className="min-h-[34px] px-2 text-xs text-ink-2 hover:text-ink flex items-center gap-1 font-medium cursor-pointer"
                     >
-                      <Plus className="w-3.5 h-3.5" />
+                      <Plus className="w-3.5 h-3.5 text-brand" />
                       <span>Add set</span>
                     </button>
                   </div>
@@ -194,7 +194,7 @@ export function EditWorkoutModal({
                             type="checkbox"
                             checked={set.isCompleted}
                             onChange={(e) => onUpdateSet(exIdx, sIdx, 'isCompleted', e.target.checked)}
-                            className="accent-emerald-500 rounded w-4 h-4"
+                            className="accent-red-600 rounded w-4 h-4"
                           />
                           <span>Done</span>
                         </label>

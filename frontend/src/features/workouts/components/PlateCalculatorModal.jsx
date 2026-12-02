@@ -41,12 +41,12 @@ export function PlateCalculatorModal({ isOpen, onClose, initialWeight = 100 }) {
       <div className="rr-modal w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
         <div className="p-4 sm:p-5 border-b border-line flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg rr-alert-danger flex items-center justify-center">
+            <div className="w-9 h-9 rounded-lg bg-surface-2 border border-line flex items-center justify-center text-ink-2">
               <Disc className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-ink font-brand">
-                Barbell Plate Calculator
+              <h3 className="text-base font-semibold text-ink">
+                Barbell plate calculator
               </h3>
               <p className="text-xs text-muted">
                 Plates needed per side
@@ -160,7 +160,7 @@ export function PlateCalculatorModal({ isOpen, onClose, initialWeight = 100 }) {
             </div>
 
             {unallocatedWeight > 0 && (
-              <div className="text-xs font-mono text-amber-500">
+              <div className="text-xs font-mono text-ink-2">
                 Remaining: {unallocatedWeight} kg (under 1.25 kg)
               </div>
             )}

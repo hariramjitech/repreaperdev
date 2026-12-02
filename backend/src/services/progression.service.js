@@ -9,6 +9,7 @@ const {
   XP_CONSTANTS,
   calculateLevelFromXp,
   calculateBloodLevelFromBlood,
+  calculateParagonFromOverflow,
   getRankForXp,
   calculateSessionXp,
 } = require('../constants/ranks.constants');
@@ -127,7 +128,9 @@ async function awardProgressionXpInTransaction({
 
   for (const tx of todayTxs) {
     if (!tx.createdAt || getLocalDateKey(tx.createdAt, timezone) !== todayKey) continue;
-    const amount = isAlreadyMaxed ? (tx.bloodDelta || 0) : (tx.xpDelta || 0);
+    const amount = isAlreadyMaxed
+      ? ((tx.bloodDelta || 0) + (tx.paragonDelta || 0))
+      : (tx.xpDelta || 0);
     const effectiveSource = tx.metadata?.originalSourceType || tx.sourceType;
     todayTotal += amount;
     if (
@@ -173,25 +176,32 @@ async function awardProgressionXpInTransaction({
   const remainingTotalCap = Math.max(0, effectiveTotalCap - todayTotal);
   finalDelta = Math.min(finalDelta, remainingTotalCap);
 
-  // If already at Max XP (7,440 XP), athlete earns BLOOD instead!
+  // If already at Max XP (7,440 XP), athlete earns BLOOD (up to 7,000), then PARAGON ESSENCE!
   if (isAlreadyMaxed) {
     const prevBlood = profile.blood || 0;
     const prevBloodLevel = profile.bloodLevel || 1;
     const prevBloodRank = profile.bloodRank || 'SANGUINE_INITIATE';
+    const prevParagon = profile.paragonXp || 0;
+    const prevParagonLevel = profile.paragonLevel || 0;
 
     const bloodGained = Math.min(finalDelta, Math.max(0, MAX_BLOOD - prevBlood));
+    const paragonGained = Math.max(0, finalDelta - bloodGained);
     const newBlood = prevBlood + bloodGained;
+    const newParagon = prevParagon + paragonGained;
     const bloodData = calculateBloodLevelFromBlood(newBlood);
+    const paragonData = calculateParagonFromOverflow(newParagon);
 
     await ProgressionLedgerModel.create({
       userId,
       eventKey,
-      sourceType: 'BLOOD_GAIN',
+      sourceType: paragonGained > 0 && bloodGained === 0 ? 'PARAGON_GAIN' : 'BLOOD_GAIN',
       sourceId,
       xpDelta: 0,
       balanceSnapshot: prevXp,
       bloodDelta: bloodGained,
       bloodSnapshot: newBlood,
+      paragonDelta: paragonGained,
+      paragonSnapshot: newParagon,
       metadata: {
         ...metadata,
         originalSourceType: sourceType,
@@ -203,34 +213,45 @@ async function awardProgressionXpInTransaction({
     profile.blood = newBlood;
     profile.bloodLevel = bloodData.bloodLevel;
     profile.bloodRank = bloodData.bloodRankId;
+    profile.paragonXp = newParagon;
+    profile.paragonLevel = paragonData.paragonLevel;
     profile.isXpMaxed = true;
     await profile.save({ session });
 
     const isBloodLevelUp = bloodData.bloodLevel > prevBloodLevel;
     const isBloodRankUp = bloodData.bloodRankId !== prevBloodRank;
+    const isParagonLevelUp = paragonData.paragonLevel > prevParagonLevel;
 
     return {
       xpGranted: 0,
       bloodGranted: bloodGained,
+      paragonGranted: paragonGained,
       isDuplicate: false,
       newTotalXp: prevXp,
       newTotalBlood: newBlood,
+      newTotalParagon: newParagon,
       isXpMaxed: true,
+      isBloodMaxed: bloodData.isMaxBlood,
       currentLevel: 7,
       reaperRank: 'GRIM_REAPER',
       bloodLevel: bloodData.bloodLevel,
       bloodRank: bloodData.bloodRankId,
       bloodInfo: bloodData,
+      paragonLevel: paragonData.paragonLevel,
+      paragonInfo: paragonData,
       isLevelUp: false,
       isRankUp: false,
       isBloodLevelUp,
       isBloodRankUp,
+      isParagonLevelUp,
       celebration: {
         isLevelUp: false,
         isRankUp: false,
         isBloodLevelUp,
         isBloodRankUp,
+        isParagonLevelUp,
         promotedBloodRank: isBloodRankUp ? bloodData.bloodRank : null,
+        promotedParagonTitle: isParagonLevelUp ? paragonData.paragonTitle : null,
         cosmeticsUnlocked: isBloodRankUp ? bloodData.cosmetics : [],
       },
     };
@@ -360,14 +381,18 @@ async function claimSanctuaryOfRest(userId, timezone) {
     bloodGranted: result.bloodGranted,
     newTotalXp: result.newTotalXp,
     newTotalBlood: result.newTotalBlood,
+    newTotalParagon: result.newTotalParagon || 0,
+    paragonGranted: result.paragonGranted || 0,
     isXpMaxed: result.isXpMaxed,
-    message: result.isXpMaxed
-      ? (result.bloodGranted > 0
-          ? `Sanctuary of Rest claimed! +${result.bloodGranted} Blood Essence added to your blood ledger.`
-          : 'Sanctuary of Rest checked in for today. Daily Blood cap already reached.')
-      : (result.xpGranted > 0
-          ? `Sanctuary of Rest claimed! +${result.xpGranted} Recovery XP added to your ledger.`
-          : 'Sanctuary of Rest checked in for today. Daily XP cap already reached.'),
+    message: (result.paragonGranted || 0) > 0
+      ? `Sanctuary of Rest claimed! +${result.paragonGranted} Paragon Essence added to your eternal ledger.`
+      : result.isXpMaxed
+        ? (result.bloodGranted > 0
+            ? `Sanctuary of Rest claimed! +${result.bloodGranted} Blood Essence added to your blood ledger.`
+            : 'Sanctuary of Rest checked in for today. Daily Blood cap already reached.')
+        : (result.xpGranted > 0
+            ? `Sanctuary of Rest claimed! +${result.xpGranted} Recovery XP added to your ledger.`
+            : 'Sanctuary of Rest checked in for today. Daily XP cap already reached.'),
     celebration: result.celebration,
   };
 }
@@ -394,20 +419,30 @@ async function reconcileProfileFromLedger(userId, { profile = null, session = nu
 
   let runningXp = 0;
   let runningBlood = 0;
+  let runningParagon = 0;
   const staleSnapshotUpdates = [];
 
   for (const entry of entries) {
     runningXp = Math.min(MAX_XP, Math.max(0, runningXp + (Number(entry.xpDelta) || 0)));
     runningBlood = Math.min(MAX_BLOOD, Math.max(0, runningBlood + (Number(entry.bloodDelta) || 0)));
+    runningParagon = Math.max(0, runningParagon + (Number(entry.paragonDelta) || 0));
     if (
       entry._id &&
-      (entry.balanceSnapshot !== runningXp || (entry.bloodSnapshot || 0) !== runningBlood) &&
+      (entry.balanceSnapshot !== runningXp ||
+        (entry.bloodSnapshot || 0) !== runningBlood ||
+        (entry.paragonSnapshot || 0) !== runningParagon) &&
       typeof ProgressionLedgerModel.updateOne === 'function'
     ) {
       staleSnapshotUpdates.push(
         ProgressionLedgerModel.updateOne(
           { _id: entry._id },
-          { $set: { balanceSnapshot: runningXp, bloodSnapshot: runningBlood } },
+          {
+            $set: {
+              balanceSnapshot: runningXp,
+              bloodSnapshot: runningBlood,
+              paragonSnapshot: runningParagon,
+            },
+          },
           session ? { session } : undefined
         )
       );
@@ -429,21 +464,26 @@ async function reconcileProfileFromLedger(userId, { profile = null, session = nu
   const levelData = calculateLevelFromXp(runningXp);
   const rankData = getRankForXp(runningXp);
   const bloodData = calculateBloodLevelFromBlood(runningBlood);
+  const paragonData = calculateParagonFromOverflow(runningParagon);
   const expectedBloodLevel = isXpMaxed ? bloodData.bloodLevel : 0;
   const expectedBloodRank = isXpMaxed ? bloodData.bloodRankId : 'NONE';
 
   const hasDrift =
     (Number(targetProfile.totalXp) || 0) !== runningXp ||
     (Number(targetProfile.blood) || 0) !== runningBlood ||
+    (Number(targetProfile.paragonXp) || 0) !== runningParagon ||
     (Number(targetProfile.currentLevel) || 1) !== levelData.level ||
     (targetProfile.reaperRank || 'TRAINEE') !== rankData.id ||
     Boolean(targetProfile.isXpMaxed) !== isXpMaxed ||
     (Number(targetProfile.bloodLevel) || 0) !== expectedBloodLevel ||
-    (targetProfile.bloodRank || 'NONE') !== expectedBloodRank;
+    (targetProfile.bloodRank || 'NONE') !== expectedBloodRank ||
+    (Number(targetProfile.paragonLevel) || 0) !== paragonData.paragonLevel;
 
   if (hasDrift) {
     targetProfile.totalXp = runningXp;
     targetProfile.blood = runningBlood;
+    targetProfile.paragonXp = runningParagon;
+    targetProfile.paragonLevel = paragonData.paragonLevel;
     targetProfile.currentLevel = levelData.level;
     targetProfile.reaperRank = rankData.id;
     targetProfile.isXpMaxed = isXpMaxed;
@@ -459,6 +499,8 @@ async function reconcileProfileFromLedger(userId, { profile = null, session = nu
           $set: {
             totalXp: runningXp,
             blood: runningBlood,
+            paragonXp: runningParagon,
+            paragonLevel: paragonData.paragonLevel,
             currentLevel: levelData.level,
             reaperRank: rankData.id,
             isXpMaxed,
@@ -481,13 +523,14 @@ async function getDailyProgressionBudget(userId, timezone = 'UTC') {
   const profileQuery = ProfileModel.findOne({ userId });
   const selectedQuery =
     profileQuery && typeof profileQuery.select === 'function'
-      ? profileQuery.select('totalXp isXpMaxed recoveryXpClaimedAt timezone')
+      ? profileQuery.select('totalXp blood isXpMaxed paragonXp paragonLevel recoveryXpClaimedAt timezone')
       : profileQuery;
   const profile = selectedQuery && typeof selectedQuery.lean === 'function'
     ? await selectedQuery.lean()
     : await selectedQuery;
   const safeTimezone = timezone || profile?.timezone || 'UTC';
   const isXpMaxed = Boolean(profile?.isXpMaxed || (profile?.totalXp || 0) >= MAX_XP);
+  const isBloodMaxed = isXpMaxed && (profile?.blood || 0) >= MAX_BLOOD;
   const todayKey = getLocalDateKey(new Date(), safeTimezone);
 
   let ledgerQuery = ProgressionLedgerModel.find({ userId });
@@ -505,7 +548,9 @@ async function getDailyProgressionBudget(userId, timezone = 'UTC') {
 
   for (const tx of recentLedger) {
     if (!tx.createdAt || getLocalDateKey(tx.createdAt, safeTimezone) !== todayKey) continue;
-    const amount = isXpMaxed ? (tx.bloodDelta || 0) : (tx.xpDelta || 0);
+    const amount = isXpMaxed
+      ? ((tx.bloodDelta || 0) + (tx.paragonDelta || 0))
+      : (tx.xpDelta || 0);
     const effectiveSource = tx.metadata?.originalSourceType || tx.sourceType;
     totalEarned += amount;
     if (
@@ -544,7 +589,9 @@ async function getDailyProgressionBudget(userId, timezone = 'UTC') {
     dateKey: todayKey,
     timezone: safeTimezone,
     isXpMaxed,
-    currency: isXpMaxed ? 'BLOOD' : 'XP',
+    isBloodMaxed,
+    stage: isBloodMaxed ? 'ETERNAL_PARAGON' : isXpMaxed ? 'BLOOD_ASCENDANCE' : 'MORTAL_XP',
+    currency: isBloodMaxed ? 'PARAGON' : isXpMaxed ? 'BLOOD' : 'XP',
     workoutEarned,
     workoutCap,
     baseWorkoutCap: XP_CONSTANTS.DAILY_WORKOUT_XP_CAP,

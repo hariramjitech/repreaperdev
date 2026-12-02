@@ -101,7 +101,7 @@ export const ForgotPasswordPage = () => {
             <button
               type="submit"
               disabled={isLoading || !email}
-              className="w-full py-2.5 px-4 bg-brand hover:bg-brand-hover disabled:opacity-50 text-white font-medium text-sm rounded-lg transition-colors flex items-center justify-center gap-2 min-h-[42px] cursor-pointer"
+              className="w-full py-2.5 px-4 bg-brand hover:bg-brand-hover disabled:opacity-50 text-white font-semibold text-sm rounded-lg transition-colors flex items-center justify-center gap-2 min-h-[42px] cursor-pointer"
             >
               {isLoading ? (
                 <>
@@ -165,7 +165,7 @@ export const ForgotPasswordPage = () => {
             <button
               type="submit"
               disabled={isLoading || !code || !password}
-              className="w-full py-2.5 px-4 bg-brand hover:bg-brand-hover disabled:opacity-50 text-white font-medium text-sm rounded-lg transition-colors flex items-center justify-center gap-2 mt-2 min-h-[42px] cursor-pointer"
+              className="w-full py-2.5 px-4 bg-brand hover:bg-brand-hover disabled:opacity-50 text-white font-semibold text-sm rounded-lg transition-colors flex items-center justify-center gap-2 mt-2 min-h-[42px] cursor-pointer"
             >
               {isLoading ? (
                 <>
@@ -181,10 +181,10 @@ export const ForgotPasswordPage = () => {
 
         {step === 'SUCCESS' && (
           <div className="py-6 text-center space-y-3">
-            <div className="w-12 h-12 mx-auto rounded-full rr-alert-success flex items-center justify-center">
+            <div className="w-12 h-12 mx-auto rounded-lg rr-alert-success flex items-center justify-center">
               <CheckCircle2 className="w-6 h-6" />
             </div>
-            <h3 className="font-brand text-lg font-bold text-ink">Password updated</h3>
+            <h3 className="text-lg font-semibold text-ink">Password updated</h3>
             <p className="text-xs text-ink-2">
               Redirecting you to your dashboard...
             </p>

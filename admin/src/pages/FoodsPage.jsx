@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Utensils,
   Search,
@@ -8,6 +8,7 @@ import {
   RefreshCw,
   Flame,
   Check,
+  X,
 } from 'lucide-react';
 import { adminApi } from '../services/api';
 import { Modal } from '../components/ui/Modal';
@@ -40,6 +41,7 @@ export const FoodsPage = () => {
   const [foods, setFoods] = useState([]);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(null);
   const [toast, setToast] = useState(null);
@@ -47,6 +49,7 @@ export const FoodsPage = () => {
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
+  const [modalError, setModalError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState(DEFAULT_FORM);
 
@@ -56,8 +59,11 @@ export const FoodsPage = () => {
   };
 
   const searchRef = useRef('');
+  const debounceRef = useRef(null);
+  const requestCounterRef = useRef(0);
 
   const fetchFoods = useCallback(async () => {
+    const reqId = ++requestCounterRef.current;
     setLoading(true);
     setFetchError(null);
     try {
@@ -73,15 +79,17 @@ export const FoodsPage = () => {
         res = await adminApi.getFoods(params);
       }
 
+      if (reqId !== requestCounterRef.current) return;
       const payload = res?.data || res;
       const list = payload?.foods || (Array.isArray(payload) ? payload : []);
       setFoods(list);
     } catch (err) {
+      if (reqId !== requestCounterRef.current) return;
       console.error('[FoodsPage] Fetch error:', err);
       setFetchError('Failed to load nutrition foods. Please check your network connection and try again.');
       setFoods([]);
     } finally {
-      setLoading(false);
+      if (reqId === requestCounterRef.current) setLoading(false);
     }
   }, [selectedCategory]);
 
@@ -89,19 +97,47 @@ export const FoodsPage = () => {
     Promise.resolve().then(fetchFoods);
   }, [fetchFoods]);
 
+  useEffect(() => () => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+  }, []);
+
+  const handleSearchChange = (value) => {
+    searchRef.current = value;
+    setSearch(value);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      fetchFoods();
+    }, 300);
+  };
+
   const handleSearchSubmit = (e) => {
     e.preventDefault();
+    if (debounceRef.current) clearTimeout(debounceRef.current);
     fetchFoods();
+  };
+
+  const resetFilters = () => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    searchRef.current = '';
+    setSearch('');
+    setStatusFilter('ALL');
+    if (selectedCategory) {
+      setSelectedCategory('');
+    } else {
+      fetchFoods();
+    }
   };
 
   const openCreateModal = () => {
     setEditingItem(null);
+    setModalError('');
     setForm(DEFAULT_FORM);
     setIsModalOpen(true);
   };
 
   const openEditModal = (food) => {
     setEditingItem(food);
+    setModalError('');
     setForm({
       name: food.name || '',
       portion: food.portion || '100g',
@@ -121,6 +157,7 @@ export const FoodsPage = () => {
     if (!form.name.trim()) return;
 
     setSubmitting(true);
+    setModalError('');
     try {
       const payload = {
         name: form.name.trim(),
@@ -145,7 +182,7 @@ export const FoodsPage = () => {
       setIsModalOpen(false);
       fetchFoods();
     } catch (err) {
-      alert(err?.message || 'Failed to save food item');
+      setModalError(err?.message || 'Failed to save food item');
     } finally {
       setSubmitting(false);
     }
@@ -158,16 +195,22 @@ export const FoodsPage = () => {
       showToast(`Removed "${food.name}" from active catalog`);
       fetchFoods();
     } catch (err) {
-      alert(err?.message || 'Failed to remove food item');
+      setFetchError(err?.message || 'Failed to remove food item');
     }
   };
+
+  const visibleFoods = foods.filter((food) => {
+    if (statusFilter === 'PUBLISHED') return food.isPublished !== false;
+    if (statusFilter === 'DRAFT') return food.isPublished === false;
+    return true;
+  });
 
   return (
     <div className="space-y-6">
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50 bg-red-600 text-white px-4 py-2.5 rounded-lg shadow-xl text-xs font-semibold flex items-center gap-2 border border-red-500 animate-in fade-in">
-          <Check className="w-4 h-4" />
+        <div className="fixed bottom-20 lg:bottom-6 right-6 z-50 bg-zinc-900 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold flex items-center gap-2 border border-zinc-700 animate-fade">
+          <Check className="w-4 h-4 text-red-500" />
           <span>{toast}</span>
         </div>
       )}
@@ -182,12 +225,14 @@ export const FoodsPage = () => {
             </span>
           </div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-xl sm:text-2xl font-brand font-black text-white tracking-wide">
+            <h1 className="text-xl sm:text-2xl font-display font-bold text-white tracking-tight">
               Nutrition Foods Catalog
             </h1>
-            <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-red-600/15 text-red-400 border border-red-500/30">
-              {foods.length > 0 ? `${foods.length} Food Items` : '595 Food Items'}
-            </span>
+            {visibleFoods.length > 0 && (
+              <span className="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-zinc-900 text-zinc-300 border border-zinc-700">
+                {visibleFoods.length} Food {visibleFoods.length === 1 ? 'Item' : 'Items'}
+              </span>
+            )}
           </div>
           <p className="text-xs text-zinc-400 mt-0.5">
             Manage foods, portion servings, calories, and macronutrient targets for athlete nutrition plans.
@@ -196,15 +241,17 @@ export const FoodsPage = () => {
 
         <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={() => fetchFoods()}
             disabled={loading}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-medium transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-red-500' : ''}`} />
             <span>Refresh</span>
           </button>
 
           <button
+            type="button"
             onClick={openCreateModal}
             className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition-all shadow-md shadow-red-600/20 cursor-pointer"
           >
@@ -215,30 +262,63 @@ export const FoodsPage = () => {
       </div>
 
       {/* Search & Category Filter Pills */}
-      <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-        <form onSubmit={handleSearchSubmit} className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-2.5 w-4 h-4 text-zinc-500" />
-          <input
-            type="text"
-            placeholder="Search food by name, cuisine..."
-            value={search}
-            onChange={(e) => {
-              searchRef.current = e.target.value;
-              setSearch(e.target.value);
-            }}
-            className="w-full pl-9 pr-4 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs sm:text-sm text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-red-500 transition-colors"
-          />
-        </form>
+      <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+          <form onSubmit={handleSearchSubmit} className="relative flex-1 max-w-md">
+            <Search className="absolute left-3 top-2.5 w-4 h-4 text-zinc-500" />
+            <input
+              type="text"
+              placeholder="Search food by name or cuisine..."
+              value={search}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              className="w-full pl-9 pr-9 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs sm:text-sm text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-red-500 transition-colors"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => handleSearchChange('')}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-2.5 text-zinc-500 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </form>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+          <div className="flex items-center gap-2">
+            <select
+              aria-label="Filter by publish status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-300 focus:outline-none focus:border-red-500"
+            >
+              <option value="ALL">All Statuses</option>
+              <option value="PUBLISHED">Published Only</option>
+              <option value="DRAFT">Drafts Only</option>
+            </select>
+
+            {(search || selectedCategory || statusFilter !== 'ALL') && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-400 hover:text-white transition-colors cursor-pointer"
+              >
+                Reset
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
           {FOOD_CATEGORIES.map((cat) => (
             <button
+              type="button"
               key={cat.label}
               onClick={() => setSelectedCategory(cat.value)}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                 selectedCategory === cat.value
                   ? 'bg-zinc-800 text-white border border-zinc-700'
-                  : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/60'
+                  : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/60 border border-transparent'
               }`}
             >
               {cat.label}
@@ -255,22 +335,36 @@ export const FoodsPage = () => {
             Loading nutrition catalogue...
           </div>
         ) : fetchError ? (
-          <div className="col-span-full p-8 text-center rounded-2xl bg-rose-950/20 border border-rose-500/30 text-rose-300 text-xs space-y-3">
+          <div className="col-span-full p-8 text-center rounded-2xl bg-red-950/20 border border-red-500/30 text-red-300 text-xs space-y-3">
             <p className="font-semibold">{fetchError}</p>
             <button
+              type="button"
               onClick={fetchFoods}
               className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold text-xs transition-colors cursor-pointer"
             >
               Retry Connection
             </button>
           </div>
-        ) : foods.length === 0 ? (
-          <div className="col-span-full p-12 text-center rounded-2xl bg-obsidian-panel border border-zinc-800 text-zinc-400 text-xs">
-            <Utensils className="w-8 h-8 text-zinc-600 mx-auto mb-2" />
-            No foods found matching "{search}".
+        ) : visibleFoods.length === 0 ? (
+          <div className="col-span-full p-12 text-center rounded-2xl bg-obsidian-panel border border-zinc-800 text-zinc-400 text-xs space-y-3">
+            <Utensils className="w-8 h-8 text-zinc-600 mx-auto" />
+            <div>
+              {search.trim()
+                ? `No foods found matching "${search.trim()}".`
+                : 'No foods found for the selected filters.'}
+            </div>
+            {(search || selectedCategory || statusFilter !== 'ALL') && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="px-3.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold transition-colors cursor-pointer"
+              >
+                Reset Filters
+              </button>
+            )}
           </div>
         ) : (
-          foods.map((food) => (
+          visibleFoods.map((food) => (
             <div
               key={food._id}
               className="p-4 rounded-xl bg-obsidian-panel border border-zinc-800/90 hover:border-zinc-700 transition-all flex flex-col justify-between group"
@@ -288,10 +382,10 @@ export const FoodsPage = () => {
                     )}
                   </div>
                   <span
-                    className={`text-[9px] font-mono font-bold px-1.5 py-0.5 rounded ${
+                    className={`text-[9px] font-mono font-semibold px-1.5 py-0.5 rounded border ${
                       food.isPublished !== false
-                        ? 'bg-emerald-950/60 text-emerald-400 border border-emerald-500/30'
-                        : 'bg-zinc-800 text-zinc-500'
+                        ? 'bg-zinc-900 text-white border-zinc-700'
+                        : 'bg-zinc-900 text-zinc-500 border-zinc-800'
                     }`}
                   >
                     {food.isPublished !== false ? 'PUBLISHED' : 'DRAFT'}
@@ -307,22 +401,22 @@ export const FoodsPage = () => {
                 {/* Macro breakdown pills */}
                 <div className="grid grid-cols-4 gap-1.5 mt-3 pt-3 border-t border-zinc-800/60 text-center font-mono text-[11px]">
                   <div className="bg-zinc-900/80 rounded-lg p-1.5 border border-zinc-800">
-                    <div className="text-[9px] text-zinc-500 uppercase flex items-center justify-center gap-0.5">
-                      <Flame className="w-2.5 h-2.5 text-amber-500" /> CAL
+                    <div className="text-[9px] text-zinc-400 uppercase flex items-center justify-center gap-0.5">
+                      <Flame className="w-2.5 h-2.5 text-red-400" /> CAL
                     </div>
                     <div className="font-bold text-white mt-0.5">{food.calories || 0}</div>
                   </div>
                   <div className="bg-zinc-900/80 rounded-lg p-1.5 border border-zinc-800">
                     <div className="text-[9px] text-red-400 uppercase font-semibold">PRO</div>
-                    <div className="font-bold text-red-200 mt-0.5">{food.protein || 0}g</div>
+                    <div className="font-bold text-white mt-0.5">{food.protein || 0}g</div>
                   </div>
                   <div className="bg-zinc-900/80 rounded-lg p-1.5 border border-zinc-800">
-                    <div className="text-[9px] text-amber-400 uppercase font-semibold">CARB</div>
-                    <div className="font-bold text-amber-200 mt-0.5">{food.carbs || 0}g</div>
+                    <div className="text-[9px] text-zinc-400 uppercase font-semibold">CARB</div>
+                    <div className="font-bold text-zinc-200 mt-0.5">{food.carbs || 0}g</div>
                   </div>
                   <div className="bg-zinc-900/80 rounded-lg p-1.5 border border-zinc-800">
-                    <div className="text-[9px] text-sky-400 uppercase font-semibold">FAT</div>
-                    <div className="font-bold text-sky-200 mt-0.5">{food.fat || 0}g</div>
+                    <div className="text-[9px] text-zinc-400 uppercase font-semibold">FAT</div>
+                    <div className="font-bold text-zinc-200 mt-0.5">{food.fat || 0}g</div>
                   </div>
                 </div>
               </div>
@@ -335,17 +429,21 @@ export const FoodsPage = () => {
 
                 <div className="flex items-center gap-1.5">
                   <button
+                    type="button"
                     onClick={() => openEditModal(food)}
                     title="Edit Food"
+                    aria-label={`Edit ${food.name}`}
                     className="p-1.5 rounded-md hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors cursor-pointer"
                   >
                     <Edit2 className="w-3.5 h-3.5" />
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => handleDeleteFood(food)}
                     title="Unpublish"
-                    className="p-1.5 rounded-md hover:bg-rose-950/60 text-zinc-400 hover:text-rose-400 transition-colors cursor-pointer"
+                    aria-label={`Unpublish ${food.name}`}
+                    className="p-1.5 rounded-md hover:bg-red-950/50 text-zinc-400 hover:text-red-400 transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -359,7 +457,9 @@ export const FoodsPage = () => {
       {/* Footer Info */}
       <div className="py-3 px-4 bg-obsidian-panel rounded-xl border border-zinc-800/80 flex items-center justify-between text-xs text-zinc-400">
         <div>
-          Showing {foods.length || 595} catalogued food items
+          Showing {visibleFoods.length}
+          {statusFilter !== 'ALL' ? ` of ${foods.length}` : ''} catalogued food{' '}
+          {visibleFoods.length === 1 ? 'item' : 'items'}
         </div>
       </div>
 
@@ -381,7 +481,7 @@ export const FoodsPage = () => {
                 placeholder="e.g. Aromatic Jasmine White Rice, Cooked"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-750 text-white focus:outline-none focus:border-red-500 font-medium"
+                className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-white focus:outline-none focus:border-red-500 font-medium"
               />
             </div>
 
@@ -396,7 +496,7 @@ export const FoodsPage = () => {
                   placeholder="e.g. 150g or 1 cup (240ml)"
                   value={form.portion}
                   onChange={(e) => setForm({ ...form, portion: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-750 text-white focus:outline-none focus:border-red-500 font-mono"
+                  className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-white focus:outline-none focus:border-red-500 font-mono"
                 />
               </div>
 
@@ -407,7 +507,7 @@ export const FoodsPage = () => {
                 <select
                   value={form.category}
                   onChange={(e) => setForm({ ...form, category: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-750 text-white focus:outline-none focus:border-red-500 font-mono"
+                  className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-white focus:outline-none focus:border-red-500 font-mono"
                 >
                   <option value="PROTEIN">PROTEIN</option>
                   <option value="CARBS">CARBS</option>
@@ -439,7 +539,7 @@ export const FoodsPage = () => {
                     placeholder="187"
                     value={form.calories}
                     onChange={(e) => setForm({ ...form, calories: e.target.value })}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-750 text-white focus:outline-none focus:border-red-500 font-mono text-xs"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-white focus:outline-none focus:border-red-500 font-mono text-xs"
                   />
                 </div>
 
@@ -455,12 +555,12 @@ export const FoodsPage = () => {
                     placeholder="3.5"
                     value={form.protein}
                     onChange={(e) => setForm({ ...form, protein: e.target.value })}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-750 text-white focus:outline-none focus:border-red-500 font-mono text-xs"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-white focus:outline-none focus:border-red-500 font-mono text-xs"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-amber-400 text-[11px] font-mono mb-1">
+                  <label className="block text-zinc-300 text-[11px] font-mono mb-1">
                     Carbs (g) *
                   </label>
                   <input
@@ -471,12 +571,12 @@ export const FoodsPage = () => {
                     placeholder="42"
                     value={form.carbs}
                     onChange={(e) => setForm({ ...form, carbs: e.target.value })}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-750 text-white focus:outline-none focus:border-red-500 font-mono text-xs"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-white focus:outline-none focus:border-red-500 font-mono text-xs"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sky-400 text-[11px] font-mono mb-1">
+                  <label className="block text-zinc-300 text-[11px] font-mono mb-1">
                     Fat (g) *
                   </label>
                   <input
@@ -487,7 +587,7 @@ export const FoodsPage = () => {
                     placeholder="0.5"
                     value={form.fat}
                     onChange={(e) => setForm({ ...form, fat: e.target.value })}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-750 text-white focus:outline-none focus:border-red-500 font-mono text-xs"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-white focus:outline-none focus:border-red-500 font-mono text-xs"
                   />
                 </div>
               </div>
@@ -503,7 +603,7 @@ export const FoodsPage = () => {
                   placeholder="e.g. Asian, Indian, General"
                   value={form.cuisine}
                   onChange={(e) => setForm({ ...form, cuisine: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-750 text-white focus:outline-none focus:border-red-500 font-medium"
+                  className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-white focus:outline-none focus:border-red-500 font-medium"
                 />
               </div>
 
@@ -513,12 +613,18 @@ export const FoodsPage = () => {
                     type="checkbox"
                     checked={form.isPublished}
                     onChange={(e) => setForm({ ...form, isPublished: e.target.checked })}
-                    className="w-4 h-4 accent-red-600 rounded bg-zinc-900 border-zinc-750"
+                    className="w-4 h-4 accent-red-600 rounded bg-zinc-900 border-zinc-700"
                   />
                   <span className="text-zinc-300 font-medium">Publish to Athlete Codex</span>
                 </label>
               </div>
             </div>
+
+            {modalError && (
+              <div className="p-2.5 rounded-lg bg-red-950/40 border border-red-500/40 text-red-200 text-xs" role="alert">
+                {modalError}
+              </div>
+            )}
 
             <div className="flex items-center justify-end gap-2 pt-4 border-t border-zinc-800">
               <button

@@ -4,15 +4,21 @@ import { exerciseService, workoutService } from '../../../services/api';
 import { PageHeader, Button } from '../../../components/ui';
 import InteractiveMuscleMap from '../../../components/shared/InteractiveMuscleMap';
 import { getMuscleRegionById } from '../../../components/shared/muscleRegions';
+import {
+  getTargetMuscleNames,
+  normalizeTargetMuscleGroups,
+} from '../../../utils/exerciseFormatters';
 import ExerciseFilterBar from '../components/ExerciseFilterBar';
 import ExerciseCardGrid from '../components/ExerciseCardGrid';
 import ExerciseDetailModal from '../components/ExerciseDetailModal';
+import AddToRoutineModal from '../components/AddToRoutineModal';
 import {
   AlertCircle,
   Info,
   Play,
   ChevronDown,
   ChevronUp,
+  X,
 } from 'lucide-react';
 
 const EQUIPMENT_OPTIONS = [
@@ -60,8 +66,9 @@ export const ExerciseCatalogPage = () => {
   const [discovering, setDiscovering] = useState(false);
   const [discoverMessage, setDiscoverMessage] = useState(null);
 
-  // Selected exercise for detail/substitution modal
+  // Selected exercise for detail/substitution modal & Add-to-Routine modal
   const [activeExercise, setActiveExercise] = useState(null);
+  const [routineModalExercise, setRoutineModalExercise] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState(null);
   const [startingSession, setStartingSession] = useState(false);
@@ -96,10 +103,8 @@ export const ExerciseCatalogPage = () => {
   const handleSkillLevelChange = (val) => { setSelectedSkillLevel(val); setPage(1); };
 
   const formatLoadedExercise = (exercise) => {
-    const muscleGroups = [
-      exercise.primaryMuscle,
-      ...(exercise.secondaryMuscles || []),
-    ].filter(Boolean);
+    const normalizedMuscles = normalizeTargetMuscleGroups(exercise);
+    const muscleGroups = getTargetMuscleNames(exercise);
     const muscleText = muscleGroups.join(' ').toUpperCase();
     const category = exercise.category || (muscleText.includes('CHEST') || muscleText.includes('PECTOR')
       ? 'CHEST'
@@ -119,9 +124,7 @@ export const ExerciseCatalogPage = () => {
       name: exercise.canonicalName || exercise.name || 'Exercise',
       equipment: exercise.equipmentRequired || exercise.equipment || '—',
       category,
-      targetMuscleGroups: exercise.targetMuscleGroups && exercise.targetMuscleGroups.length > 0
-        ? exercise.targetMuscleGroups
-        : muscleGroups,
+      targetMuscleGroups: normalizedMuscles,
     };
   };
 
@@ -243,10 +246,10 @@ export const ExerciseCatalogPage = () => {
           ...detail,
           name: detail.canonicalName || detail.name || exercise.name,
           equipment: detail.equipmentRequired || detail.equipment || exercise.equipment,
-          targetMuscleGroups: detail.targetMuscleGroups?.length
-            ? detail.targetMuscleGroups
-            : [detail.primaryMuscle, ...(detail.secondaryMuscles || [])].filter(Boolean),
-          substitutions: (detail.substitutions || []).filter((item) => item.targetExercise),
+          targetMuscleGroups: normalizeTargetMuscleGroups(detail),
+          substitutions: (detail.substitutions || []).filter(
+            (item) => item && (item.targetExercise || item.sourceExercise || typeof item === 'string')
+          ),
         });
       }
     } catch (err) {
@@ -302,13 +305,14 @@ export const ExerciseCatalogPage = () => {
     <div className="min-h-screen bg-app text-ink py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-32 font-sans">
       <div className="max-w-6xl mx-auto space-y-6">
         <PageHeader
+          eyebrow="Exercise Library"
           title="Exercises"
-          description="Select a muscle on the diagram or search by name, equipment, and skill level."
+          description="Pick a muscle on the realistic anatomy map, or filter by equipment, skill level, and movement pattern."
           actions={
-            <>
-              <Button variant="secondary" onClick={() => setShowBodyMap((v) => !v)}>
+            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2.5 w-full md:w-auto">
+              <Button variant="secondary" onClick={() => setShowBodyMap((v) => !v)} className="w-full sm:w-auto">
                 {showBodyMap ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                <span>{showBodyMap ? 'Hide map' : 'Show map'}</span>
+                <span>{showBodyMap ? 'Hide map' : 'Anatomy map'}</span>
               </Button>
               <Button
                 loading={startingSession}
@@ -317,20 +321,16 @@ export const ExerciseCatalogPage = () => {
                     activeDiagramRegion ? `${activeDiagramRegion.label} Workout` : 'Workout'
                   )
                 }
+                className="w-full sm:w-auto"
               >
                 <Play className="w-4 h-4 fill-current" />
-                <span>{activeDiagramRegion ? `Train ${activeDiagramRegion.label}` : 'Start workout'}</span>
+                <span className="truncate">
+                  {activeDiagramRegion ? `Train ${activeDiagramRegion.label}` : 'Start workout'}
+                </span>
               </Button>
-            </>
+            </div>
           }
         />
-
-        {showBodyMap && (
-          <InteractiveMuscleMap
-            selectedMuscleId={selectedDiagramMuscle}
-            onSelectMuscle={handleDiagramMuscleSelect}
-          />
-        )}
 
         <ExerciseFilterBar
           searchQuery={searchQuery}
@@ -390,43 +390,107 @@ export const ExerciseCatalogPage = () => {
           </div>
         )}
 
-        {!loading && (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-2" aria-live="polite">
-            <span>
-              {activeDiagramRegion ? (
-                <>
-                  Exercises for <strong className="text-ink">{activeDiagramRegion.label}</strong> ({filteredExercises.length} shown · {catalogTotal ?? exercises.length} total)
-                </>
-              ) : (
-                <>
-                  {filteredExercises.length} exercises · {catalogTotal ?? exercises.length} in library
-                </>
-              )}
-            </span>
-            {hasAnyFilter && (
-              <button
-                type="button"
-                onClick={resetAllFilters}
-                className="text-xs font-medium text-brand-ink hover:underline cursor-pointer"
-              >
-                Reset filters
-              </button>
-            )}
-          </div>
+        {showBodyMap && (
+          <InteractiveMuscleMap
+            selectedMuscleId={selectedDiagramMuscle}
+            onSelectMuscle={handleDiagramMuscleSelect}
+          />
         )}
 
-        <ExerciseCardGrid
-          loading={loading}
-          page={page}
-          filteredExercises={filteredExercises}
-          searchQuery={searchQuery}
-          discovering={discovering}
-          hasMore={hasMore}
-          onDiscoverExercise={handleDiscoverWithGemini}
-          onResetFilters={resetAllFilters}
-          onSelectExercise={openExerciseDetails}
-          onLoadMore={() => setPage((p) => p + 1)}
-        />
+        <div className="space-y-4">
+          {!loading && (
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1" aria-live="polite">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-ink-2">
+                <span>
+                  {activeDiagramRegion ? (
+                    <>
+                      Exercises for <strong className="text-ink">{activeDiagramRegion.label}</strong> ({filteredExercises.length} shown · {catalogTotal ?? exercises.length} total)
+                    </>
+                  ) : (
+                    <>
+                      Showing <strong className="text-ink">{filteredExercises.length}</strong> of {catalogTotal ?? exercises.length} exercises
+                    </>
+                  )}
+                </span>
+
+                {activeDiagramRegion && (
+                  <button
+                    type="button"
+                    onClick={() => handleDiagramMuscleSelect(null)}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--accent-soft)] border border-[var(--accent-border)] text-brand-ink font-medium cursor-pointer"
+                  >
+                    <span>{activeDiagramRegion.label}</span>
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+                {selectedMuscle !== 'ALL' && !selectedDiagramMuscle && (
+                  <button
+                    type="button"
+                    onClick={() => handleMuscleChange('ALL')}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-2 border border-line text-ink font-medium cursor-pointer"
+                  >
+                    <span>{selectedMuscle}</span>
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+                {selectedEquipment !== 'ALL' && (
+                  <button
+                    type="button"
+                    onClick={() => handleEquipmentChange('ALL')}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-2 border border-line text-ink font-medium cursor-pointer"
+                  >
+                    <span>{EQUIPMENT_OPTIONS.find((e) => e.value === selectedEquipment)?.label || selectedEquipment}</span>
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+                {selectedSkillLevel !== 'ALL' && (
+                  <button
+                    type="button"
+                    onClick={() => handleSkillLevelChange('ALL')}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-2 border border-line text-ink font-medium cursor-pointer"
+                  >
+                    <span>{SKILL_OPTIONS.find((s) => s.value === selectedSkillLevel)?.label || selectedSkillLevel}</span>
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+                {selectedMovement !== 'ALL' && (
+                  <button
+                    type="button"
+                    onClick={() => handleMovementChange('ALL')}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-2 border border-line text-ink font-medium cursor-pointer"
+                  >
+                    <span>{selectedMovement.replaceAll('_', ' ')}</span>
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+
+              {hasAnyFilter && (
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  className="text-xs font-medium text-brand-ink hover:underline cursor-pointer shrink-0"
+                >
+                  Reset all filters
+                </button>
+              )}
+            </div>
+          )}
+
+          <ExerciseCardGrid
+            loading={loading}
+            page={page}
+            filteredExercises={filteredExercises}
+            searchQuery={searchQuery}
+            discovering={discovering}
+            hasMore={hasMore}
+            onDiscoverExercise={handleDiscoverWithGemini}
+            onResetFilters={resetAllFilters}
+            onSelectExercise={(ex) => openExerciseDetails(ex)}
+            onAddToRoutine={(ex) => setRoutineModalExercise(ex)}
+            onLoadMore={() => setPage((p) => p + 1)}
+          />
+        </div>
       </div>
 
       <ExerciseDetailModal
@@ -441,6 +505,14 @@ export const ExerciseCatalogPage = () => {
         }}
         onRetry={() => openExerciseDetails(activeExercise)}
         onTrainNow={handleQuickStartTraining}
+        onAddToRoutine={(ex) => setRoutineModalExercise(ex)}
+      />
+
+      <AddToRoutineModal
+        key={routineModalExercise?._id || 'none'}
+        exercise={routineModalExercise}
+        isOpen={Boolean(routineModalExercise)}
+        onClose={() => setRoutineModalExercise(null)}
       />
     </div>
   );

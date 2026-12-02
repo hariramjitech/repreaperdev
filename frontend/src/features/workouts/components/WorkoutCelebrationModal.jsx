@@ -46,7 +46,7 @@ export function WorkoutCelebrationModal({ celebration, onViewSummary, onGoDashbo
           <div className="w-14 h-14 rounded-xl bg-brand flex items-center justify-center text-white mb-3">
             <Trophy className="w-7 h-7" />
           </div>
-          <h2 className="text-2xl font-brand font-bold text-ink">
+          <h2 className="text-2xl font-bold text-ink">
             Workout complete
           </h2>
           <p className="text-xs text-ink-2 mt-1">
@@ -57,17 +57,17 @@ export function WorkoutCelebrationModal({ celebration, onViewSummary, onGoDashbo
         <div className="bg-surface-2 border border-line rounded-xl p-5">
           <div className="text-xs font-medium text-muted">Earned this session</div>
           <div className="flex items-center justify-center gap-2 mt-1.5">
-            <Flame className={`w-7 h-7 ${isBlood ? 'text-brand' : 'text-amber-500'}`} />
-            <span className={`text-4xl font-mono font-bold ${isBlood ? 'text-brand' : 'text-amber-500'}`}>
+            <Flame className="w-7 h-7 text-brand" />
+            <span className="text-4xl font-bold text-ink tabular-nums">
               +<AnimatedCounter value={earned} />
             </span>
-            <span className="text-sm font-mono font-semibold text-muted self-end mb-1">
+            <span className="text-sm font-semibold text-muted self-end mb-1">
               {isBlood ? 'Blood' : 'XP'}
             </span>
           </div>
-          <div className="text-xs text-ink-2 mt-2 font-mono">
+          <div className="text-xs text-ink-2 mt-2 tabular-nums">
             {celebration.effortMultiplier >= 2.0 ? (
-              <span className="text-amber-500 flex items-center justify-center gap-1 font-semibold">
+              <span className="text-brand-ink flex items-center justify-center gap-1 font-semibold">
                 <Zap className="w-3.5 h-3.5" />
                 2.0x Max effort multiplier
               </span>
@@ -78,7 +78,7 @@ export function WorkoutCelebrationModal({ celebration, onViewSummary, onGoDashbo
         </div>
 
         <div className="bg-surface-2 border border-line rounded-xl p-4 text-left space-y-2">
-          <div className="flex items-center justify-between text-xs font-mono">
+          <div className="flex items-center justify-between text-xs tabular-nums">
             <span className="text-ink font-semibold flex items-center gap-1.5">
               <Shield className="w-3.5 h-3.5 text-brand" />
               {progressInfo.rankName} · {progressInfo.isBlood ? `Blood Lv ${progressInfo.level}` : `Level ${progressInfo.level}`}
@@ -96,12 +96,12 @@ export function WorkoutCelebrationModal({ celebration, onViewSummary, onGoDashbo
         </div>
 
         {(celebration.isLevelUp || celebration.isRankUp || celebration.isBloodRankUp) && (
-          <div className="rr-alert-danger rounded-xl p-4 text-center">
-            <div className="text-xs font-semibold flex items-center justify-center gap-1.5">
+          <div className="bg-surface-2 border border-brand/40 rounded-xl p-4 text-center">
+            <div className="text-xs font-semibold text-brand-ink flex items-center justify-center gap-1.5">
               <Award className="w-4 h-4" />
               Rank promoted
             </div>
-            <div className="text-base font-brand font-bold text-ink mt-1">
+            <div className="text-base font-bold text-ink mt-1">
               {formatRankLabel(
                 celebration.promotedBloodRank || celebration.promotedRank || celebration.rank,
                 progressInfo.rankName

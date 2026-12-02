@@ -6,8 +6,8 @@ export function ProfileRecordsTab({ personalRecords, onGoWorkouts }) {
     <div className="space-y-5">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-base font-brand font-bold text-ink flex items-center gap-2">
-            <Trophy className="w-4 h-4 text-brand" />
+          <h3 className="text-base font-semibold text-ink flex items-center gap-2">
+            <Trophy className="w-4 h-4 text-muted" />
             Personal records
           </h3>
           <p className="text-xs text-ink-2">
@@ -26,7 +26,7 @@ export function ProfileRecordsTab({ personalRecords, onGoWorkouts }) {
       {personalRecords.length === 0 ? (
         <div className="p-8 rounded-xl bg-surface border border-line text-center space-y-3">
           <Dumbbell className="w-8 h-8 text-muted mx-auto" />
-          <h4 className="font-brand font-bold text-ink text-base">No records yet</h4>
+          <h4 className="font-semibold text-ink text-base">No records yet</h4>
           <p className="text-xs text-ink-2 max-w-sm mx-auto">
             Complete a workout to start tracking your personal records.
           </p>

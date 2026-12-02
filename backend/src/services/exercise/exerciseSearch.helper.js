@@ -85,22 +85,24 @@ const SEARCHABLE_FIELDS = [
 
 const MUSCLE_REGION_PATTERNS = {
   CHEST: { regex: 'pectoralis|chest|serratus', patterns: ['PUSH_HORIZONTAL'] },
-  BACK: { regex: 'latissimus|lats|rhomboid|trapezius|erector spinae|upper back|back|infraspinatus', patterns: ['PULL_HORIZONTAL', 'PULL_VERTICAL'] },
-  LEGS: { regex: 'quadriceps|quad|gluteus|glute|hamstring|gastrocnemius|soleus|calves|calf|adductor|tibialis|leg', patterns: ['SQUAT', 'HINGE'] },
+  BACK: { regex: 'latissimus|lats|rhomboid|trapezius|erector spinae|upper back|back|infraspinatus|rotator cuff', patterns: ['PULL_HORIZONTAL', 'PULL_VERTICAL'] },
+  UPPER_BACK: { regex: 'rhomboid|upper back|posterior deltoid|rotator cuff|infraspinatus|teres', patterns: ['PULL_HORIZONTAL'] },
+  LEGS: { regex: 'quadriceps|quad|gluteus|glute|hamstring|gastrocnemius|soleus|calves|calf|adductor|tibialis|tensor fasciae|leg', patterns: ['SQUAT', 'HINGE'] },
   SHOULDERS: { regex: 'deltoid|delt|shoulder|rotator cuff', patterns: ['PUSH_VERTICAL'] },
   ARMS: { regex: 'biceps|bicep|triceps|tricep|brachialis|brachioradialis|forearm|pronator|wrist|arm', patterns: [] },
-  CORE: { regex: 'abdominis|abdominal|oblique|core|abs', patterns: ['CORE'] },
-  QUADS: { regex: 'quadriceps|quad', patterns: ['SQUAT'] },
+  CORE: { regex: 'abdominis|abdominal|oblique|core|abs|serratus|hip flexor', patterns: ['CORE'] },
+  QUADS: { regex: 'quadriceps|quad|tensor fasciae latae|adductor', patterns: ['SQUAT'] },
   HAMSTRINGS: { regex: 'hamstring|biceps femoris', patterns: ['HINGE'] },
   GLUTES: { regex: 'gluteus|glute', patterns: [] },
   CALVES: { regex: 'gastrocnemius|soleus|calves|calf|tibialis', patterns: [] },
-  BICEPS: { regex: 'biceps|brachialis', patterns: [] },
+  BICEPS: { regex: 'biceps|bicep|brachialis', patterns: [] },
   TRICEPS: { regex: 'triceps|tricep', patterns: [] },
   FOREARMS: { regex: 'forearm|brachioradialis|wrist|pronator', patterns: [] },
   TRAPS: { regex: 'trapezius|traps', patterns: [] },
+  NECK_JAW: { regex: 'sternocleidomastoid|splenius|masseter|platysma|neck|jaw', patterns: [] },
   LATS: { regex: 'latissimus|lats', patterns: ['PULL_VERTICAL'] },
   LOWER_BACK: { regex: 'erector spinae|lower back', patterns: [] },
-  ABS: { regex: 'abdominis|abdominal|oblique|core|abs', patterns: ['CORE'] },
+  ABS: { regex: 'abdominis|abdominal|oblique|core|abs|serratus|hip flexor', patterns: ['CORE'] },
 };
 
 function buildMuscleFilterCondition(primaryMuscle) {
@@ -118,6 +120,7 @@ function buildMuscleFilterCondition(primaryMuscle) {
   if (region.patterns.length > 0) {
     orConditions.push({ movementPattern: { $in: region.patterns } });
   }
+  orConditions.push({ 'targetMuscleGroups.muscle': { $regex: region.regex, $options: 'i' } });
   return { $or: orConditions };
 }
 
@@ -192,6 +195,8 @@ function formatExercise(e) {
     category,
     anatomicalRegions,
     targetMuscleGroups: targetMuscles,
+    imageDemoUrl: e.imageDemoUrl || null,
+    videoDemoUrl: e.videoDemoUrl || null,
   };
 }
 
@@ -217,14 +222,24 @@ function rankAndPaginateExercises(allMatches, { search, primaryMuscle, skip, tak
     ? search.trim().toLowerCase().split(/[\s,+/&]+/).filter((t) => t.length > 0 && !STOP_WORDS.has(t))
     : [];
   const pmTerm = primaryMuscle ? primaryMuscle.trim().toLowerCase() : '';
+  const pmUpper = primaryMuscle ? primaryMuscle.trim().toUpperCase().replace(/[\s-]+/g, '_') : '';
+  const pmRegion = pmUpper ? MUSCLE_REGION_PATTERNS[pmUpper] : null;
+  const pmRegex = pmRegion ? new RegExp(pmRegion.regex, 'i') : null;
 
   const scored = allMatches.map((ex) => {
     let score = 0;
     const nameLower = (ex.canonicalName || '').toLowerCase();
     const aliasesLower = (ex.aliases || []).map((a) => a.toLowerCase());
     const primaryLower = (ex.primaryMuscle || '').toLowerCase();
+    const secondaryJoined = (ex.secondaryMuscles || []).join(' ').toLowerCase();
 
-    if (pmTerm && primaryLower.includes(pmTerm)) score += 45;
+    if (pmRegex) {
+      if (pmRegex.test(ex.primaryMuscle || '')) score += 100;
+      else if (pmRegex.test(secondaryJoined)) score += 35;
+      else if (pmRegion.patterns.includes(ex.movementPattern)) score += 10;
+    } else if (pmTerm && primaryLower.includes(pmTerm)) {
+      score += 100;
+    }
 
     for (const term of qTerms) {
       const candidates = [term, ...(exerciseSearchSynonyms[term] || [])];

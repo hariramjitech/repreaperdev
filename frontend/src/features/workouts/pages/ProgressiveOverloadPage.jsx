@@ -92,7 +92,7 @@ export default function ProgressiveOverloadPage() {
               to="/workouts"
               className="min-h-[38px] px-2 text-xs font-medium text-ink-2 hover:text-ink flex items-center gap-2 transition-colors"
             >
-              <ArrowLeft className="w-4 h-4 text-brand" />
+              <ArrowLeft className="w-4 h-4 text-ink-2" />
               <span>Workouts</span>
             </Link>
             <span className="text-muted">·</span>
@@ -106,7 +106,7 @@ export default function ProgressiveOverloadPage() {
         </div>
 
         <div className="space-y-1.5">
-          <h1 className="text-2xl sm:text-3xl font-brand font-bold text-ink">
+          <h1 className="text-2xl sm:text-3xl font-display font-bold text-ink">
             Progressive overload
           </h1>
           <p className="text-sm text-ink-2 max-w-2xl leading-relaxed">
@@ -117,10 +117,10 @@ export default function ProgressiveOverloadPage() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
           <div className="bg-surface border border-line p-4 sm:p-5 rounded-xl space-y-1 shadow-[var(--shadow-card)]">
             <div className="text-xs text-muted flex items-center gap-1.5">
-              <Dumbbell className="w-3.5 h-3.5 text-brand" />
+              <Dumbbell className="w-3.5 h-3.5 text-muted" />
               Workouts
             </div>
-            <div className="text-2xl font-mono font-bold text-ink tabular-nums">
+            <div className="text-2xl font-bold text-ink tabular-nums">
               {formatNumber(data?.totalWorkoutsCompleted || 0)}
             </div>
             <div className="text-xs text-muted">Completed</div>
@@ -128,21 +128,21 @@ export default function ProgressiveOverloadPage() {
 
           <div className="bg-surface border border-line p-4 sm:p-5 rounded-xl space-y-1 shadow-[var(--shadow-card)]">
             <div className="text-xs text-muted flex items-center gap-1.5">
-              <Layers className="w-3.5 h-3.5 text-blue-500" />
+              <Layers className="w-3.5 h-3.5 text-muted" />
               Exercises
             </div>
-            <div className="text-2xl font-mono font-bold text-ink tabular-nums">
+            <div className="text-2xl font-bold text-ink tabular-nums">
               {formatNumber(data?.trackedExercisesCount || 0)}
             </div>
             <div className="text-xs text-muted">Tracked</div>
           </div>
 
-          <div className="bg-surface border border-line p-4 sm:p-5 rounded-xl space-y-1 shadow-[var(--shadow-card)]">
+          <div className="bg-surface border border-l-[3px] border-l-brand border-line p-4 sm:p-5 rounded-xl space-y-1 shadow-[var(--shadow-card)]">
             <div className="text-xs text-muted flex items-center gap-1.5">
-              <Trophy className="w-3.5 h-3.5 text-amber-500" />
+              <Trophy className="w-3.5 h-3.5 text-brand" />
               Best est. 1RM
             </div>
-            <div className="text-2xl font-mono font-bold text-amber-500 tabular-nums">
+            <div className="text-2xl font-bold text-ink tabular-nums">
               {selectedEx ? formatKg(selectedEx.bestEstimated1RM) : '--'}
             </div>
             <div className="text-xs text-muted">Selected exercise</div>
@@ -150,10 +150,10 @@ export default function ProgressiveOverloadPage() {
 
           <div className="bg-surface border border-line p-4 sm:p-5 rounded-xl space-y-1 shadow-[var(--shadow-card)]">
             <div className="text-xs text-muted flex items-center gap-1.5">
-              <Zap className="w-3.5 h-3.5 text-emerald-500" />
+              <Zap className="w-3.5 h-3.5 text-muted" />
               Total volume
             </div>
-            <div className="text-2xl font-mono font-bold text-emerald-500 tabular-nums">
+            <div className="text-2xl font-bold text-ink tabular-nums">
               {selectedEx ? formatKg(selectedEx.totalVolumeAllTime) : '--'}
             </div>
             <div className="text-xs text-muted">All-time</div>
@@ -172,10 +172,10 @@ export default function ProgressiveOverloadPage() {
           <div className="lg:col-span-1 bg-surface border border-line rounded-xl p-4 sm:p-5 space-y-4 shadow-[var(--shadow-card)]">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-ink flex items-center gap-2">
-                <Dumbbell className="w-4 h-4 text-brand" />
+                <Dumbbell className="w-4 h-4 text-muted" />
                 Exercises
               </h2>
-              <span className="text-xs font-mono text-muted">
+              <span className="text-xs text-muted tabular-nums">
                 {filteredExercises.length}
               </span>
             </div>
@@ -207,25 +207,26 @@ export default function ProgressiveOverloadPage() {
                   const isSelected = ex.exerciseId === selectedExerciseId || ex.exerciseName === selectedEx?.exerciseName;
                   return (
                     <button
+                      type="button"
                       key={ex.exerciseId || ex.exerciseName}
                       onClick={() => handleSelectExercise(ex.exerciseId || ex.exerciseName)}
                       className={`w-full text-left p-3 rounded-lg border transition-colors flex items-center justify-between cursor-pointer ${
                         isSelected
-                          ? 'rr-alert-success font-medium'
-                          : 'border-line bg-surface-2 hover:border-line-strong text-ink'
+                          ? 'border-l-[3px] border-l-brand border-line-strong bg-surface-2 font-medium'
+                          : 'border-line bg-app/40 hover:border-line-strong text-ink'
                       }`}
                     >
                       <div className="space-y-0.5 truncate pr-2">
                         <div className="font-semibold text-xs sm:text-sm truncate text-ink">
                           {ex.exerciseName}
                         </div>
-                        <div className="text-xs font-mono text-muted flex items-center gap-2">
+                        <div className="text-xs text-muted flex items-center gap-2 tabular-nums">
                           <span>{ex.totalSessions} workouts</span>
                           <span>·</span>
-                          <span>1RM: <strong className="text-ink">{formatKg(ex.bestEstimated1RM)}</strong></span>
+                          <span>1RM: <strong className="text-ink-2 font-semibold">{formatKg(ex.bestEstimated1RM)}</strong></span>
                         </div>
                       </div>
-                      <ChevronRight className={`w-4 h-4 shrink-0 ${isSelected ? 'text-emerald-500' : 'text-muted'}`} />
+                      <ChevronRight className={`w-4 h-4 shrink-0 ${isSelected ? 'text-brand' : 'text-muted'}`} />
                     </button>
                   );
                 })}
@@ -238,11 +239,12 @@ export default function ProgressiveOverloadPage() {
             {!selectedEx ? (
               <div className="bg-surface border border-line rounded-xl p-10 text-center space-y-4">
                 <Dumbbell className="w-10 h-10 text-muted mx-auto" />
-                <h3 className="text-lg font-bold text-ink font-brand">Select an exercise</h3>
+                <h3 className="text-lg font-semibold text-ink">Select an exercise</h3>
                 <p className="text-sm text-ink-2 max-w-md mx-auto">
                   Log workouts to see your estimated 1RM trends and next-session weight targets.
                 </p>
                 <button
+                  type="button"
                   onClick={() => navigate('/workouts')}
                   className="px-5 py-2 rounded-lg bg-brand hover:bg-brand-hover text-white font-semibold text-xs cursor-pointer"
                 >
@@ -254,15 +256,15 @@ export default function ProgressiveOverloadPage() {
                 <div className="bg-surface border border-line rounded-xl p-5 sm:p-6 space-y-4 shadow-[var(--shadow-card)]">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <div className="text-xs font-medium text-emerald-500">
+                      <div className="text-xs font-medium text-brand-ink">
                         Selected exercise
                       </div>
-                      <h2 className="text-xl sm:text-2xl font-brand font-bold text-ink mt-0.5">
+                      <h2 className="text-xl sm:text-2xl font-bold text-ink mt-0.5">
                         {selectedEx.exerciseName}
                       </h2>
                     </div>
 
-                    <span className="px-3 py-1 rounded-md bg-surface-2 border border-line text-xs font-mono text-ink-2 self-start sm:self-auto">
+                    <span className="px-3 py-1 rounded-md bg-surface-2 border border-line text-xs text-ink-2 self-start sm:self-auto tabular-nums">
                       {selectedEx.totalSessions} workouts logged
                     </span>
                   </div>
@@ -270,20 +272,20 @@ export default function ProgressiveOverloadPage() {
                   {nextTarget && (
                     <div className="mt-4 pt-4 border-t border-line space-y-3">
                       <div className="flex items-center gap-2">
-                        <Target className="w-4 h-4 text-emerald-500" />
+                        <Target className="w-4 h-4 text-brand" />
                         <h3 className="text-xs font-semibold text-ink">
                           Next workout targets
                         </h3>
                       </div>
 
                       <p className="text-xs text-ink-2 leading-relaxed">
-                        Aim for one of these goals next session:
+                        Aim for one of these targets next session:
                       </p>
 
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
                         <div className="bg-surface-2 border border-line rounded-lg p-3 space-y-1">
-                          <div className="text-xs font-semibold text-emerald-500">Add weight</div>
-                          <div className="text-base font-mono font-bold text-ink tabular-nums">
+                          <div className="text-xs font-semibold text-brand-ink">Add weight</div>
+                          <div className="text-base font-bold text-ink tabular-nums">
                             {nextTarget.loadProgression.targetWeightKg} kg × {nextTarget.loadProgression.targetReps}
                           </div>
                           <div className="text-xs text-muted leading-tight">
@@ -292,8 +294,8 @@ export default function ProgressiveOverloadPage() {
                         </div>
 
                         <div className="bg-surface-2 border border-line rounded-lg p-3 space-y-1">
-                          <div className="text-xs font-semibold text-blue-500">Add reps</div>
-                          <div className="text-base font-mono font-bold text-ink tabular-nums">
+                          <div className="text-xs font-semibold text-ink-2">Add reps</div>
+                          <div className="text-base font-bold text-ink tabular-nums">
                             {nextTarget.repProgression.targetWeightKg} kg × {nextTarget.repProgression.targetReps}
                           </div>
                           <div className="text-xs text-muted leading-tight">
@@ -302,8 +304,8 @@ export default function ProgressiveOverloadPage() {
                         </div>
 
                         <div className="bg-surface-2 border border-line rounded-lg p-3 space-y-1">
-                          <div className="text-xs font-semibold text-purple-500">More volume</div>
-                          <div className="text-base font-mono font-bold text-ink tabular-nums">
+                          <div className="text-xs font-semibold text-ink-2">More volume</div>
+                          <div className="text-base font-bold text-ink tabular-nums">
                             {nextTarget.volumeProgression.targetWeightKg} kg × {nextTarget.volumeProgression.targetReps}
                           </div>
                           <div className="text-xs text-muted leading-tight">
@@ -318,10 +320,10 @@ export default function ProgressiveOverloadPage() {
                 <div className="bg-surface border border-line rounded-xl p-5 sm:p-6 space-y-4 shadow-[var(--shadow-card)]">
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-semibold text-ink flex items-center gap-2">
-                      <LineChart className="w-4 h-4 text-emerald-500" />
+                      <LineChart className="w-4 h-4 text-muted" />
                       Session history
                     </h3>
-                    <span className="text-xs font-mono text-muted">
+                    <span className="text-xs text-muted tabular-nums">
                       {historyList.length} sessions
                     </span>
                   </div>
@@ -340,7 +342,7 @@ export default function ProgressiveOverloadPage() {
                             key={hist.workoutId || idx}
                             className={`p-4 rounded-xl border transition-colors ${
                               isOverloaded
-                                ? 'bg-emerald-500/5 border-emerald-500/30'
+                                ? 'bg-surface-2 border-l-[3px] border-l-brand border-line-strong'
                                 : 'bg-surface-2 border-line'
                             }`}
                           >
@@ -349,39 +351,39 @@ export default function ProgressiveOverloadPage() {
                                 <div className="text-sm font-semibold text-ink flex items-center gap-2 flex-wrap">
                                   <span>{hist.workoutTitle || 'Workout'}</span>
                                   {isOverloaded && (
-                                    <span className="px-2 py-0.5 rounded text-[11px] font-mono font-semibold rr-alert-success">
+                                    <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-[var(--accent-soft)] border border-[var(--accent-border)] text-brand-ink tabular-nums">
                                       +{hist.deltaPercent > 0 ? `${hist.deltaPercent}%` : 'Progress'}
                                     </span>
                                   )}
                                   {isMaintained && (
-                                    <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-surface border border-line text-muted">
+                                    <span className="px-2 py-0.5 rounded text-[11px] bg-surface border border-line text-muted">
                                       Maintained
                                     </span>
                                   )}
                                 </div>
-                                <div className="text-xs font-mono text-muted mt-0.5">
+                                <div className="text-xs text-muted mt-0.5 tabular-nums">
                                   {hist.date} · {hist.setsCount} sets
                                 </div>
                               </div>
 
-                              <div className="flex items-center gap-4 text-right">
+                              <div className="flex items-center gap-4 text-right tabular-nums">
                                 <div>
                                   <div className="text-[11px] text-muted">Top set</div>
-                                  <div className="text-sm font-bold text-ink font-mono tabular-nums">
+                                  <div className="text-sm font-bold text-ink">
                                     {hist.topWeightKg}kg × {hist.topReps}
                                   </div>
                                 </div>
 
                                 <div>
                                   <div className="text-[11px] text-muted">Est. 1RM</div>
-                                  <div className="text-sm font-bold text-emerald-500 font-mono tabular-nums">
+                                  <div className="text-sm font-bold text-brand-ink">
                                     {formatKg(hist.estimated1RM)}
                                   </div>
                                 </div>
 
                                 <div>
                                   <div className="text-[11px] text-muted">Volume</div>
-                                  <div className="text-sm font-bold text-ink-2 font-mono tabular-nums">
+                                  <div className="text-sm font-bold text-ink-2">
                                     {formatKg(hist.volumeKg)}
                                   </div>
                                 </div>
@@ -393,7 +395,7 @@ export default function ProgressiveOverloadPage() {
                                 {hist.sets.map((s, sIdx) => (
                                   <span
                                     key={sIdx}
-                                    className="px-2 py-1 rounded bg-surface border border-line text-xs font-mono text-ink-2 tabular-nums"
+                                    className="px-2 py-1 rounded bg-surface border border-line text-xs text-ink-2 tabular-nums"
                                   >
                                     #{s.setNumber}: <strong className="text-ink">{s.weightKg}kg</strong> × {s.repsCompleted}
                                   </span>
@@ -410,19 +412,19 @@ export default function ProgressiveOverloadPage() {
                 {Array.isArray(data?.weeklyTrends) && data.weeklyTrends.length > 0 && (
                   <div className="bg-surface border border-line rounded-xl p-5 sm:p-6 space-y-3 shadow-[var(--shadow-card)]">
                     <h3 className="text-sm font-semibold text-ink flex items-center gap-2">
-                      <TrendingUp className="w-4 h-4 text-brand" />
+                      <TrendingUp className="w-4 h-4 text-muted" />
                       Weekly total volume (last 8 weeks)
                     </h3>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
                       {data.weeklyTrends.map((wTrend) => (
                         <div
                           key={wTrend.week}
-                          className="p-3 rounded-lg bg-surface-2 border border-line text-center space-y-0.5"
+                          className="p-3 rounded-lg bg-surface-2 border border-line text-center space-y-0.5 tabular-nums"
                         >
-                          <div className="text-xs font-mono text-muted">
+                          <div className="text-xs text-muted">
                             {wTrend.week}
                           </div>
-                          <div className="text-base font-bold text-ink font-mono tabular-nums">
+                          <div className="text-base font-bold text-ink">
                             {formatKg(wTrend.volumeKg)}
                           </div>
                         </div>

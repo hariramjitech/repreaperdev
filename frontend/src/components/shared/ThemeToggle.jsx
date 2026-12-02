@@ -20,12 +20,12 @@ export function ThemeToggle({ showLabel = false, className }) {
     >
       {isDark ? (
         <>
-          <Sun className="w-4 h-4 text-amber-400 shrink-0" />
+          <Sun className="w-4 h-4 shrink-0" />
           {showLabel && <span>Light mode</span>}
         </>
       ) : (
         <>
-          <Moon className="w-4 h-4 text-ink-2 shrink-0" />
+          <Moon className="w-4 h-4 shrink-0" />
           {showLabel && <span>Dark mode</span>}
         </>
       )}

@@ -253,7 +253,7 @@ export default function CatalogManagementPage() {
         <header className="flex flex-col gap-3 border-b border-line pb-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="mb-1 text-xs font-semibold text-brand-ink">Admin workspace</p>
-            <h1 className="text-2xl font-bold font-brand text-ink sm:text-3xl">Catalogue management</h1>
+            <h1 className="text-2xl font-bold font-display text-ink sm:text-3xl">Catalogue management</h1>
             <p className="mt-1.5 text-sm text-muted">Changes apply to athlete workouts and nutrition logs right away.</p>
           </div>
           <Link to="/nutrition" className="text-sm font-semibold text-ink-2 hover:text-ink">Back to nutrition</Link>
@@ -406,7 +406,7 @@ export default function CatalogManagementPage() {
                   <article key={template._id} className="rounded-[12px] border border-line bg-surface p-4">
                     <div className="flex items-start justify-between gap-3">
                       <div><h3 className="font-bold text-ink">{template.name}</h3><p className="mt-1 text-xs text-muted">{template.splitType} · {template.daysPerWeek} days</p></div>
-                      <span className={`rounded-[5px] px-2 py-0.5 text-xs font-medium ${template.isArchived ? 'bg-surface-2 border border-line text-muted' : 'rr-alert-success'}`}>{template.isArchived ? 'Archived' : 'Active'}</span>
+                      <span className={`rounded-[5px] border px-2 py-0.5 text-xs font-medium ${template.isArchived ? 'bg-surface-2 border-line text-muted' : 'bg-brand/10 border-brand/30 text-brand-ink'}`}>{template.isArchived ? 'Archived' : 'Active'}</span>
                     </div>
                     <p className="mt-3 line-clamp-2 text-xs text-ink-2">{template.description}</p>
                     <div className="mt-4 flex gap-2">

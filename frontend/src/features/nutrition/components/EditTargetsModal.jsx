@@ -28,7 +28,7 @@ export function EditTargetsModal({
         <div className="flex items-center justify-between border-b border-line pb-3.5">
           <div className="flex items-center gap-2">
             <Target className="w-5 h-5 text-brand" />
-            <h3 className="text-base font-bold text-ink font-brand">Edit daily targets</h3>
+            <h3 className="text-base font-semibold text-ink">Edit daily targets</h3>
           </div>
           <button
             type="button"
@@ -57,7 +57,7 @@ export function EditTargetsModal({
 
           <div className="grid grid-cols-3 gap-2.5">
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-[var(--success-ink)] block">
+              <label className="text-xs font-semibold text-ink-2 block">
                 Protein (g)
               </label>
               <input
@@ -66,12 +66,12 @@ export function EditTargetsModal({
                 min="0"
                 max="1000"
                 {...register('protein', { valueAsNumber: true })}
-                className="w-full min-h-[44px] bg-input border border-line-strong rounded-[10px] px-3 text-xs sm:text-sm text-ink focus:outline-none focus:border-brand"
+                className="w-full min-h-[44px] bg-input border border-line-strong rounded-lg px-3 text-xs sm:text-sm text-ink focus:outline-none focus:border-brand"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-[var(--warn-ink)] block">
+              <label className="text-xs font-semibold text-ink-2 block">
                 Carbs (g)
               </label>
               <input
@@ -80,12 +80,12 @@ export function EditTargetsModal({
                 min="0"
                 max="2000"
                 {...register('carbs', { valueAsNumber: true })}
-                className="w-full min-h-[44px] bg-input border border-line-strong rounded-[10px] px-3 text-xs sm:text-sm text-ink focus:outline-none focus:border-brand"
+                className="w-full min-h-[44px] bg-input border border-line-strong rounded-lg px-3 text-xs sm:text-sm text-ink focus:outline-none focus:border-brand"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-[var(--info-ink)] block">
+              <label className="text-xs font-semibold text-ink-2 block">
                 Fat (g)
               </label>
               <input
@@ -94,7 +94,7 @@ export function EditTargetsModal({
                 min="0"
                 max="1000"
                 {...register('fat', { valueAsNumber: true })}
-                className="w-full min-h-[44px] bg-input border border-line-strong rounded-[10px] px-3 text-xs sm:text-sm text-ink focus:outline-none focus:border-brand"
+                className="w-full min-h-[44px] bg-input border border-line-strong rounded-lg px-3 text-xs sm:text-sm text-ink focus:outline-none focus:border-brand"
               />
             </div>
           </div>

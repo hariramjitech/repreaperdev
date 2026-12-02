@@ -4,6 +4,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { X, Search, Dumbbell, Plus, Loader2, Activity } from 'lucide-react';
 import { exerciseService } from '../../../services/api';
 import { matchesExerciseSearch } from '../../../utils/exerciseSearch';
+import { getTargetMuscleNames } from '../../../utils/exerciseFormatters';
 import InteractiveMuscleMap from '../../../components/shared/InteractiveMuscleMap';
 import { getMuscleRegionById } from '../../../components/shared/muscleRegions';
 
@@ -22,19 +23,40 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
   const [discoverError, setDiscoverError] = useState('');
   const listParentRef = useRef(null);
 
+  const activeRegion = selectedDiagramMuscle ? getMuscleRegionById(selectedDiagramMuscle) : null;
+
   const {
     data: fetchedExercises = [],
     isLoading: loading,
     error: queryError,
   } = useQuery({
-    queryKey: ['exercise-picker', selectedDiagramMuscle || 'ALL'],
+    queryKey: [
+      'exercise-picker',
+      selectedDiagramMuscle || 'ALL',
+      selectedCategory,
+      selectedEquipment,
+    ],
     enabled: isOpen,
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
       const params = { limit: 200 };
       const region = selectedDiagramMuscle ? getMuscleRegionById(selectedDiagramMuscle) : null;
-      if (region?.query?.search) {
+      if (region?.query?.primaryMuscle) {
+        params.primaryMuscle = region.query.primaryMuscle;
+      } else if (region?.query?.search) {
         params.search = region.query.search;
+      } else if (selectedCategory !== 'ALL') {
+        params.primaryMuscle = selectedCategory;
+      }
+      if (selectedEquipment !== 'ALL') {
+        params.equipmentRequired =
+          selectedEquipment === 'DUMBBELL'
+            ? 'DUMBBELLS'
+            : selectedEquipment === 'CABLE'
+              ? 'CABLES'
+              : selectedEquipment === 'MACHINE'
+                ? 'MACHINES'
+                : selectedEquipment;
       }
       const res = await exerciseService.list(params);
       const list = res?.data?.exercises || res?.exercises || [];
@@ -57,16 +79,17 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
       const equip = (ex.equipmentRequired || ex.equipment || '').toUpperCase();
       const category = (ex.category || '').toUpperCase();
       const primaryMuscle = (ex.primaryMuscle || '').toUpperCase();
-      const muscles = (ex.targetMuscleGroups || []).join(' ').toUpperCase();
+      const muscles = getTargetMuscleNames(ex).join(' ').toUpperCase();
 
       if (search.trim()) {
         const q = search.toLowerCase();
         const matchesQuery =
-          matchesExerciseSearch(name, search) ||
+          matchesExerciseSearch(ex, search) ||
           name.toLowerCase().includes(q) ||
           aliases.toLowerCase().includes(q) ||
           equip.toLowerCase().includes(q) ||
-          primaryMuscle.toLowerCase().includes(q);
+          primaryMuscle.toLowerCase().includes(q) ||
+          muscles.toLowerCase().includes(q);
         if (!matchesQuery) return false;
       }
 
@@ -120,11 +143,11 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
       <div className="rr-modal w-full max-w-2xl overflow-hidden flex flex-col h-[88vh]">
         <div className="p-4 sm:p-5 border-b border-line flex items-center justify-between shrink-0 gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg rr-alert-danger flex items-center justify-center">
-              <Dumbbell className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-lg bg-surface-2 border border-line flex items-center justify-center text-ink-2">
+              <Dumbbell className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-base sm:text-lg font-brand font-bold text-ink">
+              <h3 className="text-base sm:text-lg font-semibold text-ink">
                 Add exercise
               </h3>
               <p className="text-xs text-muted">
@@ -211,7 +234,7 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
         </div>
 
         {showBodyMap && (
-          <div className="shrink-0 px-3 sm:px-4 pt-3 pb-2 border-b border-line max-h-[40vh] overflow-y-auto">
+          <div className="shrink-0 px-3 sm:px-4 pt-3 pb-2 border-b border-line max-h-[42dvh] overflow-y-auto">
             <InteractiveMuscleMap
               compact
               selectedMuscleId={selectedDiagramMuscle}
@@ -220,6 +243,21 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
                 setSelectedCategory('ALL');
               }}
             />
+          </div>
+        )}
+
+        {activeRegion && (
+          <div className="px-4 py-2 border-b border-line bg-[var(--accent-soft)] flex items-center justify-between gap-2 text-xs shrink-0">
+            <span className="text-ink font-medium truncate">
+              Body map filter: <strong className="text-brand-ink">{activeRegion.label}</strong> ({filteredExercises.length})
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedDiagramMuscle(null)}
+              className="px-2 py-0.5 rounded bg-surface border border-line text-ink-2 hover:text-ink font-medium cursor-pointer shrink-0"
+            >
+              Clear
+            </button>
           </div>
         )}
 

@@ -72,7 +72,7 @@ export const LeaderboardPage = () => {
       case 'BLOOD_OVERLORD':
       case 'Scarlet Sovereign':
       case 'SCARLET_SOVEREIGN':
-        return 'text-brand border-brand/50 bg-brand/15';
+        return 'text-brand-ink border-brand/45 bg-brand/10';
       case 'Gore Executioner':
       case 'GORE_EXECUTIONER':
       case 'Blood Forger':
@@ -85,12 +85,11 @@ export const LeaderboardPage = () => {
       case 'GRIM_REAPER':
       case 'Obsidian Overlord':
       case 'OBSIDIAN_OVERLORD':
-        return 'text-brand border-brand/35 bg-brand/10';
+        return 'text-brand-ink border-brand/30 bg-brand/5';
       case 'Gold Gladiator':
       case 'GOLD_GLADIATOR':
       case 'Bronze Berserker':
       case 'BRONZE_BERSERKER':
-        return 'rr-alert-warn';
       case 'Silver Slayer':
       case 'SILVER_SLAYER':
       case 'Iron Initiate':
@@ -141,9 +140,9 @@ export const LeaderboardPage = () => {
 
         {/* Top 3 Podium Cards */}
         {!loading && records.length >= 3 && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1 items-stretch">
             {/* Rank 2 */}
-            <Card className="text-center flex flex-col justify-between order-2 sm:order-1 sm:translate-y-2">
+            <Card className="text-center flex flex-col justify-between order-2 sm:order-1">
               <div>
                 <div className="w-10 h-10 rounded-[9px] bg-surface-2 border border-line-strong mx-auto flex items-center justify-center font-mono font-bold text-ink-2 text-sm mb-2.5 tabular-nums">
                   #2
@@ -157,12 +156,12 @@ export const LeaderboardPage = () => {
               </div>
               <div className="font-mono text-2xl font-bold text-ink mt-4 tabular-nums">
                 {formatNumber(getScore(records[1]))}{' '}
-                <span className="text-xs text-brand-ink font-semibold">{getScoreLabel()}</span>
+                <span className="text-xs text-muted font-semibold">{getScoreLabel()}</span>
               </div>
             </Card>
 
             {/* Rank 1 */}
-            <Card className="border-2 border-brand text-center flex flex-col justify-between order-1 sm:order-2">
+            <Card className="border-brand/50 text-center flex flex-col justify-between order-1 sm:order-2">
               <div>
                 <div className="w-11 h-11 rounded-[9px] bg-brand mx-auto flex items-center justify-center text-white mb-2.5">
                   <Trophy className="w-5 h-5" />
@@ -170,7 +169,7 @@ export const LeaderboardPage = () => {
                 <span className="text-xs font-semibold text-brand-ink">
                   #1 Leader
                 </span>
-                <div className="font-brand text-lg font-bold text-ink mt-1 truncate max-w-full px-1">
+                <div className="text-lg font-bold text-ink mt-1 truncate max-w-full px-1">
                   {records[0]?.handle || 'Leader'}
                 </div>
                 <div className="text-xs text-muted mt-0.5 truncate">
@@ -184,7 +183,7 @@ export const LeaderboardPage = () => {
             </Card>
 
             {/* Rank 3 */}
-            <Card className="text-center flex flex-col justify-between order-3 sm:order-3 sm:translate-y-3">
+            <Card className="text-center flex flex-col justify-between order-3 sm:order-3">
               <div>
                 <div className="w-10 h-10 rounded-[9px] bg-surface-2 border border-line-strong mx-auto flex items-center justify-center font-mono font-bold text-ink-2 text-sm mb-2.5 tabular-nums">
                   #3
@@ -198,7 +197,7 @@ export const LeaderboardPage = () => {
               </div>
               <div className="font-mono text-2xl font-bold text-ink mt-4 tabular-nums">
                 {formatNumber(getScore(records[2]))}{' '}
-                <span className="text-xs text-brand-ink font-semibold">{getScoreLabel()}</span>
+                <span className="text-xs text-muted font-semibold">{getScoreLabel()}</span>
               </div>
             </Card>
           </div>
@@ -234,7 +233,7 @@ export const LeaderboardPage = () => {
                   {records.map((entry, idx) => (
                     <tr key={entry.id || idx} className="hover:bg-surface-2/60 transition-colors">
                       <td className="py-3.5 px-3 sm:px-4 text-center font-mono font-bold text-sm tabular-nums">
-                        <span className={idx < 3 ? 'text-brand' : 'text-muted'}>
+                        <span className={idx < 3 ? 'text-brand-ink' : 'text-muted'}>
                           #{entry.rank || idx + 1}
                         </span>
                       </td>
@@ -278,7 +277,7 @@ export const LeaderboardPage = () => {
 
                       <td className="py-3.5 px-3 sm:px-4 text-right font-mono font-bold text-ink tabular-nums text-sm shrink-0">
                         <span>{formatNumber(getScore(entry))}</span>{' '}
-                        <span className="text-xs text-brand font-semibold">
+                        <span className="text-xs text-brand-ink font-semibold">
                           {getScoreLabel()}
                         </span>
                       </td>

@@ -10,6 +10,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { formatNumber } from '../../../utils/formatters';
+import { formatEntryMeasure } from '../utils/portionMeasure';
 
 export function NutritionHistoryView({
   historyData,
@@ -27,44 +28,44 @@ export function NutritionHistoryView({
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-        <div className="bg-surface border border-line p-4 sm:p-5 rounded-[12px] space-y-1">
+        <div className="bg-surface border border-line p-4 sm:p-5 rounded-xl space-y-1 shadow-[var(--shadow-card)]">
           <div className="text-xs font-medium text-muted flex items-center gap-1.5">
-            <Calendar className="w-3.5 h-3.5 text-brand" />
+            <Calendar className="w-3.5 h-3.5 text-muted" />
             Days tracked
           </div>
-          <div className="text-2xl sm:text-3xl font-brand font-bold text-ink tabular-nums">
+          <div className="text-2xl sm:text-3xl font-bold text-ink tabular-nums">
             {historyData?.summary?.daysTracked || 0} / 14
           </div>
           <div className="text-xs text-muted">Days with logged food</div>
         </div>
 
-        <div className="bg-surface border border-line p-4 sm:p-5 rounded-[12px] space-y-1">
+        <div className="bg-surface border border-line p-4 sm:p-5 rounded-xl space-y-1 shadow-[var(--shadow-card)]">
           <div className="text-xs font-medium text-muted flex items-center gap-1.5">
-            <Flame className="w-3.5 h-3.5 text-[var(--warn-ink)]" />
+            <Flame className="w-3.5 h-3.5 text-brand" />
             Average calories
           </div>
-          <div className="text-2xl sm:text-3xl font-brand font-bold text-[var(--warn-ink)] tabular-nums">
+          <div className="text-2xl sm:text-3xl font-bold text-ink tabular-nums">
             {formatNumber(historyData?.summary?.averageCalories || 0)} kcal
           </div>
           <div className="text-xs text-muted">Average daily intake</div>
         </div>
 
-        <div className="bg-surface border border-line p-4 sm:p-5 rounded-[12px] space-y-1">
+        <div className="bg-surface border border-line p-4 sm:p-5 rounded-xl space-y-1 shadow-[var(--shadow-card)]">
           <div className="text-xs font-medium text-muted flex items-center gap-1.5">
-            <Zap className="w-3.5 h-3.5 text-[var(--success-ink)]" />
+            <Zap className="w-3.5 h-3.5 text-muted" />
             Average protein
           </div>
-          <div className="text-2xl sm:text-3xl font-brand font-bold text-[var(--success-ink)] tabular-nums">
+          <div className="text-2xl sm:text-3xl font-bold text-ink tabular-nums">
             {historyData?.summary?.averageProtein || 0} g
           </div>
           <div className="text-xs text-muted">Average daily protein</div>
         </div>
       </div>
 
-      <div className="bg-surface border border-line rounded-[12px] p-5 sm:p-6 space-y-4">
+      <div className="bg-surface border border-line rounded-xl p-5 sm:p-6 space-y-4 shadow-[var(--shadow-card)]">
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <h3 className="text-sm sm:text-base font-bold text-ink font-brand flex items-center gap-2">
-            <History className="w-4 h-4 text-brand" />
+          <h3 className="text-sm sm:text-base font-semibold text-ink flex items-center gap-2">
+            <History className="w-4 h-4 text-muted" />
             <span>14-day nutrition log</span>
           </h3>
           <span className="text-xs text-muted">Select a day to view or log meals</span>
@@ -108,37 +109,37 @@ export function NutritionHistoryView({
                         </span>
                         <span className="text-xs font-mono text-muted">({day.dateKey})</span>
                         {day.hasEntries ? (
-                          <span className="px-2 py-0.5 rounded-[5px] text-xs font-mono font-semibold rr-alert-success">
+                          <span className="px-2 py-0.5 rounded text-xs font-medium bg-surface border border-line text-ink-2 tabular-nums">
                             {day.entriesCount} items
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 rounded-[5px] text-xs font-mono bg-surface text-muted border border-line">
+                          <span className="px-2 py-0.5 rounded text-xs bg-surface text-muted border border-line">
                             No entries
                           </span>
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs text-muted font-mono tabular-nums">
+                      <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs text-muted tabular-nums">
                         <span>
                           Calories: <strong className="text-ink">{day.totalCalories}</strong> / {day.targetCalories} kcal ({calRatio}%)
                         </span>
                         <span>·</span>
                         <span>
-                          Protein: <strong className="text-[var(--success-ink)]">{day.totalProtein}g</strong> / {day.targetProtein}g
+                          Protein: <strong className="text-ink">{day.totalProtein}g</strong> / {day.targetProtein}g
                         </span>
                         <span>·</span>
                         <span>
-                          Carbs: <strong className="text-[var(--warn-ink)]">{day.totalCarbs}g</strong>
+                          Carbs: <strong className="text-ink-2">{day.totalCarbs}g</strong>
                         </span>
                         <span>·</span>
                         <span>
-                          Fat: <strong className="text-[var(--info-ink)]">{day.totalFat}g</strong>
+                          Fat: <strong className="text-ink-2">{day.totalFat}g</strong>
                         </span>
                         {day.waterConsumedMl > 0 && (
                           <>
                             <span>·</span>
                             <span>
-                              Water: <strong className="text-[var(--info-ink)]">{day.waterConsumedMl}ml</strong>
+                              Water: <strong className="text-ink-2">{day.waterConsumedMl}ml</strong>
                             </span>
                           </>
                         )}
@@ -152,7 +153,7 @@ export function NutritionHistoryView({
                           onClick={() => onCopyDayMeals(day.dateKey)}
                           disabled={copyingMeals}
                           title={`Copy all meals from ${dateFormatted} to today's log`}
-                          className="min-h-[38px] px-3 py-1.5 rounded-[9px] rr-alert-success text-xs font-semibold transition-opacity hover:opacity-90 cursor-pointer flex items-center gap-1.5"
+                          className="min-h-[38px] px-3 py-1.5 rounded-lg bg-surface hover:bg-surface-3 border border-line text-xs font-semibold text-ink transition-colors cursor-pointer flex items-center gap-1.5"
                         >
                           <Copy className="w-3.5 h-3.5" />
                           <span className="hidden sm:inline">Copy to today</span>
@@ -162,7 +163,7 @@ export function NutritionHistoryView({
                         type="button"
                         onClick={() => onToggleExpandDay(day.dateKey)}
                         title={isExpanded ? 'Hide items' : 'View items'}
-                        className="min-h-[38px] px-3 py-1.5 rounded-[9px] bg-surface hover:bg-surface-3 border border-line text-xs font-semibold text-ink-2 hover:text-ink transition-colors cursor-pointer flex items-center gap-1.5"
+                        className="min-h-[38px] px-3 py-1.5 rounded-lg bg-surface hover:bg-surface-3 border border-line text-xs font-semibold text-ink-2 hover:text-ink transition-colors cursor-pointer flex items-center gap-1.5"
                       >
                         <span>{isExpanded ? 'Hide' : 'View items'}</span>
                         {isExpanded ? (
@@ -174,7 +175,7 @@ export function NutritionHistoryView({
                       <button
                         type="button"
                         onClick={() => onEditDay(day.dateKey)}
-                        className="min-h-[38px] px-3.5 py-1.5 rounded-[9px] bg-brand/10 hover:bg-brand/20 border border-brand/35 text-xs font-semibold text-brand-ink transition-colors cursor-pointer flex items-center gap-1.5"
+                        className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-brand hover:bg-brand-hover text-xs font-semibold text-white transition-colors cursor-pointer flex items-center gap-1.5"
                       >
                         <span>Edit</span>
                       </button>
@@ -198,8 +199,8 @@ export function NutritionHistoryView({
                               <div key={phase.id} className="bg-surface rounded-[10px] p-3.5 border border-line space-y-2">
                                 <div className="flex items-center justify-between text-xs font-semibold text-muted border-b border-line pb-1.5 tabular-nums">
                                   <span className="text-ink">{phase.name}</span>
-                                  <span className="font-mono">
-                                    {pCalories} kcal · <strong className="text-[var(--success-ink)]">{pProtein}g P</strong>
+                                  <span>
+                                    {pCalories} kcal · <strong className="text-ink">{pProtein}g P</strong>
                                   </span>
                                 </div>
                                 <div className="divide-y divide-line">
@@ -207,14 +208,14 @@ export function NutritionHistoryView({
                                     <div key={item._id || `${item.name}-${idx}`} className="py-2 flex items-center justify-between text-xs">
                                       <div className="min-w-0 pr-2">
                                         <div className="font-semibold text-ink truncate">{item.name}</div>
-                                        <div className="text-xs font-mono text-muted">
-                                          {item.quantity !== 1 ? `${item.quantity} × ` : ''}{item.portion}
+                                        <div className="text-xs text-muted">
+                                          {formatEntryMeasure(item)}
                                         </div>
                                       </div>
-                                      <div className="text-right font-mono text-xs text-ink-2 shrink-0 tabular-nums">
+                                      <div className="text-right text-xs text-ink-2 shrink-0 tabular-nums">
                                         <span className="font-bold text-ink">{item.calories} kcal</span>
                                         <div className="text-[11px] text-muted">
-                                          <span className="text-[var(--success-ink)]">{item.protein}P</span> · <span className="text-[var(--warn-ink)]">{item.carbs}C</span> · <span className="text-[var(--info-ink)]">{item.fat}F</span>
+                                          {item.protein}P · {item.carbs}C · {item.fat}F
                                         </div>
                                       </div>
                                     </div>

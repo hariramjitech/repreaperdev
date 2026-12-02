@@ -2,7 +2,7 @@ const { ProfileModel } = require('../models/profile.model');
 const { UserModel, UserRoles } = require('../models/user.model');
 const { buildEnrichedProfilePayload } = require('../constants/ranks.constants');
 const progressionService = require('./progression.service');
-const { cascadeDeleteUser } = require('./userDeletion.service');
+const { cascadeDeleteUser, isClerkUserDeleted } = require('./userDeletion.service');
 const ApiError = require('../utils/ApiError');
 
 // ───────────────── Equipment Access Values ─────────────────
@@ -18,6 +18,41 @@ const VALID_EQUIPMENT = [
   'PULL_UP_BAR',
   'FULL_GYM',
 ];
+
+/**
+ * Ensures a display name is unique (case-insensitive). If the conflicting profile
+ * belongs to an orphaned user whose Clerk account no longer exists, purges that
+ * stale user so the display name can be reclaimed.
+ */
+async function ensureDisplayNameAvailable(trimmed, excludeProfileId) {
+  const existing = await ProfileModel.findOne({
+    displayName: { $regex: new RegExp(`^${escapeRegex(trimmed)}$`, 'i') },
+    _id: { $ne: excludeProfileId },
+  }).lean();
+
+  if (!existing) return;
+
+  const ownerUser = existing.userId
+    ? await UserModel.findById(existing.userId).lean()
+    : null;
+
+  if (!ownerUser) {
+    await ProfileModel.deleteOne({ _id: existing._id });
+    return;
+  }
+
+  if (await isClerkUserDeleted(ownerUser)) {
+    await cascadeDeleteUser(ownerUser._id, {
+      deleteClerk: false,
+      allowDeleteSuperAdmin: true,
+      writeAuditLog: false,
+      reason: 'Auto-cleanup of orphaned user deleted in Clerk',
+    });
+    return;
+  }
+
+  throw ApiError.conflict('That display name is already taken. Please choose another.');
+}
 
 // ───────────────── Profile Service ─────────────────
 
@@ -98,13 +133,7 @@ async function updateProfile(userId, updates, isMinor) {
     }
 
     // Check uniqueness (case-insensitive)
-    const existing = await ProfileModel.findOne({
-      displayName: { $regex: new RegExp(`^${escapeRegex(trimmed)}$`, 'i') },
-      _id: { $ne: profile._id },
-    }).lean();
-    if (existing) {
-      throw ApiError.conflict('That display name is already taken. Please choose another.');
-    }
+    await ensureDisplayNameAvailable(trimmed, profile._id);
 
     profile.displayName = trimmed;
   }
@@ -225,13 +254,7 @@ async function completeOnboarding(userId, data, isMinor) {
   // Display name uniqueness check (if provided)
   if (data.displayName) {
     const trimmed = data.displayName.trim();
-    const existing = await ProfileModel.findOne({
-      displayName: { $regex: new RegExp(`^${escapeRegex(trimmed)}$`, 'i') },
-      _id: { $ne: profile._id },
-    }).lean();
-    if (existing) {
-      throw ApiError.conflict('That display name is already taken. Please choose another.');
-    }
+    await ensureDisplayNameAvailable(trimmed, profile._id);
     profile.displayName = trimmed;
   }
 

@@ -53,7 +53,7 @@ export function getClerkAppearance(isLight = false) {
       },
       header: { marginBottom: '0.75rem' },
       headerTitle: {
-        fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+        fontFamily: "'Inter', sans-serif",
         fontSize: '1.125rem',
         fontWeight: '700',
         color: ink,

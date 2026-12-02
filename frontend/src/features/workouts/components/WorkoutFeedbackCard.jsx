@@ -1,5 +1,6 @@
-import React from 'react';
-import { Skull } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Skull, Sparkles, Loader2, RefreshCw } from 'lucide-react';
+import { workoutService } from '../../../services/api';
 import { buildDeterministicSessionFeedback } from '../utils/sessionFeedback';
 
 function renderInlineMarkdown(text) {
@@ -32,7 +33,7 @@ function MarkdownContent({ content }) {
     if (heading) {
       const HeadingTag = `h${Math.min(4, heading[1].length)}`;
       blocks.push(
-        <HeadingTag key={`heading-${index}`} className="font-brand font-bold text-ink text-sm sm:text-base mt-3 mb-1">
+        <HeadingTag key={`heading-${index}`} className="font-semibold text-ink text-sm sm:text-base mt-3 mb-1">
           {renderInlineMarkdown(heading[2])}
         </HeadingTag>
       );
@@ -47,7 +48,7 @@ function MarkdownContent({ content }) {
         index += 1;
       }
       blocks.push(
-        <ul key={`list-${index}`} className="list-disc space-y-1 pl-5 text-xs sm:text-sm text-ink-2">
+        <ul key={`list-${index}`} className="list-disc space-y-1.5 pl-5 text-xs sm:text-sm text-ink-2">
           {items.map((item, itemIndex) => <li key={itemIndex}>{renderInlineMarkdown(item)}</li>)}
         </ul>
       );
@@ -75,30 +76,119 @@ function MarkdownContent({ content }) {
   return <div className="space-y-2.5">{blocks}</div>;
 }
 
-export function WorkoutFeedbackCard({ workout }) {
-  const feedback = buildDeterministicSessionFeedback(workout);
+export function WorkoutFeedbackCard({ workout, autoAnalyze = false }) {
+  const [aiVerdict, setAiVerdict] = useState(workout?.aiVerdict || '');
+  const [loadingAi, setLoadingAi] = useState(false);
+  const [aiError, setAiError] = useState('');
+
+  const deterministicFeedback = buildDeterministicSessionFeedback(workout);
+
+  const requestAiVerdict = useCallback(async () => {
+    if (!workout || workout.status !== 'COMPLETED' || loadingAi) return;
+    setLoadingAi(true);
+    setAiError('');
+    try {
+      const res = await workoutService.analyze({
+        workoutId: workout._id,
+        session: {
+          _id: workout._id,
+          title: workout.title,
+          totalVolumeKg: workout.totalVolumeKg,
+          totalSetsCount: workout.totalSetsCount,
+          durationSeconds: workout.durationSeconds,
+          perceivedRpe: workout.perceivedRpe,
+          effortMultiplier: workout.effortMultiplier,
+          intensityNumber: workout.intensityNumber,
+          exercises: workout.exercises,
+          completionResult: workout.completionResult,
+        },
+      });
+      const verdict = res?.data?.verdict || res?.verdict;
+      if (verdict) {
+        setAiVerdict(verdict);
+      }
+    } catch (err) {
+      setAiError(err?.message || 'AI Coach unavailable; showing local breakdown.');
+    } finally {
+      setLoadingAi(false);
+    }
+  }, [workout, loadingAi]);
+
+  useEffect(() => {
+    if (workout?.aiVerdict) {
+      setAiVerdict(workout.aiVerdict);
+      return;
+    }
+    if (autoAnalyze && workout?.status === 'COMPLETED' && !aiVerdict) {
+      requestAiVerdict();
+    }
+  }, [workout?._id, workout?.aiVerdict, workout?.status, autoAnalyze, aiVerdict, requestAiVerdict]);
+
+  const activeContent = aiVerdict || deterministicFeedback;
 
   return (
     <div className="bg-surface border border-line rounded-xl p-5 sm:p-6 space-y-4 shadow-[var(--shadow-card)]">
-      <div className="flex items-center justify-between border-b border-line pb-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3.5">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg rr-alert-danger flex items-center justify-center shrink-0">
-            <Skull className="w-4 h-4" />
+          <div className="w-9 h-9 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] flex items-center justify-center text-brand-ink shrink-0">
+            {aiVerdict ? <Sparkles className="w-4 h-4" /> : <Skull className="w-4 h-4" />}
           </div>
           <div>
-            <h3 className="font-brand font-bold text-ink text-sm sm:text-base">
-              Workout feedback
+            <h3 className="font-semibold text-ink text-sm sm:text-base flex items-center gap-2">
+              <span>{aiVerdict ? "Reaper's AI Coach Verdict" : 'Workout feedback'}</span>
+              {aiVerdict && (
+                <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-[var(--accent-soft)] border border-[var(--accent-border)] text-brand-ink">
+                  Gemini AI
+                </span>
+              )}
             </h3>
             <p className="text-xs text-muted">
-              Automated summary based on your sets and volume
+              {aiVerdict
+                ? 'Personalized intensity critique, next-push target, and recovery plan'
+                : 'Automated summary based on your sets and volume'}
             </p>
           </div>
         </div>
+
+        {workout?.status === 'COMPLETED' && !aiVerdict && (
+          <button
+            type="button"
+            onClick={requestAiVerdict}
+            disabled={loadingAi}
+            className="min-h-[36px] px-3 py-1.5 rounded-lg bg-brand hover:bg-brand-hover disabled:opacity-60 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+          >
+            {loadingAi ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+            <span>{loadingAi ? 'Analyzing...' : 'Get AI Coach Verdict'}</span>
+          </button>
+        )}
+
+        {workout?.status === 'COMPLETED' && aiVerdict && (
+          <button
+            type="button"
+            onClick={requestAiVerdict}
+            disabled={loadingAi}
+            title="Regenerate AI feedback"
+            className="min-h-[34px] px-2.5 py-1 rounded-lg bg-surface-2 hover:bg-surface-3 border border-line text-ink-2 hover:text-ink text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loadingAi ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">Refresh</span>
+          </button>
+        )}
       </div>
 
-      {feedback ? (
-        <div className="text-ink-2 text-xs sm:text-sm">
-          <MarkdownContent content={feedback} />
+      {loadingAi && !aiVerdict ? (
+        <div className="py-4 flex items-center gap-2.5 text-xs sm:text-sm text-ink-2">
+          <Loader2 className="w-4 h-4 animate-spin text-brand shrink-0" />
+          <span>Analyzing your sets, RPE, and progressive overload targets with Gemini AI...</span>
+        </div>
+      ) : activeContent ? (
+        <div className="space-y-3">
+          {aiError && (
+            <p className="text-[11px] text-muted">{aiError}</p>
+          )}
+          <div className="text-ink-2 text-xs sm:text-sm">
+            <MarkdownContent content={activeContent} />
+          </div>
         </div>
       ) : (
         <p className="text-xs sm:text-sm text-ink-2">Log completed sets to view session feedback.</p>

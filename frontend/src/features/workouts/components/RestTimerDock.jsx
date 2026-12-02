@@ -30,14 +30,14 @@ export function RestTimerDock({
 
       <div className="max-w-4xl mx-auto px-4 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg rr-alert-danger flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-lg bg-surface-2 border border-line flex items-center justify-center text-brand shrink-0">
             <Timer className="w-5 h-5" />
           </div>
           <div>
             <div className="text-xs font-medium text-muted">
               Rest timer
             </div>
-            <div className="text-xl sm:text-2xl font-mono font-bold text-ink tracking-tight tabular-nums">
+            <div className="text-xl sm:text-2xl font-bold text-ink tracking-tight tabular-nums">
               {formattedTime}
             </div>
           </div>
@@ -49,7 +49,7 @@ export function RestTimerDock({
             onClick={() => onAddRest(30)}
             className="min-h-[42px] px-3 rounded-lg bg-surface-2 hover:bg-surface-3 border border-line text-ink text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer tabular-nums"
           >
-            <Plus className="w-3.5 h-3.5 text-brand" />
+            <Plus className="w-3.5 h-3.5 text-ink-2" />
             <span>30s</span>
           </button>
 
@@ -57,9 +57,9 @@ export function RestTimerDock({
             <button
               type="button"
               onClick={onResume}
-              className="min-h-[42px] px-3.5 rounded-lg bg-surface-2 hover:bg-surface-3 border border-line text-ink text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="min-h-[42px] px-3.5 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <Play className="w-3.5 h-3.5 text-emerald-500" />
+              <Play className="w-3.5 h-3.5 fill-current" />
               <span>Resume</span>
             </button>
           ) : (
@@ -68,7 +68,7 @@ export function RestTimerDock({
               onClick={onPause}
               className="min-h-[42px] px-3.5 rounded-lg bg-surface-2 hover:bg-surface-3 border border-line text-ink text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <Pause className="w-3.5 h-3.5 text-amber-500" />
+              <Pause className="w-3.5 h-3.5 text-ink-2" />
               <span>Pause</span>
             </button>
           )}

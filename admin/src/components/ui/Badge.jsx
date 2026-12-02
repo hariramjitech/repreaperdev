@@ -1,28 +1,32 @@
 import React from 'react';
 
 const roleStyles = {
-  SUPER_ADMIN: 'bg-red-500/15 text-red-400 border-red-500/30',
-  ADMIN: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
-  COACH: 'bg-blue-500/15 text-blue-400 border-blue-500/30',
-  ORGANIZER: 'bg-purple-500/15 text-purple-400 border-purple-500/30',
-  ATHLETE: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-  MINOR_ATHLETE: 'bg-teal-500/15 text-teal-400 border-teal-500/30',
-  GUEST: 'bg-zinc-700/30 text-zinc-400 border-zinc-600/30',
+  SUPER_ADMIN: 'bg-red-600/15 text-red-400 border-red-500/35',
+  ADMIN: 'bg-zinc-800 text-zinc-200 border-zinc-700',
+  COACH: 'bg-zinc-900 text-zinc-200 border-zinc-700',
+  ORGANIZER: 'bg-zinc-900 text-zinc-300 border-zinc-700',
+  ATHLETE: 'bg-zinc-900 text-zinc-300 border-zinc-800',
+  MINOR_ATHLETE: 'bg-zinc-900 text-zinc-400 border-zinc-800',
+  GUEST: 'bg-zinc-900 text-zinc-500 border-zinc-800',
 };
 
 const statusStyles = {
-  ACTIVE: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-  SUSPENDED: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
-  PENDING_VERIFICATION: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
-  DELETED: 'bg-zinc-800 text-zinc-500 border-zinc-700/40',
-  PENDING: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
-  REVIEWED: 'bg-blue-500/15 text-blue-400 border-blue-500/30',
-  ACTION_TAKEN: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
-  DISMISSED: 'bg-zinc-700/30 text-zinc-400 border-zinc-600/30',
+  ACTIVE: 'bg-zinc-900 text-white border-zinc-700',
+  SUSPENDED: 'bg-red-950/50 text-red-400 border-red-500/35',
+  PENDING_VERIFICATION: 'bg-zinc-900 text-zinc-300 border-zinc-700',
+  DELETED: 'bg-zinc-900 text-zinc-500 border-zinc-800',
+  PENDING: 'bg-zinc-900 text-zinc-300 border-zinc-700',
+  REVIEWED: 'bg-zinc-800 text-zinc-200 border-zinc-700',
+  ACTION_TAKEN: 'bg-red-950/50 text-red-400 border-red-500/35',
+  DISMISSED: 'bg-zinc-900 text-zinc-500 border-zinc-800',
+  UPCOMING: 'bg-zinc-900 text-zinc-200 border-zinc-700',
+  FINALIZING: 'bg-red-950/40 text-red-300 border-red-500/30',
+  COMPLETED: 'bg-zinc-800 text-zinc-200 border-zinc-700',
+  ARCHIVED: 'bg-zinc-900 text-zinc-500 border-zinc-800',
 };
 
 export const RoleBadge = ({ role }) => {
-  const style = roleStyles[role] || 'bg-zinc-700/30 text-zinc-400 border-zinc-600/30';
+  const style = roleStyles[role] || 'bg-zinc-900 text-zinc-400 border-zinc-800';
   return (
     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${style}`}>
       {role}
@@ -31,10 +35,10 @@ export const RoleBadge = ({ role }) => {
 };
 
 export const StatusBadge = ({ status }) => {
-  const style = statusStyles[status] || 'bg-zinc-700/30 text-zinc-400 border-zinc-600/30';
+  const style = statusStyles[status] || 'bg-zinc-900 text-zinc-400 border-zinc-800';
   return (
     <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ${style}`}>
-      <span className={`w-1.5 h-1.5 rounded-full ${status === 'ACTIVE' ? 'bg-emerald-400 animate-pulse' : 'bg-current'}`} />
+      <span className={`w-1.5 h-1.5 rounded-full ${status === 'ACTIVE' ? 'bg-red-500' : 'bg-current'}`} />
       {status}
     </span>
   );

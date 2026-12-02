@@ -169,7 +169,7 @@ export const OnboardingPage = () => {
           <div className="text-xs font-medium text-brand mb-2">
             Step {step} of {totalSteps}
           </div>
-          <h1 className="font-brand text-2xl sm:text-3xl font-bold text-ink">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-ink">
             Set up your profile
           </h1>
           <p className="text-sm text-ink-2 mt-1.5 max-w-md mx-auto leading-relaxed">

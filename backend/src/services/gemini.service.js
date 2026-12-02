@@ -126,27 +126,56 @@ Provide your counsel as the Grim Reaper. Analyze biomechanics, suggest progressi
  */
 async function analyzeWorkoutSession({ session, profile = {} }) {
   const totalVolume = session.totalVolumeKg || 0;
-  const completedSets = session.totalCompletedSets || (session.exercises || []).reduce((acc, ex) => acc + (ex.sets || []).filter(s => s.isCompleted).length, 0);
-  const avgRpe = session.avgRpe || 8;
-  const durationMin = Math.round((session.durationSeconds || 1800) / 60);
+  const exercises = Array.isArray(session.exercises) ? session.exercises : [];
+  const completedSets =
+    session.totalCompletedSets ||
+    session.totalSetsCount ||
+    exercises.reduce(
+      (acc, ex) => acc + (ex.sets || []).filter((s) => s.isCompleted !== false).length,
+      0
+    );
+  const avgRpe = session.avgRpe || session.perceivedRpe || 8;
+  const durationMin = Math.max(1, Math.round((session.durationSeconds || 1800) / 60));
+  const effortMultiplier = session.effortMultiplier || session.intensityNumber || 1.0;
+  const prCount = session.prCount || session.completionResult?.prCount || 0;
+  const badgesUnlocked = (session.badgesUnlocked || session.completionResult?.badgesUnlocked || [])
+    .map((b) => b.name)
+    .filter(Boolean);
+
+  const exerciseLines = exercises.slice(0, 8).map((ex) => {
+    const done = (ex.sets || []).filter((s) => s.isCompleted !== false);
+    const top = done.reduce(
+      (best, s) => ((Number(s.weightKg) || 0) > best.w ? { w: Number(s.weightKg) || 0, r: Number(s.repsCompleted ?? s.reps) || 0 } : best),
+      { w: 0, r: 0 }
+    );
+    return `${ex.exerciseName || ex.name}: ${done.length} sets (top ${top.w}kg×${top.r})`;
+  });
 
   const prompt = `
-Session Data:
-- Title: ${session.name || 'Strength Session'}
-- Total Volume: ${totalVolume} kg
-- Completed Sets: ${completedSets}
-- Duration: ${durationMin} minutes
-- Average RPE: ${avgRpe}
-- Athlete Rank: ${profile.reaperRank || 'TRAINEE'}
+Analyze this completed gym workout concisely (max 180 words, crisp markdown with 3 short bullet points + 1 motivating push target for next session):
+- Workout: ${session.title || session.name || 'Strength Session'}
+- Volume: ${totalVolume} kg | Working Sets: ${completedSets} | Duration: ${durationMin} min | Avg RPE: ${avgRpe} | Effort: ${effortMultiplier}x
+- PRs broken: ${prCount}
+- Badges unlocked: ${badgesUnlocked.length ? badgesUnlocked.join(', ') : 'None this session'}
+- Athlete Rank: ${profile.reaperRank || 'TRAINEE'} (Lv ${profile.currentLevel || 1})
+- Exercises: ${exerciseLines.join('; ') || 'General strength work'}
 
-Provide a 2-3 paragraph post-workout verdict as the Grim Reaper. Critique volume execution, rate intensity, and specify recovery instructions.
+Give:
+1) **Warrior Verdict**: Honest praise & intensity critique based on their effort and density.
+2) **Next Push Target**: Exact load/rep/volume goal for next session to keep climbing ranks and badges.
+3) **Recovery Protocol**: Brief recovery advice matching the RPE/volume load.
 `;
 
-  const aiText = await callGeminiApi(prompt);
+  const aiText = await callGeminiApi(prompt, REAPER_SYSTEM_INSTRUCTION, {
+    model: env.GEMINI_MODEL,
+    temperature: 0.45,
+    maxOutputTokens: 350,
+    timeoutMs: 8000,
+  });
   if (aiText) return aiText;
 
   // Fallback verdict
-  return `### **The Reaper's Verdict**\n\n**Tonnage Acknowledged:** You moved **${totalVolume.toLocaleString()} kg** across **${completedSets} working sets** in **${durationMin} minutes** at an average effort of **RPE ${avgRpe}**.\n\nYour tribute has been recorded into the immutable ledger. Muscle fibers have broken; consume your proteins, rehydrate your cells, and let sleep weave iron into your sinews. Prepare for the next trial.`;
+  return `### **The Reaper's Verdict**\n\n- **Warrior Verdict:** You moved **${totalVolume.toLocaleString()} kg** across **${completedSets} working sets** in **${durationMin} minutes** at **RPE ${avgRpe}** (${effortMultiplier}x effort)${prCount > 0 ? ` and shattered **${prCount} PR${prCount > 1 ? 's' : ''}**` : ''}.${badgesUnlocked.length ? ` Newly forged: **${badgesUnlocked.join(', ')}**.` : ''}\n- **Next Push Target:** Add **+2.5 kg** or **+1 rep** on your opening compound lift next session to keep climbing your Warrior Badge ladder.\n- **Recovery Protocol:** Prioritize protein intake, hydration, and 7–9 hours of sleep before your next heavy push.`;
 }
 
 /**
@@ -197,7 +226,7 @@ Return exactly ${daysPerWeek} training days, with 3-6 exercises per day. Do not 
 
 /**
  * Smart Search: Interprets lifter shorthand, slang, typos, symptoms, and compound queries
- * (e.g. "tri", "trice", "bice and back", "tight chest", "winged lats", "sqaut") using Gemini AI,
+ * using a compact pre-filtered candidate list + low-token Gemini model (gemini-2.5-flash-lite),
  * with resilient offline heuristic fallback.
  */
 async function smartSearchExercises({ query, availableExercises = [], limit = 10 }) {
@@ -206,35 +235,39 @@ async function smartSearchExercises({ query, availableExercises = [], limit = 10
   }
 
   const cleanQuery = query.trim();
-  const catalogNames = availableExercises.map((e) => (typeof e === 'string' ? e : e.canonicalName || e.name)).filter(Boolean);
+  const safeLimit = Math.min(20, Math.max(1, Number(limit) || 10));
+  const catalogItems = availableExercises
+    .map((e) =>
+      typeof e === 'string'
+        ? { canonicalName: e, primaryMuscle: '', equipmentRequired: '' }
+        : {
+            canonicalName: e.canonicalName || e.name,
+            primaryMuscle: e.primaryMuscle || '',
+            equipmentRequired: e.equipmentRequired || e.equipment || '',
+          }
+    )
+    .filter((e) => e.canonicalName);
 
-  const prompt = `
-Lifter Search Query: "${cleanQuery}"
+  const catalogNames = catalogItems.map((e) => e.canonicalName);
+  const heuristicTop = fallbackHeuristicSearch(cleanQuery, catalogItems, 45);
+  const candidateSlice =
+    heuristicTop.length > 0
+      ? heuristicTop.map((h) => h.canonicalName)
+      : catalogNames.slice(0, 45);
 
-Target Catalogue Exercises (sample of up to 120 valid names):
-${JSON.stringify(catalogNames.slice(0, 120))}
-
-Interpret what movement, muscle groups, anatomy, or biomechanical relief the lifter is searching for:
-- Shorthand / Slang: "tri" or "trice" = Triceps; "bi" or "bice" = Biceps; "delts" = Shoulders/Deltoids; "abs" = Core/Abdominals; "quads" = Quadriceps; "hams" = Hamstrings; "glutes" = Glutes.
-- Multi-muscle / Split: "bice and back" = Biceps curls + Lat/Upper back pulling; "chest trice" = Pectoral presses/flyes + Tricep extensions.
-- Symptoms / Needs: "tight chest" = Chest stretches, mobility openers, deep ROM flyes, and upper-back scapular retractors (e.g. Face Pull, Doorway Stretch).
-- Common typos: "sqaut" = Squat, "benc" = Bench Press, "rdl" = Romanian Deadlift.
-
-Select up to ${limit} exercises from the target catalogue that best satisfy this search.
-For each exercise, provide a crisp 1-sentence reason explaining why it matches what the lifter is asking for.
-Return ONLY valid JSON in this format:
-[
-  { "canonicalName": "exact name from catalogue", "reason": "1-sentence reason" }
-]
-`;
+  const prompt = `User exercise search: "${cleanQuery}"
+DB exercises: ${JSON.stringify(candidateSlice)}
+Pick up to ${safeLimit} closest matching or related exercises from DB exercises (never invent names; if query has words like "normal"/"simple", pick standard base movements first). Never return empty if related movements exist.
+Return JSON array only: [{"canonicalName":"exact name","reason":"short 6-word reason"}]`;
 
   const aiText = await callGeminiApi(
     prompt,
-    'You are an expert exercise physiologist and AI search engine for a gym app. Return only valid JSON array.',
+    'Return ONLY a compact JSON array of exact exercise matches from the list.',
     {
       model: env.GEMINI_MODEL,
-      timeoutMs: 8000,
-      maxOutputTokens: 1000,
+      timeoutMs: 6500,
+      maxOutputTokens: 320,
+      temperature: 0.1,
       responseMimeType: 'application/json',
     }
   );
@@ -245,7 +278,7 @@ Return ONLY valid JSON in this format:
       const parsed = JSON.parse(cleanJson);
       if (Array.isArray(parsed) && parsed.length > 0) {
         return {
-          matches: parsed.slice(0, limit),
+          matches: parsed.slice(0, safeLimit),
           interpretedBy: 'GEMINI_AI',
         };
       }
@@ -254,17 +287,21 @@ Return ONLY valid JSON in this format:
     }
   }
 
-  // Resilient heuristic fallback
   return {
-    matches: fallbackHeuristicSearch(cleanQuery, catalogNames, limit),
+    matches: heuristicTop.slice(0, safeLimit),
     interpretedBy: 'HEURISTIC_AI',
   };
 }
 
-function fallbackHeuristicSearch(query, catalogNames, limit = 10) {
+function fallbackHeuristicSearch(query, catalogItemsOrNames, limit = 10) {
   const q = query.toLowerCase();
-  const STOP_WORDS = new Set(['and', 'with', 'for', 'the', 'a', 'to', 'in', 'of', 'workout', 'exercises', 'day']);
-  const tokens = q.split(/[\s,+/&]+/).filter((t) => t.length > 0 && !STOP_WORDS.has(t));
+  const STOP_WORDS = new Set([
+    'and', 'with', 'for', 'the', 'a', 'an', 'to', 'in', 'of',
+    'workout', 'workouts', 'exercise', 'exercises', 'movement', 'day',
+    'normal', 'simple', 'plain', 'regular', 'basic', 'easy', 'best',
+  ]);
+  const tokens = q.split(/[\s,+/&_-]+/).filter((t) => t.length > 0 && !STOP_WORDS.has(t));
+  const activeTokens = tokens.length > 0 ? tokens : q.split(/[\s,+/&_-]+/).filter(Boolean);
 
   const SYNONYMS = {
     tri: ['tricep', 'triceps', 'skull crusher', 'pushdown', 'dip'],
@@ -278,30 +315,47 @@ function fallbackHeuristicSearch(query, catalogNames, limit = 10) {
     bicep: ['bicep', 'biceps', 'curl', 'chin-up'],
     biceps: ['bicep', 'biceps', 'curl', 'chin-up'],
     back: ['lat', 'row', 'pull', 'deadlift', 'rhomboid'],
-    chest: ['bench', 'fly', 'press', 'push-up', 'dip', 'pectoral'],
+    wing: ['lat', 'pulldown', 'pull-up', 'row'],
+    wings: ['lat', 'pulldown', 'pull-up', 'row'],
+    chest: ['bench', 'fly', 'press', 'push-up', 'pushup', 'pectoral'],
     tight: ['stretch', 'mobility', 'face pull', 'fly', 'foam roll'],
-    delts: ['shoulder', 'overhead', 'lateral raise', 'face pull'],
-    quads: ['squat', 'leg extension', 'lunge', 'leg press'],
-    hams: ['deadlift', 'leg curl', 'rdl', 'good morning'],
-    abs: ['plank', 'crunch', 'leg raise', 'ab wheel'],
+    delts: ['shoulder', 'overhead', 'lateral raise', 'face pull', 'deltoid'],
+    shoulder: ['deltoid', 'overhead', 'lateral raise', 'shoulder press'],
+    shoulders: ['deltoid', 'overhead', 'lateral raise', 'shoulder press'],
+    quads: ['squat', 'leg extension', 'lunge', 'leg press', 'quadriceps'],
+    hams: ['deadlift', 'leg curl', 'rdl', 'good morning', 'hamstring'],
+    abs: ['plank', 'crunch', 'leg raise', 'ab wheel', 'abdominis'],
+    pushup: ['push-up', 'push up'],
+    pushups: ['push-up', 'push up'],
+    pullup: ['pull-up', 'pull up'],
+    pullups: ['pull-up', 'pull up'],
+    sqaut: ['squat'],
+    benc: ['bench'],
   };
 
   const results = [];
-  for (const name of catalogNames) {
+  for (const item of catalogItemsOrNames) {
+    const name = typeof item === 'string' ? item : (item.canonicalName || item.name || '');
+    if (!name) continue;
     const lowerName = name.toLowerCase();
+    const muscle = typeof item === 'string' ? '' : (item.primaryMuscle || '').toLowerCase();
+    const equip = typeof item === 'string' ? '' : (item.equipmentRequired || '').toLowerCase();
     let score = 0;
     const reasons = [];
 
-    for (const token of tokens) {
+    for (const token of activeTokens) {
       if (lowerName.includes(token)) {
-        score += 15;
+        score += 20;
         reasons.push(`Direct match for "${token}"`);
+      } else if (muscle.includes(token) || equip.includes(token)) {
+        score += 12;
+        reasons.push(`Matches ${muscle || equip}`);
       }
       const syns = SYNONYMS[token] || [];
       for (const s of syns) {
-        if (lowerName.includes(s)) {
+        if (lowerName.includes(s) || muscle.includes(s)) {
           score += 10;
-          reasons.push(`Targets ${s} (synonym for "${token}")`);
+          reasons.push(`Related to ${s}`);
           break;
         }
       }
@@ -311,16 +365,73 @@ function fallbackHeuristicSearch(query, catalogNames, limit = 10) {
       results.push({
         canonicalName: name,
         score,
-        reason: reasons[0] || `Recommended match for "${query}"`,
+        reason: reasons[0] || `Related match for "${query}"`,
       });
     }
   }
 
-  results.sort((a, b) => b.score - a.score);
+  results.sort((a, b) => b.score - a.score || a.canonicalName.localeCompare(b.canonicalName));
   return results.slice(0, limit).map((r) => ({
     canonicalName: r.canonicalName,
     reason: r.reason,
   }));
+}
+
+/**
+ * Low-token AI Food Smart Search using gemini-2.5-flash-lite over pre-filtered DB candidates.
+ * Handles generic/colloquial queries like "normal dosa" -> "Crispy Paper Roast Dosa", etc.
+ */
+async function smartSearchFoods({ query, candidateFoods = [], limit = 12 }) {
+  if (!query || !query.trim() || !Array.isArray(candidateFoods) || candidateFoods.length === 0) {
+    return { names: [], interpretedBy: 'EMPTY' };
+  }
+
+  const cleanQuery = query.trim();
+  const safeLimit = Math.min(20, Math.max(1, Number(limit) || 12));
+  const compactList = candidateFoods.slice(0, 40).map((f) =>
+    typeof f === 'string' ? f : f.name
+  );
+
+  const prompt = `User food search: "${cleanQuery}"
+Database foods: ${JSON.stringify(compactList)}
+Select up to ${safeLimit} best matching or related food names from Database foods in relevance order.
+Rules:
+- Use ONLY exact strings from Database foods.
+- If user asks for a generic/plain food (e.g. "normal dosa", "plain rice", "simple roti"), rank plain/classic/standard variants first, then close variants.
+- Always return related dishes if any exist (avoid returning empty).
+Return JSON array of strings only: ["Exact Food Name 1","Exact Food Name 2"]`;
+
+  const aiText = await callGeminiApi(
+    prompt,
+    'Return ONLY a valid JSON array of exact food name strings from the provided list.',
+    {
+      model: env.GEMINI_MODEL,
+      timeoutMs: 6500,
+      maxOutputTokens: 250,
+      temperature: 0.1,
+      responseMimeType: 'application/json',
+    }
+  );
+
+  if (aiText) {
+    try {
+      const cleanJson = aiText.replace(/^```(?:json)?\s*|\s*```$/gi, '').trim();
+      const parsed = JSON.parse(cleanJson);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return {
+          names: parsed.map((n) => String(n || '').trim()).filter(Boolean).slice(0, safeLimit),
+          interpretedBy: 'GEMINI_AI',
+        };
+      }
+    } catch (err) {
+      console.warn('[Gemini Service] Failed to parse smart food search JSON:', err.message);
+    }
+  }
+
+  return {
+    names: compactList.slice(0, safeLimit),
+    interpretedBy: 'HEURISTIC_AI',
+  };
 }
 
 const VALID_MOVEMENT_PATTERNS = new Set([
@@ -430,6 +541,7 @@ module.exports = {
   analyzeWorkoutSession,
   generateAiRoutine,
   smartSearchExercises,
+  smartSearchFoods,
   fallbackHeuristicSearch,
   generateExerciseDefinition,
 };

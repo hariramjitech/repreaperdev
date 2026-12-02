@@ -20,7 +20,7 @@ export function EditRoutineModal({
     <div className="fixed inset-0 z-50 rr-modal-backdrop flex items-center justify-center p-4">
       <div className="rr-modal w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-line flex items-center justify-between">
-          <h2 className="text-base sm:text-lg font-bold text-ink font-brand">Edit routine</h2>
+          <h2 className="text-base sm:text-lg font-semibold text-ink">Edit routine</h2>
           <button
             type="button"
             onClick={onClose}

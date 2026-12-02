@@ -17,7 +17,7 @@ export const Input = React.forwardRef(
           className={cn(
             'w-full min-h-[42px] px-3.5 py-2 bg-input border rounded-lg text-sm text-ink placeholder:text-muted transition-colors',
             'focus:outline-none focus:border-brand',
-            error ? 'border-red-500' : 'border-line-strong hover:border-muted',
+            error ? 'border-brand' : 'border-line-strong hover:border-muted',
             className
           )}
           {...props}
@@ -47,7 +47,7 @@ export const Select = React.forwardRef(
           className={cn(
             'w-full min-h-[42px] px-3.5 py-2 bg-input border rounded-lg text-sm text-ink transition-colors',
             'focus:outline-none focus:border-brand',
-            error ? 'border-red-500' : 'border-line-strong hover:border-muted',
+            error ? 'border-brand' : 'border-line-strong hover:border-muted',
             className
           )}
           {...props}

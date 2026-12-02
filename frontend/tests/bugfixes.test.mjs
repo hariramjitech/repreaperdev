@@ -14,6 +14,14 @@ import {
   calculateSessionXpEstimate,
   formatRankLabel,
 } from '../src/constants/progression.js';
+import {
+  getMuscleName,
+  normalizeTargetMuscleGroups,
+  getTargetMuscleNames,
+  resolveSubstitutionTarget,
+  normalizeContraindications,
+  formatEnumLabel,
+} from '../src/utils/exerciseFormatters.js';
 
 describe('Frontend Bugfix Regressions', () => {
   test('getWorkoutSetPayload emits DROPSET instead of DROP and allows null completedAt on incomplete sets', () => {
@@ -97,5 +105,57 @@ describe('Frontend Bugfix Regressions', () => {
     } finally {
       apiClient.defaults.adapter = originalAdapter;
     }
+  });
+
+  test('exerciseFormatters normalize {muscle, role, _id} subdocuments, contraindications, and substitutions safely', () => {
+    assert.equal(getMuscleName({ muscle: 'Chest', role: 'PRIMARY', _id: '123' }), 'Chest');
+    assert.equal(getMuscleName('Triceps'), 'Triceps');
+    assert.equal(formatEnumLabel('PUSH_HORIZONTAL'), 'Push Horizontal');
+
+    const normalized = normalizeTargetMuscleGroups({
+      primaryMuscle: 'Pectoralis Major',
+      targetMuscleGroups: [
+        { muscle: 'Pectoralis Major', role: 'PRIMARY', _id: 'm1' },
+        { muscle: 'Anterior Deltoid', role: 'SECONDARY', _id: 'm2' },
+        { muscle: 'pectoralis major', role: 'SECONDARY', _id: 'm3' },
+        'Triceps Brachii',
+      ],
+    });
+    assert.deepEqual(normalized, [
+      { muscle: 'Pectoralis Major', role: 'PRIMARY' },
+      { muscle: 'Anterior Deltoid', role: 'SECONDARY' },
+      { muscle: 'Triceps Brachii', role: 'SECONDARY' },
+    ]);
+    assert.deepEqual(
+      getTargetMuscleNames({
+        targetMuscleGroups: [{ muscle: 'Lats', role: 'PRIMARY', _id: '1' }],
+      }),
+      ['Lats']
+    );
+
+    const incomingSub = resolveSubstitutionTarget(
+      {
+        _id: 'sub1',
+        direction: 'INCOMING',
+        equivalenceType: 'DIRECT_EQUIVALENT',
+        sourceExercise: { _id: 'ex-2', canonicalName: 'Dumbbell Press', equipmentRequired: 'DUMBBELLS' },
+        targetExercise: { _id: 'ex-1', canonicalName: 'Barbell Bench Press' },
+        rationale: 'Easier on shoulders.',
+      },
+      'ex-1'
+    );
+    assert.equal(incomingSub.name, 'Dumbbell Press');
+    assert.equal(incomingSub.equipment, 'Dumbbells');
+    assert.equal(incomingSub.equivalenceType, 'Direct Equivalent');
+
+    const cautions = normalizeContraindications({
+      contraindicationDetails: [
+        { description: 'Avoid deep shoulder extension if impinged.', severity: 'WARNING', affectedPopulation: 'Shoulder injury' },
+      ],
+      contraindications: ['Avoid deep shoulder extension if impinged.', 'Use spotter for heavy singles.'],
+    });
+    assert.equal(cautions.length, 2);
+    assert.equal(cautions[0].severity, 'WARNING');
+    assert.equal(cautions[1].description, 'Use spotter for heavy singles.');
   });
 });

@@ -269,18 +269,39 @@ export function useRoutinesController() {
     });
   };
 
-  const handleSaveGeneratedRoutine = async () => {
+  const handleSaveGeneratedRoutine = async ({ mode = 'separate' } = {}) => {
     if (!routineDraft) return;
     try {
       setSavingDraft(true);
       setError(null);
-      await routineService.create({
-        name: routineDraft.name,
-        description: routineDraft.description,
-        splitType: routineDraft.splitType,
-        daysPerWeek: routineDraft.daysPerWeek,
-        schedule: routineDraft.schedule,
-      });
+      const workingDays = (routineDraft.schedule || []).filter((day) => !day.isRestDay);
+
+      if (mode === 'separate' && workingDays.length > 1) {
+        await Promise.all(
+          workingDays.map((day, idx) => {
+            const dayNum = day.dayNumber || idx + 1;
+            const dayLabel = day.dayName || `Day ${dayNum}`;
+            const name = `Day ${dayNum} · ${dayLabel}`.slice(0, 80);
+            const description = `${routineDraft.name}${routineDraft.description ? ` — ${routineDraft.description}` : ''}`.slice(0, 500);
+            return routineService.create({
+              name,
+              description,
+              splitType: routineDraft.splitType,
+              daysPerWeek: 1,
+              schedule: [{ ...day, dayNumber: 1 }],
+            });
+          })
+        );
+      } else {
+        await routineService.create({
+          name: routineDraft.name,
+          description: routineDraft.description,
+          splitType: routineDraft.splitType,
+          daysPerWeek: routineDraft.daysPerWeek,
+          schedule: routineDraft.schedule,
+        });
+      }
+
       setRoutineDraft(null);
       await fetchRoutinesAndHistory();
       switchTab('myRoutines');

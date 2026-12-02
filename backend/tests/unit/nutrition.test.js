@@ -8,6 +8,7 @@ const {
 const {
   dailyQuerySchema,
   createEntrySchema,
+  updateEntrySchema,
   updateTargetsSchema,
   createFoodSchema,
   updateFoodSchema,
@@ -80,6 +81,24 @@ describe('Nutrition data and recommendations', () => {
     assert.equal(createEntrySchema.safeParse({
       body: { dateKey: '2026-11-17', phase: 'MIDDAY', foodId: 'roti', quantity: 1.5 },
     }).success, true);
+    assert.equal(createEntrySchema.safeParse({
+      body: {
+        dateKey: '2026-11-17',
+        phase: 'DAWN',
+        foodId: 'cheddar',
+        quantity: 2,
+        measureUnit: 'GRAMS',
+        measureAmount: 100,
+      },
+    }).success, true);
+    assert.equal(updateEntrySchema.safeParse({
+      params: { entryId: '0123456789abcdef01234567' },
+      body: { dateKey: '2026-11-17', quantity: 0.5, measureUnit: 'GRAMS', measureAmount: 25 },
+    }).success, true);
+    assert.equal(updateEntrySchema.safeParse({
+      params: { entryId: '0123456789abcdef01234567' },
+      body: { dateKey: '2026-11-17' },
+    }).success, false);
     assert.equal(updateTargetsSchema.safeParse({
       body: {
         dateKey: '2026-11-17',

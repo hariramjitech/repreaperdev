@@ -4,22 +4,22 @@ import { cn } from '../../lib/utils';
 
 const VARIANTS = {
   primary:
-    'bg-brand hover:bg-brand-hover text-white border border-transparent',
+    'bg-brand hover:bg-brand-hover text-white border border-transparent shadow-[var(--shadow-brand)]',
   secondary:
     'bg-surface-2 hover:bg-surface-3 text-ink border border-line hover:border-line-strong',
   outline:
-    'bg-transparent hover:bg-surface-2 text-ink border border-line-strong',
+    'bg-transparent hover:bg-surface-2 text-ink border border-line-strong hover:border-muted',
   ghost:
     'bg-transparent hover:bg-surface-2 text-ink-2 hover:text-ink border border-transparent',
   danger:
-    'rr-alert-danger hover:bg-brand hover:text-white hover:border-transparent',
+    'bg-transparent hover:bg-brand text-brand-ink hover:text-white border border-line-strong hover:border-transparent',
 };
 
 const SIZES = {
-  xs: 'min-h-[34px] px-3 py-1.5 text-xs rounded-lg gap-1.5',
+  xs: 'min-h-[34px] px-3 py-1.5 text-xs rounded-md gap-1.5',
   sm: 'min-h-[38px] px-3.5 py-2 text-xs rounded-lg gap-1.5',
   md: 'min-h-[42px] px-4 py-2 text-sm rounded-lg gap-2',
-  lg: 'min-h-[46px] px-5 py-2.5 text-sm rounded-xl gap-2',
+  lg: 'min-h-[46px] px-5 py-2.5 text-sm rounded-lg gap-2',
 };
 
 export const Button = React.forwardRef(
@@ -44,7 +44,7 @@ export const Button = React.forwardRef(
         type={type}
         disabled={isDisabled}
         className={cn(
-          'inline-flex items-center justify-center font-medium transition-colors duration-150 select-none cursor-pointer',
+          'inline-flex items-center justify-center font-semibold transition-colors duration-150 select-none cursor-pointer',
           'disabled:opacity-45 disabled:cursor-not-allowed disabled:pointer-events-none',
           'active:scale-[0.99]',
           VARIANTS[variant] || VARIANTS.primary,

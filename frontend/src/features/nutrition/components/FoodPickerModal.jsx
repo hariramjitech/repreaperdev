@@ -1,14 +1,20 @@
 import React, { useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { Plus, Search, X } from 'lucide-react';
+import { computeMeasurePayload, scaleMacros } from '../utils/portionMeasure';
+
+const COUNT_PRESETS = [0.5, 1, 1.5, 2, 3];
+const GRAM_PRESETS = [50, 100, 150, 200, 250];
 
 export function FoodPickerModal({
   activePhase,
   mealPhases,
   activeTab,
   onTabChange,
-  quantity,
-  onQuantityChange,
+  measureUnit,
+  onMeasureUnitChange,
+  measureAmount,
+  onMeasureAmountChange,
   searchQuery,
   onSearchChange,
   foodCategory,
@@ -44,7 +50,7 @@ export function FoodPickerModal({
             <span className="text-xs font-semibold text-brand-ink">
               {mealPhases.find((p) => p.id === activePhase)?.name}
             </span>
-            <h3 className="text-base sm:text-lg font-bold text-ink font-brand mt-0.5">
+            <h3 className="text-base sm:text-lg font-semibold text-ink mt-0.5">
               Add food
             </h3>
           </div>
@@ -84,20 +90,87 @@ export function FoodPickerModal({
         </div>
 
         <div className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
-          <div className="flex items-center justify-between gap-3">
-            <label htmlFor="food-quantity" className="text-xs font-semibold text-ink-2">
-              Servings
-            </label>
-            <input
-              id="food-quantity"
-              type="number"
-              min="0.25"
-              max="10"
-              step="0.25"
-              value={quantity}
-              onChange={(e) => onQuantityChange(Math.min(10, Math.max(0.25, Number(e.target.value) || 0.25)))}
-              className="w-24 min-h-[40px] bg-input border border-line-strong rounded-[10px] px-3 text-sm text-ink focus:outline-none focus:border-brand"
-            />
+          <div className="bg-surface-2 border border-line rounded-[10px] p-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-1.5 bg-surface border border-line rounded-lg p-1">
+                <button
+                  type="button"
+                  onClick={() => onMeasureUnitChange('COUNT')}
+                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                    measureUnit === 'COUNT'
+                      ? 'bg-brand text-white'
+                      : 'text-ink-2 hover:text-ink'
+                  }`}
+                >
+                  Count
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onMeasureUnitChange('GRAMS')}
+                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                    measureUnit === 'GRAMS'
+                      ? 'bg-brand text-white'
+                      : 'text-ink-2 hover:text-ink'
+                  }`}
+                >
+                  Grams (g)
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <label htmlFor="food-measure-amount" className="text-xs font-semibold text-ink-2">
+                  {measureUnit === 'GRAMS' ? 'Weight (g)' : 'Count'}
+                </label>
+                <input
+                  id="food-measure-amount"
+                  type="number"
+                  min={measureUnit === 'GRAMS' ? '1' : '0.25'}
+                  max={measureUnit === 'GRAMS' ? '5000' : '50'}
+                  step={measureUnit === 'GRAMS' ? '5' : '0.25'}
+                  value={measureAmount}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    if (raw === '') {
+                      onMeasureAmountChange('');
+                      return;
+                    }
+                    const parsed = Number(raw);
+                    if (Number.isFinite(parsed)) {
+                      const max = measureUnit === 'GRAMS' ? 5000 : 50;
+                      onMeasureAmountChange(Math.min(max, Math.max(0, parsed)));
+                    }
+                  }}
+                  onBlur={() => {
+                    const fallback = measureUnit === 'GRAMS' ? 100 : 1;
+                    const min = measureUnit === 'GRAMS' ? 1 : 0.1;
+                    if (!measureAmount || Number(measureAmount) < min) {
+                      onMeasureAmountChange(fallback);
+                    }
+                  }}
+                  className="w-24 min-h-[38px] bg-input border border-line-strong rounded-[8px] px-3 text-sm text-ink tabular-nums focus:outline-none focus:border-brand"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(measureUnit === 'GRAMS' ? GRAM_PRESETS : COUNT_PRESETS).map((preset) => {
+                const isActive = Number(measureAmount) === preset;
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => onMeasureAmountChange(preset)}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors cursor-pointer tabular-nums ${
+                      isActive
+                        ? 'bg-brand text-white border-transparent'
+                        : 'bg-surface border-line text-ink-2 hover:text-ink hover:border-line-strong'
+                    }`}
+                  >
+                    {measureUnit === 'GRAMS' ? `${preset}g` : `${preset}×`}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {activeTab === 'CODEX' ? (
@@ -146,6 +219,21 @@ export function FoodPickerModal({
                     {virtualizer.getVirtualItems().map((virtualRow) => {
                       const food = filteredFoods[virtualRow.index];
                       if (!food) return null;
+                      const measure = computeMeasurePayload({
+                        portion: food.portion,
+                        measureUnit,
+                        measureAmount,
+                      });
+                      const scaled = scaleMacros(food, measure.quantity);
+                      const measureSummary =
+                        measure.measureUnit === 'GRAMS' && measure.supportsGrams
+                          ? `${measure.measureAmount}${measure.weightUnit}`
+                          : measureUnit === 'GRAMS' && !measure.supportsGrams
+                            ? `${food.portion} (no gram weight)`
+                            : measure.measureAmount !== 1
+                              ? `${measure.measureAmount} × ${food.portion}`
+                              : food.portion;
+
                       return (
                         <div
                           key={food._id || food.slug || `${food.name}-${virtualRow.index}`}
@@ -163,7 +251,7 @@ export function FoodPickerModal({
                             <span className="min-w-0">
                               <span className="block font-semibold text-ink text-xs sm:text-sm truncate">{food.name}</span>
                               <span className="block text-xs font-mono text-muted mt-0.5 tabular-nums truncate">
-                                {food.portion} · {food.cuisine} · <strong className="text-ink">{food.calories} kcal</strong> ({food.protein}P · {food.carbs}C · {food.fat}F)
+                                {measureSummary} · <strong className="text-ink">{scaled.calories} kcal</strong> ({scaled.protein}P · {scaled.carbs}C · {scaled.fat}F)
                               </span>
                             </span>
                             <span className="min-h-[36px] px-3 bg-surface border border-line text-ink-2 rounded-[8px] text-xs font-semibold flex items-center gap-1 shrink-0">

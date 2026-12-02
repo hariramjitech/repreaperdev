@@ -159,59 +159,59 @@ export const CompetitionsPage = () => {
               const participantTotal = comp.participantsCount ?? comp.participantCount ?? 0;
 
               return (
-                <Card
-                  key={comp._id}
-                  interactive
-                  accent={isActive}
-                  className="flex flex-col justify-between group"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-3.5">
-                      <span
-                        className={`text-xs px-2.5 py-0.5 rounded-[5px] font-semibold border ${
-                          isActive
-                            ? 'bg-brand/10 border-brand/35 text-brand'
-                            : comp.status === 'UPCOMING'
-                            ? 'rr-alert-warn'
-                            : 'bg-surface-2 border-line text-muted'
-                        }`}
-                      >
-                        {isActive ? `Live · ${daysLeft}d left` : comp.status}
-                      </span>
+                    <Card
+                      key={comp._id}
+                      interactive
+                      accent={isActive}
+                      className="flex flex-col justify-between group"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2 mb-3.5">
+                          <span
+                            className={`text-xs px-2.5 py-0.5 rounded-[5px] font-semibold border ${
+                              isActive
+                                ? 'bg-brand/10 border-brand/30 text-brand-ink'
+                                : comp.status === 'UPCOMING'
+                                ? 'bg-surface-2 border-line-strong text-ink-2'
+                                : 'bg-surface-2 border-line text-muted'
+                            }`}
+                          >
+                            {isActive ? `Live · ${daysLeft}d left` : comp.status}
+                          </span>
 
-                      {comp.isPrivate && (
-                        <span className="flex items-center gap-1 text-xs font-medium text-ink-2 bg-surface-2 border border-line px-2 py-0.5 rounded-[5px]">
-                          <Lock className="w-3 h-3 text-amber-500" />
-                          <span>Private</span>
-                        </span>
-                      )}
-                    </div>
+                          {comp.isPrivate && (
+                            <span className="flex items-center gap-1 text-xs font-medium text-ink-2 bg-surface-2 border border-line px-2 py-0.5 rounded-[5px]">
+                              <Lock className="w-3 h-3 text-muted" />
+                              <span>Private</span>
+                            </span>
+                          )}
+                        </div>
 
-                    <h3 className="font-brand text-lg font-bold text-ink group-hover:text-brand transition-colors leading-snug mb-2">
-                      {compTitle}
-                    </h3>
+                        <h3 className="text-lg font-bold text-ink group-hover:text-brand-ink transition-colors leading-snug mb-2">
+                          {compTitle}
+                        </h3>
 
-                    <p className="text-xs sm:text-sm text-muted line-clamp-2 mb-4 leading-relaxed">
-                      {comp.description}
-                    </p>
+                        <p className="text-xs sm:text-sm text-muted line-clamp-2 mb-4 leading-relaxed">
+                          {comp.description}
+                        </p>
 
-                    <div className="space-y-2 bg-surface-2 border border-line rounded-[9px] p-3.5 mb-5 text-xs tabular-nums">
-                      <div className="flex justify-between items-center">
-                        <span className="text-muted">Scoring</span>
-                        <span className="text-ink font-mono font-semibold">{compScoring}</span>
+                        <div className="space-y-2 bg-surface-2 border border-line rounded-[9px] p-3.5 mb-5 text-xs tabular-nums">
+                          <div className="flex justify-between items-center">
+                            <span className="text-muted">Scoring</span>
+                            <span className="text-ink font-mono font-semibold">{compScoring}</span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span className="text-muted">Participants</span>
+                            <span className="text-ink font-mono font-semibold">{participantTotal} athletes</span>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span className="text-muted">Rules / Info</span>
+                            <span className="font-semibold text-brand-ink truncate max-w-[170px] text-right">
+                              {comp.prizeDescription || (comp.rules?.length ? `${comp.rules.length} verified rules` : 'XP & standings')}
+                            </span>
+                          </div>
+                        </div>
                       </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-muted">Participants</span>
-                        <span className="text-ink font-mono font-semibold">{participantTotal} athletes</span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-muted">Rules / Info</span>
-                        <span className="font-semibold text-brand truncate max-w-[170px] text-right">
-                          {comp.prizeDescription || (comp.rules?.length ? `${comp.rules.length} verified rules` : 'XP & standings')}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
 
                   <div className="flex flex-col xs:flex-row items-stretch xs:items-center gap-2 pt-2">
                     <Button
@@ -253,7 +253,7 @@ export const CompetitionsPage = () => {
             <div className="flex items-center justify-between border-b border-line pb-3.5">
               <div className="flex items-center gap-2">
                 <Shield className="w-5 h-5 text-brand" />
-                <h3 className="font-brand text-base font-bold text-ink">Join competition</h3>
+                <h3 className="text-base font-bold text-ink">Join competition</h3>
               </div>
               <button
                 type="button"

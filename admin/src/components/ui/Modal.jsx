@@ -29,13 +29,15 @@ export const Modal = ({ isOpen, onClose, title, children, maxWidth = 'max-w-xl' 
       {/* Modal Dialog */}
       <div className={`relative w-full ${maxWidth} bg-obsidian-card border border-zinc-800 rounded-xl shadow-2xl shadow-black/80 p-6 z-10 my-8`}>
         <div className="flex items-center justify-between pb-4 border-b border-zinc-800/80 mb-5">
-          <h3 className="text-lg font-bold font-brand tracking-wide text-zinc-100 flex items-center gap-2">
+          <h3 className="text-lg font-bold text-zinc-100 flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-red-600 inline-block" />
             {title}
           </h3>
           <button
+            type="button"
             onClick={onClose}
-            className="text-zinc-400 hover:text-white p-1 rounded-lg hover:bg-zinc-800 transition-colors"
+            aria-label="Close modal"
+            className="text-zinc-400 hover:text-white p-1 rounded-lg hover:bg-zinc-800 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>

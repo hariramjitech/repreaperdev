@@ -38,7 +38,7 @@ export function RoutineBuilderModal({
       <div className="rr-modal w-full max-w-xl max-h-[92vh] flex flex-col overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-line flex items-center justify-between">
           <div>
-            <h2 className="text-base sm:text-lg font-bold text-ink font-brand">
+            <h2 className="text-base sm:text-lg font-semibold text-ink">
               Auto split
             </h2>
             <p className="text-xs text-ink-2 mt-0.5">

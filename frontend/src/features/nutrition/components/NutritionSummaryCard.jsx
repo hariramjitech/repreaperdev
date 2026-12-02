@@ -1,5 +1,5 @@
 import React from 'react';
-import { Flame, Zap, Scale, Droplets, RotateCcw } from 'lucide-react';
+import { Droplets, RotateCcw } from 'lucide-react';
 import { formatNumber } from '../../../utils/formatters';
 
 export function NutritionSummaryCard({
@@ -18,135 +18,86 @@ export function NutritionSummaryCard({
   onUpdateWater,
 }) {
   return (
-    <section className="bg-surface border border-line rounded-[12px] p-5 sm:p-7 space-y-6">
+    <section className="bg-surface border border-line rounded-xl p-5 sm:p-6 space-y-6 shadow-[var(--shadow-card)]">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="text-xs font-medium text-muted">
             {isToday ? 'Calories today' : `Calories (${formattedSelectedDate})`}
           </div>
           <div className="flex items-baseline gap-2 mt-1 tabular-nums">
-            <span className="text-3xl sm:text-4xl font-bold font-mono text-ink">
+            <span className="text-3xl sm:text-4xl font-bold text-ink">
               {formatNumber(totals.calories)}
             </span>
-            <span className="text-sm font-mono text-muted">
+            <span className="text-sm text-muted">
               / {formatNumber(targets.calories)} kcal
             </span>
           </div>
-          <div className="text-xs font-mono mt-1 tabular-nums">
+          <div className="text-xs mt-1 tabular-nums">
             {totals.calories <= targets.calories ? (
-              <span className="text-[var(--success-ink)] font-semibold">{formatNumber(caloriesRemaining)} kcal remaining</span>
+              <span className="text-ink-2 font-medium">{formatNumber(caloriesRemaining)} kcal remaining</span>
             ) : (
-              <span className="text-[var(--warn-ink)] font-semibold">Over target by {formatNumber(totals.calories - targets.calories)} kcal</span>
+              <span className="text-brand-ink font-semibold">Over target by {formatNumber(totals.calories - targets.calories)} kcal</span>
             )}
           </div>
         </div>
 
         <div className="w-full sm:w-64 space-y-1.5">
-          <div className="flex items-center justify-between text-xs font-mono tabular-nums">
+          <div className="flex items-center justify-between text-xs tabular-nums">
             <span className="text-muted">Daily budget</span>
             <span className="text-ink font-semibold">{calPercent}%</span>
           </div>
-          <div className="w-full h-2.5 bg-surface-2 rounded-full overflow-hidden border border-line">
+          <div className="w-full h-2 bg-surface-2 rounded-full overflow-hidden">
             <div
-              className="h-full bg-brand transition-all duration-300"
+              className="h-full bg-brand transition-all duration-300 rounded-full"
               style={{ width: `${calPercent}%` }}
             />
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2.5 sm:gap-4 pt-4 border-t border-line">
-        <div className="bg-surface-2 border border-line rounded-[10px] p-3 sm:p-4 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[var(--success-ink)] flex items-center gap-1 truncate">
-              <Zap className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">Protein</span>
-            </span>
-            <span className="text-xs font-mono text-muted tabular-nums">
-              {proteinPercent}%
-            </span>
-          </div>
-          <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5 tabular-nums">
-            <div className="text-base sm:text-xl font-mono font-bold text-ink">
-              {totals.protein}g
+      <div className="grid grid-cols-3 gap-3 sm:gap-4 pt-4 border-t border-line">
+        {[
+          { label: 'Protein', val: totals.protein, target: targets.protein, pct: proteinPercent, primary: true },
+          { label: 'Carbs',   val: totals.carbs,   target: targets.carbs,   pct: carbsPercent,   primary: false },
+          { label: 'Fat',     val: totals.fat,     target: targets.fat,     pct: fatPercent,     primary: false },
+        ].map((macro) => (
+          <div key={macro.label} className="bg-surface-2 border border-line rounded-lg p-3 sm:p-4 space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-ink-2 truncate">{macro.label}</span>
+              <span className="text-muted tabular-nums">{macro.pct}%</span>
             </div>
-            <div className="text-[11px] font-mono text-muted">
-              of {targets.protein}g
+            <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5 tabular-nums">
+              <div className="text-base sm:text-xl font-bold text-ink">
+                {macro.val}g
+              </div>
+              <div className="text-[11px] text-muted">
+                of {macro.target}g
+              </div>
             </div>
-          </div>
-          <div className="w-full h-1.5 sm:h-2 bg-surface rounded-full overflow-hidden border border-line">
-            <div
-              className="h-full bg-emerald-500 transition-all duration-300"
-              style={{ width: `${proteinPercent}%` }}
-            />
-          </div>
-        </div>
-
-        <div className="bg-surface-2 border border-line rounded-[10px] p-3 sm:p-4 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[var(--warn-ink)] flex items-center gap-1 truncate">
-              <Flame className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">Carbs</span>
-            </span>
-            <span className="text-xs font-mono text-muted tabular-nums">
-              {carbsPercent}%
-            </span>
-          </div>
-          <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5 tabular-nums">
-            <div className="text-base sm:text-xl font-mono font-bold text-ink">
-              {totals.carbs}g
-            </div>
-            <div className="text-[11px] font-mono text-muted">
-              of {targets.carbs}g
+            <div className="w-full h-1.5 bg-surface rounded-full overflow-hidden">
+              <div
+                className={`h-full transition-all duration-300 rounded-full ${
+                  macro.primary ? 'bg-brand' : 'bg-ink-2'
+                }`}
+                style={{ width: `${macro.pct}%` }}
+              />
             </div>
           </div>
-          <div className="w-full h-1.5 sm:h-2 bg-surface rounded-full overflow-hidden border border-line">
-            <div
-              className="h-full bg-amber-500 transition-all duration-300"
-              style={{ width: `${carbsPercent}%` }}
-            />
-          </div>
-        </div>
-
-        <div className="bg-surface-2 border border-line rounded-[10px] p-3 sm:p-4 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[var(--info-ink)] flex items-center gap-1 truncate">
-              <Scale className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">Fat</span>
-            </span>
-            <span className="text-xs font-mono text-muted tabular-nums">
-              {fatPercent}%
-            </span>
-          </div>
-          <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5 tabular-nums">
-            <div className="text-base sm:text-xl font-mono font-bold text-ink">
-              {totals.fat}g
-            </div>
-            <div className="text-[11px] font-mono text-muted">
-              of {targets.fat}g
-            </div>
-          </div>
-          <div className="w-full h-1.5 sm:h-2 bg-surface rounded-full overflow-hidden border border-line">
-            <div
-              className="h-full bg-sky-500 transition-all duration-300"
-              style={{ width: `${fatPercent}%` }}
-            />
-          </div>
-        </div>
+        ))}
       </div>
 
-      <div className="bg-surface-2 border border-line rounded-[10px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-surface-2 border border-line rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2 tabular-nums">
-            <Droplets className="w-4 h-4 text-[var(--info-ink)]" />
+            <Droplets className="w-4 h-4 text-ink-2" />
             <span className="text-xs font-semibold text-ink">Water</span>
-            <span className="text-xs font-mono text-[var(--info-ink)] font-semibold">
+            <span className="text-xs text-ink-2 font-medium">
               {waterConsumed} / {targets.waterMl} ml ({waterPercent}%)
             </span>
           </div>
-          <div className="w-full sm:w-80 h-2 bg-surface rounded-full overflow-hidden border border-line">
+          <div className="w-full sm:w-80 h-1.5 bg-surface rounded-full overflow-hidden">
             <div
-              className="h-full bg-sky-500 transition-all duration-300"
+              className="h-full bg-ink-2 transition-all duration-300 rounded-full"
               style={{ width: `${waterPercent}%` }}
             />
           </div>
@@ -157,17 +108,17 @@ export function NutritionSummaryCard({
             type="button"
             onClick={() => onUpdateWater(waterConsumed + 250)}
             disabled={isSaving}
-            className="min-h-[38px] px-3 bg-surface hover:bg-surface-3 border border-line rounded-[8px] text-xs font-mono text-ink-2 hover:text-ink transition-colors cursor-pointer"
+            className="min-h-[38px] px-3 bg-surface hover:bg-surface-3 border border-line rounded-lg text-xs font-medium text-ink transition-colors cursor-pointer tabular-nums"
           >
-            +250 ml (Glass)
+            +250 ml
           </button>
           <button
             type="button"
             onClick={() => onUpdateWater(waterConsumed + 500)}
             disabled={isSaving}
-            className="min-h-[38px] px-3 bg-surface hover:bg-surface-3 border border-line rounded-[8px] text-xs font-mono text-ink-2 hover:text-ink transition-colors cursor-pointer"
+            className="min-h-[38px] px-3 bg-surface hover:bg-surface-3 border border-line rounded-lg text-xs font-medium text-ink transition-colors cursor-pointer tabular-nums"
           >
-            +500 ml (Bottle)
+            +500 ml
           </button>
           <button
             type="button"
@@ -175,7 +126,7 @@ export function NutritionSummaryCard({
             disabled={isSaving}
             title="Reset water counter"
             aria-label="Reset water counter"
-            className="min-h-[38px] px-2.5 bg-surface border border-line hover:border-brand rounded-[8px] text-muted hover:text-brand-ink transition-colors cursor-pointer"
+            className="min-h-[38px] px-2.5 bg-surface border border-line hover:border-line-strong rounded-lg text-muted hover:text-ink transition-colors cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>

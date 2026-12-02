@@ -7,6 +7,7 @@ import {
   RefreshCw,
   Check,
   Layers,
+  X,
 } from 'lucide-react';
 import { adminApi } from '../services/api';
 import { Modal } from '../components/ui/Modal';
@@ -40,12 +41,14 @@ const DEFAULT_FORM = {
 export const TemplatesPage = () => {
   const [templates, setTemplates] = useState([]);
   const [search, setSearch] = useState('');
+  const [splitFilter, setSplitFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(null);
   const [toast, setToast] = useState(null);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
+  const [modalError, setModalError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState(DEFAULT_FORM);
 
@@ -77,12 +80,14 @@ export const TemplatesPage = () => {
 
   const openCreateModal = () => {
     setEditingItem(null);
+    setModalError('');
     setForm(DEFAULT_FORM);
     setIsModalOpen(true);
   };
 
   const openEditModal = (tpl) => {
     setEditingItem(tpl);
+    setModalError('');
     setForm({
       name: tpl.name || '',
       description: tpl.description || '',
@@ -102,12 +107,16 @@ export const TemplatesPage = () => {
     try {
       scheduleData = JSON.parse(form.schedule);
       if (!Array.isArray(scheduleData)) throw new Error('Schedule must be an array of days');
+      if (scheduleData.length < 1 || scheduleData.length > 7) {
+        throw new Error('Schedule must contain between 1 and 7 training days');
+      }
     } catch (jsonErr) {
-      alert(`Invalid schedule JSON: ${jsonErr.message}`);
+      setModalError(`Invalid schedule JSON: ${jsonErr.message}`);
       return;
     }
 
     setSubmitting(true);
+    setModalError('');
     try {
       const payload = {
         name: form.name.trim(),
@@ -129,7 +138,7 @@ export const TemplatesPage = () => {
       setIsModalOpen(false);
       fetchTemplates();
     } catch (err) {
-      alert(err?.message || 'Failed to save template');
+      setModalError(err?.message || 'Failed to save template');
     } finally {
       setSubmitting(false);
     }
@@ -142,22 +151,26 @@ export const TemplatesPage = () => {
       showToast(`Archived template "${tpl.name}"`);
       fetchTemplates();
     } catch (err) {
-      alert(err?.message || 'Failed to archive template');
+      setFetchError(err?.message || 'Failed to archive template');
     }
   };
 
-  const filteredTemplates = templates.filter((tpl) =>
-    !search.trim() ||
-    (tpl.name && tpl.name.toLowerCase().includes(search.toLowerCase())) ||
-    (tpl.splitType && tpl.splitType.toLowerCase().includes(search.toLowerCase()))
-  );
+  const filteredTemplates = templates.filter((tpl) => {
+    const matchesSplit = !splitFilter || tpl.splitType === splitFilter;
+    const matchesSearch =
+      !search.trim() ||
+      (tpl.name && tpl.name.toLowerCase().includes(search.toLowerCase())) ||
+      (tpl.description && tpl.description.toLowerCase().includes(search.toLowerCase())) ||
+      (tpl.splitType && tpl.splitType.toLowerCase().includes(search.toLowerCase()));
+    return matchesSplit && matchesSearch;
+  });
 
   return (
     <div className="space-y-6">
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50 bg-red-600 text-white px-4 py-2.5 rounded-lg shadow-xl text-xs font-semibold flex items-center gap-2 border border-red-500 animate-in fade-in">
-          <Check className="w-4 h-4" />
+        <div className="fixed bottom-20 lg:bottom-6 right-6 z-50 bg-zinc-900 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold flex items-center gap-2 border border-zinc-700 animate-fade">
+          <Check className="w-4 h-4 text-red-500" />
           <span>{toast}</span>
         </div>
       )}
@@ -172,12 +185,14 @@ export const TemplatesPage = () => {
             </span>
           </div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-xl sm:text-2xl font-brand font-black text-white tracking-wide">
+            <h1 className="text-xl sm:text-2xl font-display font-bold text-white tracking-tight">
               Routine Split Templates
             </h1>
-            <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-red-600/15 text-red-400 border border-red-500/30">
-              {templates.length > 0 ? `${templates.length} Blueprints` : 'Active Blueprints'}
-            </span>
+            {templates.length > 0 && (
+              <span className="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-zinc-900 text-zinc-300 border border-zinc-700">
+                {templates.length} Blueprints
+              </span>
+            )}
           </div>
           <p className="text-xs text-zinc-400 mt-0.5">
             Manage system routine splits (PPL, Upper-Lower, Arnold Split) deployed to athletes.
@@ -186,15 +201,17 @@ export const TemplatesPage = () => {
 
         <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={() => fetchTemplates()}
             disabled={loading}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-medium transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-red-500' : ''}`} />
             <span>Refresh</span>
           </button>
 
           <button
+            type="button"
             onClick={openCreateModal}
             className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition-all shadow-md shadow-red-600/20 cursor-pointer"
           >
@@ -204,8 +221,8 @@ export const TemplatesPage = () => {
         </div>
       </div>
 
-      {/* Search */}
-      <div className="flex items-center justify-between">
+      {/* Search & Split Filter */}
+      <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
         <div className="relative max-w-md w-full">
           <Search className="absolute left-3 top-2.5 w-4 h-4 text-zinc-500" />
           <input
@@ -213,8 +230,45 @@ export const TemplatesPage = () => {
             placeholder="Search templates by split or name..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs sm:text-sm text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-red-500 transition-colors"
+            className="w-full pl-9 pr-9 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs sm:text-sm text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-red-500 transition-colors"
           />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              aria-label="Clear search"
+              className="absolute right-2.5 top-2.5 text-zinc-500 hover:text-white cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <select
+            aria-label="Filter by split type"
+            value={splitFilter}
+            onChange={(e) => setSplitFilter(e.target.value)}
+            className="px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-300 focus:outline-none focus:border-red-500"
+          >
+            <option value="">All Split Types</option>
+            {SPLIT_TYPES.map((t) => (
+              <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>
+            ))}
+          </select>
+
+          {(search || splitFilter) && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setSplitFilter('');
+              }}
+              className="px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-400 hover:text-white transition-colors cursor-pointer"
+            >
+              Reset
+            </button>
+          )}
         </div>
       </div>
 
@@ -226,7 +280,7 @@ export const TemplatesPage = () => {
             Loading routine blueprints...
           </div>
         ) : fetchError ? (
-          <div className="col-span-full p-8 text-center rounded-2xl bg-rose-950/20 border border-rose-500/30 text-rose-300 text-xs space-y-3">
+          <div className="col-span-full p-8 text-center rounded-2xl bg-red-950/20 border border-red-500/30 text-red-300 text-xs space-y-3">
             <p className="font-semibold">{fetchError}</p>
             <button
               onClick={fetchTemplates}
@@ -236,9 +290,25 @@ export const TemplatesPage = () => {
             </button>
           </div>
         ) : filteredTemplates.length === 0 ? (
-          <div className="col-span-full p-12 text-center rounded-2xl bg-obsidian-panel border border-zinc-800 text-zinc-400 text-xs">
-            <Layers className="w-8 h-8 text-zinc-600 mx-auto mb-2" />
-            No routine templates found.
+          <div className="col-span-full p-12 text-center rounded-2xl bg-obsidian-panel border border-zinc-800 text-zinc-400 text-xs space-y-3">
+            <Layers className="w-8 h-8 text-zinc-600 mx-auto" />
+            <div>
+              {search.trim() || splitFilter
+                ? 'No routine templates match the current filters.'
+                : 'No routine templates found.'}
+            </div>
+            {(search || splitFilter) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch('');
+                  setSplitFilter('');
+                }}
+                className="px-3.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold transition-colors cursor-pointer"
+              >
+                Reset Filters
+              </button>
+            )}
           </div>
         ) : (
           filteredTemplates.map((tpl) => (
@@ -269,16 +339,20 @@ export const TemplatesPage = () => {
 
               <div className="mt-3 pt-3 border-t border-zinc-800/60 flex items-center justify-end gap-1.5">
                 <button
+                  type="button"
                   onClick={() => openEditModal(tpl)}
                   title="Edit Template"
+                  aria-label={`Edit ${tpl.name}`}
                   className="p-1.5 rounded-md hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors cursor-pointer"
                 >
                   <Edit2 className="w-3.5 h-3.5" />
                 </button>
                 <button
+                  type="button"
                   onClick={() => handleDeleteTemplate(tpl)}
                   title="Archive Template"
-                  className="p-1.5 rounded-md hover:bg-rose-950/60 text-zinc-400 hover:text-rose-400 transition-colors cursor-pointer"
+                  aria-label={`Archive ${tpl.name}`}
+                  className="p-1.5 rounded-md hover:bg-red-950/50 text-zinc-400 hover:text-red-400 transition-colors cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -306,7 +380,7 @@ export const TemplatesPage = () => {
                 placeholder="e.g. Push Pull Legs - Hypertrophy Split"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-750 text-white focus:outline-none focus:border-red-500 font-medium"
+                className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-white focus:outline-none focus:border-red-500 font-medium"
               />
             </div>
 
@@ -319,7 +393,7 @@ export const TemplatesPage = () => {
                 placeholder="Brief description of training methodology..."
                 value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-750 text-white focus:outline-none focus:border-red-500"
+                className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-white focus:outline-none focus:border-red-500"
               />
             </div>
 
@@ -331,7 +405,7 @@ export const TemplatesPage = () => {
                 <select
                   value={form.splitType}
                   onChange={(e) => setForm({ ...form, splitType: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-750 text-white focus:outline-none focus:border-red-500 font-mono"
+                  className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-white focus:outline-none focus:border-red-500 font-mono"
                 >
                   {SPLIT_TYPES.map((t) => (
                     <option key={t} value={t}>{t}</option>
@@ -349,7 +423,7 @@ export const TemplatesPage = () => {
                   max="7"
                   value={form.daysPerWeek}
                   onChange={(e) => setForm({ ...form, daysPerWeek: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-750 text-white focus:outline-none focus:border-red-500 font-mono"
+                  className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-white focus:outline-none focus:border-red-500 font-mono"
                 />
               </div>
             </div>
@@ -370,7 +444,7 @@ export const TemplatesPage = () => {
                 max="5.0"
                 value={form.intensityNumber}
                 onChange={(e) => setForm({ ...form, intensityNumber: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-750 text-white focus:outline-none focus:border-red-500 font-mono"
+                className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-white focus:outline-none focus:border-red-500 font-mono"
               />
               <p className="text-[10px] text-zinc-400 leading-relaxed">
                 Hidden from regular web app. Calibrated so ~2.0x intense workouts award up to 22 XP, taking ~2 months of intense training to reach 990 XP (1 rank tier).
@@ -386,9 +460,15 @@ export const TemplatesPage = () => {
                 required
                 value={form.schedule}
                 onChange={(e) => setForm({ ...form, schedule: e.target.value })}
-                className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-750 text-white font-mono text-[11px] focus:outline-none focus:border-red-500"
+                className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-white font-mono text-[11px] focus:outline-none focus:border-red-500"
               />
             </div>
+
+            {modalError && (
+              <div className="p-2.5 rounded-lg bg-red-950/40 border border-red-500/40 text-red-200 text-xs" role="alert">
+                {modalError}
+              </div>
+            )}
 
             <div className="flex items-center justify-end gap-2 pt-4 border-t border-zinc-800">
               <button

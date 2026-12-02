@@ -2,6 +2,7 @@ const asyncHandler = require('../utils/asyncHandler');
 const ApiResponse = require('../utils/ApiResponse');
 const ApiError = require('../utils/ApiError');
 const { ProfileModel } = require('../models/profile.model');
+const { WorkoutSessionModel } = require('../models/workoutSession.model');
 const routineService = require('../services/routine.service');
 const {
   getReaperCoachAdvice,
@@ -32,17 +33,41 @@ const askReaperCoach = asyncHandler(async (req, res) => {
 });
 
 const analyzeWorkout = asyncHandler(async (req, res) => {
-  const { session } = req.body;
-  if (!session) {
-    throw ApiError.badRequest('Session payload is required for workout analysis');
+  const { session, workoutId } = req.body;
+  if (!session && !workoutId) {
+    throw ApiError.badRequest('Session payload or workoutId is required for workout analysis');
+  }
+
+  let targetWorkout = null;
+  const resolvedWorkoutId = workoutId || session?._id || session?.id;
+  if (resolvedWorkoutId && /^[0-9a-fA-F]{24}$/.test(String(resolvedWorkoutId))) {
+    targetWorkout = await WorkoutSessionModel.findOne({
+      _id: resolvedWorkoutId,
+      userId: req.user._id,
+    });
+    if (targetWorkout?.aiVerdict) {
+      return ApiResponse.success(
+        res,
+        { verdict: targetWorkout.aiVerdict, cached: true },
+        'Reaper verdict delivered'
+      );
+    }
   }
 
   const profile = await ProfileModel.findOne({ userId: req.user._id }).lean();
-  const verdict = await analyzeWorkoutSession({ session, profile: profile || {} });
+  const verdict = await analyzeWorkoutSession({
+    session: session || (targetWorkout?.toObject ? targetWorkout.toObject() : targetWorkout),
+    profile: profile || {},
+  });
+
+  if (targetWorkout && verdict) {
+    targetWorkout.aiVerdict = verdict;
+    await targetWorkout.save().catch(() => {});
+  }
 
   return ApiResponse.success(
     res,
-    { verdict },
+    { verdict, cached: false },
     'Reaper verdict delivered'
   );
 });

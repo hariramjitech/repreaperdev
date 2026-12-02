@@ -30,8 +30,8 @@ export function ProfileEditForm({
     <div className="bg-surface border border-line rounded-xl p-5 sm:p-7 space-y-6 shadow-[var(--shadow-card)]">
       <div className="flex items-center justify-between pb-4 border-b border-line">
         <div>
-          <h3 className="text-lg font-brand font-bold text-ink flex items-center gap-2">
-            <Edit3 className="w-4 h-4 text-brand" />
+          <h3 className="text-lg font-semibold text-ink flex items-center gap-2">
+            <Edit3 className="w-4 h-4 text-muted" />
             Edit profile
           </h3>
           <p className="text-xs text-ink-2 mt-0.5">

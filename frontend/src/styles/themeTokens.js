@@ -6,8 +6,8 @@ export function readCssToken(name, fallback) {
 
 export function getThemeMetaColor(theme) {
   return theme === 'light'
-    ? readCssToken('--theme-meta-light', 'rgb(247, 247, 248)')
-    : readCssToken('--theme-meta-dark', 'rgb(11, 11, 11)');
+    ? readCssToken('--theme-meta-light', '#F3F3F5')
+    : readCssToken('--theme-meta-dark', '#0B0B0B');
 }
 
 export function getRankBadgeColor(badgeColor) {
@@ -26,10 +26,13 @@ export const PLATE_PALETTE = [
 
 export const MUSCLE_MAP_TOKENS = {
   strokeActive: 'var(--accent)',
+  strokeHover: 'var(--accent-ink)',
   strokeDefault: 'var(--muscle-stroke)',
   skinStops: ['var(--muscle-skin-1)', 'var(--muscle-skin-2)', 'var(--muscle-skin-3)', 'var(--muscle-skin-4)'],
   muscleStops: ['var(--muscle-fill-1)', 'var(--muscle-fill-2)', 'var(--muscle-fill-3)'],
+  hoverStops: ['var(--muscle-hover-1)', 'var(--muscle-hover-2)', 'var(--muscle-hover-3)'],
   activeStops: ['var(--muscle-active-1)', 'var(--muscle-active-2)', 'var(--muscle-active-3)'],
+  tendonColor: 'var(--muscle-tendon)',
   shadowColor: 'var(--muscle-shadow)',
   glowColor: 'var(--muscle-glow)',
   frameStroke: 'var(--muscle-frame-stroke)',
@@ -41,16 +44,16 @@ export const MUSCLE_MAP_TOKENS = {
 
 export function getClerkPalette(isLight = false) {
   return {
-    bg: isLight ? 'rgb(255, 255, 255)' : readCssToken('--bg-surface', 'rgb(20, 20, 22)'),
-    inputBg: isLight ? 'rgb(255, 255, 255)' : readCssToken('--bg-input', 'rgb(15, 15, 18)'),
-    surface2: isLight ? 'rgb(241, 242, 244)' : readCssToken('--bg-surface-2', 'rgb(31, 31, 31)'),
-    border: isLight ? 'rgb(212, 212, 216)' : readCssToken('--border-strong', 'rgb(56, 56, 62)'),
-    ink: isLight ? 'rgb(17, 24, 39)' : readCssToken('--text-primary', 'rgb(255, 255, 255)'),
-    ink2: isLight ? 'rgb(75, 85, 99)' : readCssToken('--text-secondary', 'rgb(161, 161, 170)'),
-    accent: readCssToken('--accent', 'rgb(225, 6, 0)'),
-    accentHover: readCssToken('--accent-hover', 'rgb(184, 5, 0)'),
-    textOnAccent: 'rgb(255, 255, 255)',
-    alertBg: isLight ? 'rgb(254, 242, 242)' : 'rgba(220,38,38,0.12)',
-    alertBorder: isLight ? 'rgb(254, 202, 202)' : 'rgba(220,38,38,0.35)',
+    bg: isLight ? '#FFFFFF' : readCssToken('--bg-surface', '#141416'),
+    inputBg: isLight ? '#FFFFFF' : readCssToken('--bg-input', '#101012'),
+    surface2: isLight ? '#ECECF0' : readCssToken('--bg-surface-2', '#1F1F1F'),
+    border: isLight ? '#C6C6D0' : readCssToken('--border-strong', '#383840'),
+    ink: isLight ? '#0B0B0B' : readCssToken('--text-primary', '#FFFFFF'),
+    ink2: isLight ? '#46464F' : readCssToken('--text-secondary', '#B4B4BE'),
+    accent: readCssToken('--accent', '#E10600'),
+    accentHover: readCssToken('--accent-hover', '#C20500'),
+    textOnAccent: '#FFFFFF',
+    alertBg: isLight ? '#FEF2F2' : 'rgba(225, 6, 0, 0.10)',
+    alertBorder: isLight ? '#FECACA' : 'rgba(225, 6, 0, 0.28)',
   };
 }

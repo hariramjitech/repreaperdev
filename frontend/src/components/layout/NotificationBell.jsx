@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { notificationService } from '../../services/api';
 import { queryClient } from '../../lib/queryClient';
 
-export function NotificationBell() {
+export function NotificationBell({ align = 'right' }) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef(null);
 
@@ -85,14 +85,14 @@ export function NotificationBell() {
       >
         <Bell className="w-4 h-4" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-brand text-white text-[10px] font-mono font-bold flex items-center justify-center">
+          <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded bg-brand text-white text-[10px] font-bold tabular-nums flex items-center justify-center">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="fixed sm:absolute right-3 sm:right-0 top-14 sm:top-11 w-[calc(100vw-24px)] sm:w-80 rounded-xl bg-surface border border-line-strong shadow-[var(--shadow-elevated)] overflow-hidden z-50">
+        <div className={`fixed sm:absolute right-3 ${align === 'left' ? 'sm:left-0 sm:right-auto' : 'sm:right-0 sm:left-auto'} top-14 sm:top-11 w-[calc(100vw-24px)] sm:w-80 rounded-xl bg-surface border border-line-strong shadow-[var(--shadow-elevated)] overflow-hidden z-50`}>
           <div className="px-4 py-3 border-b border-line flex items-center justify-between">
             <span className="text-xs font-semibold text-ink">
               Notifications

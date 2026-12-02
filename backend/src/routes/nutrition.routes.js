@@ -15,6 +15,7 @@ const {
   foodIdParamSchema,
   dailyQuerySchema,
   createEntrySchema,
+  updateEntrySchema,
   updateWaterSchema,
   updateTargetsSchema,
   deleteEntrySchema,
@@ -52,10 +53,13 @@ router.delete(
 );
 
 router.get('/foods', validate(foodsQuerySchema), nutritionController.listFoods);
+router.get('/foods/smart-search', nutritionController.smartSearchFoods);
+router.post('/foods/smart-search', nutritionController.smartSearchFoods);
 router.get('/history', validate(historyQuerySchema), nutritionController.getNutritionHistory);
 router.post('/copy-day', validate(copyDaySchema), nutritionController.copyDayEntries);
 router.get('/daily', validate(dailyQuerySchema), nutritionController.getDailyLog);
 router.post('/entries', validate(createEntrySchema), nutritionController.addEntry);
+router.patch('/entries/:entryId', validate(updateEntrySchema), nutritionController.updateEntry);
 router.delete('/entries/:entryId', validate(deleteEntrySchema), nutritionController.removeEntry);
 router.delete('/daily/clear', validate(clearDailySchema), nutritionController.clearDailyEntries);
 router.patch('/daily/water', validate(updateWaterSchema), nutritionController.updateWater);

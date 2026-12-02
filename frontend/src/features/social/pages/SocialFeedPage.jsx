@@ -261,7 +261,7 @@ export const SocialFeedPage = () => {
                   </button>
 
                   <div className="flex items-center gap-1.5 text-xs text-muted">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[var(--success-ink)]" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-ink-2" />
                     <span>{post.workout ? 'Verified workout' : 'Milestone'}</span>
                   </div>
                 </div>
@@ -334,7 +334,7 @@ export const SocialFeedPage = () => {
             <div className="flex items-center justify-between border-b border-line pb-3.5">
               <div className="flex items-center gap-2">
                 <ShieldAlert className="w-5 h-5 text-brand" />
-                <h3 className="text-base font-bold text-ink font-brand">Report post</h3>
+                <h3 className="text-base font-bold text-ink">Report post</h3>
               </div>
               <button
                 type="button"

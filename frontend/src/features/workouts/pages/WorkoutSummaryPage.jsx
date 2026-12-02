@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, useSearchParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { workoutService } from '../../../services/api';
 import { queryClient } from '../../../lib/queryClient';
 import { useAuthContext } from '../../auth/context/useAuthContext';
 import { formatKg, formatDate, formatNumber } from '../../../utils/formatters';
+import { getLevelProgressInfo, formatRankLabel } from '../../../constants/progression';
 import WorkoutFeedbackCard from '../components/WorkoutFeedbackCard';
+import WarriorBadgesSection from '../components/WarriorBadgesSection';
 import EditWorkoutModal from '../components/EditWorkoutModal';
 import DeleteWorkoutModal from '../components/DeleteWorkoutModal';
 import {
@@ -17,12 +19,18 @@ import {
   Edit3,
   Trash2,
   Play,
+  Shield,
+  Zap,
 } from 'lucide-react';
 
 export const WorkoutSummaryPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { refetchProfile } = useAuthContext();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const { profile, refetchProfile } = useAuthContext();
+  const isJustCompleted =
+    searchParams.get('completed') === '1' || Boolean(location.state?.justCompleted);
 
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
@@ -194,7 +202,7 @@ export const WorkoutSummaryPage = () => {
     return (
       <div className="min-h-screen bg-app text-ink py-16 px-4 max-w-md mx-auto text-center space-y-4">
         <AlertCircle className="w-10 h-10 text-brand mx-auto" />
-        <h2 className="text-xl font-bold font-brand text-ink">Workout not found</h2>
+        <h2 className="text-xl font-semibold text-ink">Workout not found</h2>
         <p className="text-sm text-ink-2">{error || 'Unable to load this workout.'}</p>
         <Link
           to="/workouts"
@@ -210,6 +218,28 @@ export const WorkoutSummaryPage = () => {
   const durationMin = Math.round((workout.durationSeconds || 0) / 60);
   const isInProgress = workout.status === 'IN_PROGRESS';
   const isDiscarded = workout.status === 'DISCARDED';
+
+  const completion = location.state?.completionResult || workout.completionResult || {};
+  const xpBreakdown = completion.xpBreakdown || null;
+  const paragonAwarded = Number(completion.paragonAwarded ?? completion.progression?.paragonGranted ?? 0);
+  const bloodAwarded = Number(workout.bloodAwarded || completion.bloodAwarded || completion.progression?.bloodGranted || 0);
+  const xpAwarded = Number(workout.xpAwarded ?? completion.xpAwarded ?? 0);
+  const isBloodReward = paragonAwarded === 0 && (bloodAwarded > 0 || Boolean(completion.isXpMaxed));
+  const rewardValue = paragonAwarded > 0 ? paragonAwarded : bloodAwarded > 0 ? bloodAwarded : xpAwarded;
+  const rewardLabel = paragonAwarded > 0 ? 'Paragon Essence' : isBloodReward ? 'Blood' : 'XP';
+
+  const activeProgress = getLevelProgressInfo(
+    isBloodReward ? (completion.newBlood ?? profile?.blood ?? 0) : (completion.newXp ?? profile?.totalXp ?? 0),
+    isBloodReward
+  );
+  const isPromoted = Boolean(
+    completion.progression?.isLevelUp ||
+    completion.progression?.isRankUp ||
+    completion.progression?.isBloodRankUp
+  );
+  const sessionBadges = completion.sessionBadges || completion.badgesUnlocked || [];
+  const nextBadges = completion.nextBadges || [];
+  const unlockedBadges = profile?.badges || completion.badgesUnlocked || [];
 
   return (
     <div className="min-h-screen bg-app text-ink py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-32 font-sans">
@@ -231,7 +261,7 @@ export const WorkoutSummaryPage = () => {
             {isInProgress && (
               <button
                 onClick={() => navigate(`/workouts/active?id=${workout._id}`)}
-                className="min-h-[40px] px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="min-h-[40px] px-3.5 py-1.5 bg-brand hover:bg-brand-hover text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5 fill-current" />
                 <span>Resume</span>
@@ -243,7 +273,7 @@ export const WorkoutSummaryPage = () => {
                 onClick={handleOpenEditModal}
                 className="min-h-[40px] px-3.5 py-1.5 bg-surface-2 hover:bg-surface-3 border border-line text-ink rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
               >
-                <Edit3 className="w-3.5 h-3.5 text-brand" />
+                <Edit3 className="w-3.5 h-3.5 text-ink-2" />
                 <span>Edit</span>
               </button>
             )}
@@ -251,7 +281,7 @@ export const WorkoutSummaryPage = () => {
             <button
               onClick={() => setIsDeleteModalOpen(true)}
               aria-label="Delete workout"
-              className="min-h-[40px] px-3.5 py-1.5 rr-alert-danger hover:bg-brand hover:text-white rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="min-h-[40px] px-3.5 py-1.5 bg-surface-2 hover:bg-brand text-ink-2 hover:text-white border border-line hover:border-transparent rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Delete</span>
@@ -273,14 +303,14 @@ export const WorkoutSummaryPage = () => {
             <div className="flex items-center gap-2 shrink-0">
               <button
                 onClick={() => navigate(`/workouts/active?id=${workout._id}`)}
-                className="min-h-[38px] px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="min-h-[38px] px-4 py-1.5 bg-brand hover:bg-brand-hover text-white font-semibold text-xs rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5 fill-current" />
                 <span>Resume</span>
               </button>
               <button
                 onClick={() => setIsDeleteModalOpen(true)}
-                className="min-h-[38px] px-3 py-1.5 rr-alert-danger text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[38px] px-3 py-1.5 bg-surface border border-line text-ink-2 hover:text-brand-ink text-xs font-semibold rounded-lg flex items-center gap-1.5 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Delete</span>
@@ -294,11 +324,11 @@ export const WorkoutSummaryPage = () => {
             <div>
               <div className="flex items-center gap-2 mb-1">
                 <Flame className="w-4 h-4 text-brand" />
-                <span className="text-xs font-medium text-brand-ink">
+                <span className="text-xs font-medium text-ink-2">
                   {isInProgress ? 'In progress' : 'Completed workout'}
                 </span>
               </div>
-              <h1 className="text-xl sm:text-2xl font-brand font-bold text-ink">
+              <h1 className="text-xl sm:text-2xl font-display font-bold text-ink">
                 {workout.title || 'Workout Session'}
               </h1>
               {workout.notes && (
@@ -306,22 +336,77 @@ export const WorkoutSummaryPage = () => {
               )}
             </div>
 
-            <div className={`flex items-center gap-2.5 bg-surface-2 px-4 py-2.5 rounded-xl shrink-0 border ${
-              (workout.bloodAwarded > 0 || workout.completionResult?.bloodAwarded > 0)
-                ? 'border-brand/40'
-                : 'border-emerald-500/35'
-            }`}>
-              <Trophy className={`w-5 h-5 ${(workout.bloodAwarded > 0 || workout.completionResult?.bloodAwarded > 0) ? 'text-brand' : 'text-emerald-500'}`} />
+            <div className="flex items-center gap-2.5 bg-surface-2 px-4 py-2.5 rounded-xl shrink-0 border border-line">
+              <Trophy className="w-5 h-5 text-brand" />
               <div>
                 <div className="text-[11px] text-muted">Earned</div>
-                <div className={`text-base sm:text-lg font-bold font-mono tabular-nums ${(workout.bloodAwarded > 0 || workout.completionResult?.bloodAwarded > 0) ? 'text-brand' : 'text-emerald-500'}`}>
-                  {(workout.bloodAwarded > 0 || workout.completionResult?.bloodAwarded > 0)
-                    ? `+${formatNumber(workout.bloodAwarded || workout.completionResult?.bloodAwarded)} Blood`
-                    : `+${formatNumber(workout.xpAwarded ?? 0)} XP`}
+                <div className="text-base sm:text-lg font-bold text-ink tabular-nums">
+                  +{formatNumber(rewardValue)} {rewardLabel}
                 </div>
               </div>
             </div>
           </div>
+
+          {isJustCompleted && !isInProgress && (
+            <div className="rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-brand text-white flex items-center justify-center shrink-0">
+                  <Trophy className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="text-sm font-bold text-ink">
+                    {isPromoted ? 'Rank Promoted! Workout Recorded' : 'Workout Complete — Tribute Recorded'}
+                  </div>
+                  <div className="text-xs text-ink-2">
+                    {isPromoted
+                      ? `Promoted to ${formatRankLabel(completion.progression?.celebration?.promotedBloodRank || completion.progression?.celebration?.promotedRank || completion.rank, activeProgress.rankName)}`
+                      : `${activeProgress.rankName} · ${activeProgress.isBlood ? `Blood Lv ${activeProgress.level}` : `Level ${activeProgress.level}`} (${activeProgress.percent}%)`}
+                  </div>
+                </div>
+              </div>
+              <Link
+                to="/dashboard"
+                className="min-h-[38px] px-4 py-1.5 rounded-lg bg-surface hover:bg-surface-2 border border-line text-xs font-semibold text-ink inline-flex items-center justify-center shrink-0"
+              >
+                Go to Dashboard
+              </Link>
+            </div>
+          )}
+
+          {xpBreakdown && (
+            <div className="rounded-xl bg-surface-2 border border-line p-3.5 space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="font-semibold text-ink flex items-center gap-1.5">
+                  <Zap className="w-3.5 h-3.5 text-brand" />
+                  <span>XP Calculation Breakdown</span>
+                </span>
+                <span className="font-mono text-muted tabular-nums">
+                  {xpBreakdown.metMinSets
+                    ? `(${xpBreakdown.baseXp} base + ${xpBreakdown.setsBonus} sets + ${xpBreakdown.prBonus} PR) × ${xpBreakdown.multiplier}x = +${rewardValue} ${rewardLabel}`
+                    : 'Minimum 3 working sets required for base session XP'}
+                </span>
+              </div>
+              {xpBreakdown.wasCapped && (
+                <p className="text-[11px] text-muted">
+                  Daily session ceiling of {xpBreakdown.cap} {rewardLabel} applied (raw score {xpBreakdown.uncappedTotal}).
+                </p>
+              )}
+              <div className="pt-1 space-y-1">
+                <div className="flex items-center justify-between text-[11px] text-ink-2 tabular-nums">
+                  <span className="flex items-center gap-1">
+                    <Shield className="w-3 h-3 text-brand" />
+                    {activeProgress.rankName} · {activeProgress.isBlood ? `Blood Lv ${activeProgress.level}` : `Level ${activeProgress.level}`}
+                  </span>
+                  <span>
+                    {activeProgress.currentInLevel} / {activeProgress.maxInLevel} ({activeProgress.percent}%)
+                  </span>
+                </div>
+                <div className="w-full h-1.5 bg-surface rounded-full overflow-hidden">
+                  <div className="h-full bg-brand rounded-full transition-all" style={{ width: `${Math.max(4, activeProgress.percent)}%` }} />
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-line">
             <div className="bg-surface-2 border border-line rounded-lg p-3.5">
@@ -354,11 +439,19 @@ export const WorkoutSummaryPage = () => {
           </div>
         </div>
 
-        <WorkoutFeedbackCard workout={workout} />
+        <WorkoutFeedbackCard workout={workout} autoAnalyze={isJustCompleted} />
+
+        {!isInProgress && (
+          <WarriorBadgesSection
+            unlockedBadges={unlockedBadges}
+            sessionBadges={sessionBadges}
+            nextBadges={nextBadges}
+          />
+        )}
 
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base sm:text-lg font-bold font-brand text-ink">
+            <h2 className="text-base sm:text-lg font-semibold text-ink">
               Exercises
             </h2>
             <button
@@ -402,7 +495,7 @@ export const WorkoutSummaryPage = () => {
                         <div className="flex items-center gap-3 text-muted">
                           {set.rpe && <span>RPE {set.rpe}</span>}
                           {set.isCompleted && (
-                            <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                            <CheckCircle2 className="w-4 h-4 text-[var(--success-ink)]" />
                           )}
                         </div>
                       </div>

@@ -19,8 +19,8 @@ export const Card = ({
   return (
     <div
       className={cn(
-        'relative bg-surface border border-line rounded-xl shadow-[var(--shadow-card)] transition-colors duration-150',
-        interactive && 'hover:border-line-strong cursor-pointer',
+        'relative bg-surface border border-line rounded-xl shadow-[var(--shadow-card)] transition-all duration-150',
+        interactive && 'hover:border-line-strong hover:shadow-[var(--shadow-card-hover)] hover:-translate-y-0.5 cursor-pointer',
         accent && 'border-l-[3px] border-l-brand',
         paddings[padding] ?? paddings.md,
         className
@@ -37,7 +37,7 @@ export const CardHeader = ({ children, className }) => (
 );
 
 export const CardTitle = ({ children, className }) => (
-  <h3 className={cn('font-brand text-base sm:text-lg font-bold text-ink tracking-tight', className)}>
+  <h3 className={cn('text-base sm:text-lg font-semibold text-ink tracking-tight', className)}>
     {children}
   </h3>
 );

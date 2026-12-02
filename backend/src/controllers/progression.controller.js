@@ -5,11 +5,13 @@ const { ProfileModel } = require('../models/profile.model');
 const {
   calculateLevelFromXp,
   calculateBloodLevelFromBlood,
+  calculateParagonFromOverflow,
   XP_CONSTANTS,
   RANK_BANDS,
   BLOOD_BANDS,
   MAX_XP,
   MAX_BLOOD,
+  PARAGON_STEP,
 } = require('../constants/ranks.constants');
 const progressionService = require('../services/progression.service');
 const personalRecordService = require('../services/personalRecord.service');
@@ -37,6 +39,8 @@ const getMyProgression = asyncHandler(async (req, res) => {
   const xpData = calculateLevelFromXp(profile.totalXp || 0);
   const isXpMaxed = Boolean(profile.isXpMaxed || xpData.isMaxXp);
   const bloodData = calculateBloodLevelFromBlood(profile.blood || 0);
+  const paragonData = calculateParagonFromOverflow(profile.paragonXp || 0);
+  const isBloodMaxed = isXpMaxed && bloodData.isMaxBlood;
   const dailyBudget = await progressionService.getDailyProgressionBudget(
     req.user._id,
     profile.timezone
@@ -54,9 +58,15 @@ const getMyProgression = asyncHandler(async (req, res) => {
       bloodLevel: isXpMaxed ? bloodData.bloodLevel : 0,
       bloodRank: isXpMaxed ? bloodData.bloodRankId : 'NONE',
       bloodInfo: isXpMaxed ? bloodData : null,
+      isBloodMaxed,
+      paragonXp: profile.paragonXp || 0,
+      paragonLevel: paragonData.paragonLevel,
+      paragonInfo: isBloodMaxed ? paragonData : null,
+      badges: Array.isArray(profile.badges) ? profile.badges : [],
       dailyBudget,
       maxXp: MAX_XP,
       maxBlood: MAX_BLOOD,
+      paragonStep: PARAGON_STEP,
       xpRules: XP_CONSTANTS,
       rankBands: RANK_BANDS,
       bloodBands: BLOOD_BANDS,

@@ -213,6 +213,29 @@ const ProfileSchema = new mongoose.Schema(
       type: String,
       default: 'NONE',
     },
+    paragonXp: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    paragonLevel: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    badges: {
+      type: [
+        {
+          badgeId: { type: String, required: true },
+          name: { type: String, required: true },
+          category: { type: String, default: 'WARRIOR' },
+          tier: { type: String, default: 'BRONZE' },
+          unlockedAt: { type: Date, default: Date.now },
+          workoutId: { type: mongoose.Schema.Types.ObjectId, default: null },
+        },
+      ],
+      default: [],
+    },
     recoveryXpClaimedAt: {
       type: Date,
       default: null,

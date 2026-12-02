@@ -12,6 +12,7 @@ import {
   Upload,
   Download,
   Check,
+  X,
 } from 'lucide-react';
 import { adminApi } from '../services/api';
 import { Modal } from '../components/ui/Modal';
@@ -24,6 +25,9 @@ const CATEGORIES = [
   { label: 'Machines', value: 'MACHINES' },
   { label: 'Bodyweight', value: 'BODYWEIGHT' },
   { label: 'Kettlebell', value: 'KETTLEBELL' },
+  { label: 'Bands', value: 'RESISTANCE_BANDS' },
+  { label: 'Pull-Up Bar', value: 'PULL_UP_BAR' },
+  { label: 'Full Gym', value: 'FULL_GYM' },
 ];
 
 const MOVEMENT_PATTERNS = [
@@ -55,6 +59,8 @@ export const ExercisesPage = () => {
   const [pagination, setPagination] = useState({ page: 1, limit: 18, total: 0, totalPages: 1 });
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
+  const [selectedSkillLevel, setSelectedSkillLevel] = useState('');
+  const [selectedPattern, setSelectedPattern] = useState('');
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(null);
   const [toast, setToast] = useState(null);
@@ -63,6 +69,7 @@ export const ExercisesPage = () => {
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [editModalItem, setEditModalItem] = useState(null);
   const [excelModalOpen, setExcelModalOpen] = useState(false);
+  const [modalError, setModalError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   // Single Exercise Form
@@ -86,8 +93,11 @@ export const ExercisesPage = () => {
   };
 
   const searchRef = useRef('');
+  const debounceRef = useRef(null);
+  const requestCounterRef = useRef(0);
 
   const fetchExercises = useCallback(async (page = 1) => {
+    const reqId = ++requestCounterRef.current;
     setLoading(true);
     setFetchError(null);
     try {
@@ -96,6 +106,8 @@ export const ExercisesPage = () => {
         limit: 18,
         search: searchRef.current.trim() || undefined,
         equipmentRequired: selectedCategory || undefined,
+        skillLevel: selectedSkillLevel || undefined,
+        movementPattern: selectedPattern || undefined,
       };
 
       let res;
@@ -106,39 +118,78 @@ export const ExercisesPage = () => {
         res = await adminApi.getExercises(params);
       }
 
+      if (reqId !== requestCounterRef.current) return;
       const payload = res?.data || res;
       if (payload) {
         setExercises(payload.exercises || (Array.isArray(payload) ? payload : []));
         if (payload.pagination) setPagination(payload.pagination);
       }
     } catch (err) {
+      if (reqId !== requestCounterRef.current) return;
       console.error('[ExercisesPage] Fetch error:', err);
       setFetchError('Failed to load exercises. Please check your network connection and try again.');
       setExercises([]);
     } finally {
-      setLoading(false);
+      if (reqId === requestCounterRef.current) setLoading(false);
     }
-  }, [selectedCategory]);
+  }, [selectedCategory, selectedSkillLevel, selectedPattern]);
 
   useEffect(() => {
     Promise.resolve().then(() => fetchExercises(1));
   }, [fetchExercises]);
 
+  useEffect(() => () => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+  }, []);
+
+  const handleSearchChange = (value) => {
+    searchRef.current = value;
+    setSearch(value);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      fetchExercises(1);
+    }, 300);
+  };
+
   const handleSearchSubmit = (e) => {
     e.preventDefault();
+    if (debounceRef.current) clearTimeout(debounceRef.current);
     fetchExercises(1);
+  };
+
+  const resetFilters = () => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    searchRef.current = '';
+    setSearch('');
+    setSelectedCategory('');
+    setSelectedSkillLevel('');
+    setSelectedPattern('');
+    if (!selectedCategory && !selectedSkillLevel && !selectedPattern) {
+      fetchExercises(1);
+    }
   };
 
   // Save Single Exercise (Create or Update)
   const handleSaveExercise = async (e) => {
     e.preventDefault();
+    const trimmedName = form.canonicalName.trim();
+    const trimmedMuscle = form.primaryMuscle.trim();
+    if (trimmedName.length < 2) {
+      setModalError('Exercise name must be at least 2 characters.');
+      return;
+    }
+    if (trimmedMuscle.length < 2) {
+      setModalError('Primary target muscle must be at least 2 characters.');
+      return;
+    }
     setSubmitting(true);
+    setModalError('');
 
     try {
       const payload = {
-        canonicalName: form.canonicalName.trim(),
+        canonicalName: trimmedName,
         movementPattern: form.movementPattern,
-        primaryMuscle: form.primaryMuscle.trim() || 'Full Body',
+        primaryMuscle: trimmedMuscle,
         equipmentRequired: form.equipmentRequired,
         skillLevel: form.skillLevel,
         instructions: form.instructions
@@ -151,6 +202,7 @@ export const ExercisesPage = () => {
         await adminApi.updateExercise(editModalItem._id, payload);
         showToast(`Updated "${payload.canonicalName}"`);
         setEditModalItem(null);
+        setAddModalOpen(false);
       } else {
         await adminApi.createExercise(payload);
         showToast(`Added "${payload.canonicalName}"`);
@@ -167,7 +219,7 @@ export const ExercisesPage = () => {
       });
       fetchExercises(pagination.page);
     } catch (err) {
-      alert(err.message || 'Failed to save exercise');
+      setModalError(err?.message || 'Failed to save exercise');
     } finally {
       setSubmitting(false);
     }
@@ -175,19 +227,48 @@ export const ExercisesPage = () => {
 
   // Delete Exercise
   const handleDeleteExercise = async (ex) => {
-    if (!confirm(`Delete "${ex.name}" from catalog?`)) return;
+    const exName = ex.canonicalName || ex.name || 'this exercise';
+    if (!confirm(`Delete "${exName}" from catalog?`)) return;
     try {
       await adminApi.deleteExercise(ex._id);
-      showToast(`Deleted "${ex.name}"`);
-      fetchExercises(pagination.page);
+      showToast(`Deleted "${exName}"`);
+      const nextPage = exercises.length === 1 && pagination.page > 1 ? pagination.page - 1 : pagination.page;
+      fetchExercises(nextPage);
     } catch (err) {
-      alert(err.message || 'Failed to delete exercise');
+      setFetchError(err?.message || 'Failed to delete exercise');
     }
+  };
+
+  const splitDelimitedLine = (line, delimiter) => {
+    if (delimiter === '\t') {
+      return line.split('\t').map((c) => c.replace(/^["']|["']$/g, '').trim());
+    }
+    const cols = [];
+    let current = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          current += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === delimiter && !inQuotes) {
+        cols.push(current.trim());
+        current = '';
+      } else {
+        current += ch;
+      }
+    }
+    cols.push(current.trim());
+    return cols;
   };
 
   // Parse CSV or Spreadsheet paste
   const parseRows = (text) => {
-    const lines = text.trim().split('\n');
+    const lines = text.trim().split(/\r?\n/);
     if (lines.length === 0) return [];
 
     const delimiter = text.includes('\t') ? '\t' : ',';
@@ -199,20 +280,22 @@ export const ExercisesPage = () => {
     for (let i = start; i < lines.length; i++) {
       const line = lines[i].trim();
       if (!line) continue;
-      const parts = line.split(delimiter).map((c) => c.replace(/^["']|["']$/g, '').trim());
+      const parts = splitDelimitedLine(line, delimiter);
 
       if (parts[0]) {
-        let equip = (parts[3] || 'BARBELL').toUpperCase();
+        let equip = (parts[3] || 'BARBELL').toUpperCase().replace(/\s+/g, '_');
         if (equip === 'DUMBBELL') equip = 'DUMBBELLS';
         if (equip === 'CABLE') equip = 'CABLES';
         if (equip === 'MACHINE') equip = 'MACHINES';
+        const pattern = (parts[1] || 'ISOLATION').toUpperCase().replace(/\s+/g, '_');
+        const skill = (parts[4] || 'BEGINNER').toUpperCase().replace(/\s+/g, '_');
 
         rows.push({
           canonicalName: parts[0],
-          movementPattern: parts[1] ? parts[1].toUpperCase() : 'ISOLATION',
+          movementPattern: pattern,
           primaryMuscle: parts[2] || 'Full Body',
           equipmentRequired: equip,
-          skillLevel: parts[4] ? parts[4].toUpperCase() : 'BEGINNER',
+          skillLevel: skill,
           instructions: parts[5] ? [parts[5]] : [],
         });
       }
@@ -241,13 +324,14 @@ export const ExercisesPage = () => {
   const handleCommitBulkImport = async () => {
     if (parsedRows.length === 0) return;
     setSubmitting(true);
+    setModalError('');
     try {
       const res = await adminApi.bulkImportExercises(parsedRows);
       setImportReport(res.data);
       showToast(`Imported ${res.data.imported} exercises successfully!`);
       fetchExercises(1);
     } catch (err) {
-      alert(err.message || 'Bulk import failed');
+      setModalError(err?.message || 'Bulk import failed');
     } finally {
       setSubmitting(false);
     }
@@ -269,14 +353,15 @@ export const ExercisesPage = () => {
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   return (
     <div className="space-y-6">
       {/* Toast Alert */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-900 border border-emerald-500/50 text-emerald-400 text-xs font-semibold shadow-2xl animate-fade">
-          <Check className="w-4 h-4 text-emerald-400" />
+        <div className="fixed bottom-20 lg:bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-xs font-semibold shadow-2xl animate-fade">
+          <Check className="w-4 h-4 text-red-500" />
           <span>{toast}</span>
         </div>
       )}
@@ -285,35 +370,51 @@ export const ExercisesPage = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-800/80">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-display font-bold text-white tracking-tight flex items-center gap-2">
               <Dumbbell className="w-5 h-5 text-red-500" />
               Exercises
             </h1>
-            <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-red-600/15 text-red-400 border border-red-500/30">
-              {pagination.total > 0 ? `${pagination.total} Exercises` : '200 Movements'}
-            </span>
+            {pagination.total > 0 && (
+              <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-zinc-900 text-zinc-300 border border-zinc-700">
+                {pagination.total} Exercises
+              </span>
+            )}
           </div>
           <p className="text-xs sm:text-sm text-zinc-400 mt-0.5">
             Add exercises individually or import spreadsheet files in bulk.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
+            type="button"
+            onClick={() => fetchExercises(pagination.page)}
+            disabled={loading}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-red-500' : ''}`} />
+            <span>Refresh</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => {
+              setModalError('');
               setExcelModalOpen(true);
               setImportReport(null);
               setPastedData('');
               setParsedRows([]);
             }}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-750 text-zinc-200 text-xs font-medium transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs font-medium transition-colors cursor-pointer"
           >
-            <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+            <FileSpreadsheet className="w-4 h-4 text-zinc-300" />
             <span>Import CSV / Excel</span>
           </button>
 
           <button
+            type="button"
             onClick={() => {
+              setModalError('');
               setEditModalItem(null);
               setForm({
                 canonicalName: '',
@@ -333,33 +434,81 @@ export const ExercisesPage = () => {
         </div>
       </div>
 
-      {/* Search and Category Filter Pills */}
-      <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-        {/* Search */}
-        <form onSubmit={handleSearchSubmit} className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-2.5 w-4 h-4 text-zinc-500" />
-          <input
-            type="text"
-            placeholder="Search exercises by name..."
-            value={search}
-            onChange={(e) => {
-              searchRef.current = e.target.value;
-              setSearch(e.target.value);
-            }}
-            className="w-full pl-9 pr-4 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs sm:text-sm text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-red-500 transition-colors"
-          />
-        </form>
+      {/* Search and Filters */}
+      <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+          {/* Search */}
+          <form onSubmit={handleSearchSubmit} className="relative flex-1 max-w-md">
+            <Search className="absolute left-3 top-2.5 w-4 h-4 text-zinc-500" />
+            <input
+              type="text"
+              placeholder="Search exercises by name or muscle..."
+              value={search}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              className="w-full pl-9 pr-9 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs sm:text-sm text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-red-500 transition-colors"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => handleSearchChange('')}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-2.5 text-zinc-500 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </form>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Filter by skill level"
+              value={selectedSkillLevel}
+              onChange={(e) => setSelectedSkillLevel(e.target.value)}
+              className="px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-300 focus:outline-none focus:border-red-500"
+            >
+              <option value="">All Skill Levels</option>
+              <option value="BEGINNER">Beginner</option>
+              <option value="INTERMEDIATE">Intermediate</option>
+              <option value="ADVANCED">Advanced</option>
+            </select>
+
+            <select
+              aria-label="Filter by movement pattern"
+              value={selectedPattern}
+              onChange={(e) => setSelectedPattern(e.target.value)}
+              className="px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-300 focus:outline-none focus:border-red-500"
+            >
+              <option value="">All Movement Patterns</option>
+              {MOVEMENT_PATTERNS.map((mp) => (
+                <option key={mp.value} value={mp.value}>
+                  {mp.label}
+                </option>
+              ))}
+            </select>
+
+            {(search || selectedCategory || selectedSkillLevel || selectedPattern) && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-400 hover:text-white transition-colors cursor-pointer"
+              >
+                Reset
+              </button>
+            )}
+          </div>
+        </div>
 
         {/* Category Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
           {CATEGORIES.map((cat) => (
             <button
+              type="button"
               key={cat.label}
               onClick={() => setSelectedCategory(cat.value)}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                 selectedCategory === cat.value
                   ? 'bg-zinc-800 text-white border border-zinc-700'
-                  : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/60'
+                  : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/60 border border-transparent'
               }`}
             >
               {cat.label}
@@ -376,7 +525,7 @@ export const ExercisesPage = () => {
             Loading exercises...
           </div>
         ) : fetchError ? (
-          <div className="col-span-full p-8 text-center rounded-2xl bg-rose-950/20 border border-rose-500/30 text-rose-300 text-xs space-y-3">
+          <div className="col-span-full p-8 text-center rounded-2xl bg-red-950/20 border border-red-500/30 text-red-300 text-xs space-y-3">
             <p className="font-semibold">{fetchError}</p>
             <button
               onClick={() => fetchExercises(1)}
@@ -386,12 +535,27 @@ export const ExercisesPage = () => {
             </button>
           </div>
         ) : exercises.length === 0 ? (
-          <div className="col-span-full p-12 text-center rounded-2xl bg-obsidian-panel border border-zinc-800 text-zinc-400 text-xs">
-            <Dumbbell className="w-8 h-8 text-zinc-600 mx-auto mb-2" />
-            No exercises found matching "{search}".
+          <div className="col-span-full p-12 text-center rounded-2xl bg-obsidian-panel border border-zinc-800 text-zinc-400 text-xs space-y-3">
+            <Dumbbell className="w-8 h-8 text-zinc-600 mx-auto" />
+            <div>
+              {search.trim()
+                ? `No exercises found matching "${search.trim()}".`
+                : 'No exercises found for the selected filters.'}
+            </div>
+            {(search || selectedCategory || selectedSkillLevel || selectedPattern) && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="px-3.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold transition-colors cursor-pointer"
+              >
+                Reset Filters
+              </button>
+            )}
           </div>
         ) : (
-          exercises.map((ex) => (
+          exercises.map((ex) => {
+            const displayName = ex.canonicalName || ex.name || 'Unnamed Exercise';
+            return (
             <div
               key={ex._id}
               className="p-4 rounded-xl bg-obsidian-panel border border-zinc-800/90 hover:border-zinc-700 transition-all flex flex-col justify-between group"
@@ -406,7 +570,7 @@ export const ExercisesPage = () => {
                   </span>
                 </div>
 
-                <h3 className="font-bold text-sm text-white line-clamp-1">{ex.name}</h3>
+                <h3 className="font-bold text-sm text-white line-clamp-1">{displayName}</h3>
 
                 <p className="text-xs text-zinc-400 mt-1 line-clamp-2">
                   {Array.isArray(ex.instructions) && ex.instructions.length > 0
@@ -424,10 +588,12 @@ export const ExercisesPage = () => {
 
                 <div className="flex items-center gap-1 opacity-70 group-hover:opacity-100 transition-opacity">
                   <button
+                    type="button"
                     onClick={() => {
+                      setModalError('');
                       setEditModalItem(ex);
                       setForm({
-                        canonicalName: ex.name || '',
+                        canonicalName: ex.canonicalName || ex.name || '',
                         equipmentRequired: ex.equipmentRequired || 'BARBELL',
                         movementPattern: ex.movementPattern || 'PUSH_HORIZONTAL',
                         primaryMuscle: ex.primaryMuscle || 'Chest',
@@ -437,36 +603,42 @@ export const ExercisesPage = () => {
                       setAddModalOpen(true);
                     }}
                     title="Edit"
+                    aria-label={`Edit ${displayName}`}
                     className="p-1.5 rounded-md hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors cursor-pointer"
                   >
                     <Edit2 className="w-3.5 h-3.5" />
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => handleDeleteExercise(ex)}
                     title="Delete"
-                    className="p-1.5 rounded-md hover:bg-rose-950/60 text-zinc-400 hover:text-rose-400 transition-colors cursor-pointer"
+                    aria-label={`Delete ${displayName}`}
+                    className="p-1.5 rounded-md hover:bg-red-950/50 text-zinc-400 hover:text-red-400 transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
             </div>
-          ))
+            );
+          })
         )}
       </div>
 
       {/* Pagination */}
       <div className="py-3 px-4 bg-obsidian-panel rounded-xl border border-zinc-800/80 flex items-center justify-between text-xs text-zinc-400">
         <div>
-          Showing {exercises.length} of {pagination.total || 200} catalogued movements
+          Showing {exercises.length} of {pagination.total ?? 0} catalogued movements
         </div>
 
         <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={() => fetchExercises(pagination.page - 1)}
             disabled={pagination.page <= 1 || loading}
-            className="p-1 rounded bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-zinc-300 cursor-pointer"
+            aria-label="Previous page"
+            className="p-1 rounded bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-zinc-300 cursor-pointer disabled:cursor-not-allowed"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -474,9 +646,11 @@ export const ExercisesPage = () => {
             Page {pagination.page} / {pagination.totalPages || 1}
           </span>
           <button
+            type="button"
             onClick={() => fetchExercises(pagination.page + 1)}
             disabled={pagination.page >= pagination.totalPages || loading}
-            className="p-1 rounded bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-zinc-300 cursor-pointer"
+            aria-label="Next page"
+            className="p-1 rounded bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-zinc-300 cursor-pointer disabled:cursor-not-allowed"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -487,7 +661,7 @@ export const ExercisesPage = () => {
       <Modal
         isOpen={addModalOpen}
         onClose={() => setAddModalOpen(false)}
-        title={editModalItem ? `Edit: ${editModalItem.name}` : 'Add Exercise Movement'}
+        title={editModalItem ? `Edit: ${editModalItem.canonicalName || editModalItem.name || 'Exercise'}` : 'Add Exercise Movement'}
         maxWidth="max-w-lg"
       >
         <form onSubmit={handleSaveExercise} className="space-y-4">
@@ -498,6 +672,8 @@ export const ExercisesPage = () => {
             <input
               type="text"
               required
+              minLength={2}
+              maxLength={100}
               placeholder="e.g. Incline Dumbbell Bench Press"
               value={form.canonicalName}
               onChange={(e) => setForm({ ...form, canonicalName: e.target.value })}
@@ -549,6 +725,7 @@ export const ExercisesPage = () => {
               <input
                 type="text"
                 required
+                minLength={2}
                 placeholder="e.g. Upper Chest, Hamstrings"
                 value={form.primaryMuscle}
                 onChange={(e) => setForm({ ...form, primaryMuscle: e.target.value })}
@@ -585,6 +762,12 @@ export const ExercisesPage = () => {
             />
           </div>
 
+          {modalError && addModalOpen && (
+            <div className="p-2.5 rounded-lg bg-red-950/40 border border-red-500/40 text-red-200 text-xs" role="alert">
+              {modalError}
+            </div>
+          )}
+
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
@@ -615,6 +798,7 @@ export const ExercisesPage = () => {
           <div className="flex items-center justify-between text-xs text-zinc-400">
             <span>Choose a `.csv` file or copy & paste rows directly from Excel.</span>
             <button
+              type="button"
               onClick={downloadSampleTemplate}
               className="text-xs text-red-400 hover:text-red-300 font-medium inline-flex items-center gap-1 cursor-pointer"
             >
@@ -625,7 +809,7 @@ export const ExercisesPage = () => {
           {/* Upload Button */}
           <div>
             <label className="inline-flex items-center gap-2 px-3.5 py-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 rounded-lg text-xs font-semibold cursor-pointer">
-              <Upload className="w-4 h-4 text-emerald-400" />
+              <Upload className="w-4 h-4 text-zinc-300" />
               <span>Select CSV File</span>
               <input type="file" accept=".csv,.txt" onChange={handleFileUpload} className="hidden" />
             </label>
@@ -645,7 +829,7 @@ export const ExercisesPage = () => {
           {/* Preview */}
           {parsedRows.length > 0 && (
             <div className="space-y-2">
-              <div className="text-xs font-semibold text-emerald-400">
+              <div className="text-xs font-semibold text-white">
                 Ready to Import: {parsedRows.length} Exercises
               </div>
 
@@ -678,8 +862,14 @@ export const ExercisesPage = () => {
           )}
 
           {importReport && (
-            <div className="p-3 rounded-lg bg-emerald-950/40 border border-emerald-500/40 text-emerald-300 text-xs font-semibold">
+            <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-700 text-white text-xs font-semibold">
               Import Completed: {importReport.imported} imported, {importReport.skipped} skipped.
+            </div>
+          )}
+
+          {modalError && excelModalOpen && (
+            <div className="p-2.5 rounded-lg bg-red-950/40 border border-red-500/40 text-red-200 text-xs" role="alert">
+              {modalError}
             </div>
           )}
 
@@ -695,7 +885,7 @@ export const ExercisesPage = () => {
               type="button"
               disabled={parsedRows.length === 0 || submitting}
               onClick={handleCommitBulkImport}
-              className="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+              className="px-5 py-2 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
             >
               {submitting ? 'Importing...' : `Import ${parsedRows.length} Exercises`}
             </button>

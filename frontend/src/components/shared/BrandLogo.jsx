@@ -2,31 +2,38 @@ import React from 'react';
 import { useTheme } from '../../context/useTheme';
 import { cn } from '../../lib/utils';
 
-export function BrandLogo({ showWordmark = true, iconSize = 22, wordmarkClassName, className }) {
+export function BrandLogo({ showWordmark = true, iconSize = 26, wordmarkClassName, className }) {
   const { isLight } = useTheme();
 
   return (
-    <span className={cn('inline-flex items-center gap-2.5 shrink-0', className)}>
+    <span className={cn('inline-flex items-center gap-2 shrink-0 select-none', className)}>
       <img
         src="/brand/RepReaper_Symbol_Icon_Reaper_Red_256x256.png"
         alt="RepReaper"
         width={iconSize}
         height={iconSize}
-        style={{ width: iconSize, height: iconSize }}
+        style={{
+          width: iconSize,
+          height: iconSize,
+          clipPath: 'inset(0 0 11.2% 0)',
+        }}
         className="object-contain shrink-0"
       />
       {showWordmark && (
-        <img
-          src={
-            isLight
-              ? '/brand/RepReaper_Wordmark_Black_600x150.png'
-              : '/brand/RepReaper_Wordmark_White_600x150.png'
-          }
-          alt="RepReaper"
-          width="104"
-          height="26"
-          className={cn('h-3.5 w-auto object-contain', wordmarkClassName)}
-        />
+        <span className="inline-flex items-center overflow-hidden">
+          <img
+            src={
+              isLight
+                ? '/brand/RepReaper_Wordmark_Black_600x150.png'
+                : '/brand/RepReaper_Wordmark_White_600x150.png'
+            }
+            alt="RepReaper"
+            width="136"
+            height="34"
+            style={{ clipPath: 'inset(28% 0 27% 0)' }}
+            className={cn('h-7 w-auto -my-1.5 object-contain', wordmarkClassName)}
+          />
+        </span>
       )}
     </span>
   );

@@ -19,7 +19,7 @@ export default function TermsPage() {
             <ShieldCheck className="w-4 h-4" />
             <span>Legal</span>
           </div>
-          <h1 className="text-3xl font-brand font-bold text-ink">
+          <h1 className="text-3xl font-display font-bold text-ink">
             Terms of Service
           </h1>
           <p className="text-xs text-muted">
@@ -29,28 +29,28 @@ export default function TermsPage() {
 
         <div className="space-y-6 text-sm text-ink-2 leading-relaxed">
           <section className="space-y-2">
-            <h2 className="text-base font-bold text-ink font-brand">1. Acceptance of terms</h2>
+            <h2 className="text-base font-semibold text-ink">1. Acceptance of terms</h2>
             <p>
               By accessing or using RepReaper, you agree to these Terms of Service. If you do not agree, please stop using the service.
             </p>
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-bold text-ink font-brand">2. Health &amp; safety disclaimer</h2>
+            <h2 className="text-base font-semibold text-ink">2. Health &amp; safety disclaimer</h2>
             <p>
               RepReaper provides workout tracking, progressive overload estimates, and nutrition logging for informational purposes only. Consult a physician before starting strenuous training.
             </p>
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-bold text-ink font-brand">3. Fair play in competitions</h2>
+            <h2 className="text-base font-semibold text-ink">3. Fair play in competitions</h2>
             <p>
               Athletes entering competitions must submit unedited lifting videos without tampering. Falsifying weight or rep entries will lead to disqualification.
             </p>
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-bold text-ink font-brand">4. Protection of minors</h2>
+            <h2 className="text-base font-semibold text-ink">4. Protection of minors</h2>
             <p>
               Under applicable data protection rules including the DPDP Act, accounts for users under 18 remain private by default.
             </p>

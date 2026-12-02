@@ -17,11 +17,11 @@ export function RoutineCard({
   const isTemplateCard = variant === 'template';
 
   return (
-    <div className="bg-surface border border-line hover:border-line-strong rounded-xl p-5 flex flex-col justify-between transition-colors group shadow-[var(--shadow-card)]">
+    <div className="reaper-card p-5 flex flex-col justify-between group">
       <div>
-        <div className="flex items-start justify-between gap-2 mb-2">
-          <div className="flex items-start gap-1.5 min-w-0">
-            <h3 className="text-base font-bold text-ink group-hover:text-brand transition-colors">
+        <div className="flex items-start justify-between gap-2 mb-1.5">
+          <div className="flex items-start gap-1 min-w-0">
+            <h3 className="text-base font-semibold text-ink group-hover:text-brand-ink transition-colors">
               {routine.name}
             </h3>
             {!isTemplateCard && (
@@ -32,7 +32,7 @@ export function RoutineCard({
                   disabled={loadingExercises}
                   aria-label={`Edit ${routine.name}`}
                   title="Edit routine"
-                  className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded-md text-muted hover:text-ink hover:bg-surface-2 disabled:opacity-50 cursor-pointer"
+                  className="min-h-[30px] min-w-[30px] flex items-center justify-center rounded-md text-muted hover:text-ink hover:bg-surface-2 disabled:opacity-50 cursor-pointer"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
                 </button>
@@ -43,7 +43,7 @@ export function RoutineCard({
                     disabled={deletingRoutineId === routine._id}
                     aria-label={`Delete ${routine.name}`}
                     title="Delete routine"
-                    className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded-md text-muted hover:text-brand-ink hover:bg-surface-2 disabled:opacity-50 cursor-pointer"
+                    className="min-h-[30px] min-w-[30px] flex items-center justify-center rounded-md text-muted hover:text-brand-ink hover:bg-surface-2 disabled:opacity-50 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -56,8 +56,8 @@ export function RoutineCard({
               Template
             </span>
           ) : (
-            <span className="text-xs font-mono px-2 py-0.5 rounded bg-surface-2 border border-line text-muted shrink-0 flex items-center gap-1">
-              <Clock className="w-3 h-3 text-brand" />
+            <span className="text-xs px-2 py-0.5 rounded bg-surface-2 border border-line text-muted shrink-0 flex items-center gap-1 tabular-nums">
+              <Clock className="w-3 h-3 text-muted" />
               {routine.estimatedDurationMinutes ? `${routine.estimatedDurationMinutes}m` : '45m'}
             </span>
           )}
@@ -67,24 +67,26 @@ export function RoutineCard({
           {routine.description || (isTemplateCard ? 'Shared training template.' : 'Custom workout routine.')}
         </p>
 
-        <div className="space-y-1.5 mb-5 bg-surface-2 p-3 rounded-lg border border-line">
-          <div className="text-xs text-muted font-medium mb-1 flex items-center justify-between">
+        <div className="mb-5 border-t border-line pt-3">
+          <div className="text-[11px] uppercase tracking-wider text-muted font-semibold mb-1.5 flex items-center justify-between">
             <span>Exercises</span>
-            <span>{exercises.length}</span>
+            <span className="tabular-nums">{exercises.length}</span>
           </div>
-          {exercises.slice(0, 4).map((ex, i) => (
-            <div
-              key={i}
-              className="text-xs text-ink flex items-center justify-between py-1 border-b border-line last:border-b-0"
-            >
-              <span className="truncate pr-2">{ex.exerciseName || ex.canonicalName || 'Exercise'}</span>
-              <span className="font-mono text-[11px] text-muted shrink-0">
-                {ex.targetSets}×{ex.targetRepsMin || 8}
-              </span>
-            </div>
-          ))}
+          <div className="divide-y divide-line">
+            {exercises.slice(0, 4).map((ex, i) => (
+              <div
+                key={i}
+                className="text-xs text-ink flex items-center justify-between py-1.5"
+              >
+                <span className="truncate pr-2">{ex.exerciseName || ex.canonicalName || 'Exercise'}</span>
+                <span className="text-[11px] text-muted shrink-0 tabular-nums">
+                  {ex.targetSets}×{ex.targetRepsMin || 8}
+                </span>
+              </div>
+            ))}
+          </div>
           {!isTemplateCard && exercises.length > 4 && (
-            <div className="text-xs text-muted pt-1 font-mono">
+            <div className="text-xs text-muted pt-1.5 tabular-nums">
               +{exercises.length - 4} more
             </div>
           )}
@@ -93,7 +95,7 @@ export function RoutineCard({
 
       {!isTemplateCard && Array.isArray(routine.schedule) && routine.schedule.filter((d) => !d.isRestDay).length > 1 && (
         <div className="mb-3 space-y-1.5">
-          <div className="text-xs font-medium text-muted">Days:</div>
+          <div className="text-xs font-medium text-muted">Start day:</div>
           <div className="flex flex-wrap gap-1.5">
             {routine.schedule.filter((d) => !d.isRestDay).map((day) => (
               <button
@@ -103,7 +105,7 @@ export function RoutineCard({
                   e.stopPropagation();
                   onStart(routine, day.dayNumber);
                 }}
-                className="px-2.5 py-1 rounded-md bg-surface-2 hover:bg-brand border border-line text-ink-2 hover:text-white font-mono text-[11px] font-medium transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-md bg-surface-2 hover:bg-brand border border-line text-ink-2 hover:text-white text-[11px] font-medium transition-colors cursor-pointer tabular-nums"
               >
                 Day {day.dayNumber}: {day.dayName || `Day ${day.dayNumber}`}
               </button>
@@ -118,7 +120,7 @@ export function RoutineCard({
             type="button"
             onClick={() => onSaveTemplate(routine)}
             disabled={savingDraft}
-            className="flex-1 min-h-[40px] px-3 py-2 bg-brand hover:bg-brand-hover text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+            className="flex-1 min-h-[40px] px-3 py-2 bg-surface-2 hover:bg-brand hover:text-white border border-line hover:border-transparent text-ink rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50 transition-colors cursor-pointer"
           >
             <Save className="w-3.5 h-3.5" />
             {savingDraft ? 'Saving...' : 'Save routine'}
@@ -135,8 +137,9 @@ export function RoutineCard({
         </div>
       ) : (
         <button
+          type="button"
           onClick={() => onStart(routine)}
-          className="w-full min-h-[42px] px-4 py-2 bg-brand hover:bg-brand-hover text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          className="w-full min-h-[42px] px-4 py-2 bg-surface-2 hover:bg-brand border border-line hover:border-transparent text-ink hover:text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
         >
           <Play className="w-4 h-4 fill-current" />
           <span>Start routine</span>

@@ -29,6 +29,13 @@ import {
   matchesExerciseSearch,
   searchExercises,
 } from '../src/utils/exerciseSearch.js';
+import {
+  parsePortionGrams,
+  computeMeasurePayload,
+  scaleMacros,
+  formatEntryMeasure,
+  getLocalDateKey,
+} from '../src/features/nutrition/utils/portionMeasure.js';
 
 describe('Frontend Domain & Formatting Edge Cases', () => {
   test('getLevelProgressInfo handles XP, Blood, exact boundaries, negatives, NaN, and Infinity', () => {
@@ -202,5 +209,39 @@ describe('Frontend Domain & Formatting Edge Cases', () => {
     const ranked = searchExercises([curl, bench], 'bench press');
     assert.equal(ranked[0].canonicalName, 'Barbell Bench [Flat] Press');
     assert.deepEqual(searchExercises([], 'chest'), []);
+  });
+
+  test('nutrition portionMeasure helpers parse grams, scale macros, and format entries', () => {
+    assert.deepEqual(parsePortionGrams('portion (50g)'), { baseGrams: 50, weightUnit: 'g' });
+    assert.deepEqual(parsePortionGrams('1 bowl (150ml)'), { baseGrams: 150, weightUnit: 'ml' });
+    assert.deepEqual(parsePortionGrams('1 medium dosa'), { baseGrams: null, weightUnit: null });
+
+    const gramPayload = computeMeasurePayload({
+      portion: 'portion (50g)',
+      measureUnit: 'GRAMS',
+      measureAmount: 100,
+    });
+    assert.equal(gramPayload.quantity, 2);
+    assert.equal(gramPayload.measureUnit, 'GRAMS');
+    assert.equal(gramPayload.measureAmount, 100);
+    assert.equal(gramPayload.supportsGrams, true);
+
+    const fallbackPayload = computeMeasurePayload({
+      portion: '1 medium dosa',
+      measureUnit: 'GRAMS',
+      measureAmount: 100,
+    });
+    assert.equal(fallbackPayload.measureUnit, 'COUNT');
+    assert.equal(fallbackPayload.supportsGrams, false);
+
+    assert.deepEqual(
+      scaleMacros({ calories: 205, protein: 12.5, carbs: 0.5, fat: 17 }, 2),
+      { calories: 410, protein: 25, carbs: 1, fat: 34 }
+    );
+
+    assert.equal(formatEntryMeasure({ portion: 'portion (50g)', measureUnit: 'GRAMS', measureAmount: 100 }), '100g');
+    assert.equal(formatEntryMeasure({ portion: '1 piece (120g)', measureUnit: 'COUNT', measureAmount: 2 }), '2 × 1 piece (120g)');
+    assert.equal(formatEntryMeasure({ portion: '1 piece (120g)', quantity: 1 }), '1 piece (120g)');
+    assert.match(getLocalDateKey(new Date(2026, 10, 29, 23, 59, 0)), /^2026-11-29$/);
   });
 });

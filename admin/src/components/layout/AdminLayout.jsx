@@ -1,5 +1,5 @@
-import React from 'react';
-import { NavLink, Outlet, Link } from 'react-router-dom';
+import React, { useState } from 'react';
+import { NavLink, Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
   Dumbbell,
@@ -9,10 +9,11 @@ import {
   Users,
   ExternalLink,
   ShieldCheck,
-  Bell,
   Search,
   ChevronRight,
   LogOut,
+  Menu,
+  X,
 } from 'lucide-react';
 import { useAdminAuth } from '../../context/useAdminAuth';
 import { ATHLETE_APP_URL } from '../../config/env';
@@ -29,6 +30,18 @@ const navItems = [
 
 export const AdminLayout = () => {
   const { dbUser, clerkUser, signOut } = useAdminAuth();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const handleHeaderSearchClick = () => {
+    if (location.pathname === '/users') {
+      const input = document.getElementById('users-search-input');
+      if (input) input.focus();
+    } else {
+      navigate('/users?focusSearch=1');
+    }
+  };
 
   const userDisplayName = dbUser?.firstName
     ? `${dbUser.firstName} ${dbUser.lastName || ''}`.trim()
@@ -40,19 +53,22 @@ export const AdminLayout = () => {
 
   return (
     <div className="min-h-screen bg-obsidian-shell text-zinc-100 font-sans selection:bg-red-600/30">
-      <aside className="fixed inset-y-0 left-0 z-50 hidden w-[248px] flex-col border-r border-white/[0.07] bg-obsidian-sidebar lg:flex">
-        <Link to="/" className="h-[72px] flex items-center gap-3 px-6 border-b border-white/[0.07]">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-reaper-red text-sm font-black text-white shadow-[0_8px_24px_-8px_rgba(225,6,0,0.8)]">
-            RR
-          </div>
+      <aside className="fixed inset-y-0 left-0 z-50 hidden w-60 flex-col border-r border-zinc-800/80 bg-obsidian-sidebar lg:flex">
+        <Link to="/" className="h-16 flex items-center gap-3 px-5 border-b border-zinc-800/80">
+          <img
+            src="/brand/RepReaper_Symbol_Icon_Reaper_Red_256x256.png"
+            alt="RepReaper"
+            className="h-8 w-8 object-contain shrink-0"
+            style={{ clipPath: 'inset(0 0 11.2% 0)' }}
+          />
           <div>
-            <div className="text-[15px] font-black tracking-[0.12em] text-white">REPREAPER</div>
-            <div className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-zinc-500">Management suite</div>
+            <div className="text-sm font-bold tracking-wide text-white">RepReaper</div>
+            <div className="text-[11px] font-medium text-zinc-400">Admin Console</div>
           </div>
         </Link>
 
         <nav className="flex-1 px-3 py-5">
-          <div className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-600">Workspace</div>
+          <div className="mb-2 px-3 text-[11px] font-medium text-zinc-500">Workspace</div>
           <div className="space-y-1">
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -62,14 +78,14 @@ export const AdminLayout = () => {
                   to={item.path}
                   end={item.path === '/'}
                   className={({ isActive }) =>
-                    `group flex h-11 items-center gap-3 rounded-lg px-3 text-[13px] font-semibold transition-all ${
+                    `group flex h-10 items-center gap-3 rounded-lg px-3 text-[13px] font-medium transition-colors ${
                       isActive
                         ? 'bg-surface-hover text-white shadow-[inset_3px_0_0_var(--color-reaper-red)]'
-                        : 'text-zinc-500 hover:bg-white/[0.04] hover:text-zinc-200'
+                        : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
                     }`
                   }
                 >
-                  <Icon className="h-[18px] w-[18px]" />
+                  <Icon className="h-[17px] w-[17px]" />
                   <span className="flex-1">{item.label}</span>
                   <ChevronRight className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
                 </NavLink>
@@ -78,19 +94,12 @@ export const AdminLayout = () => {
           </div>
         </nav>
 
-        <div className="border-t border-white/[0.07] p-3">
-          <div className="mb-2 rounded-xl border border-white/[0.06] bg-white/[0.025] p-3">
-            <div className="flex items-center gap-2 text-xs font-semibold text-zinc-300">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.6)]" />
-              Platform operational
-            </div>
-            <div className="mt-1.5 text-[10px] text-zinc-600">All core services connected</div>
-          </div>
+        <div className="border-t border-zinc-800/80 p-3">
           <a
             href={ATHLETE_APP_URL}
             target="_blank"
             rel="noreferrer"
-            className="flex h-10 items-center justify-center gap-2 rounded-lg border border-white/[0.08] text-xs font-semibold text-zinc-400 transition hover:border-red-500/30 hover:bg-red-500/[0.06] hover:text-white"
+            className="flex h-10 items-center justify-center gap-2 rounded-lg border border-zinc-800 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:bg-zinc-900 hover:text-white"
           >
             Open Athlete App
             <ExternalLink className="h-3.5 w-3.5" />
@@ -98,51 +107,49 @@ export const AdminLayout = () => {
         </div>
       </aside>
 
-      <div className="lg:pl-[248px]">
-        <header className="sticky top-0 z-40 flex h-[72px] items-center justify-between border-b border-white/[0.07] bg-obsidian-shell/95 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3 lg:hidden">
-            <Link to="/" className="flex h-9 w-9 items-center justify-center rounded-lg bg-reaper-red text-xs font-black text-white">RR</Link>
-            <span className="text-sm font-black tracking-[0.12em]">REPREAPER</span>
+      <div className="lg:pl-60">
+        <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-zinc-800/80 bg-obsidian-shell/95 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
+          <div className="flex items-center gap-2.5 lg:hidden">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-800 text-zinc-300 hover:border-zinc-700 hover:bg-zinc-900 hover:text-white transition-colors cursor-pointer"
+            >
+              {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
+            <Link to="/" className="flex items-center gap-2">
+              <img
+                src="/brand/RepReaper_Symbol_Icon_Reaper_Red_256x256.png"
+                alt="RepReaper"
+                className="h-7 w-7 object-contain shrink-0"
+                style={{ clipPath: 'inset(0 0 11.2% 0)' }}
+              />
+              <span className="text-sm font-bold text-white">RepReaper Admin</span>
+            </Link>
           </div>
 
           <div className="hidden lg:block">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-600">Control center</div>
+            <span className="text-xs font-medium text-zinc-400">Admin workspace</span>
           </div>
 
-          <nav className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-1 rounded-xl border border-white/[0.06] bg-white/[0.02] p-1 xl:flex">
-            {navItems.slice(0, 5).map((item) => {
-              const Icon = item.icon;
-              return (
-                <NavLink
-                  key={item.path}
-                  to={item.path}
-                  end={item.path === '/'}
-                  className={({ isActive }) =>
-                    `flex h-8 items-center gap-2 rounded-lg px-2.5 text-[11px] font-semibold ${isActive ? 'bg-zinc-800 text-white' : 'text-zinc-500 hover:text-zinc-200'}`
-                  }
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  {item.label}
-                </NavLink>
-              );
-            })}
-          </nav>
-
           <div className="flex items-center gap-2">
-            <Link to="/users" aria-label="Search users" className="hidden h-9 w-9 items-center justify-center rounded-lg border border-white/[0.07] text-zinc-500 hover:text-white sm:flex">
+            <button
+              type="button"
+              onClick={handleHeaderSearchClick}
+              aria-label="Search users"
+              title="Search users"
+              className="hidden h-9 w-9 items-center justify-center rounded-lg border border-zinc-800 text-zinc-400 hover:text-white hover:border-zinc-700 sm:flex transition-colors cursor-pointer"
+            >
               <Search className="h-4 w-4" />
-            </Link>
-            <Link to="/arena" aria-label="View competitions" className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.07] text-zinc-500 hover:text-white">
-              <Bell className="h-4 w-4" />
-              <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-red-500" />
-            </Link>
-            <div className="ml-1 flex items-center gap-2.5 border-l border-white/[0.08] pl-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-red-500/20 bg-red-500/10 text-red-400">
+            </button>
+            <div className="ml-1 flex items-center gap-2.5 border-l border-zinc-800 pl-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-red-500/25 bg-red-600/10 text-red-400">
                 <ShieldCheck className="h-4 w-4" />
               </div>
               <div className="hidden text-left sm:block">
                 <div className="max-w-36 truncate text-xs font-semibold text-zinc-200">{userDisplayName}</div>
-                <div className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.12em] text-red-400">
+                <div className="mt-0.5 text-[10px] font-semibold text-red-400">
                   {userRole.replace('_', ' ')}
                 </div>
               </div>
@@ -151,7 +158,7 @@ export const AdminLayout = () => {
                 onClick={signOut}
                 aria-label="Sign out"
                 title="Sign out"
-                className="flex h-9 items-center justify-center gap-2 rounded-lg border border-white/[0.08] px-2.5 text-zinc-400 transition hover:border-red-500/30 hover:bg-red-500/[0.06] hover:text-white"
+                className="flex h-9 items-center justify-center gap-2 rounded-lg border border-zinc-800 px-2.5 text-zinc-400 transition hover:border-zinc-700 hover:bg-zinc-900 hover:text-white cursor-pointer"
               >
                 <LogOut className="h-4 w-4" />
                 <span className="hidden text-xs font-semibold sm:inline">Sign out</span>
@@ -165,7 +172,71 @@ export const AdminLayout = () => {
         </main>
       </div>
 
-      <nav className="fixed bottom-0 left-0 right-0 z-50 grid h-[68px] grid-cols-5 border-t border-white/[0.08] bg-obsidian-sidebar/95 px-1 backdrop-blur-xl lg:hidden">
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <div
+            className="fixed inset-0 bg-black/75 backdrop-blur-sm"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <aside className="fixed inset-y-0 left-0 z-10 flex w-64 flex-col border-r border-zinc-800 bg-obsidian-sidebar">
+            <div className="h-16 flex items-center justify-between px-4 border-b border-zinc-800/80">
+              <Link to="/" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2.5">
+                <img
+                  src="/brand/RepReaper_Symbol_Icon_Reaper_Red_256x256.png"
+                  alt="RepReaper"
+                  className="h-7 w-7 object-contain shrink-0"
+                  style={{ clipPath: 'inset(0 0 11.2% 0)' }}
+                />
+                <span className="text-sm font-bold text-white">RepReaper Admin</span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Close navigation menu"
+                className="p-1.5 rounded-lg text-zinc-400 hover:bg-zinc-900 hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.path}
+                    to={item.path}
+                    end={item.path === '/'}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={({ isActive }) =>
+                      `flex h-10 items-center gap-3 rounded-lg px-3 text-[13px] font-medium transition-colors ${
+                        isActive
+                          ? 'bg-surface-hover text-white shadow-[inset_3px_0_0_var(--color-reaper-red)]'
+                          : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
+                      }`
+                    }
+                  >
+                    <Icon className="h-[17px] w-[17px]" />
+                    <span>{item.label}</span>
+                  </NavLink>
+                );
+              })}
+            </nav>
+            <div className="border-t border-zinc-800/80 p-3">
+              <a
+                href={ATHLETE_APP_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="flex h-10 items-center justify-center gap-2 rounded-lg border border-zinc-800 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:bg-zinc-900 hover:text-white"
+              >
+                Open Athlete App
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      <nav className="fixed bottom-0 left-0 right-0 z-40 grid h-16 grid-cols-5 border-t border-zinc-800/80 bg-obsidian-sidebar/95 px-1 backdrop-blur-xl lg:hidden">
         {navItems.slice(0, 5).map((item) => {
           const Icon = item.icon;
           return (
@@ -174,7 +245,7 @@ export const AdminLayout = () => {
               to={item.path}
               end={item.path === '/'}
               className={({ isActive }) =>
-                `flex flex-col items-center justify-center gap-1 text-[9px] font-semibold ${isActive ? 'text-red-400' : 'text-zinc-600'}`
+                `flex flex-col items-center justify-center gap-1 text-[10px] font-medium ${isActive ? 'text-white' : 'text-zinc-400 hover:text-zinc-200'}`
               }
             >
               <Icon className="h-[18px] w-[18px]" />

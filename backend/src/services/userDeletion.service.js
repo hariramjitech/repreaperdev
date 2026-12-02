@@ -356,10 +356,81 @@ async function purgeAllUsers({
   return summary;
 }
 
+/**
+ * Checks whether all Clerk identities for a MongoDB user have been deleted from Clerk.
+ * Returns true only when Clerk explicitly responds 404 for every non-invitation Clerk ID.
+ */
+async function isClerkUserDeleted(user) {
+  const clerkIds = collectClerkUserIds(user);
+  if (clerkIds.length === 0) return false;
+
+  const clients = [clerkClient];
+  if (adminClerkClient && adminClerkClient !== clerkClient) {
+    clients.push(adminClerkClient);
+  }
+  const activeClients = clients.filter((c) => Boolean(c?.users?.getUser));
+  if (activeClients.length === 0) return false;
+
+  for (const clerkUserId of clerkIds) {
+    let foundInAnyApp = false;
+    let sawNon404Error = false;
+
+    for (const client of activeClients) {
+      try {
+        await client.users.getUser(clerkUserId);
+        foundInAnyApp = true;
+        break;
+      } catch (err) {
+        if (err?.status !== 404 && err?.clerkError?.status !== 404) {
+          sawNon404Error = true;
+        }
+      }
+    }
+
+    if (foundInAnyApp || sawNon404Error) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Deletes a user and all related documents when notified of a Clerk deletion.
+ */
+async function cascadeDeleteByClerkId(clerkUserId, options = {}) {
+  if (!clerkUserId) {
+    return { deleted: false, reason: 'Missing Clerk user ID' };
+  }
+
+  const user = await UserModel.findOne({
+    $or: [
+      { clerkId: clerkUserId },
+      { 'clerkIdentities.clerkId': clerkUserId },
+    ],
+  }).lean();
+
+  if (!user) {
+    return { deleted: false, clerkUserId, reason: 'User not found in database' };
+  }
+
+  const result = await cascadeDeleteUser(user._id, {
+    deleteClerk: false,
+    allowDeleteSuperAdmin: true,
+    writeAuditLog: false,
+    reason: 'Clerk user.deleted webhook',
+    ...options,
+  });
+
+  return { deleted: true, clerkUserId, ...result };
+}
+
 module.exports = {
   isProtectedSuperAdminUser,
   collectClerkUserIds,
   deleteUserDocumentsInTransaction,
   cascadeDeleteUser,
+  cascadeDeleteByClerkId,
+  isClerkUserDeleted,
   purgeAllUsers,
 };

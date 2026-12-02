@@ -1,15 +1,40 @@
 /**
- * Anatomical muscle regions: sub-muscles present, plain-English function,
- * zoom target on the 3D SVG, and backend API query parameters.
+ * Anatomical muscle regions: clinical nomenclature, sub-muscles present,
+ * plain-English function, SVG zoom target, callout anchor coordinates
+ * (in the 400x600 coordinate space), and backend API query parameters.
  */
 export const MUSCLE_REGIONS = [
   {
+    id: 'NECK',
+    label: 'Neck & Jawline',
+    anatomicalName: 'Sternocleidomastoid · Masseter · Facial',
+    aka: 'SCM, Masseter & Cervical Complex',
+    view: 'BOTH',
+    zoom: { scale: 2.35, origin: '50% 13%' },
+    callout: {
+      FRONT: { ax: 208, ay: 100, lx: 292, ly: 66, align: 'right' },
+      BACK: { ax: 200, ay: 82, lx: 292, ly: 62, align: 'right' },
+    },
+    query: { primaryMuscle: 'NECK_JAW' },
+    subMuscles: [
+      { name: 'Sternocleidomastoid (SCM)', role: 'Rotates and flexes neck; frames collarbone and jaw profile' },
+      { name: 'Masseter & Facial Muscles', role: 'Elevates mandible (jawline), supports posture and chin tuck control' },
+      { name: 'Splenius Capitis & Deep Flexors', role: 'Extends and stabilizes cervical spine under isometric load' },
+    ],
+    simpleExplain: 'Stabilizes your head and cervical spine while building neck thickness, posture, and jawline support.',
+    beginnerTip: 'Keep your tongue on the roof of your mouth and tuck your chin smoothly instead of jerking your neck.',
+  },
+  {
     id: 'CHEST',
     label: 'Chest',
+    anatomicalName: 'Pectoralis Major & Minor',
     aka: 'Pectorals',
     view: 'FRONT',
-    zoom: { scale: 2.05, origin: '50% 24%' },
-    query: { search: 'chest' },
+    zoom: { scale: 1.95, origin: '50% 24%' },
+    callout: {
+      FRONT: { ax: 174, ay: 146, lx: 108, ly: 138, align: 'left' },
+    },
+    query: { primaryMuscle: 'CHEST' },
     subMuscles: [
       { name: 'Clavicular Head (Upper Chest)', role: 'Lifts arm up & inward (incline presses)' },
       { name: 'Sternal Head (Mid & Lower Chest)', role: 'Pushes weight forward & together (flat bench, dips)' },
@@ -21,10 +46,14 @@ export const MUSCLE_REGIONS = [
   {
     id: 'SHOULDERS',
     label: 'Shoulders',
+    anatomicalName: 'Anterior · Lateral · Posterior Deltoid',
     aka: 'Deltoids',
     view: 'FRONT',
-    zoom: { scale: 2.0, origin: '50% 20%' },
-    query: { search: 'shoulder' },
+    zoom: { scale: 1.85, origin: '50% 23%' },
+    callout: {
+      FRONT: { ax: 271, ay: 136, lx: 304, ly: 118, align: 'right' },
+    },
+    query: { primaryMuscle: 'SHOULDERS' },
     subMuscles: [
       { name: 'Anterior (Front) Delt', role: 'Raises arm forward & assists pressing' },
       { name: 'Lateral (Side) Delt', role: 'Lifts arm out to the side — builds shoulder width' },
@@ -36,10 +65,14 @@ export const MUSCLE_REGIONS = [
   {
     id: 'BICEPS',
     label: 'Biceps',
+    anatomicalName: 'Biceps Brachii & Brachialis',
     aka: 'Front Upper Arm',
     view: 'FRONT',
-    zoom: { scale: 2.25, origin: '24% 28%' },
-    query: { search: 'bicep' },
+    zoom: { scale: 2.0, origin: '30% 32%' },
+    callout: {
+      FRONT: { ax: 122, ay: 192, lx: 98, ly: 186, align: 'left' },
+    },
+    query: { primaryMuscle: 'BICEPS' },
     subMuscles: [
       { name: 'Biceps Brachii (Long Head)', role: 'Outer sweep & arm peak; supinates forearm' },
       { name: 'Biceps Brachii (Short Head)', role: 'Inner thickness; flexes elbow' },
@@ -51,10 +84,15 @@ export const MUSCLE_REGIONS = [
   {
     id: 'FOREARMS',
     label: 'Forearms',
+    anatomicalName: 'Brachioradialis · Flexors & Extensors',
     aka: 'Grip & Wrists',
-    view: 'FRONT',
-    zoom: { scale: 2.1, origin: '20% 42%' },
-    query: { search: 'forearm' },
+    view: 'BOTH',
+    zoom: { scale: 1.95, origin: '26% 42%' },
+    callout: {
+      FRONT: { ax: 294, ay: 254, lx: 318, ly: 248, align: 'right' },
+      BACK: { ax: 296, ay: 254, lx: 318, ly: 248, align: 'right' },
+    },
+    query: { primaryMuscle: 'FOREARMS' },
     subMuscles: [
       { name: 'Brachioradialis', role: 'Thick upper forearm muscle; works hard on hammer curls' },
       { name: 'Wrist Flexors', role: 'Closes fingers around the bar for heavy grip' },
@@ -66,10 +104,14 @@ export const MUSCLE_REGIONS = [
   {
     id: 'CORE',
     label: 'Abs & Core',
+    anatomicalName: 'Rectus Abdominis · Serratus · Obliques',
     aka: 'Abdominals & Obliques',
     view: 'FRONT',
-    zoom: { scale: 2.05, origin: '50% 37%' },
-    query: { search: 'abs' },
+    zoom: { scale: 1.9, origin: '50% 37%' },
+    callout: {
+      FRONT: { ax: 214, ay: 214, lx: 304, ly: 204, align: 'right' },
+    },
+    query: { primaryMuscle: 'ABS' },
     subMuscles: [
       { name: 'Rectus Abdominis', role: 'Six-pack wall; flexes spine forward' },
       { name: 'External & Internal Obliques', role: 'Side torso; resists twisting and bends sideways' },
@@ -81,10 +123,14 @@ export const MUSCLE_REGIONS = [
   {
     id: 'QUADS',
     label: 'Quads',
+    anatomicalName: 'Quadriceps Femoris · Sartorius · TFL',
     aka: 'Front Thighs',
     view: 'FRONT',
-    zoom: { scale: 1.9, origin: '50% 62%' },
-    query: { search: 'quad' },
+    zoom: { scale: 1.85, origin: '50% 58%' },
+    callout: {
+      FRONT: { ax: 162, ay: 348, lx: 96, ly: 348, align: 'left' },
+    },
+    query: { primaryMuscle: 'QUADS' },
     subMuscles: [
       { name: 'Rectus Femoris', role: 'Center thigh; straightens knee & flexes hip' },
       { name: 'Vastus Lateralis', role: 'Outer thigh sweep' },
@@ -97,10 +143,15 @@ export const MUSCLE_REGIONS = [
   {
     id: 'CALVES',
     label: 'Calves',
+    anatomicalName: 'Gastrocnemius · Soleus · Tibialis Anterior',
     aka: 'Lower Leg',
     view: 'BOTH',
-    zoom: { scale: 2.1, origin: '50% 85%' },
-    query: { search: 'calf' },
+    zoom: { scale: 1.95, origin: '50% 80%' },
+    callout: {
+      FRONT: { ax: 238, ay: 472, lx: 304, ly: 472, align: 'right' },
+      BACK: { ax: 238, ay: 468, lx: 304, ly: 468, align: 'right' },
+    },
+    query: { primaryMuscle: 'CALVES' },
     subMuscles: [
       { name: 'Gastrocnemius (Medial & Lateral)', role: 'Upper diamond calf; works best with straight knees' },
       { name: 'Soleus', role: 'Deep flat calf underneath; works best on seated calf raises' },
@@ -112,10 +163,15 @@ export const MUSCLE_REGIONS = [
   {
     id: 'TRAPS',
     label: 'Traps',
+    anatomicalName: 'Trapezius (Upper · Middle · Lower)',
     aka: 'Trapezius',
     view: 'BACK',
-    zoom: { scale: 2.15, origin: '50% 17%' },
-    query: { search: 'traps' },
+    zoom: { scale: 1.95, origin: '50% 21%' },
+    callout: {
+      BACK: { ax: 184, ay: 120, lx: 98, ly: 102, align: 'left' },
+      FRONT: { ax: 162, ay: 107, lx: 104, ly: 92, align: 'left' },
+    },
+    query: { primaryMuscle: 'TRAPS' },
     subMuscles: [
       { name: 'Upper Traps', role: 'Elevates shoulders (shrugs, deadlift lockout)' },
       { name: 'Middle Traps', role: 'Pulls shoulder blades together (rows)' },
@@ -127,10 +183,14 @@ export const MUSCLE_REGIONS = [
   {
     id: 'BACK',
     label: 'Upper Back',
+    anatomicalName: 'Rear Deltoid · Infraspinatus · Rhomboids',
     aka: 'Rhomboids & Rear Delts',
     view: 'BACK',
-    zoom: { scale: 2.05, origin: '50% 25%' },
-    query: { search: 'back' },
+    zoom: { scale: 1.9, origin: '50% 24%' },
+    callout: {
+      BACK: { ax: 262, ay: 138, lx: 304, ly: 124, align: 'right' },
+    },
+    query: { primaryMuscle: 'UPPER_BACK' },
     subMuscles: [
       { name: 'Rhomboids (Major & Minor)', role: 'Squeezes shoulder blades together' },
       { name: 'Rear Deltoids', role: 'Back of the shoulder; pulls elbows wide' },
@@ -142,10 +202,14 @@ export const MUSCLE_REGIONS = [
   {
     id: 'LATS',
     label: 'Lats',
+    anatomicalName: 'Latissimus Dorsi',
     aka: 'Latissimus Dorsi',
     view: 'BACK',
-    zoom: { scale: 2.0, origin: '50% 34%' },
-    query: { search: 'lats' },
+    zoom: { scale: 1.9, origin: '50% 33%' },
+    callout: {
+      BACK: { ax: 162, ay: 192, lx: 108, ly: 190, align: 'left' },
+    },
+    query: { primaryMuscle: 'LATS' },
     subMuscles: [
       { name: 'Upper / Outer Lats', role: 'Creates width; pulled on wide-grip pulldowns & pull-ups' },
       { name: 'Lower Lats', role: 'Ties into lower back; hit hard on close-grip rows & pullovers' },
@@ -157,10 +221,14 @@ export const MUSCLE_REGIONS = [
   {
     id: 'TRICEPS',
     label: 'Triceps',
+    anatomicalName: 'Triceps Brachii (Long · Lateral · Medial)',
     aka: 'Back Upper Arm',
     view: 'BACK',
-    zoom: { scale: 2.25, origin: '24% 28%' },
-    query: { search: 'tricep' },
+    zoom: { scale: 2.0, origin: '30% 31%' },
+    callout: {
+      BACK: { ax: 120, ay: 184, lx: 98, ly: 170, align: 'left' },
+    },
+    query: { primaryMuscle: 'TRICEPS' },
     subMuscles: [
       { name: 'Long Head', role: 'Largest head on the inner/back arm (overhead extensions)' },
       { name: 'Lateral Head', role: 'Outer horseshoe shape (pushdowns, dips)' },
@@ -172,10 +240,14 @@ export const MUSCLE_REGIONS = [
   {
     id: 'LOWER_BACK',
     label: 'Lower Back',
+    anatomicalName: 'Erector Spinae & Thoracolumbar Fascia',
     aka: 'Spinal Erectors',
     view: 'BACK',
-    zoom: { scale: 2.1, origin: '50% 42%' },
-    query: { search: 'deadlift' },
+    zoom: { scale: 2.0, origin: '50% 41%' },
+    callout: {
+      BACK: { ax: 214, ay: 244, lx: 304, ly: 230, align: 'right' },
+    },
+    query: { primaryMuscle: 'LOWER_BACK' },
     subMuscles: [
       { name: 'Erector Spinae (Iliocostalis & Longissimus)', role: 'Twin columns that keep your spine upright under load' },
       { name: 'Multifidus', role: 'Deep stabilizers between each vertebra' },
@@ -186,10 +258,14 @@ export const MUSCLE_REGIONS = [
   {
     id: 'GLUTES',
     label: 'Glutes',
+    anatomicalName: 'Gluteus Maximus & Medius',
     aka: 'Gluteus Maximus & Medius',
     view: 'BACK',
-    zoom: { scale: 2.0, origin: '50% 51%' },
-    query: { search: 'glutes' },
+    zoom: { scale: 1.95, origin: '50% 49%' },
+    callout: {
+      BACK: { ax: 174, ay: 294, lx: 98, ly: 292, align: 'left' },
+    },
+    query: { primaryMuscle: 'GLUTES' },
     subMuscles: [
       { name: 'Gluteus Maximus', role: 'Largest muscle in the body; drives hip extension (hip thrusts, squats)' },
       { name: 'Gluteus Medius', role: 'Upper/outer glute; keeps knees from caving inward' },
@@ -201,10 +277,14 @@ export const MUSCLE_REGIONS = [
   {
     id: 'HAMSTRINGS',
     label: 'Hamstrings',
+    anatomicalName: 'Biceps Femoris · Semitendinosus · Gracilis',
     aka: 'Back Thighs',
     view: 'BACK',
-    zoom: { scale: 1.9, origin: '50% 64%' },
-    query: { search: 'hamstring' },
+    zoom: { scale: 1.9, origin: '50% 62%' },
+    callout: {
+      BACK: { ax: 168, ay: 368, lx: 98, ly: 368, align: 'left' },
+    },
+    query: { primaryMuscle: 'HAMSTRINGS' },
     subMuscles: [
       { name: 'Biceps Femoris', role: 'Outer back thigh; bends knee & extends hip' },
       { name: 'Semitendinosus', role: 'Inner-center back thigh' },

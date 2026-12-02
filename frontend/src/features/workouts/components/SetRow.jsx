@@ -70,10 +70,10 @@ export function SetRow({
   const setTypeBadge = () => {
     switch (set.type) {
       case 'WARMUP':
-        return <span className="text-amber-500 font-bold">W</span>;
+        return <span className="text-[var(--warn-ink)] font-bold">W</span>;
       case 'DROP':
       case 'DROPSET':
-        return <span className="text-purple-500 font-bold">D</span>;
+        return <span className="text-brand-ink font-bold">D</span>;
       default:
         return <span className="text-ink font-bold">{set.setNumber || setIndex + 1}</span>;
     }
@@ -83,8 +83,8 @@ export function SetRow({
     <div
       className={`group relative rounded-lg border transition-colors ${
         set.isCompleted
-          ? 'rr-alert-success'
-          : 'bg-surface-2/40 border-line'
+          ? 'bg-surface-2 border-line-strong'
+          : 'bg-app/50 border-line'
       }`}
     >
       <div className="flex items-center gap-1.5 sm:gap-3 p-2 sm:p-2.5">
@@ -131,7 +131,7 @@ export function SetRow({
             onBlur={() => {
               stepperHideTimeout.current = setTimeout(() => setShowSteppers(false), 300);
             }}
-            className="w-full h-11 px-2 text-center text-base font-bold tabular-nums rounded-lg border bg-input text-ink border-line-strong focus:border-brand focus:outline-none transition-colors"
+            className="w-full h-11 px-2 text-center text-lg font-bold tabular-nums rounded-lg border bg-input text-ink border-line-strong focus:border-brand focus:outline-none transition-colors"
           />
         </div>
 
@@ -153,7 +153,7 @@ export function SetRow({
             onBlur={() => {
               stepperHideTimeout.current = setTimeout(() => setShowSteppers(false), 300);
             }}
-            className="w-full h-11 px-2 text-center text-base font-bold tabular-nums rounded-lg border bg-input text-ink border-line-strong focus:border-brand focus:outline-none transition-colors"
+            className="w-full h-11 px-2 text-center text-lg font-bold tabular-nums rounded-lg border bg-input text-ink border-line-strong focus:border-brand focus:outline-none transition-colors"
           />
         </div>
 
@@ -176,10 +176,10 @@ export function SetRow({
           type="button"
           onClick={handleCheckmarkClick}
           aria-label={set.isCompleted ? 'Mark set incomplete' : 'Complete set'}
-          className={`min-w-[46px] min-h-[44px] w-12 h-11 rounded-lg flex items-center justify-center transition-colors cursor-pointer shrink-0 active:scale-95 ${
+          className={`min-w-[46px] min-h-[44px] w-12 h-11 rounded-lg flex items-center justify-center transition-colors cursor-pointer shrink-0 active:scale-95 border ${
             set.isCompleted
-              ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
-              : 'bg-surface hover:bg-surface-2 border border-line text-muted hover:text-ink'
+              ? 'bg-brand border-brand text-white'
+              : 'bg-surface hover:bg-surface-2 border-line text-muted hover:text-ink'
           }`}
         >
           <Check className={`w-5 h-5 ${set.isCompleted ? 'stroke-[2.5]' : ''}`} />
@@ -228,7 +228,7 @@ export function SetRow({
             <button
               type="button"
               onClick={() => setShowSteppers(false)}
-              className="ml-1 min-h-[32px] px-2 text-xs font-semibold text-brand-ink hover:underline cursor-pointer"
+              className="ml-1 min-h-[32px] px-2 text-xs font-semibold text-ink hover:underline cursor-pointer"
             >
               Done
             </button>

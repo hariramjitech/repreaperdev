@@ -19,7 +19,7 @@ export default function PrivacyPage() {
             <Lock className="w-4 h-4" />
             <span>Privacy</span>
           </div>
-          <h1 className="text-3xl font-brand font-bold text-ink">
+          <h1 className="text-3xl font-display font-bold text-ink">
             Privacy Policy
           </h1>
           <p className="text-xs text-muted">
@@ -29,21 +29,21 @@ export default function PrivacyPage() {
 
         <div className="space-y-6 text-sm text-ink-2 leading-relaxed">
           <section className="space-y-2">
-            <h2 className="text-base font-bold text-ink font-brand">1. Information we collect</h2>
+            <h2 className="text-base font-semibold text-ink">1. Information we collect</h2>
             <p>
               We collect information you provide directly, including your name, email, workout logs, nutrition entries, and timezone so daily caps and training history reset accurately.
             </p>
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-bold text-ink font-brand">2. Data security &amp; storage</h2>
+            <h2 className="text-base font-semibold text-ink">2. Data security &amp; storage</h2>
             <p>
               All traffic is encrypted over TLS and protected with role-based access controls. We never sell personal fitness or health data to third parties or advertisers.
             </p>
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-bold text-ink font-brand">3. Minor privacy shield</h2>
+            <h2 className="text-base font-semibold text-ink">3. Minor privacy shield</h2>
             <p>
               Accounts for athletes under 18 are kept private from public search and leaderboards by default.
             </p>

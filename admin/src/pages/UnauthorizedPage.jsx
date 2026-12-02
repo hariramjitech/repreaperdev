@@ -14,27 +14,27 @@ export const UnauthorizedPage = () => {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-obsidian text-zinc-100 font-sans">
-      <div className="w-full max-w-md p-8 rounded-2xl bg-obsidian-card border border-red-500/30 text-center space-y-6 shadow-2xl shadow-red-950/20">
-        <div className="w-14 h-14 rounded-2xl bg-red-600/15 border border-red-500/40 text-red-500 flex items-center justify-center mx-auto">
-          <ShieldAlert className="w-7 h-7" />
+      <div className="w-full max-w-md p-8 rounded-2xl bg-obsidian-card border border-zinc-800 text-center space-y-6">
+        <div className="w-12 h-12 rounded-xl bg-red-600/10 border border-red-500/30 text-red-400 flex items-center justify-center mx-auto">
+          <ShieldAlert className="w-6 h-6" />
         </div>
 
         <div className="space-y-2">
-          <h1 className="text-xl font-black font-brand text-white">
-            Access Denied: Clearance Lacking
+          <h1 className="text-xl font-bold font-display text-white">
+            Admin access required
           </h1>
-          <p className="text-xs text-zinc-400">
-            You are signed in as <strong className="text-zinc-200">{clerkUser?.primaryEmailAddress?.emailAddress || dbUser?.email || 'your account'}</strong>, but your assigned role lacks administrative clearance.
+          <p className="text-xs text-zinc-400 leading-relaxed">
+            You are signed in as <strong className="text-zinc-200">{clerkUser?.primaryEmailAddress?.emailAddress || dbUser?.email || 'your account'}</strong>, which does not have permission to open the admin workspace.
           </p>
         </div>
 
         <div className="p-3 rounded-xl bg-zinc-900 border border-zinc-800 text-xs flex items-center justify-between">
-          <span className="text-zinc-400 font-mono">Assigned Role:</span>
+          <span className="text-zinc-400">Assigned role</span>
           <RoleBadge role={role} />
         </div>
 
         <div className="text-[11px] text-zinc-500 leading-relaxed">
-          Contact a Super Admin or promote this account in the database to <code className="text-red-400 font-mono">SUPER_ADMIN</code> to unlock this command portal.
+          Contact a Super Admin to assign <code className="text-red-400 font-mono">SUPER_ADMIN</code> access to this account.
         </div>
 
         <div className="flex flex-col gap-2 pt-2">

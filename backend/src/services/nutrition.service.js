@@ -5,7 +5,105 @@ const { NutritionSettingsModel } = require('../models/nutritionSettings.model');
 const { ProfileModel } = require('../models/profile.model');
 const { UserModel } = require('../models/user.model');
 const { getLocalDateKey } = require('./progression.service');
+const geminiService = require('./gemini.service');
+const cache = require('../utils/cache');
 const ApiError = require('../utils/ApiError');
+
+const FOOD_STOP_WORDS = new Set([
+  'normal', 'plain', 'simple', 'regular', 'basic', 'classic', 'standard', 'ordinary',
+  'homemade', 'home', 'made', 'dish', 'food', 'meal', 'item', 'recipe', 'healthy',
+  'small', 'medium', 'large', 'plate', 'bowl', 'cup', 'piece', 'pieces', 'serving',
+  'one', 'two', 'some', 'with', 'and', 'for', 'the', 'a', 'an', 'in', 'of',
+]);
+
+const FOOD_SYNONYMS = {
+  dosa: ['dosa', 'dosai', 'dhosa', 'roast', 'pesarattu', 'adai', 'uttapam'],
+  dosai: ['dosa'],
+  dhosa: ['dosa'],
+  idly: ['idli'],
+  idli: ['idli', 'thatte', 'sambar'],
+  dhal: ['dal', 'lentil', 'sambar'],
+  daal: ['dal', 'lentil'],
+  dal: ['dal', 'dhal', 'lentil', 'tadka', 'makhani', 'moong', 'masoor', 'toor'],
+  chapathi: ['roti', 'chapati', 'phulka'],
+  chapati: ['roti', 'chapati', 'phulka'],
+  roti: ['roti', 'chapati', 'phulka', 'bhakri'],
+  parota: ['paratha', 'parotta'],
+  parotta: ['paratha', 'parotta'],
+  curd: ['curd', 'dahi', 'yogurt', 'raita'],
+  dahi: ['dahi', 'curd', 'yogurt', 'raita'],
+  yogurt: ['yogurt', 'curd', 'dahi'],
+  chawal: ['rice', 'pulao', 'biryani', 'khichdi'],
+  rice: ['rice', 'pulao', 'biryani', 'jeera', 'khichdi'],
+  anda: ['egg', 'omelette', 'bhurji'],
+  egg: ['egg', 'omelette', 'bhurji'],
+  omlette: ['omelette', 'egg'],
+  omlet: ['omelette', 'egg'],
+  murgh: ['chicken'],
+  chicken: ['chicken', 'tandoori', 'tikka', 'breast', 'curry'],
+  paneer: ['paneer', 'cottage cheese'],
+  sabzi: ['curry', 'bhaji', 'masala', 'sabzi'],
+  subzi: ['curry', 'bhaji', 'masala', 'sabzi'],
+  chai: ['tea', 'chai'],
+  whey: ['whey', 'protein', 'shake'],
+  shake: ['shake', 'smoothie', 'protein'],
+};
+
+function scoreFoodCandidates(foods, query) {
+  const rawTokens = String(query || '')
+    .toLowerCase()
+    .split(/[\s,+/&_-]+/)
+    .filter(Boolean);
+  const meaningfulTokens = rawTokens.filter((t) => !FOOD_STOP_WORDS.has(t));
+  const activeTokens = meaningfulTokens.length > 0 ? meaningfulTokens : rawTokens;
+  const wantsPlain = rawTokens.some((t) =>
+    ['normal', 'plain', 'simple', 'regular', 'basic', 'classic', 'standard'].includes(t)
+  );
+
+  const scored = [];
+  for (const food of foods) {
+    const nameLower = (food.name || '').toLowerCase();
+    const catLower = (food.category || '').toLowerCase();
+    const cuisineLower = (food.cuisine || '').toLowerCase();
+    let score = 0;
+
+    for (const token of activeTokens) {
+      const syns = FOOD_SYNONYMS[token] || [token];
+      if (nameLower.includes(token)) {
+        score += 30;
+        if (new RegExp(`\\b${token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(nameLower)) {
+          score += 15;
+        }
+      } else {
+        for (const s of syns) {
+          if (nameLower.includes(s)) {
+            score += 18;
+            break;
+          }
+        }
+      }
+      if (catLower.includes(token) || cuisineLower.includes(token)) {
+        score += 8;
+      }
+    }
+
+    if (score > 0 && wantsPlain) {
+      if (/\b(plain|classic|paper|roast|set|neer|steamed|boiled|simple|basic)\b/i.test(nameLower)) {
+        score += 12;
+      }
+      if (/\b(cheese|keema|mutton|chilli|schezwan|loaded|fried)\b/i.test(nameLower)) {
+        score -= 5;
+      }
+    }
+
+    if (score > 0) {
+      scored.push({ food, score });
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score || (a.food.name || '').localeCompare(b.food.name || ''));
+  return scored.map((s) => s.food);
+}
 
 function ensureNutritionDatabaseAvailable() {
   if (mongoose.connection.readyState !== 1) {
@@ -30,7 +128,80 @@ async function listFoods({ search, category, limit } = {}) {
   if (limit) {
     query = query.limit(Math.min(500, Math.max(1, Number(limit))));
   }
-  return query.lean();
+  const direct = await query.lean();
+
+  if (direct.length === 0 && search && search.trim().length >= 2) {
+    const baseFilter = { isPublished: true };
+    if (category && category !== 'ALL') baseFilter.category = category;
+    const allPublished = await NutritionFoodModel.find(baseFilter).lean();
+    const scored = scoreFoodCandidates(allPublished, search);
+    const take = limit ? Math.min(500, Math.max(1, Number(limit))) : 40;
+    return scored.slice(0, take);
+  }
+
+  return direct;
+}
+
+async function smartSearchFoods(query, { category = 'ALL', limit = 15 } = {}) {
+  if (!query || !query.trim()) {
+    return { foods: [], query: '', total: 0, interpretedBy: 'EMPTY' };
+  }
+
+  ensureNutritionDatabaseAvailable();
+  const cleanQuery = query.trim();
+  const safeLimit = Math.min(30, Math.max(1, Number(limit) || 15));
+  const cacheKey = `food:smart:${category}:${cleanQuery.toLowerCase()}:${safeLimit}`;
+  const cached = await cache.getJson(cacheKey);
+  if (cached) return cached;
+
+  const baseFilter = { isPublished: true };
+  if (category && category !== 'ALL') baseFilter.category = category;
+  const allFoods = await NutritionFoodModel.find(baseFilter).lean();
+
+  if (!allFoods.length) {
+    return { foods: [], query: cleanQuery, total: 0, interpretedBy: 'EMPTY_CATALOGUE' };
+  }
+
+  let candidates = scoreFoodCandidates(allFoods, cleanQuery);
+  if (candidates.length === 0) {
+    // Fallback diverse slice so Gemini can still suggest closest related foods from DB
+    candidates = allFoods.slice(0, 40);
+  }
+
+  const aiRes = await geminiService.smartSearchFoods({
+    query: cleanQuery,
+    candidateFoods: candidates.slice(0, 40),
+    limit: safeLimit,
+  });
+
+  const byLowerName = new Map(allFoods.map((f) => [(f.name || '').toLowerCase(), f]));
+  const selected = [];
+  const seen = new Set();
+
+  for (const name of aiRes?.names || []) {
+    const doc = byLowerName.get(name.toLowerCase());
+    if (doc && !seen.has(String(doc._id))) {
+      selected.push({ ...doc, aiMatched: true });
+      seen.add(String(doc._id));
+    }
+  }
+
+  for (const cand of candidates) {
+    if (selected.length >= safeLimit) break;
+    if (!seen.has(String(cand._id))) {
+      selected.push({ ...cand, aiMatched: true });
+      seen.add(String(cand._id));
+    }
+  }
+
+  const result = {
+    foods: selected,
+    query: cleanQuery,
+    total: selected.length,
+    interpretedBy: aiRes?.interpretedBy || 'HEURISTIC_AI',
+  };
+  await cache.setJson(cacheKey, result, 300);
+  return result;
 }
 
 async function listAdminFoods({ search, category } = {}) {
@@ -222,6 +393,8 @@ async function addEntry(userId, data) {
     name: food.name,
     portion: food.portion,
     quantity,
+    measureUnit: data.measureUnit || 'COUNT',
+    measureAmount: data.measureAmount ?? quantity,
     calories: round(food.calories),
     protein: round(food.protein),
     carbs: round(food.carbs),
@@ -231,6 +404,63 @@ async function addEntry(userId, data) {
   });
   await log.save();
   return getDailyLog(userId, data.dateKey);
+}
+
+async function updateEntry(userId, dateKey, entryId, updates = {}) {
+  const log = await NutritionLogModel.findOne({ userId, dateKey });
+  if (!log) throw ApiError.notFound('Nutrition entry was not found.');
+  const entry = log.entries.id(entryId);
+  if (!entry) throw ApiError.notFound('Nutrition entry was not found.');
+
+  const prevQuantity = Number(entry.quantity) || 1;
+  const nextQuantity = updates.quantity !== undefined ? Number(updates.quantity) : prevQuantity;
+  const roundOne = (value) => Math.round(Number(value) * 10) / 10;
+
+  if (updates.phase !== undefined) entry.phase = updates.phase;
+  if (updates.name !== undefined) entry.name = updates.name;
+  if (updates.portion !== undefined) entry.portion = updates.portion;
+  if (updates.measureUnit !== undefined) entry.measureUnit = updates.measureUnit;
+  if (updates.measureAmount !== undefined) {
+    entry.measureAmount = updates.measureAmount;
+  } else if (updates.quantity !== undefined && entry.measureUnit !== 'GRAMS') {
+    entry.measureAmount = nextQuantity;
+  }
+
+  const hasExplicitMacros =
+    updates.calories !== undefined ||
+    updates.protein !== undefined ||
+    updates.carbs !== undefined ||
+    updates.fat !== undefined;
+
+  if (hasExplicitMacros) {
+    if (updates.calories !== undefined) entry.calories = roundOne(updates.calories);
+    if (updates.protein !== undefined) entry.protein = roundOne(updates.protein);
+    if (updates.carbs !== undefined) entry.carbs = roundOne(updates.carbs);
+    if (updates.fat !== undefined) entry.fat = roundOne(updates.fat);
+    if (updates.quantity !== undefined) entry.quantity = nextQuantity;
+  } else if (updates.quantity !== undefined && nextQuantity !== prevQuantity) {
+    let baseFood = null;
+    if (entry.foodId && mongoose.connection.readyState === 1) {
+      baseFood = await NutritionFoodModel.findById(entry.foodId).lean();
+    }
+    if (baseFood) {
+      entry.calories = roundOne(baseFood.calories * nextQuantity);
+      entry.protein = roundOne(baseFood.protein * nextQuantity);
+      entry.carbs = roundOne(baseFood.carbs * nextQuantity);
+      entry.fat = roundOne(baseFood.fat * nextQuantity);
+      if (updates.portion === undefined) entry.portion = baseFood.portion;
+    } else {
+      const ratio = nextQuantity / prevQuantity;
+      entry.calories = roundOne((Number(entry.calories) || 0) * ratio);
+      entry.protein = roundOne((Number(entry.protein) || 0) * ratio);
+      entry.carbs = roundOne((Number(entry.carbs) || 0) * ratio);
+      entry.fat = roundOne((Number(entry.fat) || 0) * ratio);
+    }
+    entry.quantity = nextQuantity;
+  }
+
+  await log.save();
+  return getDailyLog(userId, dateKey);
 }
 
 async function removeEntry(userId, dateKey, entryId) {
@@ -274,7 +504,7 @@ async function updateTargets(userId, dateKey, targets) {
   return getDailyLog(userId, dateKey);
 }
 
-async function getNutritionHistory(userId, days = 14) {
+async function getNutritionHistory(userId, days = 14, clientTimezone = null) {
   const limitDays = Math.min(90, Math.max(1, Number(days) || 14));
 
   const [user, profile, savedSettings] = await Promise.all([
@@ -283,7 +513,7 @@ async function getNutritionHistory(userId, days = 14) {
     NutritionSettingsModel.findOne({ userId }).lean(),
   ]);
 
-  const timezone = profile?.timezone || 'UTC';
+  const timezone = profile?.timezone || clientTimezone || 'UTC';
   const todayKey = getLocalDateKey(new Date(), timezone);
   const [y, m, d] = todayKey.split('-').map(Number);
 
@@ -344,6 +574,8 @@ async function getNutritionHistory(userId, days = 14) {
         name: e.name,
         portion: e.portion,
         quantity: e.quantity || 1,
+        measureUnit: e.measureUnit || 'COUNT',
+        measureAmount: e.measureAmount ?? e.quantity ?? 1,
         calories: e.calories,
         protein: e.protein,
         carbs: e.carbs,
@@ -391,6 +623,8 @@ async function copyDayEntries(userId, fromDateKey, toDateKey, phase = null) {
       name: e.name,
       portion: e.portion,
       quantity: e.quantity || 1,
+      measureUnit: e.measureUnit || 'COUNT',
+      measureAmount: e.measureAmount ?? e.quantity ?? 1,
       calories: e.calories,
       protein: e.protein,
       carbs: e.carbs,
@@ -406,6 +640,8 @@ async function copyDayEntries(userId, fromDateKey, toDateKey, phase = null) {
 
 module.exports = {
   listFoods,
+  smartSearchFoods,
+  scoreFoodCandidates,
   listAdminFoods,
   createFood,
   updateFood,
@@ -415,6 +651,7 @@ module.exports = {
   getNutritionHistory,
   copyDayEntries,
   addEntry,
+  updateEntry,
   removeEntry,
   clearDailyEntries,
   updateWater,

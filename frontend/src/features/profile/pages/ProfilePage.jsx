@@ -13,6 +13,7 @@ import ProfileCoachTab from '../components/ProfileCoachTab';
 import ProfileRecordsTab from '../components/ProfileRecordsTab';
 import ProfileEditForm from '../components/ProfileEditForm';
 import RankRoadmapModal from '../../dashboard/components/RankRoadmapModal';
+import WarriorBadgesSection from '../../workouts/components/WarriorBadgesSection';
 import { buildInitialProfileForm } from '../constants/profileOptions';
 import ConfirmModal from '../../../components/shared/ConfirmModal';
 import {
@@ -222,11 +223,17 @@ export const ProfilePage = () => {
         </div>
 
         {activeTab === 'overview' && (
-          <ProfileOverviewTab
-            profileData={profileData}
-            isOwner={isOwner}
-            onEdit={() => setActiveTab('edit')}
-          />
+          <div className="space-y-6">
+            <ProfileOverviewTab
+              profileData={profileData}
+              isOwner={isOwner}
+              onEdit={() => setActiveTab('edit')}
+            />
+            <WarriorBadgesSection
+              unlockedBadges={profileData?.badges || []}
+              showFullArmoryDefault
+            />
+          </div>
         )}
 
         {activeTab === 'coach' && (
@@ -281,7 +288,7 @@ export const ProfilePage = () => {
                 <button
                   type="button"
                   onClick={() => setDeleteConfirmOpen(true)}
-                  className="min-h-[40px] px-4 py-2 rounded-lg rr-alert-danger text-xs font-semibold hover:opacity-90 transition-opacity shrink-0 cursor-pointer"
+                  className="min-h-[40px] px-4 py-2 rounded-lg border border-line-strong text-brand-ink hover:bg-brand hover:text-white hover:border-transparent text-xs font-semibold transition-colors shrink-0 cursor-pointer"
                 >
                   Delete account
                 </button>

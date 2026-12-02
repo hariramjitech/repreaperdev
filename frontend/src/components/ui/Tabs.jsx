@@ -7,7 +7,7 @@ export const Tabs = ({ items = [], value, onChange, variant = 'underline', class
       <div
         role="tablist"
         className={cn(
-          'inline-flex items-center gap-1 p-1 bg-surface-2 border border-line rounded-xl overflow-x-auto no-scrollbar max-w-full',
+          'inline-flex items-center gap-1 p-1 bg-surface-2 border border-line rounded-lg overflow-x-auto no-scrollbar max-w-full',
           className
         )}
       >
@@ -22,7 +22,7 @@ export const Tabs = ({ items = [], value, onChange, variant = 'underline', class
               aria-selected={active}
               onClick={() => onChange(item.value)}
               className={cn(
-                'min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer',
+                'min-h-[34px] px-3 py-1.5 rounded-md text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer',
                 active
                   ? 'bg-surface text-ink shadow-[var(--shadow-card)] border border-line'
                   : 'text-ink-2 hover:text-ink border border-transparent'

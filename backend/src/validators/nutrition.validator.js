@@ -8,6 +8,7 @@ const dateKeySchema = z.string().refine((value) => {
 }, 'Date must be a valid YYYY-MM-DD date');
 
 const phaseSchema = z.enum(['DAWN', 'MIDDAY', 'PRE_WORKOUT', 'POST_WORKOUT', 'TWILIGHT']);
+const measureUnitSchema = z.enum(['COUNT', 'GRAMS']);
 const nutritionTargetsSchema = z.object({
   calories: z.number().int().min(500).max(15000),
   protein: z.number().min(0).max(1000),
@@ -68,7 +69,9 @@ const createEntrySchema = z.object({
   body: z.object({
     dateKey: dateKeySchema,
     phase: phaseSchema,
-    quantity: z.number().min(0.25).max(10).default(1),
+    quantity: z.number().min(0.01).max(100).default(1),
+    measureUnit: measureUnitSchema.optional(),
+    measureAmount: z.number().min(0.01).max(10000).optional(),
     foodId: z.string().trim().min(1).max(80).optional(),
     customFood: z.object({
       name: z.string().trim().min(1).max(120),
@@ -81,6 +84,26 @@ const createEntrySchema = z.object({
   }).strict().refine((body) => Boolean(body.foodId) !== Boolean(body.customFood), {
     message: 'Provide either a catalogue foodId or customFood details',
   }),
+});
+
+const updateEntrySchema = z.object({
+  params: z.object({ entryId: z.string().regex(/^[0-9a-fA-F]{24}$/) }),
+  body: z.object({
+    dateKey: dateKeySchema,
+    phase: phaseSchema.optional(),
+    quantity: z.number().min(0.01).max(100).optional(),
+    measureUnit: measureUnitSchema.optional(),
+    measureAmount: z.number().min(0.01).max(10000).optional(),
+    name: z.string().trim().min(1).max(120).optional(),
+    portion: z.string().trim().min(1).max(80).optional(),
+    calories: z.number().min(0).max(20000).optional(),
+    protein: z.number().min(0).max(2000).optional(),
+    carbs: z.number().min(0).max(2000).optional(),
+    fat: z.number().min(0).max(2000).optional(),
+  }).strict().refine(
+    (body) => Object.keys(body).some((key) => key !== 'dateKey'),
+    'At least one field to update must be provided'
+  ),
 });
 
 const updateWaterSchema = z.object({
@@ -118,6 +141,7 @@ const clearDailySchema = z.object({
 const historyQuerySchema = z.object({
   query: z.object({
     days: z.coerce.number().int().min(1).max(90).default(14),
+    timezone: z.string().trim().min(1).max(64).optional(),
   }),
 });
 
@@ -137,6 +161,7 @@ module.exports = {
   foodIdParamSchema,
   dailyQuerySchema,
   createEntrySchema,
+  updateEntrySchema,
   updateWaterSchema,
   updateTargetsSchema,
   deleteEntrySchema,

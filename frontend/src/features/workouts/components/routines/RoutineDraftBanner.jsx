@@ -4,6 +4,9 @@ import { Save, X } from 'lucide-react';
 export function RoutineDraftBanner({ draft, savingDraft, onDiscard, onSave }) {
   if (!draft) return null;
 
+  const workingDays = (draft.schedule || []).filter((day) => !day.isRestDay);
+  const hasMultipleDays = workingDays.length > 1;
+
   return (
     <section className="rounded-xl border border-brand/40 bg-surface p-4 sm:p-5 space-y-4 shadow-[var(--shadow-card)]">
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -14,7 +17,7 @@ export function RoutineDraftBanner({ draft, savingDraft, onDiscard, onSave }) {
           <h2 className="text-lg font-bold text-ink">{draft.name}</h2>
           <p className="text-xs text-ink-2 mt-1">{draft.description}</p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={onDiscard}
@@ -25,14 +28,29 @@ export function RoutineDraftBanner({ draft, savingDraft, onDiscard, onSave }) {
           >
             <X className="w-4 h-4" />
           </button>
+          {hasMultipleDays && (
+            <button
+              type="button"
+              onClick={() => onSave('single')}
+              disabled={savingDraft}
+              className="min-h-[38px] px-3.5 flex items-center justify-center gap-2 rounded-lg border border-line bg-surface-2 hover:bg-surface-3 text-ink text-xs font-semibold disabled:opacity-50 cursor-pointer"
+            >
+              <Save className="w-3.5 h-3.5" />
+              Save as 1 routine
+            </button>
+          )}
           <button
             type="button"
-            onClick={onSave}
+            onClick={() => onSave(hasMultipleDays ? 'separate' : 'single')}
             disabled={savingDraft}
             className="min-h-[38px] px-4 flex items-center justify-center gap-2 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
           >
             <Save className="w-4 h-4" />
-            {savingDraft ? 'Saving...' : 'Save routine'}
+            {savingDraft
+              ? 'Saving...'
+              : hasMultipleDays
+                ? `Save as ${workingDays.length} routines`
+                : 'Save routine'}
           </button>
         </div>
       </div>

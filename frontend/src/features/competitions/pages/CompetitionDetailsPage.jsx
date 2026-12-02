@@ -202,7 +202,7 @@ export const CompetitionDetailsPage = () => {
             <ArrowLeft className="w-4 h-4 text-brand" />
             <span>Back to competitions</span>
           </button>
-          <span className="text-xs font-mono px-3 py-1 rounded-[7px] bg-surface border border-line text-[var(--success-ink)] font-semibold">
+          <span className="text-xs font-mono px-3 py-1 rounded-[7px] bg-surface border border-line text-ink-2 font-semibold">
             {competition?.status || 'ACTIVE'} · {daysRemaining}d left
           </span>
         </div>
@@ -217,7 +217,7 @@ export const CompetitionDetailsPage = () => {
                   Official competition
                 </span>
               </div>
-              <h1 className="text-2xl sm:text-3xl font-brand font-bold text-ink tracking-tight">
+              <h1 className="text-2xl sm:text-3xl font-display font-bold text-ink tracking-tight">
                 {competition?.title || competition?.name}
               </h1>
               <p className="text-xs sm:text-sm text-muted leading-relaxed">
@@ -310,8 +310,8 @@ export const CompetitionDetailsPage = () => {
         {/* Standings Section */}
         <div className="space-y-6">
           <div className="flex items-center justify-between border-b border-line pb-3">
-            <h2 className="text-lg sm:text-xl font-bold font-brand text-ink flex items-center gap-2">
-              <Trophy className="w-5 h-5 text-[var(--warn-ink)]" />
+            <h2 className="text-lg sm:text-xl font-bold text-ink flex items-center gap-2">
+              <Trophy className="w-5 h-5 text-brand" />
               <span>Standings</span>
             </h2>
             <span className="text-xs font-mono text-muted">
@@ -321,9 +321,9 @@ export const CompetitionDetailsPage = () => {
 
           {/* Top 3 Podium Visual */}
           {leaderboard.length >= 3 && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4 pt-2 pb-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4 items-stretch">
               {/* Silver: Rank 2 */}
-              <div className="bg-surface border border-line rounded-[12px] p-4 sm:p-5 text-center flex flex-col items-center justify-between order-2 sm:order-1 sm:translate-y-2">
+              <div className="bg-surface border border-line rounded-[12px] p-4 sm:p-5 text-center flex flex-col items-center justify-between order-2 sm:order-1">
                 <div className="w-10 h-10 rounded-[9px] bg-surface-2 border border-line-strong flex items-center justify-center font-mono font-bold text-ink-2 text-sm mb-2">
                   #2
                 </div>
@@ -337,24 +337,24 @@ export const CompetitionDetailsPage = () => {
               </div>
 
               {/* Gold: Rank 1 */}
-              <div className="bg-surface border-2 border-amber-500/70 rounded-[12px] p-5 sm:p-6 text-center flex flex-col items-center justify-between order-1 sm:order-2">
-                <div className="w-11 h-11 rounded-[9px] bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-[var(--warn-ink)] mb-2">
+              <div className="bg-surface border border-brand/50 rounded-[12px] p-5 sm:p-6 text-center flex flex-col items-center justify-between order-1 sm:order-2">
+                <div className="w-11 h-11 rounded-[9px] bg-brand flex items-center justify-center text-white mb-2">
                   <Trophy className="w-5 h-5" />
                 </div>
                 <div>
-                  <span className="text-xs font-semibold text-[var(--warn-ink)]">
+                  <span className="text-xs font-semibold text-brand-ink">
                     #1 Leader
                   </span>
                   <div className="text-base sm:text-lg font-bold text-ink mt-1 truncate max-w-full">{leaderboard[0]?.handle}</div>
                   <div className="text-xs text-muted font-mono">{leaderboard[0]?.reaperRank}</div>
-                  <div className="text-2xl sm:text-3xl font-bold font-mono text-[var(--warn-ink)] mt-2 tabular-nums">
-                    {formatNumber(leaderboard[0]?.score)} <span className="text-sm font-normal text-muted">pts</span>
+                  <div className="text-2xl sm:text-3xl font-bold font-mono text-ink mt-2 tabular-nums">
+                    {formatNumber(leaderboard[0]?.score)} <span className="text-sm font-normal text-brand-ink">pts</span>
                   </div>
                 </div>
               </div>
 
               {/* Bronze: Rank 3 */}
-              <div className="bg-surface border border-line rounded-[12px] p-4 sm:p-5 text-center flex flex-col items-center justify-between order-3 sm:order-3 sm:translate-y-3">
+              <div className="bg-surface border border-line rounded-[12px] p-4 sm:p-5 text-center flex flex-col items-center justify-between order-3 sm:order-3">
                 <div className="w-10 h-10 rounded-[9px] bg-surface-2 border border-line-strong flex items-center justify-center font-mono font-bold text-ink-2 text-sm mb-2">
                   #3
                 </div>
@@ -413,8 +413,8 @@ export const CompetitionDetailsPage = () => {
                         </td>
                         <td className="py-3.5 px-2 sm:px-4 text-center">
                           {item.verified ? (
-                            <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-[6px] rr-alert-success">
-                              <CheckCircle2 className="w-3 h-3" />
+                            <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-[6px] bg-surface-2 border border-line text-ink-2">
+                              <CheckCircle2 className="w-3 h-3 text-ink" />
                               <span className="hidden xs:inline">Verified</span>
                             </span>
                           ) : (
@@ -440,7 +440,7 @@ export const CompetitionDetailsPage = () => {
             <div className="flex items-center justify-between border-b border-line pb-3.5">
               <div className="flex items-center gap-2">
                 <Video className="w-5 h-5 text-brand" />
-                <h3 className="text-base font-bold text-ink font-brand">Submit lift</h3>
+                <h3 className="text-base font-bold text-ink">Submit lift</h3>
               </div>
               <button
                 type="button"

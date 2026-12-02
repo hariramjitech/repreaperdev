@@ -303,7 +303,7 @@ async function smartSearchExercises(query, limit = 10) {
   }
 
   const allExercises = await ExerciseModel.find({ isPublished: { $ne: false } })
-    .select('canonicalName aliases primaryMuscle secondaryMuscles movementPattern equipmentRequired instructions coachingCues contraindications')
+    .select('canonicalName aliases primaryMuscle secondaryMuscles movementPattern equipmentRequired skillLevel instructions coachingCues contraindications imageDemoUrl videoDemoUrl')
     .lean();
 
   if (!allExercises || allExercises.length === 0) {

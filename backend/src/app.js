@@ -7,6 +7,7 @@ const config = require('./config/env');
 const { requestContextMiddleware } = require('./config/logger');
 const { apiLimiter } = require('./middleware/rateLimit.middleware');
 const routes = require('./routes');
+const webhookRoutes = require('./routes/webhook.routes');
 const errorHandler = require('./middleware/error.middleware');
 const notFoundHandler = require('./middleware/not-found.middleware');
 const { clerkAuthMiddleware } = require('./middleware/auth.middleware');
@@ -60,6 +61,8 @@ app.use(
 
 // Request Parsing & Compression
 app.use(compression());
+// Clerk webhooks require the raw request body for Svix signature verification.
+app.use(`${config.API_PREFIX}/webhooks`, webhookRoutes);
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());

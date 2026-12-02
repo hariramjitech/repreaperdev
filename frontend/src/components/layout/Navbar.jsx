@@ -19,8 +19,7 @@ import {
   Utensils,
   TrendingUp,
   User,
-  Play,
-  ArrowUpRight,
+  ChevronRight,
 } from 'lucide-react';
 
 function SidebarLink({ path, icon: Icon, label, active, onSelect }) {
@@ -28,21 +27,29 @@ function SidebarLink({ path, icon: Icon, label, active, onSelect }) {
     <Link
       to={path}
       onClick={onSelect}
-      className={`flex items-center gap-3 min-h-[40px] px-3 py-2 rounded-lg text-sm transition-colors ${
+      className={`relative flex items-center gap-3 min-h-[40px] px-3 py-2 rounded-lg text-sm transition-all ${
         active
-          ? 'bg-surface-2 text-ink font-semibold border border-line'
-          : 'text-ink-2 hover:text-ink hover:bg-surface-2/60 font-medium border border-transparent'
+          ? 'bg-[var(--accent-soft)] text-ink font-semibold border border-[var(--accent-border)]'
+          : 'text-ink-2 hover:text-ink hover:bg-surface-2/70 font-medium border border-transparent'
       }`}
     >
+      {active && (
+        <span
+          aria-hidden="true"
+          className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r bg-brand"
+        />
+      )}
       <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-brand' : 'text-muted'}`} />
-      <span>{label}</span>
+      <span className="truncate">{label}</span>
     </Link>
   );
 }
 
 function GroupLabel({ children }) {
   return (
-    <p className="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">{children}</p>
+    <p className="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
+      {children}
+    </p>
   );
 }
 
@@ -99,38 +106,25 @@ export const Navbar = () => {
       : formatRankLabel(rank, 'Trainee');
   const displayLevel =
     isMaxedBlood && profile?.blood > 0
-      ? `Blood Lvl ${profile?.bloodLevel || 1}`
+      ? `Blood Lv ${profile?.bloodLevel || 1}`
       : `Level ${level || 1}`;
   const closeMobileMenu = () => setMobileMenuOpen(false);
 
   return (
     <>
       {useSidebar && (
-        <aside className="hidden lg:flex fixed inset-y-0 left-0 z-40 w-64 flex-col bg-surface border-r border-line">
-          {/* Header */}
+        <aside className="hidden lg:flex fixed inset-y-0 left-0 z-40 w-60 flex-col bg-surface border-r border-line">
           <div className="h-[60px] px-4 flex items-center justify-between border-b border-line shrink-0">
             <Link to="/dashboard" className="flex items-center">
-              <BrandLogo iconSize={22} />
+              <BrandLogo iconSize={24} wordmarkClassName="h-6" />
             </Link>
             <div className="flex items-center gap-1.5">
               <ThemeToggle />
-              <NotificationBell />
+              <NotificationBell align="left" />
             </div>
           </div>
 
-          {/* Start workout button */}
-          <div className="px-3 pt-3.5 pb-2 shrink-0">
-            <Link
-              to="/workouts"
-              className="w-full min-h-[40px] px-3.5 py-2 rounded-lg bg-brand hover:bg-brand-hover text-white text-sm font-medium flex items-center justify-center gap-2 transition-colors"
-            >
-              <Play className="w-3.5 h-3.5 fill-current" />
-              <span>Start workout</span>
-            </Link>
-          </div>
-
-          {/* Nav links */}
-          <nav aria-label="Sidebar navigation" className="flex-1 overflow-y-auto px-3 py-3 space-y-5">
+          <nav aria-label="Sidebar navigation" className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
             <div>
               <GroupLabel>Training</GroupLabel>
               <div className="space-y-0.5">
@@ -144,6 +138,7 @@ export const Navbar = () => {
                 ))}
               </div>
             </div>
+
             <div>
               <GroupLabel>Compete</GroupLabel>
               <div className="space-y-0.5">
@@ -157,6 +152,7 @@ export const Navbar = () => {
                 ))}
               </div>
             </div>
+
             {isAdmin && (
               <div>
                 <GroupLabel>Admin</GroupLabel>
@@ -173,21 +169,25 @@ export const Navbar = () => {
             )}
           </nav>
 
-          {/* Footer */}
-          <div className="px-3 py-3 border-t border-line shrink-0 space-y-1">
-            <Link
-              to="/profile"
-              className="flex items-center gap-3 p-2 rounded-lg hover:bg-surface-2 transition-colors group"
-            >
-              <div className="shrink-0">
+          <div className="p-3 border-t border-line shrink-0 space-y-1.5">
+            <div className="flex items-center gap-2.5 p-2 rounded-lg bg-surface-2/60 border border-line">
+              <div className="shrink-0 flex items-center">
                 <UserButton afterSignOutUrl="/" />
               </div>
-              <div className="flex-1 min-w-0">
-                <div className="text-xs font-semibold text-ink truncate">{displayRank}</div>
-                <div className="text-[11px] text-muted font-mono">{displayLevel}</div>
-              </div>
-              <ArrowUpRight className="w-3.5 h-3.5 text-muted group-hover:text-ink" />
-            </Link>
+              <Link
+                to="/profile"
+                className="flex-1 min-w-0 flex items-center justify-between gap-2 group"
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-ink truncate group-hover:text-brand-ink transition-colors">
+                    {displayRank}
+                  </div>
+                  <div className="text-[11px] text-muted tabular-nums">{displayLevel}</div>
+                </div>
+                <ChevronRight className="w-3.5 h-3.5 text-muted group-hover:text-ink shrink-0" />
+              </Link>
+            </div>
+
             <button
               type="button"
               onClick={signOut}
@@ -200,7 +200,6 @@ export const Navbar = () => {
         </aside>
       )}
 
-      {/* Mobile / Public Top Header (hidden on landing page which has its own clean bar) */}
       {location.pathname !== '/' && (
         <header
           className={`${
@@ -209,7 +208,7 @@ export const Navbar = () => {
         >
           <div className="max-w-7xl mx-auto px-4 h-[56px] flex items-center justify-between gap-3">
             <Link to={isSignedIn ? '/dashboard' : '/'} className="flex items-center shrink-0">
-              <BrandLogo iconSize={22} />
+              <BrandLogo iconSize={24} wordmarkClassName="h-6" />
             </Link>
 
             <div className="flex items-center gap-2">
@@ -218,12 +217,15 @@ export const Navbar = () => {
 
               {!isSignedIn && (
                 <>
-                  <Link to="/login" className="text-sm font-medium text-ink-2 hover:text-ink px-3 py-1.5 transition-colors">
+                  <Link
+                    to="/login"
+                    className="text-sm font-medium text-ink-2 hover:text-ink px-3 py-1.5 transition-colors"
+                  >
                     Sign in
                   </Link>
                   <Link
                     to="/register"
-                    className="min-h-[36px] px-3.5 py-1.5 bg-brand hover:bg-brand-hover text-white text-sm font-medium rounded-lg transition-colors flex items-center"
+                    className="min-h-[36px] px-3.5 py-1.5 bg-brand hover:bg-brand-hover text-white text-sm font-semibold rounded-lg transition-colors flex items-center"
                   >
                     Sign up
                   </Link>
@@ -247,17 +249,21 @@ export const Navbar = () => {
             <div className="border-t border-line bg-surface px-4 py-4 space-y-1 max-h-[80dvh] overflow-y-auto">
               <Link
                 to="/profile"
-                onClick={() => setMobileMenuOpen(false)}
+                onClick={closeMobileMenu}
                 className="min-h-[46px] px-3.5 py-2.5 rounded-lg flex items-center justify-between text-sm font-medium text-ink bg-surface-2 border border-line mb-3"
               >
                 <span className="flex items-center gap-3">
                   <User className="w-4 h-4 text-brand" />
-                  <span>{displayRank} · <span className="font-mono text-muted">{displayLevel}</span></span>
+                  <span>
+                    {displayRank} · <span className="text-muted tabular-nums">{displayLevel}</span>
+                  </span>
                 </span>
-                <ArrowUpRight className="w-4 h-4 text-muted" />
+                <ChevronRight className="w-4 h-4 text-muted" />
               </Link>
 
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted px-1 mb-1">Training</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted px-1 mb-1">
+                Training
+              </p>
               {trainingLinks.map((link) => {
                 const Icon = link.icon;
                 const active = isActive(link.path);
@@ -265,10 +271,10 @@ export const Navbar = () => {
                   <Link
                     key={link.path}
                     to={link.path}
-                    onClick={() => setMobileMenuOpen(false)}
+                    onClick={closeMobileMenu}
                     className={`min-h-[44px] px-3.5 py-2 rounded-lg flex items-center gap-3 text-sm transition-colors ${
                       active
-                        ? 'bg-surface-2 text-ink font-semibold border border-line'
+                        ? 'bg-surface-2 text-ink font-semibold'
                         : 'text-ink-2 hover:text-ink hover:bg-surface-2/60'
                     }`}
                   >
@@ -278,7 +284,9 @@ export const Navbar = () => {
                 );
               })}
 
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted px-1 mt-3 mb-1">Compete</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted px-1 mt-3 mb-1">
+                Compete
+              </p>
               {competeLinks.map((link) => {
                 const Icon = link.icon;
                 const active = isActive(link.path);
@@ -286,10 +294,10 @@ export const Navbar = () => {
                   <Link
                     key={link.path}
                     to={link.path}
-                    onClick={() => setMobileMenuOpen(false)}
+                    onClick={closeMobileMenu}
                     className={`min-h-[44px] px-3.5 py-2 rounded-lg flex items-center gap-3 text-sm transition-colors ${
                       active
-                        ? 'bg-surface-2 text-ink font-semibold border border-line'
+                        ? 'bg-surface-2 text-ink font-semibold'
                         : 'text-ink-2 hover:text-ink hover:bg-surface-2/60'
                     }`}
                   >
@@ -301,10 +309,12 @@ export const Navbar = () => {
 
               {isAdmin && (
                 <>
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted px-1 mt-3 mb-1">Admin</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted px-1 mt-3 mb-1">
+                    Admin
+                  </p>
                   <Link
                     to="/admin/catalog"
-                    onClick={() => setMobileMenuOpen(false)}
+                    onClick={closeMobileMenu}
                     className="min-h-[44px] px-3.5 py-2 rounded-lg flex items-center gap-3 text-sm text-ink-2 hover:text-ink hover:bg-surface-2/60"
                   >
                     <Shield className="w-4 h-4 text-muted" />
@@ -316,7 +326,10 @@ export const Navbar = () => {
               <div className="pt-2 border-t border-line">
                 <button
                   type="button"
-                  onClick={() => { setMobileMenuOpen(false); signOut(); }}
+                  onClick={() => {
+                    closeMobileMenu();
+                    signOut();
+                  }}
                   className="w-full min-h-[44px] px-3.5 py-2 rounded-lg flex items-center gap-3 text-sm text-ink-2 hover:text-ink hover:bg-surface-2/60 cursor-pointer"
                 >
                   <LogOut className="w-4 h-4" />

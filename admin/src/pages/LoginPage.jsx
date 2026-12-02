@@ -9,10 +9,15 @@ export const LoginPage = () => {
     <div className="min-h-screen flex items-center justify-center p-4 bg-obsidian text-zinc-100 font-sans selection:bg-red-600/30">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-red-600 to-rose-950 border border-red-500/40 shadow-2xl shadow-red-600/30 mb-2">
-            <span className="font-brand font-black text-white text-2xl tracking-tighter">RR</span>
+          <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-zinc-900 border border-zinc-800 mb-2">
+            <img
+              src="/brand/RepReaper_Symbol_Icon_Reaper_Red_256x256.png"
+              alt="RepReaper"
+              className="w-8 h-8 object-contain"
+              style={{ clipPath: 'inset(0 0 11.2% 0)' }}
+            />
           </div>
-          <h1 className="text-2xl font-black font-brand tracking-wider text-white">
+          <h1 className="text-2xl font-bold font-display tracking-tight text-white">
             REPREAPER // COMMAND
           </h1>
           <p className="text-xs font-mono text-zinc-400 uppercase tracking-widest">
@@ -23,7 +28,7 @@ export const LoginPage = () => {
         <div className="p-6 sm:p-8 rounded-2xl bg-obsidian-auth border border-zinc-800 shadow-2xl shadow-black space-y-6">
           <div className="p-3.5 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-zinc-400 space-y-1 font-mono">
             <div className="text-red-400 font-bold flex items-center gap-1.5">
-              <Terminal className="w-3.5 h-3.5" /> SECURE_CLEARANCE_REQUIRED
+              <Terminal className="w-3.5 h-3.5" /> Admin Sign In
             </div>
             <p className="text-[11px] text-zinc-500 leading-relaxed">
               Sign in with the configured administrator email. Other accounts need an ADMIN or SUPER_ADMIN role to enter this console.

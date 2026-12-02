@@ -10,7 +10,9 @@ import NutritionSummaryCard from '../components/NutritionSummaryCard';
 import MealPhaseList from '../components/MealPhaseList';
 import NutritionHistoryView from '../components/NutritionHistoryView';
 import FoodPickerModal from '../components/FoodPickerModal';
+import EditFoodEntryModal from '../components/EditFoodEntryModal';
 import EditTargetsModal from '../components/EditTargetsModal';
+import { computeMeasurePayload, getLocalDateKey } from '../utils/portionMeasure';
 
 const FOOD_CATEGORIES = ['ALL', 'PROTEIN', 'CARBS', 'FATS', 'DAIRY', 'FRUIT', 'VEGETABLE', 'MEALS', 'DRINKS'];
 const BASE_TARGETS = { calories: 2000, protein: 120, carbs: 250, fat: 65, waterMl: 2500 };
@@ -22,13 +24,6 @@ const MEAL_PHASES = [
   { id: 'POST_WORKOUT', name: 'Post-workout', subtitle: 'Food eaten after training' },
   { id: 'TWILIGHT', name: 'Dinner', subtitle: 'Your evening meal' },
 ];
-
-const getLocalDateKey = (date) => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
 
 const formatSelectedDate = (dateKey) => {
   const date = new Date(`${dateKey}T12:00:00`);
@@ -47,16 +42,45 @@ function groupDailyMeals(entries = []) {
 
 export const NutritionPage = () => {
   const { role } = useAuthContext();
-  const [mountMs] = useState(() => Date.now());
+  const [todayIsoDate, setTodayIsoDate] = useState(() => getLocalDateKey(new Date()));
+  const [selectedDate, setSelectedDate] = useState(() => getLocalDateKey(new Date()));
 
-  const todayIsoDate = useMemo(() => getLocalDateKey(new Date(mountMs)), [mountMs]);
   const yesterdayIsoDate = useMemo(() => {
-    const d = new Date(mountMs);
+    const d = new Date(`${todayIsoDate}T12:00:00`);
     d.setDate(d.getDate() - 1);
     return getLocalDateKey(d);
-  }, [mountMs]);
+  }, [todayIsoDate]);
 
-  const [selectedDate, setSelectedDate] = useState(() => getLocalDateKey(new Date()));
+  useEffect(() => {
+    const syncToday = () => {
+      const currentToday = getLocalDateKey(new Date());
+      if (currentToday !== todayIsoDate) {
+        setTodayIsoDate(currentToday);
+        setSelectedDate(currentToday);
+      }
+    };
+
+    const now = new Date();
+    const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
+    const msUntilMidnight = Math.max(1000, nextMidnight.getTime() - now.getTime());
+
+    const midnightTimer = setTimeout(syncToday, msUntilMidnight);
+    const intervalTimer = setInterval(syncToday, 30 * 1000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') syncToday();
+    };
+
+    window.addEventListener('focus', syncToday);
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      clearTimeout(midnightTimer);
+      clearInterval(intervalTimer);
+      window.removeEventListener('focus', syncToday);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [todayIsoDate]);
+
   const [pageView, setPageView] = useState('LOG');
   const [copyingMeals, setCopyingMeals] = useState(false);
   const [copyFeedback, setCopyFeedback] = useState('');
@@ -64,8 +88,10 @@ export const NutritionPage = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [actionError, setActionError] = useState('');
   const [foodCategory, setFoodCategory] = useState('ALL');
-  const [quantity, setQuantity] = useState(1);
+  const [measureUnit, setMeasureUnit] = useState('COUNT');
+  const [measureAmount, setMeasureAmount] = useState(1);
   const [activePhase, setActivePhase] = useState(null);
+  const [editingEntry, setEditingEntry] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedFoodSearch, setDebouncedFoodSearch] = useState('');
   const [activeTab, setActiveTab] = useState('CODEX');
@@ -104,11 +130,19 @@ export const NutritionPage = () => {
     staleTime: 60 * 1000,
   });
 
+  const browserTimeZone = useMemo(() => {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+    } catch {
+      return undefined;
+    }
+  }, []);
+
   const historyQuery = useQuery({
-    queryKey: ['nutrition-history', 14],
+    queryKey: ['nutrition-history', 14, todayIsoDate],
     enabled: pageView === 'HISTORY',
     queryFn: async () => {
-      const res = await nutritionService.getHistory(14);
+      const res = await nutritionService.getHistory(14, browserTimeZone);
       return res?.data || res;
     },
   });
@@ -140,17 +174,28 @@ export const NutritionPage = () => {
     setIsSaving(true);
     setActionError('');
     try {
+      const measure = computeMeasurePayload({
+        portion: foodItem.portion,
+        measureUnit,
+        measureAmount,
+      });
       const payload = {
         dateKey: selectedDate,
         phase: activePhase,
-        quantity: Number(quantity) || 1,
+        quantity: measure.quantity,
+        measureUnit: measure.measureUnit,
+        measureAmount: measure.measureAmount,
       };
       if (foodItem._id || foodItem.slug) {
         payload.foodId = foodItem.slug || foodItem._id;
       } else {
+        const customPortion =
+          measureUnit === 'GRAMS' && (!foodItem.portion || foodItem.portion === '1 Serving')
+            ? `${measureAmount || 100}g`
+            : foodItem.portion || '1 Serving';
         payload.customFood = {
           name: foodItem.name,
-          portion: foodItem.portion || '1 Serving',
+          portion: customPortion,
           calories: foodItem.calories,
           protein: Number(foodItem.protein) || 0,
           carbs: Number(foodItem.carbs) || 0,
@@ -161,11 +206,29 @@ export const NutritionPage = () => {
       applyDailyResponse(response);
       setActivePhase(null);
       setSearchQuery('');
-      setQuantity(1);
+      setMeasureUnit('COUNT');
+      setMeasureAmount(1);
       return true;
     } catch (error) {
       setActionError(error?.message || 'Could not add this food.');
       return false;
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleUpdateFoodEntry = async (entryId, updates) => {
+    setIsSaving(true);
+    setActionError('');
+    try {
+      const response = await nutritionService.updateEntry(entryId, {
+        dateKey: selectedDate,
+        ...updates,
+      });
+      applyDailyResponse(response);
+      setEditingEntry(null);
+    } catch (error) {
+      setActionError(error?.message || 'Could not update this food entry.');
     } finally {
       setIsSaving(false);
     }
@@ -296,7 +359,7 @@ export const NutritionPage = () => {
 
   const quickDateStrip = useMemo(() => {
     const list = [];
-    const base = new Date(mountMs);
+    const base = new Date(`${todayIsoDate}T12:00:00`);
     for (let i = 4; i >= -2; i--) {
       const d = new Date(base);
       d.setDate(base.getDate() - i);
@@ -312,7 +375,7 @@ export const NutritionPage = () => {
       });
     }
     return list;
-  }, [mountMs, todayIsoDate, yesterdayIsoDate]);
+  }, [todayIsoDate, yesterdayIsoDate]);
 
   const handleCopyMeals = async (fromDateKey, toDateKey) => {
     setCopyingMeals(true);
@@ -403,8 +466,10 @@ export const NutritionPage = () => {
               onOpenPhaseModal={(phaseId) => {
                 setActivePhase(phaseId);
                 setSearchQuery('');
-                setQuantity(1);
+                setMeasureUnit('COUNT');
+                setMeasureAmount(1);
               }}
+              onEditFood={(entry) => setEditingEntry(entry)}
               onRemoveFood={handleRemoveFood}
             />
           </>
@@ -440,8 +505,13 @@ export const NutritionPage = () => {
         mealPhases={MEAL_PHASES}
         activeTab={activeTab}
         onTabChange={setActiveTab}
-        quantity={quantity}
-        onQuantityChange={setQuantity}
+        measureUnit={measureUnit}
+        onMeasureUnitChange={(nextUnit) => {
+          setMeasureUnit(nextUnit);
+          setMeasureAmount(nextUnit === 'GRAMS' ? 100 : 1);
+        }}
+        measureAmount={measureAmount}
+        onMeasureAmountChange={setMeasureAmount}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         foodCategory={foodCategory}
@@ -456,6 +526,15 @@ export const NutritionPage = () => {
         onClose={() => setActivePhase(null)}
         onAddFood={handleAddFoodToPhase}
         onCreateCustomFood={handleCreateCustomFood}
+      />
+
+      <EditFoodEntryModal
+        key={editingEntry?.entryId || 'closed'}
+        entry={editingEntry}
+        mealPhases={MEAL_PHASES}
+        isSaving={isSaving}
+        onClose={() => setEditingEntry(null)}
+        onSave={handleUpdateFoodEntry}
       />
 
       <EditTargetsModal

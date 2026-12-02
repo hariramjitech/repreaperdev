@@ -196,11 +196,11 @@ export default function NutritionAnalyticsPage() {
         <div className="space-y-2">
           <div className="flex items-center gap-2.5">
             <Utensils className="w-5 h-5 text-brand" />
-            <h1 className="text-2xl sm:text-3xl font-brand font-bold text-ink tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-display font-bold text-ink tracking-tight">
               Nutrition Calculator &amp; Targets
             </h1>
           </div>
-          <p className="text-sm text-muted max-w-2xl leading-relaxed">
+          <p className="text-sm text-ink-2 max-w-2xl leading-relaxed">
             Estimate maintenance calories with Mifflin-St Jeor and set daily macro targets for your goal.
           </p>
         </div>
@@ -208,7 +208,7 @@ export default function NutritionAnalyticsPage() {
         {/* Feedback Alert */}
         {feedback && (
           <div
-            className={`p-4 rounded-[12px] text-xs sm:text-sm flex items-center justify-between transition-all ${
+            className={`p-4 rounded-xl text-xs sm:text-sm flex items-center justify-between transition-all ${
               feedback.type === 'SUCCESS'
                 ? 'rr-alert-success'
                 : 'rr-alert-danger'
@@ -234,9 +234,9 @@ export default function NutritionAnalyticsPage() {
 
         {/* Metrics Grid */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-          <div className="bg-surface border border-line p-4 sm:p-5 rounded-[12px] space-y-1.5">
+          <div className="bg-surface border border-line p-4 sm:p-5 rounded-xl space-y-1.5 shadow-[var(--shadow-card)]">
             <div className="text-xs font-medium text-muted flex items-center gap-1.5">
-              <Scale className="w-3.5 h-3.5 text-brand" />
+              <Scale className="w-3.5 h-3.5 text-muted" />
               Bodyweight
             </div>
             <div className="flex items-baseline gap-2">
@@ -246,49 +246,49 @@ export default function NutritionAnalyticsPage() {
                 max="300"
                 value={weightInput}
                 onChange={(e) => setCustomWeight(e.target.value)}
-                className="w-20 bg-transparent text-2xl sm:text-3xl font-brand font-bold text-ink border-b border-line-strong focus:border-brand outline-none tabular-nums"
+                className="w-20 bg-transparent text-2xl sm:text-3xl font-bold text-ink border-b border-line-strong focus:border-brand outline-none tabular-nums"
               />
-              <span className="text-xs font-mono text-muted">kg</span>
+              <span className="text-xs text-muted">kg</span>
             </div>
           </div>
 
-          <div className="bg-surface border border-line p-4 sm:p-5 rounded-[12px] space-y-1.5">
+          <div className="bg-surface border border-line p-4 sm:p-5 rounded-xl space-y-1.5 shadow-[var(--shadow-card)]">
             <div className="text-xs font-medium text-muted flex items-center gap-1.5">
-              <Flame className="w-3.5 h-3.5 text-[var(--warn-ink)]" />
+              <Flame className="w-3.5 h-3.5 text-muted" />
               Basal metabolic rate
             </div>
-            <div className="text-2xl sm:text-3xl font-brand font-bold text-ink tabular-nums">
+            <div className="text-2xl sm:text-3xl font-bold text-ink tabular-nums">
               {formatNumber(bmr)}
-              <span className="text-xs font-mono text-muted ml-1.5 font-normal">kcal/d</span>
+              <span className="text-xs text-muted ml-1.5 font-normal">kcal/d</span>
             </div>
           </div>
 
-          <div className="bg-surface border border-line p-4 sm:p-5 rounded-[12px] space-y-1.5">
+          <div className="bg-surface border border-line p-4 sm:p-5 rounded-xl space-y-1.5 shadow-[var(--shadow-card)]">
             <div className="text-xs font-medium text-muted flex items-center gap-1.5">
-              <Zap className="w-3.5 h-3.5 text-[var(--success-ink)]" />
+              <Zap className="w-3.5 h-3.5 text-muted" />
               Maintenance (TDEE)
             </div>
-            <div className="text-2xl sm:text-3xl font-brand font-bold text-ink tabular-nums">
+            <div className="text-2xl sm:text-3xl font-bold text-ink tabular-nums">
               {formatNumber(tdee)}
-              <span className="text-xs font-mono text-muted ml-1.5 font-normal">kcal/d</span>
+              <span className="text-xs text-muted ml-1.5 font-normal">kcal/d</span>
             </div>
           </div>
 
-          <div className="bg-surface border border-line p-4 sm:p-5 rounded-[12px] space-y-1.5">
+          <div className="bg-surface border border-l-[3px] border-l-brand border-line p-4 sm:p-5 rounded-xl space-y-1.5 shadow-[var(--shadow-card)]">
             <div className="text-xs font-medium text-muted flex items-center gap-1.5">
-              <Target className="w-3.5 h-3.5 text-[var(--info-ink)]" />
+              <Target className="w-3.5 h-3.5 text-brand" />
               Current target
             </div>
-            <div className="text-2xl sm:text-3xl font-brand font-bold text-ink tabular-nums">
+            <div className="text-2xl sm:text-3xl font-bold text-ink tabular-nums">
               {formatNumber(currentDailyTargets?.calories || tdee)}
-              <span className="text-xs font-mono text-muted ml-1.5 font-normal">kcal</span>
+              <span className="text-xs text-muted ml-1.5 font-normal">kcal</span>
             </div>
           </div>
         </div>
 
         {/* Goal Preset Strategy Selector */}
         <div className="space-y-4">
-          <h2 className="text-base sm:text-lg font-bold font-brand text-ink flex items-center gap-2">
+          <h2 className="text-base sm:text-lg font-semibold text-ink flex items-center gap-2">
             <Target className="w-4 h-4 text-brand" />
             <span>Select nutrition goal</span>
           </h2>
@@ -301,21 +301,21 @@ export default function NutritionAnalyticsPage() {
                   type="button"
                   key={preset.id}
                   onClick={() => setSelectedGoal(preset.id)}
-                  className={`p-5 rounded-[12px] border text-left transition-colors cursor-pointer flex flex-col justify-between space-y-3 ${
+                  className={`p-5 rounded-xl border text-left transition-colors cursor-pointer flex flex-col justify-between space-y-3 ${
                     isSelected
-                      ? 'bg-brand/10 border-brand'
+                      ? 'bg-surface-2 border-l-[3px] border-l-brand border-line-strong'
                       : 'bg-surface border-line hover:border-line-strong'
                   }`}
                 >
                   <div className="space-y-1 w-full">
                     <div className="flex items-center justify-between">
-                      <h3 className="font-bold text-ink text-base flex items-center gap-2">
+                      <h3 className="font-semibold text-ink text-base flex items-center gap-2">
                         <span>{preset.title}</span>
                         {isSelected && (
                           <span className="w-2 h-2 rounded-full bg-brand shrink-0" />
                         )}
                       </h3>
-                      <span className="text-xs font-mono font-bold text-brand-ink">
+                      <span className="text-xs font-semibold text-brand-ink tabular-nums">
                         {preset.calorieMultiplier > 1
                           ? `+${Math.round((preset.calorieMultiplier - 1) * 100)}%`
                           : preset.calorieMultiplier < 1
@@ -330,10 +330,10 @@ export default function NutritionAnalyticsPage() {
                     {preset.description}
                   </p>
 
-                  <div className="flex items-center gap-3 pt-2 border-t border-line w-full text-xs font-mono text-muted">
-                    <span>Protein: <strong className="text-[var(--success-ink)]">{preset.proteinPerKg}g/kg</strong></span>
+                  <div className="flex items-center gap-3 pt-2 border-t border-line w-full text-xs text-muted tabular-nums">
+                    <span>Protein: <strong className="text-ink">{preset.proteinPerKg}g/kg</strong></span>
                     <span>·</span>
-                    <span>Fat: <strong className="text-[var(--info-ink)]">{preset.fatPerKg}g/kg</strong></span>
+                    <span>Fat: <strong className="text-ink">{preset.fatPerKg}g/kg</strong></span>
                   </div>
                 </button>
               );
@@ -342,13 +342,13 @@ export default function NutritionAnalyticsPage() {
         </div>
 
         {/* Recommended Targets & Save */}
-        <section className="bg-surface border border-line rounded-[12px] p-5 sm:p-7 space-y-6">
+        <section className="bg-surface border border-line rounded-xl p-5 sm:p-7 space-y-6 shadow-[var(--shadow-card)]">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-line pb-5">
             <div>
               <span className="text-xs font-semibold text-brand-ink">
                 Recommended plan
               </span>
-              <h3 className="text-xl sm:text-2xl font-bold font-brand text-ink mt-0.5">
+              <h3 className="text-xl sm:text-2xl font-bold text-ink mt-0.5">
                 {calibrated.preset.title}
               </h3>
             </div>
@@ -357,7 +357,7 @@ export default function NutritionAnalyticsPage() {
               type="button"
               onClick={handleApplyTargets}
               disabled={saving}
-              className="min-h-[44px] px-5 py-2.5 rounded-[10px] bg-brand hover:bg-brand-hover text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+              className="min-h-[44px] px-5 py-2.5 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
             >
               <Save className="w-4 h-4" />
               <span>{saving ? 'Saving...' : 'Apply targets to daily log'}</span>
@@ -365,67 +365,62 @@ export default function NutritionAnalyticsPage() {
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-            {/* Calories Card */}
-            <div className="bg-surface-2 border border-line rounded-[10px] p-4 space-y-1">
+            <div className="bg-surface-2 border border-line rounded-lg p-4 space-y-1">
               <span className="text-xs font-medium text-muted flex items-center gap-1.5">
                 <Flame className="w-3.5 h-3.5 text-brand" />
                 Daily calories
               </span>
-              <div className="text-2xl sm:text-3xl font-mono font-bold text-ink tabular-nums">
+              <div className="text-2xl sm:text-3xl font-bold text-ink tabular-nums">
                 {formatNumber(calibrated.calories)}
               </div>
-              <span className="text-xs font-mono text-muted">kcal/day</span>
+              <span className="text-xs text-muted">kcal/day</span>
             </div>
 
-            {/* Protein Card */}
-            <div className="bg-surface-2 border border-line rounded-[10px] p-4 space-y-1">
-              <span className="text-xs font-medium text-[var(--success-ink)] flex items-center gap-1.5">
-                <Zap className="w-3.5 h-3.5" />
+            <div className="bg-surface-2 border border-line rounded-lg p-4 space-y-1">
+              <span className="text-xs font-medium text-ink-2 flex items-center gap-1.5">
+                <Zap className="w-3.5 h-3.5 text-muted" />
                 Protein
               </span>
-              <div className="text-2xl sm:text-3xl font-mono font-bold text-[var(--success-ink)] tabular-nums">
+              <div className="text-2xl sm:text-3xl font-bold text-ink tabular-nums">
                 {calibrated.protein}g
               </div>
-              <span className="text-xs font-mono text-muted">
+              <span className="text-xs text-muted tabular-nums">
                 {Math.round((calibrated.protein * 4 / calibrated.calories) * 100)}% of calories
               </span>
             </div>
 
-            {/* Carbs Card */}
-            <div className="bg-surface-2 border border-line rounded-[10px] p-4 space-y-1">
-              <span className="text-xs font-medium text-[var(--warn-ink)] flex items-center gap-1.5">
-                <Flame className="w-3.5 h-3.5" />
+            <div className="bg-surface-2 border border-line rounded-lg p-4 space-y-1">
+              <span className="text-xs font-medium text-ink-2 flex items-center gap-1.5">
+                <Flame className="w-3.5 h-3.5 text-muted" />
                 Carbs
               </span>
-              <div className="text-2xl sm:text-3xl font-mono font-bold text-[var(--warn-ink)] tabular-nums">
+              <div className="text-2xl sm:text-3xl font-bold text-ink tabular-nums">
                 {calibrated.carbs}g
               </div>
-              <span className="text-xs font-mono text-muted">
+              <span className="text-xs text-muted tabular-nums">
                 {Math.round((calibrated.carbs * 4 / calibrated.calories) * 100)}% of calories
               </span>
             </div>
 
-            {/* Fat Card */}
-            <div className="bg-surface-2 border border-line rounded-[10px] p-4 space-y-1">
-              <span className="text-xs font-medium text-[var(--info-ink)] flex items-center gap-1.5">
-                <Scale className="w-3.5 h-3.5" />
+            <div className="bg-surface-2 border border-line rounded-lg p-4 space-y-1">
+              <span className="text-xs font-medium text-ink-2 flex items-center gap-1.5">
+                <Scale className="w-3.5 h-3.5 text-muted" />
                 Fat
               </span>
-              <div className="text-2xl sm:text-3xl font-mono font-bold text-[var(--info-ink)] tabular-nums">
+              <div className="text-2xl sm:text-3xl font-bold text-ink tabular-nums">
                 {calibrated.fat}g
               </div>
-              <span className="text-xs font-mono text-muted">
+              <span className="text-xs text-muted tabular-nums">
                 {Math.round((calibrated.fat * 9 / calibrated.calories) * 100)}% of calories
               </span>
             </div>
           </div>
 
-          {/* Hydration Guidance Card */}
-          <div className="bg-surface-2 border border-line rounded-[10px] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="bg-surface-2 border border-line rounded-lg p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <Droplets className="w-4 h-4 text-[var(--info-ink)]" />
-                <span className="text-sm font-bold text-ink font-brand">
+                <Droplets className="w-4 h-4 text-ink-2" />
+                <span className="text-sm font-semibold text-ink">
                   Daily water target
                 </span>
               </div>
@@ -433,8 +428,8 @@ export default function NutritionAnalyticsPage() {
                 Estimated at 38 ml per kg of bodyweight. Add 500–750 ml on heavy training days.
               </p>
             </div>
-            <div className="text-left sm:text-right font-mono tabular-nums">
-              <div className="text-xl sm:text-2xl font-bold text-[var(--info-ink)]">
+            <div className="text-left sm:text-right tabular-nums">
+              <div className="text-xl sm:text-2xl font-bold text-ink">
                 {formatNumber(calibrated.waterMl)} ml
               </div>
               <span className="text-xs text-muted">
@@ -445,24 +440,24 @@ export default function NutritionAnalyticsPage() {
         </section>
 
         {/* Calorie & Carbohydrate Cycling Strategy */}
-        <section className="bg-surface border border-line rounded-[12px] p-5 sm:p-6 space-y-4">
+        <section className="bg-surface border border-line rounded-xl p-5 sm:p-6 space-y-4 shadow-[var(--shadow-card)]">
           <div className="flex items-center gap-2">
-            <TrendingUp className="w-5 h-5 text-[var(--success-ink)]" />
-            <h3 className="text-base font-bold text-ink font-brand">
+            <TrendingUp className="w-5 h-5 text-brand" />
+            <h3 className="text-base font-semibold text-ink">
               Training day vs. rest day macros
             </h3>
           </div>
-          <p className="text-xs sm:text-sm text-muted leading-relaxed">
+          <p className="text-xs sm:text-sm text-ink-2 leading-relaxed">
             Adjust carbohydrate intake based on daily training demand:
           </p>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-            <div className="bg-surface-2 border border-line rounded-[10px] p-4 space-y-2">
+            <div className="bg-surface-2 border border-line rounded-lg p-4 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold font-brand text-[var(--success-ink)]">
+                <span className="text-xs font-semibold text-ink">
                   Training days
                 </span>
-                <span className="text-[11px] font-mono px-2 py-0.5 rounded-[5px] rr-alert-success font-semibold">
+                <span className="text-[11px] px-2 py-0.5 rounded bg-surface border border-line text-ink-2 font-medium">
                   Higher carbs
                 </span>
               </div>
@@ -471,12 +466,12 @@ export default function NutritionAnalyticsPage() {
               </p>
             </div>
 
-            <div className="bg-surface-2 border border-line rounded-[10px] p-4 space-y-2">
+            <div className="bg-surface-2 border border-line rounded-lg p-4 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold font-brand text-[var(--warn-ink)]">
+                <span className="text-xs font-semibold text-ink">
                   Rest &amp; recovery days
                 </span>
-                <span className="text-[11px] font-mono px-2 py-0.5 rounded-[5px] rr-alert-warn font-semibold">
+                <span className="text-[11px] px-2 py-0.5 rounded bg-surface border border-line text-muted font-medium">
                   Moderate fat
                 </span>
               </div>

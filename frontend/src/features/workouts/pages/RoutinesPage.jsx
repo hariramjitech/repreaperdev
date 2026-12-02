@@ -25,7 +25,7 @@ export const RoutinesPage = () => {
       <div className="max-w-6xl mx-auto space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-line pb-5">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-brand font-bold text-ink">
+            <h1 className="text-2xl sm:text-3xl font-display font-bold text-ink">
               Workouts
             </h1>
             <p className="text-sm text-ink-2 mt-1 max-w-xl leading-relaxed">
@@ -50,14 +50,14 @@ export const RoutinesPage = () => {
                 disabled={c.generating}
                 className="min-h-[42px] px-3.5 py-2 bg-surface-2 hover:bg-surface-3 text-ink border border-line rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
               >
-                <Calendar className="w-3.5 h-3.5 text-brand" />
+                <Calendar className="w-3.5 h-3.5 text-ink-2" />
                 <span>{c.generating ? 'Building...' : 'Auto split'}</span>
               </button>
               <button
                 onClick={c.handleOpenCreateModal}
                 className="min-h-[42px] px-3.5 py-2 bg-surface-2 hover:bg-surface-3 text-ink border border-line rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5 text-brand" />
+                <Plus className="w-3.5 h-3.5 text-ink-2" />
                 <span>New routine</span>
               </button>
             </div>
@@ -65,15 +65,9 @@ export const RoutinesPage = () => {
         </div>
 
         {c.activeWorkout && (
-          <div
-            className={`p-4 sm:p-5 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 ${
-              c.activeSessionDateInfo?.isYesterday || c.activeSessionDateInfo?.isOld
-                ? 'rr-alert-warn'
-                : 'rr-alert-success'
-            }`}
-          >
+          <div className="p-4 sm:p-5 rounded-xl bg-surface border border-l-[3px] border-l-brand border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-[var(--shadow-card)]">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-surface border border-line flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-lg bg-surface-2 border border-line flex items-center justify-center text-brand shrink-0">
                 <Play className="w-4 h-4 fill-current" />
               </div>
               <div>
@@ -81,11 +75,11 @@ export const RoutinesPage = () => {
                   <h3 className="font-semibold text-ink text-sm sm:text-base">
                     {c.activeSessionDateInfo?.sessionName || 'Active workout'}
                   </h3>
-                  <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-surface border border-line text-ink-2">
+                  <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-surface-2 border border-line text-ink-2">
                     {c.activeSessionDateInfo?.tag || 'In progress'}
                   </span>
                 </div>
-                <p className="text-xs opacity-90 mt-0.5">
+                <p className="text-xs text-ink-2 mt-0.5">
                   {c.activeSessionDateInfo?.notice || 'You have an unfinished workout in progress.'}
                 </p>
               </div>
@@ -94,11 +88,7 @@ export const RoutinesPage = () => {
             <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
               <button
                 onClick={() => c.navigate(`/workouts/active?id=${c.activeWorkout._id}`)}
-                className={`min-h-[38px] px-4 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-                  c.activeSessionDateInfo?.isYesterday || c.activeSessionDateInfo?.isOld
-                    ? 'bg-amber-500 hover:bg-amber-400 text-black'
-                    : 'bg-emerald-600 hover:bg-emerald-500 text-white'
-                }`}
+                className="min-h-[38px] px-4 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5 fill-current" />
                 <span>{c.activeSessionDateInfo?.label || 'Resume'}</span>
@@ -106,7 +96,7 @@ export const RoutinesPage = () => {
               <button
                 onClick={c.handleDiscardActiveWorkout}
                 title="Discard active workout"
-                className="min-h-[38px] px-3 rounded-lg bg-surface border border-line text-ink-2 hover:text-brand-ink transition-colors cursor-pointer"
+                className="min-h-[38px] px-3 rounded-lg bg-surface-2 hover:bg-surface-3 border border-line text-ink-2 hover:text-brand-ink transition-colors cursor-pointer"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -155,7 +145,7 @@ export const RoutinesPage = () => {
             draft={c.routineDraft}
             savingDraft={c.savingDraft}
             onDiscard={() => c.setRoutineDraft(null)}
-            onSave={c.handleSaveGeneratedRoutine}
+            onSave={(mode) => c.handleSaveGeneratedRoutine({ mode })}
           />
         )}
 
@@ -175,7 +165,7 @@ export const RoutinesPage = () => {
               <div className="w-12 h-12 rounded-xl bg-surface-2 border border-line mx-auto flex items-center justify-center text-brand mb-4">
                 <Dumbbell className="w-6 h-6" />
               </div>
-              <h3 className="text-lg font-bold text-ink mb-2 font-brand">No saved routines yet</h3>
+              <h3 className="text-lg font-semibold text-ink mb-2">No saved routines yet</h3>
               <p className="text-sm text-ink-2 mb-6 leading-relaxed">
                 Create your own routine or browse suggested splits to save one here.
               </p>
@@ -214,7 +204,7 @@ export const RoutinesPage = () => {
           c.suggestedRoutines.length === 0 ? (
             <div className="text-center py-12 bg-surface border border-line rounded-xl p-8 max-w-lg mx-auto">
               <Dumbbell className="w-10 h-10 text-muted mx-auto mb-3" />
-              <h3 className="text-lg font-bold text-ink mb-1.5 font-brand">No templates yet</h3>
+              <h3 className="text-lg font-semibold text-ink mb-1.5">No templates yet</h3>
               <p className="text-sm text-ink-2 leading-relaxed">
                 Use Auto split above to preview and save a custom training plan.
               </p>

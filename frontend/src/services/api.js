@@ -204,6 +204,8 @@ export const profileService = {
 
 export const exerciseService = {
   list: (params = {}) => apiClient.get('/exercises', { params }),
+  smartSearch: (query, limit = 15) =>
+    apiClient.get('/exercises/smart-search', { params: { q: query, limit } }),
   discover: (query) => apiClient.post('/exercises/discover', { query }),
   getById: (id) => apiClient.get(`/exercises/${id}`),
   getLastPerformance: (id) => apiClient.get(`/exercises/${id}/last-performance`),
@@ -247,6 +249,7 @@ export const workoutService = {
   getById: (id) => apiClient.get(`/workouts/${id}`),
   getProgressiveOverload: (params = {}) =>
     apiClient.get('/workouts/analytics/progressive-overload', { params }),
+  analyze: (payload) => apiClient.post('/ai/analyze-workout', payload),
 };
 
 export const progressionService = {
@@ -302,16 +305,20 @@ export const notificationService = {
 
 export const nutritionService = {
   listFoods: (params = {}) => apiClient.get('/nutrition/foods', { params }),
+  smartSearchFoods: (query, category = 'ALL', limit = 15) =>
+    apiClient.get('/nutrition/foods/smart-search', { params: { q: query, category, limit } }),
   adminListFoods: (params = {}) => apiClient.get('/nutrition/admin/foods', { params }),
   adminCreateFood: (data) => apiClient.post('/nutrition/admin/foods', data),
   adminUpdateFood: (id, data) => apiClient.put(`/nutrition/admin/foods/${id}`, data),
   adminArchiveFood: (id) => apiClient.delete(`/nutrition/admin/foods/${id}`),
   getDaily: (date) => apiClient.get('/nutrition/daily', { params: { date } }),
   addEntry: (data) => apiClient.post('/nutrition/entries', data),
+  updateEntry: (entryId, data) => apiClient.patch(`/nutrition/entries/${entryId}`, data),
   removeEntry: (entryId, date) =>
     apiClient.delete(`/nutrition/entries/${entryId}`, { params: { date } }),
   clearDaily: (date) => apiClient.delete('/nutrition/daily/clear', { params: { date } }),
-  getHistory: (days = 14) => apiClient.get('/nutrition/history', { params: { days } }),
+  getHistory: (days = 14, timezone) =>
+    apiClient.get('/nutrition/history', { params: { days, ...(timezone ? { timezone } : {}) } }),
   copyDay: (data) => apiClient.post('/nutrition/copy-day', data),
   updateWater: (data) => apiClient.patch('/nutrition/daily/water', data),
   updateTargets: (data) => apiClient.patch('/nutrition/daily/targets', data),

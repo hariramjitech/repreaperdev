@@ -22,8 +22,8 @@ export function ProfileCoachTab({
                 </div>
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="text-lg font-brand font-bold text-ink">Coach Account</h2>
-                    <span className="px-2 py-0.5 rr-alert-success text-xs font-medium rounded-md">
+                    <h2 className="text-lg font-semibold text-ink">Coach account</h2>
+                    <span className="px-2 py-0.5 bg-surface-2 border border-line text-ink-2 text-xs font-medium rounded-md">
                       Organizer
                     </span>
                   </div>
@@ -80,8 +80,8 @@ export function ProfileCoachTab({
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-base font-brand font-bold text-ink flex items-center gap-2">
-                  <Trophy className="w-4 h-4 text-brand" />
+                <h3 className="text-base font-semibold text-ink flex items-center gap-2">
+                  <Trophy className="w-4 h-4 text-muted" />
                   Hosted competitions
                 </h3>
                 <p className="text-xs text-ink-2">Events you created.</p>
@@ -98,7 +98,7 @@ export function ProfileCoachTab({
 
             {hostedArenas.length === 0 ? (
               <div className="p-8 rounded-xl bg-surface border border-line text-center space-y-3">
-                <h4 className="font-brand font-bold text-ink text-base">No events hosted yet</h4>
+                <h4 className="font-semibold text-ink text-base">No events hosted yet</h4>
                 <p className="text-xs text-ink-2 max-w-md mx-auto">
                   Create an open or private competition for your gym members.
                 </p>
@@ -135,7 +135,7 @@ export function ProfileCoachTab({
                             <span className="text-xs text-muted">{arena.gymAffiliation}</span>
                           )}
                         </div>
-                        <h4 className="text-base font-brand font-bold text-ink">
+                        <h4 className="text-base font-semibold text-ink">
                           {arena.title || arena.name}
                         </h4>
                       </div>
@@ -163,7 +163,7 @@ export function ProfileCoachTab({
             <Shield className="w-6 h-6" />
           </div>
           <div className="space-y-1.5">
-            <h3 className="text-lg font-brand font-bold text-ink">Coach account mode</h3>
+            <h3 className="text-lg font-semibold text-ink">Coach account mode</h3>
             <p className="text-xs sm:text-sm text-ink-2 leading-relaxed">
               If you run a gym or coach athletes, switch to Coach mode to host private competitions and review video submissions.
             </p>

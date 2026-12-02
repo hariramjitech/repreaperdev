@@ -8,10 +8,10 @@ export function getAdminClerkAppearance() {
   return {
     variables: {
       colorPrimary: readCssToken('--color-reaper-red', 'rgb(225, 6, 0)'),
-      colorBackground: readCssToken('--color-obsidian-auth', 'rgb(17, 20, 26)'),
-      colorText: readCssToken('--color-ink-light', 'rgb(244, 244, 245)'),
-      colorInputBackground: readCssToken('--color-obsidian', 'rgb(8, 9, 10)'),
-      colorInputText: readCssToken('--color-ink-light', 'rgb(244, 244, 245)'),
+      colorBackground: readCssToken('--color-obsidian-auth', 'rgb(16, 16, 18)'),
+      colorText: readCssToken('--color-ink-light', 'rgb(255, 255, 255)'),
+      colorInputBackground: readCssToken('--color-obsidian', 'rgb(11, 11, 11)'),
+      colorInputText: readCssToken('--color-ink-light', 'rgb(255, 255, 255)'),
       borderRadius: '0.75rem',
     },
   };

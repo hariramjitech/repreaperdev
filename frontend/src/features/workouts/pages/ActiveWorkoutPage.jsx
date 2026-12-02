@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { workoutService, exerciseService } from '../../../services/api';
 import { useAuthContext } from '../../auth/context/useAuthContext';
+import { useToast } from '../../../hooks/useToast';
 import { formatKg } from '../../../utils/formatters';
 import { calculateSessionXpEstimate } from '../../../constants/progression';
 import { useActiveWorkout, getWorkoutSetPayload } from '../hooks/useActiveWorkout';
@@ -21,7 +22,6 @@ import ExerciseCard from '../components/ExerciseCard';
 import RestTimerDock from '../components/RestTimerDock';
 import PlateCalculatorModal from '../components/PlateCalculatorModal';
 import ExercisePickerModal from '../components/ExercisePickerModal';
-import WorkoutCelebrationModal from '../components/WorkoutCelebrationModal';
 import ConfirmModal from '../../../components/shared/ConfirmModal';
 
 export const ActiveWorkoutPage = () => {
@@ -29,14 +29,14 @@ export const ActiveWorkoutPage = () => {
   const [searchParams] = useSearchParams();
   const workoutId = searchParams.get('id') || 'active-session';
 
-  const { profile, refetchProfile, isXpMaxed } = useAuthContext();
+  const { refetchProfile, isXpMaxed } = useAuthContext();
+  const toast = useToast();
   const { state, actions } = useActiveWorkout(workoutId);
   const restTimer = useRestTimer();
 
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [isPlatesOpen, setIsPlatesOpen] = useState(false);
   const [plateInitialWeight, setPlateInitialWeight] = useState(100);
-  const [celebration, setCelebration] = useState(null);
   const [isCompleting, setIsCompleting] = useState(false);
   const [finishError, setFinishError] = useState('');
   const [isDiscardConfirmOpen, setIsDiscardConfirmOpen] = useState(false);
@@ -109,32 +109,24 @@ export const ActiveWorkoutPage = () => {
       }
 
       const bloodEarned = Number(backendResult?.bloodAwarded ?? backendResult?.bloodGranted ?? 0);
+      const paragonEarned = Number(backendResult?.paragonAwarded ?? backendResult?.paragonGranted ?? 0);
       const xpEarned = Number(backendResult?.xpAwarded ?? backendResult?.xpGranted ?? 0);
-      const isBloodSession = Boolean(isXpMaxed || backendResult?.isXpMaxed || bloodEarned > 0);
+      const badgesCount = (backendResult?.badgesUnlocked || []).length;
 
-      setCelebration({
-        xpEarned,
-        bloodEarned,
-        isBloodSession,
-        level: backendResult?.level ?? (profile?.currentLevel || 1),
-        rank: backendResult?.rank ?? (profile?.reaperRank || 'Trainee'),
-        bloodLevel: backendResult?.bloodLevel ?? (profile?.bloodLevel || 1),
-        bloodRank: backendResult?.bloodRank ?? (profile?.bloodRank || 'SANGUINE_INITIATE'),
-        isXpMaxed: backendResult?.isXpMaxed || isBloodSession,
-        totalVolumeKg: backendResult.workout?.totalVolumeKg ?? totalVolumeKg,
-        completedSetsCount: backendResult.workout?.totalSetsCount ?? completedSetsCount,
-        durationMinutes: Math.max(1, Math.round(state.elapsedSeconds / 60)),
-        prCount: backendResult?.prCount || 0,
-        effortMultiplier: state.effortMultiplier,
-        isLevelUp: Boolean(backendResult?.progression?.isLevelUp || backendResult?.isLevelUp),
-        isRankUp: Boolean(backendResult?.progression?.isRankUp || backendResult?.isRankUp),
-        isBloodLevelUp: Boolean(backendResult?.progression?.isBloodLevelUp),
-        isBloodRankUp: Boolean(backendResult?.progression?.isBloodRankUp),
-        promotedRank: backendResult?.progression?.celebration?.promotedRank || null,
-        promotedBloodRank: backendResult?.progression?.celebration?.promotedBloodRank || null,
-        cosmeticsUnlocked: backendResult?.progression?.celebration?.cosmeticsUnlocked || [],
-        newTotalXp: backendResult?.progression?.newTotalXp ?? (profile?.totalXp || 0),
-        newTotalBlood: backendResult?.progression?.newTotalBlood ?? (profile?.blood || 0),
+      if (paragonEarned > 0) {
+        toast.success(`Workout complete! +${paragonEarned} Paragon Essence${badgesCount ? ` · ${badgesCount} new badge${badgesCount > 1 ? 's' : ''}` : ''}`);
+      } else if (bloodEarned > 0) {
+        toast.success(`Workout complete! +${bloodEarned} Blood Essence${badgesCount ? ` · ${badgesCount} new badge${badgesCount > 1 ? 's' : ''}` : ''}`);
+      } else {
+        toast.success(`Workout complete! +${xpEarned} XP${badgesCount ? ` · ${badgesCount} new badge${badgesCount > 1 ? 's' : ''}` : ''}`);
+      }
+
+      navigate(`/workouts/${state.workoutId}?completed=1`, {
+        replace: true,
+        state: {
+          completionResult: backendResult,
+          justCompleted: true,
+        },
       });
     } catch (err) {
       setFinishError(err?.message || 'Could not complete this workout. Please retry.');
@@ -237,7 +229,7 @@ export const ActiveWorkoutPage = () => {
                 </div>
               )}
               <div className="flex items-center gap-2 mt-0.5 text-xs text-muted">
-                <span className={state.saveStatus === 'error' ? 'text-brand-ink font-medium' : state.saveStatus === 'saving' ? 'text-amber-500' : 'text-muted'}>
+                <span className={state.saveStatus === 'error' ? 'text-brand-ink font-medium' : state.saveStatus === 'saving' ? 'text-[var(--warn-ink)]' : 'text-muted'}>
                   {state.saveStatus === 'saving' ? 'Saving...' : state.saveStatus === 'error' ? 'Sync error' : 'Saved'}
                 </span>
                 <span>·</span>
@@ -252,12 +244,12 @@ export const ActiveWorkoutPage = () => {
               onClick={actions.togglePause}
               className={`min-h-[42px] px-3.5 rounded-lg border flex items-center gap-2 text-xs font-semibold transition-colors cursor-pointer ${
                 state.isPaused
-                  ? 'rr-alert-warn'
+                  ? 'border-[var(--warn-border)] bg-[var(--warn-bg)] text-[var(--warn-ink)]'
                   : 'bg-surface-2 border-line text-ink hover:bg-surface-3'
               }`}
             >
               {state.isPaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5 text-muted" />}
-              <span className="tabular-nums font-mono font-bold">{formatTimer(state.elapsedSeconds)}</span>
+              <span className="tabular-nums font-bold">{formatTimer(state.elapsedSeconds)}</span>
             </button>
           </div>
         </div>
@@ -268,14 +260,14 @@ export const ActiveWorkoutPage = () => {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="bg-surface border border-line rounded-xl p-3.5 text-center">
             <div className="text-xs font-medium text-muted">Volume</div>
-            <div className="text-base sm:text-lg font-mono font-bold text-ink mt-0.5 tabular-nums">
+            <div className="text-base sm:text-lg font-bold text-ink mt-0.5 tabular-nums">
               {formatKg(totalVolumeKg)}
             </div>
           </div>
 
           <div className="bg-surface border border-line rounded-xl p-3.5 text-center">
             <div className="text-xs font-medium text-muted">Sets done</div>
-            <div className="text-base sm:text-lg font-mono font-bold text-ink mt-0.5 tabular-nums">
+            <div className="text-base sm:text-lg font-bold text-ink mt-0.5 tabular-nums">
               {completedSetsCount}
             </div>
           </div>
@@ -302,13 +294,13 @@ export const ActiveWorkoutPage = () => {
                 </button>
               ))}
             </div>
-            <div className="flex items-center justify-between px-1 text-[11px] font-mono text-muted">
+            <div className="flex items-center justify-between px-1 text-[11px] text-muted tabular-nums">
               <span>
                 {completedSetsCount < 3
-                  ? `Complete ${3 - completedSetsCount} more working set${3 - completedSetsCount === 1 ? '' : 's'} to unlock session reward`
-                  : 'PRs during session add +2 base XP'}
+                  ? `Complete ${3 - completedSetsCount} more working set${3 - completedSetsCount === 1 ? '' : 's'} to unlock reward`
+                  : 'PRs add +2 base XP'}
               </span>
-              <span className="font-semibold text-brand-ink">
+              <span className="font-semibold text-ink">
                 Est. +{estimatedXp} {isXpMaxed ? 'Blood' : 'XP'}
               </span>
             </div>
@@ -430,12 +422,6 @@ export const ActiveWorkoutPage = () => {
         isOpen={isPlatesOpen}
         onClose={() => setIsPlatesOpen(false)}
         initialWeight={plateInitialWeight}
-      />
-
-      <WorkoutCelebrationModal
-        celebration={celebration}
-        onViewSummary={() => navigate(`/workouts/${state.workoutId}`)}
-        onGoDashboard={() => navigate('/dashboard')}
       />
 
       <ConfirmModal

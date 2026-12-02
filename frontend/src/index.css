@@ -1,22 +1,24 @@
 @import "tailwindcss";
 
 /* =====================================================================
-   RepReaper Design System — Clean Light & Dark Tokens
+   RepReaper Design System — Obsidian, Steel, White, Reaper Red
+   Disciplined contrast, restrained accents, modest geometry.
    ===================================================================== */
 
-:root,
 :root {
   --theme-meta-dark: #0B0B0B;
-  --theme-meta-light: #F7F7F8;
-  --rank-trainee: #FFFFFF;
-  --rank-iron: #94A3B8;
+  --theme-meta-light: #F3F3F5;
+
+  --rank-trainee: #A1A1AA;
+  --rank-iron: #CBD5E1;
   --rank-bronze: #CD7F32;
-  --rank-silver: #C0C0C0;
-  --rank-gold: #FFD700;
-  --rank-obsidian: #7C3AED;
-  --rank-platinum: #C0C0C0;
-  --rank-diamond: #7C3AED;
+  --rank-silver: #D4D4D8;
+  --rank-gold: #EAB308;
+  --rank-obsidian: #A855F7;
+  --rank-platinum: #D4D4D8;
+  --rank-diamond: #A855F7;
   --rank-reaper: #E10600;
+
   --plate-25: #DC2626;
   --plate-20: #2563EB;
   --plate-15: #EAB308;
@@ -26,24 +28,33 @@
   --plate-1-25: #A1A1AA;
   --plate-ink-light: #FFFFFF;
   --plate-ink-dark: #18181B;
-  --muscle-stroke: #52525B;
-  --muscle-skin-1: #141418;
-  --muscle-skin-2: #26262F;
-  --muscle-skin-3: #1D1D24;
-  --muscle-skin-4: #101014;
-  --muscle-fill-1: #3B3B46;
-  --muscle-fill-2: #272730;
-  --muscle-fill-3: #15151A;
-  --muscle-active-1: #FF524D;
+
+  --muscle-stroke: rgba(12, 4, 6, 0.62);
+  --muscle-skin-1: #343844;
+  --muscle-skin-2: #242730;
+  --muscle-skin-3: #181A21;
+  --muscle-skin-4: #101217;
+  --muscle-fill-1: #AD3F3E;
+  --muscle-fill-2: #7D2325;
+  --muscle-fill-3: #471114;
+  --muscle-deep-1: #933334;
+  --muscle-deep-2: #681C1F;
+  --muscle-deep-3: #3B0D10;
+  --muscle-hover-1: #E34D47;
+  --muscle-hover-2: #B6221F;
+  --muscle-hover-3: #6E1011;
+  --muscle-active-1: #FF5C54;
   --muscle-active-2: #E10600;
-  --muscle-active-3: #7A0300;
+  --muscle-active-3: #8F0400;
+  --muscle-tendon: #505564;
+  --muscle-tendon-hi: #73798D;
   --muscle-shadow: #000000;
   --muscle-glow: #E10600;
-  --muscle-frame-stroke: #34343F;
-  --muscle-joint-stroke: #2E2E38;
-  --muscle-neck-stroke: #3A3A46;
-  --muscle-ankle-stroke: #2D2D36;
-  --muscle-knee-stroke: #2F2F39;
+  --muscle-frame-stroke: #4D5261;
+  --muscle-joint-stroke: #3F4352;
+  --muscle-neck-stroke: #525766;
+  --muscle-ankle-stroke: #404452;
+  --muscle-knee-stroke: #444857;
 }
 
 [data-theme="dark"] {
@@ -52,65 +63,67 @@
   --bg-app:          #0B0B0B;
   --bg-surface:      #141416;
   --bg-surface-2:    #1F1F1F;
-  --bg-surface-3:    #28282B;
-  --bg-input:        #0F0F12;
-  --bg-overlay:      rgba(0, 0, 0, 0.76);
+  --bg-surface-3:    #2A2A2E;
+  --bg-input:        #101012;
+  --bg-overlay:      rgba(0, 0, 0, 0.78);
 
-  --border:          #262629;
-  --border-strong:   #38383E;
+  --border:          #242429;
+  --border-strong:   #383840;
 
   --text-primary:    #FFFFFF;
-  --text-secondary:  #A1A1AA;
-  --text-muted:      #71717A;
+  --text-secondary:  #B4B4BE;
+  --text-muted:      #8E8E98;
 
   --accent:          #E10600;
-  --accent-hover:    #B80500;
-  --accent-soft:     rgba(225, 6, 0, 0.12);
-  --accent-border:   rgba(225, 6, 0, 0.30);
-  --accent-ink:      #FF5A54;
+  --accent-hover:    #C20500;
+  --accent-soft:     rgba(225, 6, 0, 0.10);
+  --accent-border:   rgba(225, 6, 0, 0.28);
+  --accent-ink:      #FF6B66;
 
-  --success-bg:      rgba(16, 185, 129, 0.12);
-  --success-border:  rgba(16, 185, 129, 0.28);
+  --success-bg:      rgba(16, 185, 129, 0.10);
+  --success-border:  rgba(16, 185, 129, 0.26);
   --success-ink:     #34D399;
 
-  --warn-bg:         rgba(245, 158, 11, 0.12);
-  --warn-border:     rgba(245, 158, 11, 0.30);
+  --warn-bg:         rgba(245, 158, 11, 0.10);
+  --warn-border:     rgba(245, 158, 11, 0.26);
   --warn-ink:        #FBBF24;
 
-  --info-bg:         rgba(59, 130, 246, 0.12);
-  --info-border:     rgba(59, 130, 246, 0.28);
-  --info-ink:        #60A5FA;
+  --info-bg:         rgba(148, 163, 184, 0.10);
+  --info-border:     rgba(148, 163, 184, 0.24);
+  --info-ink:        #CBD5E1;
 
-  --danger-bg:       rgba(220, 38, 38, 0.12);
-  --danger-border:   rgba(220, 38, 38, 0.30);
-  --danger-ink:      #F87171;
+  --danger-bg:       rgba(225, 6, 0, 0.10);
+  --danger-border:   rgba(225, 6, 0, 0.28);
+  --danger-ink:      #FF6B66;
 
-  --shadow-card:     0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-elevated: 0 12px 32px -8px rgba(0, 0, 0, 0.6);
+  --shadow-card:       0 1px 2px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.02) inset;
+  --shadow-card-hover: 0 12px 28px -12px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+  --shadow-elevated:   0 20px 44px -12px rgba(0, 0, 0, 0.78);
+  --shadow-brand:      0 6px 20px -6px rgba(225, 6, 0, 0.48);
 }
 
 [data-theme="light"] {
   color-scheme: light;
 
-  --bg-app:          #F7F7F8;
+  --bg-app:          #F3F3F5;
   --bg-surface:      #FFFFFF;
-  --bg-surface-2:    #F1F2F4;
-  --bg-surface-3:    #E4E5E9;
+  --bg-surface-2:    #ECECF0;
+  --bg-surface-3:    #E0E0E6;
   --bg-input:        #FFFFFF;
-  --bg-overlay:      rgba(17, 24, 39, 0.45);
+  --bg-overlay:      rgba(11, 11, 11, 0.48);
 
-  --border:          #E4E4E7;
-  --border-strong:   #D4D4D8;
+  --border:          #E2E2E8;
+  --border-strong:   #C6C6D0;
 
-  --text-primary:    #111827;
-  --text-secondary:  #4B5563;
-  --text-muted:      #6B7280;
+  --text-primary:    #0B0B0B;
+  --text-secondary:  #46464F;
+  --text-muted:      #64646F;
 
   --accent:          #E10600;
-  --accent-hover:    #B80500;
-  --accent-soft:     rgba(225, 6, 0, 0.08);
-  --accent-border:   rgba(225, 6, 0, 0.24);
-  --accent-ink:      #E10600;
+  --accent-hover:    #BE0500;
+  --accent-soft:     rgba(225, 6, 0, 0.07);
+  --accent-border:   rgba(225, 6, 0, 0.22);
+  --accent-ink:      #B80500;
 
   --success-bg:      #ECFDF5;
   --success-border:  #A7F3D0;
@@ -120,16 +133,43 @@
   --warn-border:     #FDE68A;
   --warn-ink:        #B45309;
 
-  --info-bg:         #EFF6FF;
-  --info-border:     #BFDBFE;
-  --info-ink:        #1D4ED8;
+  --info-bg:         #F4F4F6;
+  --info-border:     #D4D4DC;
+  --info-ink:        #3F3F46;
 
   --danger-bg:       #FEF2F2;
   --danger-border:   #FECACA;
-  --danger-ink:      #B91C1C;
+  --danger-ink:      #B80500;
 
-  --shadow-card:     0 1px 3px rgba(16, 24, 40, 0.06), 0 1px 2px rgba(16, 24, 40, 0.04);
-  --shadow-elevated: 0 16px 36px -10px rgba(16, 24, 40, 0.16);
+  --shadow-card:       0 1px 3px rgba(11, 11, 11, 0.06);
+  --shadow-card-hover: 0 12px 26px -12px rgba(11, 11, 11, 0.14);
+  --shadow-elevated:   0 20px 44px -12px rgba(11, 11, 11, 0.18);
+  --shadow-brand:      0 6px 18px -6px rgba(225, 6, 0, 0.34);
+
+  --muscle-stroke: rgba(65, 20, 22, 0.45);
+  --muscle-skin-1: #ECEEF2;
+  --muscle-skin-2: #D8DCE4;
+  --muscle-skin-3: #C0C6D2;
+  --muscle-skin-4: #9EA6B6;
+  --muscle-fill-1: #C85656;
+  --muscle-fill-2: #9E3436;
+  --muscle-fill-3: #681C1F;
+  --muscle-deep-1: #B34849;
+  --muscle-deep-2: #8A2A2D;
+  --muscle-deep-3: #591619;
+  --muscle-hover-1: #EB4844;
+  --muscle-hover-2: #C82320;
+  --muscle-hover-3: #921412;
+  --muscle-active-1: #FF524B;
+  --muscle-active-2: #E10600;
+  --muscle-active-3: #990400;
+  --muscle-tendon: #B6BCCB;
+  --muscle-tendon-hi: #DDE1EA;
+  --muscle-frame-stroke: #9FA5B5;
+  --muscle-joint-stroke: #AEB4C4;
+  --muscle-neck-stroke: #9A9FAE;
+  --muscle-ankle-stroke: #A8AEB9;
+  --muscle-knee-stroke: #A8AEB9;
 }
 
 @theme inline {
@@ -201,16 +241,17 @@ body {
 }
 
 /* =====================================================================
-   Typography
+   Typography — Orbitron strictly for Display & H1; Inter for UI & metrics
    ===================================================================== */
-.font-brand,
-h1 {
+h1,
+.font-display {
   font-family: var(--font-display);
   letter-spacing: -0.015em;
 }
 
 h2,
-h3 {
+h3,
+h4 {
   font-family: var(--font-sans);
   letter-spacing: -0.02em;
 }
@@ -226,7 +267,7 @@ h3 {
 .font-tabular {
   font-feature-settings: 'tnum' 1;
   font-variant-numeric: tabular-nums;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
 }
 
 /* =====================================================================
@@ -246,7 +287,7 @@ h3 {
 }
 
 /* =====================================================================
-   Clean Card & Status Surfaces
+   Surfaces & Status Banners
    ===================================================================== */
 .reaper-card,
 .rr-card {
@@ -254,11 +295,13 @@ h3 {
   border: 1px solid var(--border);
   border-radius: 12px;
   box-shadow: var(--shadow-card);
-  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
 }
 
 .reaper-card:hover {
   border-color: var(--border-strong);
+  box-shadow: var(--shadow-card-hover);
+  transform: translateY(-1px);
 }
 
 .rr-surface {
@@ -273,7 +316,7 @@ h3 {
 
 .rr-modal-backdrop {
   background-color: var(--bg-overlay);
-  backdrop-filter: blur(4px);
+  backdrop-filter: blur(6px);
 }
 
 .rr-modal {
@@ -281,9 +324,21 @@ h3 {
   border: 1px solid var(--border-strong);
   border-radius: 14px;
   box-shadow: var(--shadow-elevated);
+  animation: rrModalIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Status Alerts */
+@keyframes rrModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Genuine Status Banners Only */
 .rr-alert-success {
   background-color: var(--success-bg);
   border: 1px solid var(--success-border);
@@ -311,14 +366,14 @@ h3 {
 .rr-input {
   display: block;
   width: 100%;
-  min-height: 44px;
-  padding: 10px 14px;
+  min-height: 42px;
+  padding: 9px 13px;
   font-family: var(--font-body);
   font-size: 0.875rem;
   color: var(--text-primary);
   background-color: var(--bg-input);
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  border-radius: 8px;
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -329,7 +384,7 @@ h3 {
 
 .rr-input:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
 /* =====================================================================
@@ -355,7 +410,7 @@ h3 {
 ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
 
 /* =====================================================================
-   Clerk Auth Clean Overrides
+   Clerk Auth Overrides
    ===================================================================== */
 .cl-rootBox,
 .cl-cardBox {
@@ -381,7 +436,7 @@ h3 {
 }
 
 .cl-headerTitle {
-  font-family: var(--font-display) !important;
+  font-family: var(--font-sans) !important;
   font-weight: 700 !important;
   color: var(--text-primary) !important;
   text-align: center !important;
@@ -397,14 +452,14 @@ h3 {
 .cl-formFieldInput {
   background: var(--bg-input) !important;
   border: 1px solid var(--border-strong) !important;
-  border-radius: 9px !important;
+  border-radius: 8px !important;
   color: var(--text-primary) !important;
   font-family: var(--font-body) !important;
 }
 
 .cl-formFieldInput:focus {
   border-color: var(--accent) !important;
-  box-shadow: 0 0 0 3px var(--accent-soft) !important;
+  box-shadow: 0 0 0 2px var(--accent-soft) !important;
 }
 
 .cl-formButtonPrimary {
@@ -412,7 +467,7 @@ h3 {
   color: #ffffff !important;
   font-family: var(--font-body) !important;
   font-weight: 600 !important;
-  border-radius: 9px !important;
+  border-radius: 8px !important;
   min-height: 42px !important;
   box-shadow: none !important;
 }

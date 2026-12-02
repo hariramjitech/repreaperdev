@@ -55,7 +55,7 @@ export function CreateRoutineModal({
     <div className="fixed inset-0 z-50 rr-modal-backdrop flex items-center justify-center p-4">
       <div className="rr-modal w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-line flex items-center justify-between">
-          <h2 className="text-base sm:text-lg font-bold text-ink font-brand">New routine</h2>
+          <h2 className="text-base sm:text-lg font-semibold text-ink">New routine</h2>
           <button
             type="button"
             onClick={onClose}
@@ -198,13 +198,13 @@ export function CreateRoutineModal({
                     <div
                       key={ex._id || exName}
                       className={`p-3 flex items-center justify-between hover:bg-surface-3 transition-colors cursor-pointer text-xs ${
-                        isAdded ? 'rr-alert-success' : ''
+                        isAdded ? 'bg-surface-3/70' : ''
                       }`}
                       onClick={() => onAddExercise(ex)}
                     >
                       <div>
                         <div className="font-medium text-ink">{exName}</div>
-                        <div className="text-[11px] text-muted font-mono flex items-center gap-2 mt-0.5">
+                        <div className="text-[11px] text-muted flex items-center gap-2 mt-0.5">
                           <span>{equip}</span>
                           <span>·</span>
                           <span>{muscle}</span>
@@ -213,7 +213,7 @@ export function CreateRoutineModal({
                       <button
                         type="button"
                         className={`min-h-[38px] min-w-[38px] flex items-center justify-center font-bold cursor-pointer ${
-                          isAdded ? 'text-emerald-500' : 'text-brand'
+                          isAdded ? 'text-brand' : 'text-ink-2'
                         }`}
                       >
                         {isAdded ? <Check className="w-4 h-4 stroke-[2.5]" /> : <Plus className="w-4 h-4" />}

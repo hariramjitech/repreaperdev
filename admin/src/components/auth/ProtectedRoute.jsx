@@ -20,7 +20,7 @@ export const ProtectedRoute = ({ children }) => {
         <div className="max-w-lg space-y-4 text-center">
           <h1 className="text-xl font-bold">Could not verify administrator access</h1>
           <p className="text-sm text-red-300" role="alert">{authError}</p>
-          <button onClick={refreshUser} className="rounded-lg bg-zinc-800 px-4 py-2 text-sm hover:bg-zinc-700">
+          <button type="button" onClick={refreshUser} className="rounded-lg bg-zinc-800 px-4 py-2 text-sm hover:bg-zinc-700 cursor-pointer">
             Retry
           </button>
         </div>

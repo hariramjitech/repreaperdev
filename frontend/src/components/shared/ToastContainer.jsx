@@ -3,17 +3,17 @@ import { CheckCircle2, XCircle, Info, AlertTriangle, X } from 'lucide-react';
 import { useToast } from '../../hooks/useToast';
 
 const ICONS = {
-  success: <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />,
+  success: <CheckCircle2 className="w-4 h-4 text-[var(--success-ink)] shrink-0" />,
   error:   <XCircle className="w-4 h-4 text-brand shrink-0" />,
-  warning: <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />,
-  info:    <Info className="w-4 h-4 text-blue-500 shrink-0" />,
+  warning: <AlertTriangle className="w-4 h-4 text-[var(--warn-ink)] shrink-0" />,
+  info:    <Info className="w-4 h-4 text-ink-2 shrink-0" />,
 };
 
 const BORDER = {
-  success: 'border-emerald-500/35',
-  error:   'border-red-500/40',
-  warning: 'border-amber-500/35',
-  info:    'border-blue-500/35',
+  success: 'border-[var(--success-border)]',
+  error:   'border-[var(--danger-border)]',
+  warning: 'border-[var(--warn-border)]',
+  info:    'border-line-strong',
 };
 
 export function ToastContainer() {

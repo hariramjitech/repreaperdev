@@ -5,6 +5,10 @@ const allExercises = require('../../src/seeds/fixtures/exercises.seed.json');
 const { queryExercisesSchema } = require('../../src/validators/exercise.validator');
 const { ExerciseSubstitutionModel } = require('../../src/models/exerciseSubstitution.model');
 const { getExerciseById } = require('../../src/services/exercise.service');
+const {
+  buildMuscleFilterCondition,
+  rankAndPaginateExercises,
+} = require('../../src/services/exercise/exerciseSearch.helper');
 
 describe('Exercise catalog seed data', () => {
   test('contains at least 200 unique exercises with complete movement data', () => {
@@ -116,5 +120,40 @@ describe('Exercise catalog seed data', () => {
       ExerciseModel.findOne = originalFindOne;
       ExerciseSubstitutionModel.find = originalFindSubstitutions;
     }
+  });
+
+  test('muscle filter builds targeted conditions and ranks primary target exercises first', () => {
+    const gluteCond = buildMuscleFilterCondition('GLUTES');
+    assert.ok(Array.isArray(gluteCond.$or));
+    assert.ok(gluteCond.$or.some((c) => c.primaryMuscle));
+    assert.ok(gluteCond.$or.some((c) => c['targetMuscleGroups.muscle']));
+
+    const upperBackCond = buildMuscleFilterCondition('UPPER_BACK');
+    assert.ok(upperBackCond.$or.some((c) => c.primaryMuscle?.$regex?.includes('rhomboid')));
+
+    const neckJawCond = buildMuscleFilterCondition('NECK_JAW');
+    assert.ok(neckJawCond.$or.some((c) => c.primaryMuscle?.$regex?.includes('sternocleidomastoid')));
+
+    const ranked = rankAndPaginateExercises(
+      [
+        {
+          canonicalName: 'Back Squat',
+          primaryMuscle: 'Quadriceps',
+          secondaryMuscles: ['Gluteus Maximus'],
+          movementPattern: 'SQUAT',
+          skillLevel: 'BEGINNER',
+        },
+        {
+          canonicalName: 'Barbell Hip Thrust',
+          primaryMuscle: 'Gluteus Maximus',
+          secondaryMuscles: ['Hamstrings'],
+          movementPattern: 'HINGE',
+          skillLevel: 'BEGINNER',
+        },
+      ],
+      { primaryMuscle: 'GLUTES', page: 1, skip: 0, take: 10 }
+    );
+
+    assert.equal(ranked.exercises[0].canonicalName, 'Barbell Hip Thrust');
   });
 });

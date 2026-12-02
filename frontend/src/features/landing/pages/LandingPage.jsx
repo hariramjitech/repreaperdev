@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuthContext } from '../../auth/context/useAuthContext';
-import { ArrowRight, Check, Dumbbell, Shield, TrendingUp, ChevronRight } from 'lucide-react';
+import { ArrowRight, Check, Dumbbell, ChevronRight } from 'lucide-react';
 import BrandLogo from '../../../components/shared/BrandLogo';
 import ThemeToggle from '../../../components/shared/ThemeToggle';
 import { LANDING_RANK_SUMMARY } from '../../../constants/progression';
@@ -24,21 +24,21 @@ export const LandingPage = () => {
 
   const ranks = LANDING_RANK_SUMMARY;
 
-  const capabilities = [
+  const pillars = [
     {
-      icon: Dumbbell,
+      num: '01',
       title: 'Built for the gym floor',
-      desc: 'Large touch inputs, barbell plate calculator, rest timer, and offline-safe drafts while you train.',
+      desc: 'Large touch inputs, barbell plate calculator, rest timer, and offline-safe logging while you train.',
     },
     {
-      icon: Shield,
+      num: '02',
       title: 'Verified competitions',
       desc: 'Open leaderboards and private gym events scored by DOTS or total volume with video review.',
     },
     {
-      icon: TrendingUp,
-      title: 'Rest days never hurt your rank',
-      desc: 'Track PRs, progressive overload, and daily goals with rest-day credit so deload weeks stay on track.',
+      num: '03',
+      title: 'Rest days protect your rank',
+      desc: 'Track personal records, progressive overload, and daily goals with rest-day credit so deload weeks stay on track.',
     },
   ];
 
@@ -48,7 +48,7 @@ export const LandingPage = () => {
       <header className="sticky top-0 z-30 bg-surface/95 backdrop-blur-md border-b border-line">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-[60px] flex items-center justify-between gap-4">
           <Link to="/" className="flex items-center">
-            <BrandLogo iconSize={24} />
+            <BrandLogo iconSize={24} wordmarkClassName="h-6" />
           </Link>
 
           <nav className="hidden sm:flex items-center gap-6 text-sm font-medium text-ink-2">
@@ -62,19 +62,22 @@ export const LandingPage = () => {
             {isSignedIn ? (
               <Link
                 to="/dashboard"
-                className="min-h-[38px] px-4 py-1.5 bg-brand hover:bg-brand-hover text-white text-sm font-medium rounded-lg transition-colors flex items-center gap-1.5"
+                className="min-h-[38px] px-4 py-1.5 bg-brand hover:bg-brand-hover text-white text-sm font-semibold rounded-lg transition-colors flex items-center gap-1.5"
               >
                 <span>Dashboard</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             ) : (
               <>
-                <Link to="/login" className="hidden sm:inline-flex text-sm font-medium text-ink-2 hover:text-ink px-3 py-1.5 transition-colors">
+                <Link
+                  to="/login"
+                  className="hidden sm:inline-flex text-sm font-medium text-ink-2 hover:text-ink px-3 py-1.5 transition-colors"
+                >
                   Sign in
                 </Link>
                 <Link
                   to="/register"
-                  className="min-h-[38px] px-4 py-1.5 bg-brand hover:bg-brand-hover text-white text-sm font-medium rounded-lg transition-colors flex items-center"
+                  className="min-h-[38px] px-4 py-1.5 bg-brand hover:bg-brand-hover text-white text-sm font-semibold rounded-lg transition-colors flex items-center"
                 >
                   Get started
                 </Link>
@@ -86,23 +89,28 @@ export const LandingPage = () => {
 
       {/* Hero */}
       <section className="border-b border-line">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 sm:pt-20 pb-16 sm:pb-24">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-10 items-center">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 sm:pt-20 pb-14 sm:pb-22">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             <div className="lg:col-span-6">
-              <h1 className="font-brand text-4xl sm:text-5xl lg:text-[54px] font-extrabold tracking-tight leading-[1.08] text-ink">
+              <div className="inline-flex items-center gap-2.5 text-xs font-semibold uppercase tracking-wider text-ink-2 mb-5">
+                <span className="w-4 h-[2px] bg-brand" />
+                <span>Strength · Progression · Competition</span>
+              </div>
+
+              <h1 className="font-display text-4xl sm:text-5xl lg:text-[52px] font-bold tracking-tight leading-[1.08] text-ink">
                 Every rep counts.
                 <br />
-                <span className="text-brand">Track your strength.</span>
+                <span className="text-brand">Earn your rank.</span>
               </h1>
 
               <p className="mt-5 text-base sm:text-[17px] text-ink-2 leading-relaxed max-w-lg">
-                Log sets and RPE on the gym floor, watch your progressive overload and nutrition, and enter verified gym leaderboards without losing progress on rest days.
+                Log sets and RPE on the gym floor, track progressive overload and nutrition, and enter verified gym competitions without losing progress on rest days.
               </p>
 
               <div className="mt-7 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                 <Link
                   to={isSignedIn ? '/dashboard' : '/register'}
-                  className="min-h-[46px] px-6 py-3 bg-brand hover:bg-brand-hover text-white font-semibold text-sm rounded-xl transition-colors inline-flex items-center justify-center gap-2"
+                  className="min-h-[46px] px-6 py-3 bg-brand hover:bg-brand-hover text-white font-semibold text-sm rounded-lg transition-colors inline-flex items-center justify-center gap-2"
                 >
                   <span>{isSignedIn ? 'Open Dashboard' : 'Start for free'}</span>
                   <ArrowRight className="w-4 h-4" />
@@ -110,30 +118,25 @@ export const LandingPage = () => {
                 {!isSignedIn && (
                   <Link
                     to="/login"
-                    className="min-h-[46px] px-6 py-3 bg-surface hover:bg-surface-2 border border-line-strong text-ink font-semibold text-sm rounded-xl transition-colors inline-flex items-center justify-center"
+                    className="min-h-[46px] px-6 py-3 bg-surface hover:bg-surface-2 border border-line-strong text-ink font-semibold text-sm rounded-lg transition-colors inline-flex items-center justify-center"
                   >
                     Sign in
                   </Link>
                 )}
               </div>
 
-              <div className="mt-7 flex flex-wrap gap-x-6 gap-y-2.5 text-sm text-ink-2">
-                {['No streak penalties', 'Works offline in gym', 'Free to start'].map((f) => (
-                  <div key={f} className="flex items-center gap-2">
-                    <Check className="w-4 h-4 text-brand shrink-0" />
-                    <span>{f}</span>
-                  </div>
-                ))}
-              </div>
+              <p className="mt-6 text-xs text-muted">
+                No streak penalties · Works offline in the gym · Free to start
+              </p>
             </div>
 
             {/* Interactive Workout Logger Preview */}
             <div className="lg:col-span-6">
-              <div className="rounded-xl border border-line bg-surface overflow-hidden shadow-[var(--shadow-card)]">
+              <div className="rounded-xl border border-line-strong bg-surface overflow-hidden shadow-[var(--shadow-card)]">
                 <div className="flex items-center justify-between px-5 py-3.5 border-b border-line bg-surface-2">
                   <div className="flex items-center gap-2.5">
                     <Dumbbell className="w-4 h-4 text-brand" />
-                    <span className="font-brand text-sm font-bold text-ink">Back Squat</span>
+                    <span className="text-sm font-semibold text-ink">Back Squat</span>
                   </div>
                   <span className="text-xs text-muted">Tap a set to toggle</span>
                 </div>
@@ -153,21 +156,23 @@ export const LandingPage = () => {
                       onClick={() => toggleSampleSet(s.set)}
                       className={`w-full grid grid-cols-5 gap-3 items-center px-3 py-2.5 rounded-lg border text-left cursor-pointer transition-colors ${
                         s.done
-                          ? 'rr-alert-success'
-                          : 'bg-surface-2 border-line hover:border-line-strong text-ink'
+                          ? 'bg-surface-2 border-line-strong text-ink'
+                          : 'bg-app border-line hover:border-line-strong text-ink'
                       }`}
                     >
-                      <span className="font-mono text-xs text-muted">{s.set}</span>
-                      <span className="font-mono text-sm font-semibold text-right text-ink">{s.weight}</span>
-                      <span className="font-mono text-sm font-semibold text-right text-ink">{s.reps}</span>
-                      <span className="font-mono text-xs text-ink-2 text-right">{s.rpe}</span>
+                      <span className="text-xs font-medium text-muted tabular-nums">{s.set}</span>
+                      <span className="text-sm font-bold text-right text-ink tabular-nums">{s.weight}</span>
+                      <span className="text-sm font-bold text-right text-ink tabular-nums">{s.reps}</span>
+                      <span className="text-xs text-ink-2 text-right tabular-nums">{s.rpe}</span>
                       <div className="flex justify-end">
                         <div
                           className={`w-5 h-5 rounded-md border flex items-center justify-center transition-colors ${
-                            s.done ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-surface border-line-strong'
+                            s.done
+                              ? 'bg-brand border-brand text-white'
+                              : 'bg-surface border-line-strong'
                           }`}
                         >
-                          {s.done && <Check className="w-3 h-3" />}
+                          {s.done && <Check className="w-3 h-3 stroke-[2.5]" />}
                         </div>
                       </div>
                     </button>
@@ -177,14 +182,14 @@ export const LandingPage = () => {
                 <div className="px-5 py-3.5 border-t border-line bg-surface-2 flex items-center justify-between gap-4">
                   <div>
                     <div className="text-xs text-muted">Completed volume</div>
-                    <div className="font-mono text-lg font-bold text-ink tabular-nums">
-                      {totalVolume.toLocaleString()} <span className="text-xs font-normal text-muted">kg</span>
+                    <div className="text-lg font-bold text-ink tabular-nums">
+                      {totalVolume.toLocaleString()} <span className="text-xs font-medium text-muted">kg</span>
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="text-xs text-muted">Sets</div>
-                    <div className="font-mono text-xs font-medium text-ink-2">
-                      {sampleSets.filter((s) => s.done).length} of 3 logged
+                    <div className="text-xs text-muted">Logged</div>
+                    <div className="text-xs font-semibold text-ink-2 tabular-nums">
+                      {sampleSets.filter((s) => s.done).length} of 3 sets
                     </div>
                   </div>
                 </div>
@@ -194,88 +199,80 @@ export const LandingPage = () => {
         </div>
       </section>
 
-      {/* Capabilities */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-20">
-        <div className="mb-10">
-          <h2 className="font-brand text-2xl sm:text-3xl font-bold text-ink">
+      {/* Architectural 3-Pillar Grid */}
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-14 sm:py-18">
+        <div className="mb-10 max-w-xl">
+          <h2 className="text-2xl sm:text-[28px] font-bold text-ink tracking-tight">
             Built for consistent lifters
           </h2>
-          <p className="mt-2 text-ink-2 text-base max-w-xl">
-            Everything you need to plan workouts, track weight increases, and compete fairly.
+          <p className="mt-2 text-ink-2 text-sm sm:text-base">
+            Plan training, track measurable strength gains, and compete fairly without visual noise.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {capabilities.map((c) => {
-            const Icon = c.icon;
-            return (
-              <div key={c.title} className="reaper-card p-6 flex flex-col gap-3.5">
-                <div className="w-10 h-10 rounded-lg rr-alert-danger flex items-center justify-center">
-                  <Icon className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-brand text-base font-bold text-ink mb-1.5">{c.title}</h3>
-                  <p className="text-sm text-ink-2 leading-relaxed">{c.desc}</p>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Rank ladder */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-14 border-t border-line">
-        <div className="flex items-end justify-between gap-4 mb-6">
-          <div>
-            <h2 className="font-brand text-2xl sm:text-3xl font-bold text-ink">
-              Progression ranks
-            </h2>
-            <p className="text-sm text-ink-2 mt-1">
-              Earn XP from completed workouts and rest-day check-ins.
-            </p>
-          </div>
-          <Link to="/leaderboards" className="hidden sm:inline-flex items-center gap-1 text-sm font-medium text-ink-2 hover:text-ink transition-colors">
-            <span>View leaderboards</span>
-            <ChevronRight className="w-4 h-4 text-brand" />
-          </Link>
-        </div>
-
-        <div className="rounded-xl border border-line bg-surface overflow-hidden divide-y divide-line shadow-[var(--shadow-card)]">
-          {ranks.map((r) => (
-            <div
-              key={r.level}
-              className="px-4 sm:px-6 py-3.5 grid grid-cols-12 items-center gap-3 text-sm hover:bg-surface-2/60 transition-colors"
-            >
-              <div className="col-span-2 sm:col-span-1 font-mono text-xs text-muted tabular-nums">{r.level}</div>
-              <div className="col-span-5 sm:col-span-3 flex items-center gap-2.5 font-semibold text-ink">
-                <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ backgroundColor: r.colorVar }} />
-                <span>{r.name}</span>
-              </div>
-              <div className="col-span-5 sm:col-span-3 font-mono text-xs text-ink-2 tabular-nums text-right sm:text-left">{r.xp}</div>
-              <div className="col-span-12 sm:col-span-5 text-xs text-ink-2">{r.focus}</div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          {pillars.map((p) => (
+            <div key={p.num} className="border-t border-line pt-5 space-y-2">
+              <div className="text-xs font-semibold text-brand-ink tabular-nums">{p.num}</div>
+              <h3 className="text-base font-semibold text-ink">{p.title}</h3>
+              <p className="text-sm text-ink-2 leading-relaxed">{p.desc}</p>
             </div>
           ))}
         </div>
       </section>
 
-      {/* Closing CTA */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
-        <div className="rounded-xl bg-surface border border-line p-6 sm:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-[var(--shadow-card)]">
-          <div className="max-w-xl">
-            <h2 className="font-brand text-2xl sm:text-3xl font-bold text-ink">
-              Ready to start logging?
+      {/* Rank ladder */}
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 border-t border-line">
+        <div className="flex items-end justify-between gap-4 mb-6">
+          <div>
+            <h2 className="text-2xl sm:text-[28px] font-bold text-ink tracking-tight">
+              Progression ranks
             </h2>
-            <p className="mt-1.5 text-sm text-ink-2">
-              Create an account and log your first session in under a minute.
+            <p className="text-sm text-ink-2 mt-1">
+              Earn XP from completed sessions and rest-day check-ins.
             </p>
           </div>
           <Link
-            to={isSignedIn ? '/dashboard' : '/register'}
-            className="min-h-[46px] px-6 py-2.5 bg-brand hover:bg-brand-hover text-white font-semibold text-sm rounded-xl transition-colors inline-flex items-center gap-2 shrink-0"
+            to="/leaderboards"
+            className="hidden sm:inline-flex items-center gap-1 text-sm font-medium text-ink-2 hover:text-ink transition-colors"
           >
-            <span>{isSignedIn ? 'Go to Dashboard' : 'Create free account'}</span>
-            <ArrowRight className="w-4 h-4" />
+            <span>View leaderboards</span>
+            <ChevronRight className="w-4 h-4 text-brand" />
           </Link>
+        </div>
+
+        <div className="rounded-xl border border-line bg-surface overflow-hidden shadow-[var(--shadow-card)]">
+          <div className="hidden sm:grid grid-cols-12 gap-3 px-6 py-3 bg-surface-2 border-b border-line text-xs font-semibold text-muted">
+            <div className="col-span-1">Tier</div>
+            <div className="col-span-3">Rank</div>
+            <div className="col-span-3">XP range</div>
+            <div className="col-span-5">Unlocks</div>
+          </div>
+          <div className="divide-y divide-line">
+            {ranks.map((r) => (
+              <div
+                key={r.level}
+                className="px-4 sm:px-6 py-3.5 grid grid-cols-12 items-center gap-3 text-sm hover:bg-surface-2/50 transition-colors"
+              >
+                <div className="col-span-2 sm:col-span-1 text-xs font-medium text-muted tabular-nums">
+                  {r.level}
+                </div>
+                <div className="col-span-5 sm:col-span-3 flex items-center gap-2.5 font-semibold text-ink">
+                  <span
+                    className="w-2 h-2 rounded-sm shrink-0"
+                    style={{ backgroundColor: r.colorVar }}
+                  />
+                  <span>{r.name}</span>
+                </div>
+                <div className="col-span-5 sm:col-span-3 text-xs font-medium text-ink-2 tabular-nums text-right sm:text-left">
+                  {r.xp}
+                </div>
+                <div className="col-span-12 sm:col-span-5 text-xs text-muted sm:text-ink-2">
+                  {r.focus}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -283,7 +280,7 @@ export const LandingPage = () => {
       <footer className="border-t border-line py-8">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-muted">
           <div className="flex items-center gap-3">
-            <BrandLogo showWordmark iconSize={16} wordmarkClassName="h-3 opacity-80" />
+            <BrandLogo showWordmark iconSize={18} wordmarkClassName="h-4 opacity-80" />
             <span className="pl-3 border-l border-line">© 2026 RepReaper Inc.</span>
           </div>
           <div className="flex items-center gap-5">
@@ -307,7 +304,7 @@ export const LandingPage = () => {
         >
           <Link
             to="/register"
-            className="w-full min-h-[46px] px-5 py-2.5 bg-brand hover:bg-brand-hover text-white font-semibold text-sm rounded-xl transition-colors flex items-center justify-center gap-2"
+            className="w-full min-h-[46px] px-5 py-2.5 bg-brand hover:bg-brand-hover text-white font-semibold text-sm rounded-lg transition-colors flex items-center justify-center gap-2"
           >
             <span>Start for free</span>
             <ArrowRight className="w-4 h-4" />

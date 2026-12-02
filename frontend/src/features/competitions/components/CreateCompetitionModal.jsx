@@ -193,7 +193,7 @@ export const CreateCompetitionModal = ({ isOpen, onClose, onSuccess, defaultGym 
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-lg sm:text-xl font-brand font-bold text-ink truncate">
+                <h2 className="text-lg sm:text-xl font-bold text-ink truncate">
                   Create competition
                 </h2>
                 <span className="px-2 py-0.5 rounded-[5px] text-xs font-medium bg-surface-2 text-ink-2 border border-line shrink-0">

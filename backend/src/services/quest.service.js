@@ -143,13 +143,13 @@ async function evaluateQuestsFromWorkout(userId, workout, session, timezone) {
       quest.isCompleted = true;
       await quest.save({ session });
     } else if (quest.targetMetric === 'VOLUME_KG') {
-      quest.currentValue = workout.totalVolumeKg || 0;
+      quest.currentValue = Math.max(quest.currentValue || 0, workout.totalVolumeKg || 0);
       if (quest.currentValue >= quest.targetValue) {
         quest.isCompleted = true;
       }
       await quest.save({ session });
     } else if (quest.targetMetric === 'SETS_COUNT') {
-      quest.currentValue = workout.totalSetsCount || 0;
+      quest.currentValue = Math.max(quest.currentValue || 0, workout.totalSetsCount || 0);
       if (quest.currentValue >= quest.targetValue) {
         quest.isCompleted = true;
       }
@@ -164,7 +164,7 @@ async function evaluateQuestsFromWorkout(userId, workout, session, timezone) {
           return 10 - Number(s.rpe) <= quest.targetValue;
         }
         return false;
-      });
+      }) || (Number(workout.perceivedRpe) >= 8 && (workout.totalSetsCount || 0) > 0);
       if (hasRirThreshold) {
         quest.currentValue = 1;
         quest.isCompleted = true;
@@ -213,9 +213,18 @@ async function claimQuestReward(userId, questDocId) {
   quest.claimedAt = new Date();
   await quest.save();
 
-  const rewardMessage = progressionResult.isXpMaxed || progressionResult.bloodGranted > 0
-    ? `Quest claimed! +${progressionResult.bloodGranted || 0} Blood added to your progression ledger.`
-    : `Quest claimed! +${progressionResult.xpGranted} XP added to your progression ledger.`;
+  const isParagon = (progressionResult.paragonGranted || 0) > 0;
+  const isBlood = !isParagon && (progressionResult.isXpMaxed || progressionResult.bloodGranted > 0);
+  const rewardAmount = isParagon
+    ? (progressionResult.paragonGranted || 0)
+    : isBlood
+      ? (progressionResult.bloodGranted || 0)
+      : (progressionResult.xpGranted || 0);
+  const rewardUnit = isParagon ? 'Paragon Essence' : isBlood ? 'Blood' : 'XP';
+
+  const rewardMessage = rewardAmount > 0
+    ? `${quest.title} claimed! +${rewardAmount} ${rewardUnit} added to your ledger.`
+    : `${quest.title} marked claimed. Daily ${rewardUnit} goal cap reached for today.`;
 
   return {
     quest,

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Search, X, Plus, SlidersHorizontal } from 'lucide-react';
 import { Card, Button } from '../../../components/ui';
+import { formatEnumLabel } from '../../../utils/exerciseFormatters';
 
 export function ExerciseFilterBar({
   searchQuery,
@@ -24,6 +25,10 @@ export function ExerciseFilterBar({
   showMoreFilters,
   onToggleMoreFilters,
 }) {
+  const advancedFilterCount =
+    (selectedMuscle !== 'ALL' && !selectedDiagramMuscle ? 1 : 0) +
+    (selectedMovement !== 'ALL' ? 1 : 0);
+
   return (
     <Card className="space-y-3.5">
       <div className="flex flex-col sm:flex-row gap-2.5">
@@ -34,10 +39,11 @@ export function ExerciseFilterBar({
             placeholder="Search exercises (e.g. bicep curl, chest fly, squat)..."
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="w-full min-h-[44px] bg-input border border-line-strong rounded-lg pl-10 pr-10 text-sm text-ink placeholder:text-muted focus:outline-none focus:border-brand transition-colors"
+            className="w-full min-h-[44px] bg-input border border-line-strong rounded-lg pl-10 pr-10 text-sm text-ink placeholder:text-muted focus:outline-none focus:border-brand focus:ring-2 focus:ring-[var(--accent-soft)] transition-all"
           />
           {searchQuery && (
             <button
+              type="button"
               onClick={onClearSearch}
               aria-label="Clear search"
               className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-ink p-1 cursor-pointer"
@@ -66,12 +72,13 @@ export function ExerciseFilterBar({
           <div className="flex items-center gap-1.5 shrink-0">
             {equipmentOptions.map((eq) => (
               <button
+                type="button"
                 key={eq.value}
                 onClick={() => onEquipmentChange(eq.value)}
-                className={`min-h-[34px] px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                className={`min-h-[34px] px-3 rounded-lg text-xs font-medium transition-all cursor-pointer ${
                   selectedEquipment === eq.value
-                    ? 'bg-brand text-white'
-                    : 'bg-surface-2 border border-line text-ink-2 hover:text-ink'
+                    ? 'bg-brand text-white shadow-[var(--shadow-brand)]'
+                    : 'bg-surface-2 border border-line text-ink-2 hover:text-ink hover:border-line-strong'
                 }`}
               >
                 {eq.label}
@@ -86,12 +93,13 @@ export function ExerciseFilterBar({
             <div className="flex items-center gap-1.5 shrink-0">
               {skillOptions.map((lvl) => (
                 <button
+                  type="button"
                   key={lvl.value}
                   onClick={() => onSkillLevelChange(lvl.value)}
-                  className={`min-h-[34px] px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                  className={`min-h-[34px] px-3 rounded-lg text-xs font-medium transition-all cursor-pointer ${
                     selectedSkillLevel === lvl.value
-                      ? 'bg-brand text-white'
-                      : 'bg-surface-2 border border-line text-ink-2 hover:text-ink'
+                      ? 'bg-brand text-white shadow-[var(--shadow-brand)]'
+                      : 'bg-surface-2 border border-line text-ink-2 hover:text-ink hover:border-line-strong'
                   }`}
                 >
                   {lvl.label}
@@ -103,10 +111,19 @@ export function ExerciseFilterBar({
           <button
             type="button"
             onClick={onToggleMoreFilters}
-            className="min-h-[34px] px-3 rounded-lg bg-surface-2 border border-line text-xs font-medium text-ink-2 hover:text-ink flex items-center gap-1.5 cursor-pointer"
+            className={`min-h-[34px] px-3 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
+              showMoreFilters || advancedFilterCount > 0
+                ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-brand-ink'
+                : 'bg-surface-2 border-line text-ink-2 hover:text-ink hover:border-line-strong'
+            }`}
           >
             <SlidersHorizontal className="w-3.5 h-3.5 text-brand" />
             <span>{showMoreFilters ? 'Less filters' : 'More filters'}</span>
+            {advancedFilterCount > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full bg-brand text-white text-[10px] font-bold tabular-nums">
+                {advancedFilterCount}
+              </span>
+            )}
           </button>
         </div>
 
@@ -117,15 +134,16 @@ export function ExerciseFilterBar({
               <div className="flex items-center gap-1.5 shrink-0">
                 {regionOptions.map((cat) => (
                   <button
+                    type="button"
                     key={cat}
                     onClick={() => onMuscleChange(cat)}
-                    className={`min-h-[32px] px-2.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                    className={`min-h-[32px] px-2.5 rounded-md text-xs font-medium transition-all cursor-pointer ${
                       selectedMuscle === cat && !selectedDiagramMuscle
-                        ? 'bg-brand text-white'
-                        : 'bg-surface-2 border border-line text-ink-2 hover:text-ink'
+                        ? 'bg-brand text-white shadow-[var(--shadow-brand)]'
+                        : 'bg-surface-2 border border-line text-ink-2 hover:text-ink hover:border-line-strong'
                     }`}
                   >
-                    {cat}
+                    {cat === 'ALL' ? 'All Regions' : formatEnumLabel(cat)}
                   </button>
                 ))}
               </div>
@@ -136,15 +154,16 @@ export function ExerciseFilterBar({
               <div className="flex items-center gap-1.5 shrink-0">
                 {movementOptions.map((pat) => (
                   <button
+                    type="button"
                     key={pat}
                     onClick={() => onMovementChange(pat)}
-                    className={`min-h-[32px] px-2.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                    className={`min-h-[32px] px-2.5 rounded-md text-xs font-medium transition-all cursor-pointer ${
                       selectedMovement === pat
-                        ? 'bg-brand text-white'
-                        : 'bg-surface-2 border border-line text-ink-2 hover:text-ink'
+                        ? 'bg-brand text-white shadow-[var(--shadow-brand)]'
+                        : 'bg-surface-2 border border-line text-ink-2 hover:text-ink hover:border-line-strong'
                     }`}
                   >
-                    {pat.replaceAll('_', ' ')}
+                    {pat === 'ALL' ? 'All Patterns' : formatEnumLabel(pat)}
                   </button>
                 ))}
               </div>

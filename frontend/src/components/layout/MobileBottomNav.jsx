@@ -44,13 +44,13 @@ export const MobileBottomNav = () => {
             to={item.path}
             aria-label={item.label}
             className={`relative flex-1 min-h-[52px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
-              active ? 'text-brand font-semibold' : 'text-muted hover:text-ink'
+              active ? 'text-ink font-semibold' : 'text-muted hover:text-ink'
             }`}
           >
             {active && (
-              <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-[2px] bg-brand rounded-b-full" />
+              <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-[2px] bg-brand rounded-b" />
             )}
-            <Icon className="w-[18px] h-[18px]" />
+            <Icon className={`w-[18px] h-[18px] ${active ? 'text-brand' : ''}`} />
             <span>{item.label}</span>
           </Link>
         );

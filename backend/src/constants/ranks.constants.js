@@ -26,6 +26,7 @@
 
 const MAX_XP = 7440;
 const MAX_BLOOD = 7000;
+const PARAGON_STEP = 1000;
 
 const RANK_BANDS = Object.freeze([
   {
@@ -276,6 +277,7 @@ const XP_CONSTANTS = Object.freeze({
 
   MAX_XP,
   MAX_BLOOD,
+  PARAGON_STEP,
   DAILY_BLOOD_CAP: 10,
   MIN_WORKING_SETS_FOR_BASE: 3,
 });
@@ -379,6 +381,21 @@ function calculateBloodLevelFromBlood(lifetimeBlood) {
   };
 }
 
+function calculateParagonFromOverflow(paragonXp = 0) {
+  const safeXp = Math.max(0, Math.floor(Number(paragonXp) || 0));
+  const paragonLevel = Math.floor(safeXp / PARAGON_STEP);
+  const currentInTier = safeXp % PARAGON_STEP;
+  const progressPercent = Math.min(100, Math.round((currentInTier / PARAGON_STEP) * 100));
+  return {
+    paragonXp: safeXp,
+    paragonLevel,
+    paragonTitle: paragonLevel > 0 ? `Eternal Paragon ${paragonLevel}` : 'Ascended Sovereign',
+    currentInTier,
+    nextTierStep: PARAGON_STEP,
+    progressPercent,
+  };
+}
+
 function getRankForXp(lifetimeXp) {
   const result = calculateLevelFromXp(lifetimeXp);
   return RANK_BANDS.find((b) => b.id === result.rankId) || RANK_BANDS[0];
@@ -396,23 +413,13 @@ function getEffortMultiplier(rpe) {
  * Standard baseline: ~8-10 XP/day (~4 months to 990 XP level boundary).
  * Intense training (intensityNumber / effortMultiplier >= 2.0): ~16.5-22 XP/session (~2 months to 990 XP level boundary).
  */
-function calculateSessionXp({
+function calculateSessionXpBreakdown({
   completedWorkingSets = 0,
   avgRpe = 8,
   newPrCount = 0,
   effortMultiplier = null,
   intensityNumber = null,
 }) {
-  if (completedWorkingSets < XP_CONSTANTS.MIN_WORKING_SETS_FOR_BASE) {
-    return 0; // Needs at least 3 valid working sets for base session XP
-  }
-
-  const setBonus = Math.min(2, Math.floor(completedWorkingSets / 3));
-  const prBonus = Math.min(1, newPrCount) * XP_CONSTANTS.PR_BONUS_XP;
-
-  const rawXp = XP_CONSTANTS.BASE_SESSION_XP + setBonus + prBonus;
-
-  // Explicit intensity number or effort multiplier takes precedence; otherwise falls back to RPE curve
   const explicitMultiplier = (typeof intensityNumber === 'number' && intensityNumber > 0)
     ? intensityNumber
     : (typeof effortMultiplier === 'number' && effortMultiplier > 0)
@@ -423,16 +430,50 @@ function calculateSessionXp({
     ? explicitMultiplier
     : getEffortMultiplier(avgRpe);
 
-  const totalXp = Math.floor(rawXp * multiplier);
-
-  // If explicit intense multiplier (> 1.0) is chosen, allow cap to rise up to 22 XP
-  // so 990 XP takes ~2 months of intense training (60 days * 16.5 XP = 990 XP).
-  // Baseline (intensity == 1.0 or standard RPE) stays capped at DAILY_WORKOUT_XP_CAP (8 XP).
-  const dynamicCap = explicitMultiplier !== null && explicitMultiplier > 1.0
+  const cap = explicitMultiplier !== null && explicitMultiplier > 1.0
     ? 22
     : XP_CONSTANTS.DAILY_WORKOUT_XP_CAP;
 
-  return Math.min(totalXp, dynamicCap);
+  if (completedWorkingSets < XP_CONSTANTS.MIN_WORKING_SETS_FOR_BASE) {
+    return {
+      totalXp: 0,
+      baseXp: 0,
+      setsBonus: 0,
+      prBonus: 0,
+      rawXp: 0,
+      multiplier,
+      uncappedTotal: 0,
+      cap,
+      wasCapped: false,
+      minSetsRequired: XP_CONSTANTS.MIN_WORKING_SETS_FOR_BASE,
+      metMinSets: false,
+    };
+  }
+
+  const baseXp = XP_CONSTANTS.BASE_SESSION_XP;
+  const setsBonus = Math.min(2, Math.floor(completedWorkingSets / 3));
+  const prBonus = Math.min(1, newPrCount) * XP_CONSTANTS.PR_BONUS_XP;
+  const rawXp = baseXp + setsBonus + prBonus;
+  const uncappedTotal = Math.floor(rawXp * multiplier);
+  const totalXp = Math.min(uncappedTotal, cap);
+
+  return {
+    totalXp,
+    baseXp,
+    setsBonus,
+    prBonus,
+    rawXp,
+    multiplier,
+    uncappedTotal,
+    cap,
+    wasCapped: uncappedTotal > cap,
+    minSetsRequired: XP_CONSTANTS.MIN_WORKING_SETS_FOR_BASE,
+    metMinSets: true,
+  };
+}
+
+function calculateSessionXp(params) {
+  return calculateSessionXpBreakdown(params).totalXp;
 }
 
 /**
@@ -448,6 +489,8 @@ function buildEnrichedProfilePayload(profile) {
   const currentRank = getRankForXp(totalXp);
   const isXpMaxed = Boolean(xpData.isMaxXp || profileObj.isXpMaxed);
   const bloodData = calculateBloodLevelFromBlood(blood);
+  const paragonXp = Math.max(0, Number(profileObj.paragonXp) || 0);
+  const paragonData = calculateParagonFromOverflow(paragonXp);
 
   const currentRankIndex = RANK_BANDS.findIndex((b) => b.id === currentRank.id);
   const nextRank = currentRankIndex >= 0 && currentRankIndex < RANK_BANDS.length - 1
@@ -501,6 +544,9 @@ function buildEnrichedProfilePayload(profile) {
     bloodLevel: isXpMaxed ? bloodData.bloodLevel : 0,
     bloodRank: isXpMaxed ? bloodData.bloodRankId : 'NONE',
     bloodInfo: isXpMaxed ? bloodData : null,
+    paragonXp,
+    paragonLevel: paragonData.paragonLevel,
+    paragonInfo: isXpMaxed && bloodData.isMaxBlood ? paragonData : null,
   };
 }
 
@@ -510,12 +556,15 @@ module.exports = {
   BLOOD_BANDS,
   MAX_XP,
   MAX_BLOOD,
+  PARAGON_STEP,
   XP_CONSTANTS,
   GUARDRAIL_CONSTANTS,
   calculateLevelFromXp,
   calculateBloodLevelFromBlood,
+  calculateParagonFromOverflow,
   getRankForXp,
   getEffortMultiplier,
   calculateSessionXp,
+  calculateSessionXpBreakdown,
   buildEnrichedProfilePayload,
 };

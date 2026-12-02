@@ -8,6 +8,8 @@ import {
   XCircle,
   CheckCircle2,
   AlertCircle,
+  Search,
+  X,
 } from 'lucide-react';
 import { adminApi } from '../services/api';
 import { StatusBadge } from '../components/ui/Badge';
@@ -17,6 +19,7 @@ export const GovernancePage = () => {
   const [activeTab, setActiveTab] = useState('REPORTS');
   const [reports, setReports] = useState([]);
   const [reportFilter, setReportFilter] = useState('PENDING');
+  const [search, setSearch] = useState('');
   const [auditLogs, setAuditLogs] = useState([]);
   const [invitations, setInvitations] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -90,18 +93,50 @@ export const GovernancePage = () => {
     }
   };
 
+  const query = search.trim().toLowerCase();
+  const filteredReports = reports.filter((r) => {
+    if (!query) return true;
+    return (
+      (r.reason && r.reason.toLowerCase().includes(query)) ||
+      (r.details && r.details.toLowerCase().includes(query)) ||
+      (r.targetType && r.targetType.toLowerCase().includes(query)) ||
+      (r.targetId && String(r.targetId).toLowerCase().includes(query)) ||
+      (r.reporterUserId?.email && r.reporterUserId.email.toLowerCase().includes(query))
+    );
+  });
+
+  const filteredAuditLogs = auditLogs.filter((log) => {
+    if (!query) return true;
+    const actor = log.actorId?.email || `${log.actorId?.firstName || ''} ${log.actorId?.lastName || ''}`.trim();
+    return (
+      (log.action && log.action.toLowerCase().includes(query)) ||
+      (log.reason && log.reason.toLowerCase().includes(query)) ||
+      (actor && actor.toLowerCase().includes(query))
+    );
+  });
+
+  const filteredInvitations = invitations.filter((inv) => {
+    if (!query) return true;
+    const name = `${inv.firstName || ''} ${inv.lastName || ''}`.trim();
+    return (
+      (name && name.toLowerCase().includes(query)) ||
+      (inv.email && inv.email.toLowerCase().includes(query)) ||
+      (inv.role && inv.role.toLowerCase().includes(query))
+    );
+  });
+
   return (
     <div className="space-y-6">
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-900 border border-emerald-500/50 text-emerald-400 text-xs font-semibold shadow-2xl">
-          <Check className="w-4 h-4 text-emerald-400" />
+        <div className="fixed bottom-20 lg:bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-xs font-semibold shadow-2xl animate-fade">
+          <Check className="w-4 h-4 text-red-500" />
           <span>{toast}</span>
         </div>
       )}
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-800/80">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
+          <h1 className="text-xl sm:text-2xl font-display font-bold text-white tracking-tight flex items-center gap-2">
             <ShieldAlert className="w-5 h-5 text-red-500" />
             Governance, Moderation &amp; Audit
           </h1>
@@ -111,25 +146,30 @@ export const GovernancePage = () => {
         </div>
 
         <button
+          type="button"
           onClick={fetchData}
           disabled={loading}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-medium cursor-pointer self-start sm:self-auto"
+          className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-medium cursor-pointer self-start sm:self-auto disabled:opacity-50"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-red-500' : ''}`} />
           <span>Refresh</span>
         </button>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           {[
             { id: 'REPORTS', label: 'Safety Reports', icon: ShieldAlert },
             { id: 'AUDIT', label: 'Audit Trail', icon: FileText },
             { id: 'INVITATIONS', label: 'Pending Invites', icon: Mail },
           ].map(({ id, label, icon: Icon }) => (
             <button
+              type="button"
               key={id}
-              onClick={() => setActiveTab(id)}
+              onClick={() => {
+                setActiveTab(id);
+                setSearch('');
+              }}
               className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                 activeTab === id
                   ? 'bg-red-600 text-white'
@@ -142,18 +182,48 @@ export const GovernancePage = () => {
           ))}
         </div>
 
-        {activeTab === 'REPORTS' && (
-          <select
-            value={reportFilter}
-            onChange={(e) => setReportFilter(e.target.value)}
-            className="px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-300 focus:outline-none focus:border-red-500"
-          >
-            <option value="PENDING">Pending Only</option>
-            <option value="">All Reports</option>
-            <option value="ACTION_TAKEN">Action Taken</option>
-            <option value="DISMISSED">Dismissed</option>
-          </select>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-full sm:w-64">
+            <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-zinc-500" />
+            <input
+              type="text"
+              placeholder={
+                activeTab === 'REPORTS'
+                  ? 'Search reports...'
+                  : activeTab === 'AUDIT'
+                  ? 'Search action, actor, reason...'
+                  : 'Search invites...'
+              }
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-8 pr-8 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-red-500 transition-colors"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-2 text-zinc-500 hover:text-white cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          {activeTab === 'REPORTS' && (
+            <select
+              aria-label="Filter reports by status"
+              value={reportFilter}
+              onChange={(e) => setReportFilter(e.target.value)}
+              className="px-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-300 focus:outline-none focus:border-red-500"
+            >
+              <option value="PENDING">Pending Only</option>
+              <option value="">All Reports</option>
+              <option value="ACTION_TAKEN">Action Taken</option>
+              <option value="DISMISSED">Dismissed</option>
+            </select>
+          )}
+        </div>
       </div>
 
       {error && (
@@ -181,12 +251,12 @@ export const GovernancePage = () => {
                   <tr>
                     <td colSpan={5} className="py-12 text-center text-zinc-500 text-xs">Loading safety reports...</td>
                   </tr>
-                ) : reports.length === 0 ? (
+                ) : filteredReports.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-12 text-center text-zinc-400 text-xs">No safety reports found.</td>
                   </tr>
                 ) : (
-                  reports.map((report) => (
+                  filteredReports.map((report) => (
                     <tr key={report._id} className="hover:bg-zinc-900/40">
                       <td className="py-3 px-4 font-mono text-xs text-zinc-300">
                         <div>{report.targetType}</div>
@@ -195,7 +265,7 @@ export const GovernancePage = () => {
                       <td className="py-3 px-4">
                         <div className="font-semibold text-white">{report.reason}</div>
                         {report.details && <div className="text-xs text-zinc-400 mt-0.5 line-clamp-2">{report.details}</div>}
-                        {report.actionNotes && <div className="text-[11px] text-emerald-400 mt-1">Notes: {report.actionNotes}</div>}
+                        {report.actionNotes && <div className="text-[11px] text-zinc-300 mt-1">Notes: {report.actionNotes}</div>}
                       </td>
                       <td className="py-3 px-4 text-xs text-zinc-300">
                         {report.reporterUserId?.email || report.reporterUserId?.firstName || 'Athlete'}
@@ -204,8 +274,9 @@ export const GovernancePage = () => {
                         <StatusBadge status={report.status} />
                       </td>
                       <td className="py-3 px-4 text-right">
-                        {report.status === 'PENDING' && (
+                        {report.status === 'PENDING' ? (
                           <button
+                            type="button"
                             onClick={() => {
                               setSelectedReport(report);
                               setActionChoice('ACTION_TAKEN');
@@ -217,6 +288,8 @@ export const GovernancePage = () => {
                           >
                             Review
                           </button>
+                        ) : (
+                          <span className="text-[11px] font-mono text-zinc-500">Resolved</span>
                         )}
                       </td>
                     </tr>
@@ -245,12 +318,14 @@ export const GovernancePage = () => {
                   <tr>
                     <td colSpan={4} className="py-12 text-center text-zinc-500 text-xs">Loading audit logs...</td>
                   </tr>
-                ) : auditLogs.length === 0 ? (
+                ) : filteredAuditLogs.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="py-12 text-center text-zinc-400 text-xs">No audit logs recorded yet.</td>
+                    <td colSpan={4} className="py-12 text-center text-zinc-400 text-xs">
+                      {search.trim() ? 'No audit logs match your search.' : 'No audit logs recorded yet.'}
+                    </td>
                   </tr>
                 ) : (
-                  auditLogs.map((log) => (
+                  filteredAuditLogs.map((log) => (
                     <tr key={log._id} className="hover:bg-zinc-900/40">
                       <td className="py-3 px-4 font-mono text-xs text-zinc-400 whitespace-nowrap">
                         {log.createdAt ? new Date(log.createdAt).toLocaleString() : '—'}
@@ -290,18 +365,20 @@ export const GovernancePage = () => {
                   <tr>
                     <td colSpan={4} className="py-12 text-center text-zinc-500 text-xs">Loading pending invitations...</td>
                   </tr>
-                ) : invitations.length === 0 ? (
+                ) : filteredInvitations.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="py-12 text-center text-zinc-400 text-xs">No pending invitations.</td>
+                    <td colSpan={4} className="py-12 text-center text-zinc-400 text-xs">
+                      {search.trim() ? 'No invitations match your search.' : 'No pending invitations.'}
+                    </td>
                   </tr>
                 ) : (
-                  invitations.map((inv) => (
+                  filteredInvitations.map((inv) => (
                     <tr key={inv._id} className="hover:bg-zinc-900/40">
                       <td className="py-3 px-4 font-semibold text-white">
                         {`${inv.firstName || ''} ${inv.lastName || ''}`.trim() || 'Invited User'}
                       </td>
                       <td className="py-3 px-4 font-mono text-xs text-zinc-300">{inv.email}</td>
-                      <td className="py-3 px-4 font-mono text-xs text-amber-400">{inv.role}</td>
+                      <td className="py-3 px-4 font-mono text-xs text-zinc-200">{inv.role}</td>
                       <td className="py-3 px-4 font-mono text-xs text-zinc-400">
                         {inv.createdAt ? new Date(inv.createdAt).toLocaleString() : '—'}
                       </td>
@@ -344,7 +421,7 @@ export const GovernancePage = () => {
               onClick={() => setActionChoice('DISMISSED')}
               className={`py-2 px-3 rounded-lg text-xs font-semibold border flex items-center justify-center gap-1.5 cursor-pointer ${
                 actionChoice === 'DISMISSED'
-                  ? 'bg-emerald-600/20 border-emerald-500 text-emerald-300'
+                  ? 'bg-zinc-800 border-zinc-500 text-white'
                   : 'bg-zinc-900 border-zinc-800 text-zinc-400'
               }`}
             >

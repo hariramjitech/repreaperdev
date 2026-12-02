@@ -8,6 +8,7 @@ const ProgressionSourceTypes = [
   'COMPETITION_AWARD',
   'ADMIN_ADJUST',
   'BLOOD_GAIN',
+  'PARAGON_GAIN',
   'WORKOUT_EDIT_CORRECTION',
 ];
 
@@ -51,6 +52,14 @@ const ProgressionLedgerSchema = new mongoose.Schema(
       default: 0,
     },
     bloodSnapshot: {
+      type: Number,
+      default: 0,
+    },
+    paragonDelta: {
+      type: Number,
+      default: 0,
+    },
+    paragonSnapshot: {
       type: Number,
       default: 0,
     },

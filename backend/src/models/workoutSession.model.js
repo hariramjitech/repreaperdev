@@ -159,6 +159,10 @@ const WorkoutSessionSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Mixed,
       default: null,
     },
+    aiVerdict: {
+      type: String,
+      default: null,
+    },
     notes: {
       type: String,
       maxlength: 1000,

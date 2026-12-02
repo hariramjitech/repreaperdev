@@ -10,11 +10,14 @@ const { escapeRegex } = require('./exercise/exerciseSearch.helper');
 const {
   GUARDRAIL_CONSTANTS,
   calculateSessionXp,
+  calculateSessionXpBreakdown,
   calculateLevelFromXp,
   getRankForXp,
   calculateBloodLevelFromBlood,
   MAX_XP,
 } = require('../constants/ranks.constants');
+const { evaluateWorkoutBadges } = require('../constants/badges.constants');
+const { PersonalRecordModel } = require('../models/personalRecord.model');
 const {
   evaluateSessionPersonalRecords,
   recomputeAffectedPersonalRecords,
@@ -291,13 +294,14 @@ async function completeWorkoutInTransaction(workoutId, userId, data, session) {
   const newPrs = await evaluateSessionPersonalRecords(userId, workout._id, workout.sets, session);
   await evaluateQuestsFromWorkout(userId, workout, session, athleteTimezone);
 
-  const sessionXp = calculateSessionXp({
+  const xpBreakdown = calculateSessionXpBreakdown({
     completedWorkingSets: workingSetsCount,
     avgRpe: workout.perceivedRpe || 8,
     newPrCount: newPrs.length,
     effortMultiplier: data.effortMultiplier,
     intensityNumber: explicitIntensity,
   });
+  const sessionXp = xpBreakdown.totalXp;
 
   const progressionResult = await awardProgressionXp({
     userId,
@@ -313,10 +317,100 @@ async function completeWorkoutInTransaction(workoutId, userId, data, session) {
       newPrsCount: newPrs.length,
       effortMultiplier: workout.effortMultiplier,
       intensityNumber: workout.intensityNumber,
+      xpBreakdown,
     },
     timezone: athleteTimezone,
     session,
   });
+
+  // Evaluate 42 Warrior Badges & next targets safely (supports mocked unit tests too)
+  let badgeResult = { newlyUnlocked: [], sessionBadges: [], nextClosestBadges: [], totalBadgeCount: 42 };
+  try {
+    let profileForBadges = null;
+    if (typeof ProfileModel.findOne === 'function') {
+      const pq = bindSession(ProfileModel.findOne({ userId }), session);
+      profileForBadges = pq && typeof pq.then === 'function' ? await pq : null;
+    }
+
+    let completedCount = 1;
+    if (typeof WorkoutSessionModel.countDocuments === 'function') {
+      const cq = bindSession(
+        WorkoutSessionModel.countDocuments({ userId, status: 'COMPLETED', _id: { $ne: workout._id } }),
+        session
+      );
+      completedCount = (Number(await cq) || 0) + 1;
+    }
+
+    let priorVolume = 0;
+    if (typeof WorkoutSessionModel.aggregate === 'function') {
+      const aggQ = WorkoutSessionModel.aggregate([
+        { $match: { userId, status: 'COMPLETED', _id: { $ne: workout._id } } },
+        { $group: { _id: null, total: { $sum: '$totalVolumeKg' } } },
+      ]);
+      if (session && typeof aggQ?.session === 'function') aggQ.session(session);
+      const aggRes = await aggQ;
+      priorVolume = Number(aggRes?.[0]?.total) || 0;
+    }
+
+    let maxEffortCount = explicitIntensity >= 2.0 ? 1 : 0;
+    if (typeof WorkoutSessionModel.countDocuments === 'function' && explicitIntensity >= 2.0) {
+      const mq = bindSession(
+        WorkoutSessionModel.countDocuments({
+          userId,
+          status: 'COMPLETED',
+          _id: { $ne: workout._id },
+          $or: [{ effortMultiplier: { $gte: 2.0 } }, { intensityNumber: { $gte: 2.0 } }],
+        }),
+        session
+      );
+      maxEffortCount = (Number(await mq) || 0) + 1;
+    }
+
+    let totalPrCount = newPrs.length;
+    if (typeof PersonalRecordModel?.countDocuments === 'function') {
+      const prq = bindSession(PersonalRecordModel.countDocuments({ userId }), session);
+      totalPrCount = Math.max(newPrs.length, Number(await prq) || 0);
+    }
+
+    badgeResult = evaluateWorkoutBadges({
+      profile: profileForBadges || {
+        totalXp: progressionResult.newTotalXp,
+        blood: progressionResult.newTotalBlood,
+        isXpMaxed: progressionResult.isXpMaxed,
+        badges: [],
+      },
+      workout,
+      newPrsCount: newPrs.length,
+      totalCompletedWorkouts: completedCount,
+      cumulativeVolumeKg: priorVolume + (Number(workout.totalVolumeKg) || 0),
+      totalPrRecordsCount: totalPrCount,
+      maxEffortWorkoutsCount: maxEffortCount,
+      timezone: athleteTimezone,
+    });
+
+    if (
+      badgeResult.newlyUnlocked.length > 0 &&
+      profileForBadges &&
+      typeof profileForBadges.save === 'function'
+    ) {
+      const now = new Date();
+      const existing = Array.isArray(profileForBadges.badges) ? profileForBadges.badges : [];
+      profileForBadges.badges = [
+        ...existing,
+        ...badgeResult.newlyUnlocked.map((b) => ({
+          badgeId: b.badgeId,
+          name: b.name,
+          category: b.category,
+          tier: b.tier,
+          unlockedAt: now,
+          workoutId: workout._id,
+        })),
+      ];
+      await profileForBadges.save({ session });
+    }
+  } catch (badgeErr) {
+    console.warn('[Badges] Non-fatal badge evaluation warning:', badgeErr?.message);
+  }
 
   workout.status = 'COMPLETED';
   workout.xpAwarded = progressionResult.xpGranted;
@@ -324,17 +418,26 @@ async function completeWorkoutInTransaction(workoutId, userId, data, session) {
   workout.completionResult = {
     newPersonalRecords: newPrs,
     progression: progressionResult,
+    xpBreakdown,
     xpAwarded: progressionResult.xpGranted,
     bloodAwarded: progressionResult.bloodGranted,
+    paragonAwarded: progressionResult.paragonGranted || 0,
     newXp: progressionResult.newTotalXp,
     newBlood: progressionResult.newTotalBlood,
+    newParagon: progressionResult.newTotalParagon || 0,
     level: progressionResult.newLevel ?? progressionResult.currentLevel,
     rank: progressionResult.newRank ?? progressionResult.reaperRank,
     bloodLevel: progressionResult.bloodLevel,
     bloodRank: progressionResult.bloodRank,
+    paragonLevel: progressionResult.paragonLevel || 0,
     isXpMaxed: progressionResult.isXpMaxed,
+    isBloodMaxed: progressionResult.isBloodMaxed || false,
     prCount: newPrs.length,
-    message: 'Workout completed, PRs checked, and XP awarded successfully.',
+    badgesUnlocked: badgeResult.newlyUnlocked,
+    sessionBadges: badgeResult.sessionBadges,
+    nextBadges: badgeResult.nextClosestBadges,
+    totalBadgeCount: badgeResult.totalBadgeCount,
+    message: 'Workout completed, PRs checked, badges evaluated, and XP awarded successfully.',
   };
   await workout.save({ session });
 

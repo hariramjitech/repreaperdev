@@ -3,11 +3,11 @@ import { cn } from '../../lib/utils';
 
 const BADGE_VARIANTS = {
   neutral: 'bg-surface-2 text-ink-2 border-line',
-  red:     'rr-alert-danger',
+  red:     'bg-[var(--accent-soft)] text-brand-ink border-[var(--accent-border)]',
   solidRed:'bg-brand text-white border-transparent',
   success: 'rr-alert-success',
   warning: 'rr-alert-warn',
-  info:    'rr-alert-info',
+  info:    'bg-surface-2 text-ink border-line-strong',
 };
 
 export const Badge = ({ children, variant = 'neutral', className }) => (
