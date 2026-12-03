@@ -3,59 +3,23 @@ import { Link } from 'react-router-dom';
 import { useAuthContext } from '../../auth/context/useAuthContext';
 import {
   ArrowRight,
-  Check,
   Dumbbell,
   TrendingUp,
   Sparkles,
   Utensils,
   Shield,
   Activity,
-  Award,
   Flame,
   Droplets,
-  Zap,
   Trophy,
 } from 'lucide-react';
 import BrandLogo from '../../../components/shared/BrandLogo';
 import ThemeToggle from '../../../components/shared/ThemeToggle';
+import HeroVectorIllustration from '../components/HeroVectorIllustration';
 import {
   LANDING_RANK_SUMMARY,
   BLOOD_RANK_TIERS,
-  calculateSessionXpEstimate,
 } from '../../../constants/progression';
-
-const SAMPLE_WORKOUTS = {
-  SQUAT: {
-    label: 'Back Squat',
-    title: 'Barbell Back Squat',
-    badge: '1-Ton Breaker + Record Breaker',
-    sets: [
-      { set: 1, weight: 120, reps: 5, rpe: '7.5', done: true },
-      { set: 2, weight: 135, reps: 5, rpe: '8.5', done: true },
-      { set: 3, weight: 145, reps: 5, rpe: '9.0', done: false },
-    ],
-  },
-  BENCH: {
-    label: 'Bench Press',
-    title: 'Barbell Bench Press',
-    badge: 'Iron Chest + Clean Lockout PR',
-    sets: [
-      { set: 1, weight: 80, reps: 8, rpe: '7.0', done: true },
-      { set: 2, weight: 90, reps: 6, rpe: '8.5', done: true },
-      { set: 3, weight: 95, reps: 5, rpe: '9.5', done: false },
-    ],
-  },
-  DEADLIFT: {
-    label: 'Deadlift',
-    title: 'Conventional Deadlift',
-    badge: 'Gravity Defier + Apex Pull',
-    sets: [
-      { set: 1, weight: 140, reps: 5, rpe: '7.5', done: true },
-      { set: 2, weight: 165, reps: 3, rpe: '8.5', done: true },
-      { set: 3, weight: 180, reps: 3, rpe: '9.0', done: false },
-    ],
-  },
-};
 
 const MARQUEE_ITEMS = [
   '2,800+ Exercises & Form Demos',
@@ -136,44 +100,10 @@ const RevealBlock = ({ children, className = '', delayMs = 0 }) => {
 export const LandingPage = () => {
   const { isSignedIn } = useAuthContext();
   const [rankTab, setRankTab] = useState('XP'); // 'XP' | 'BLOOD' | 'PARAGON'
-  const [activeLift, setActiveLift] = useState('SQUAT');
-  const [setsByLift, setSetsByLift] = useState({
-    SQUAT: SAMPLE_WORKOUTS.SQUAT.sets,
-    BENCH: SAMPLE_WORKOUTS.BENCH.sets,
-    DEADLIFT: SAMPLE_WORKOUTS.DEADLIFT.sets,
-  });
 
   const exerciseCount = useCountUp(2800, 1150);
   const foodCount = useCountUp(1800, 1250);
   const badgeCount = useCountUp(42, 950);
-
-  const currentWorkout = SAMPLE_WORKOUTS[activeLift];
-  const sampleSets = setsByLift[activeLift];
-
-  const toggleSampleSet = (setNum) => {
-    setSetsByLift((prev) => ({
-      ...prev,
-      [activeLift]: prev[activeLift].map((s) =>
-        s.set === setNum ? { ...s, done: !s.done } : s
-      ),
-    }));
-  };
-
-  const doneSets = sampleSets.filter((s) => s.done);
-  const totalVolume = doneSets.reduce((acc, s) => acc + s.weight * s.reps, 0);
-  const topCompletedSet = doneSets.reduce(
-    (best, s) => {
-      const est = Math.round(s.weight * (1 + s.reps / 30));
-      return est > best ? est : best;
-    },
-    0
-  );
-  const previewXp = calculateSessionXpEstimate({
-    completedWorkingSets: doneSets.length,
-    effortMultiplier: 1.5,
-    newPrCount: doneSets.length === 3 ? 1 : 0,
-  });
-  const completionPct = Math.round((doneSets.length / sampleSets.length) * 100);
 
   const features = [
     {
@@ -354,150 +284,9 @@ export const LandingPage = () => {
               </div>
             </div>
 
-            {/* Interactive Live Workout + XP + AI Verdict Preview */}
+            {/* Animated Vector Highlight Illustration */}
             <div className="lg:col-span-6 relative rr-fade-up" style={{ animationDelay: '220ms' }}>
-              {/* Floating ambient micro-badge (Desktop) */}
-              <div className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface/95 border border-line-strong shadow-[var(--shadow-elevated)] text-xs font-medium text-ink absolute -top-4 -right-3 z-20 rr-float-slow">
-                <Zap className="w-3.5 h-3.5 text-brand" />
-                <span>Est. 1RM:</span>
-                <span className="font-mono font-bold text-brand-ink tabular-nums">
-                  {topCompletedSet > 0 ? `${topCompletedSet} kg` : '—'}
-                </span>
-              </div>
-
-              <div className="relative rounded-2xl border border-line-strong bg-surface/95 backdrop-blur-sm overflow-hidden shadow-[var(--shadow-elevated)] transition-transform duration-300 hover:-translate-y-0.5">
-                {/* Lift Switcher Bar */}
-                <div className="flex items-center justify-between gap-2 px-4 sm:px-5 py-2.5 border-b border-line bg-app/70">
-                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                    {Object.entries(SAMPLE_WORKOUTS).map(([key, item]) => (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => setActiveLift(key)}
-                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer shrink-0 ${
-                          activeLift === key
-                            ? 'bg-brand text-white shadow-sm'
-                            : 'text-ink-2 hover:text-ink hover:bg-surface-2'
-                        }`}
-                      >
-                        {item.label}
-                      </button>
-                    ))}
-                  </div>
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-muted shrink-0">
-                    Interactive Demo
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-line bg-surface-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-brand/15 border border-brand/30 flex items-center justify-center text-brand shrink-0">
-                      <Dumbbell className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-ink truncate">
-                        {currentWorkout.title}
-                      </div>
-                      <div className="text-[11px] text-muted">Tap a set below to simulate</div>
-                    </div>
-                  </div>
-                  <span className="text-[11px] font-mono px-2.5 py-1 rounded-md bg-surface border border-line text-brand-ink font-semibold shrink-0 tabular-nums transition-all">
-                    Est. +{previewXp} XP
-                  </span>
-                </div>
-
-                {/* Live animated progress bar */}
-                <div className="h-1 w-full bg-surface-2 overflow-hidden">
-                  <div
-                    className="h-full bg-gradient-to-r from-[#E10600] to-[#FF5C54] transition-all duration-500 ease-out"
-                    style={{ width: `${completionPct}%` }}
-                  />
-                </div>
-
-                <div className="p-3.5 sm:p-4 space-y-2">
-                  <div className="grid grid-cols-5 gap-2 sm:gap-3 px-3 text-[11px] font-medium text-muted">
-                    <span>Set</span>
-                    <span className="text-right">kg</span>
-                    <span className="text-right">Reps</span>
-                    <span className="text-right">RPE</span>
-                    <span className="text-right">Done</span>
-                  </div>
-                  {sampleSets.map((s) => (
-                    <button
-                      type="button"
-                      key={`${activeLift}-${s.set}`}
-                      onClick={() => toggleSampleSet(s.set)}
-                      className={`w-full grid grid-cols-5 gap-2 sm:gap-3 items-center px-3 py-2.5 rounded-lg border text-left cursor-pointer transition-all duration-200 ${
-                        s.done
-                          ? 'bg-surface-2 border-line-strong text-ink shadow-sm'
-                          : 'bg-app border-line hover:border-brand/50 text-ink hover:bg-surface-2/40'
-                      }`}
-                    >
-                      <span className="text-xs font-medium text-muted tabular-nums">#{s.set}</span>
-                      <span className="text-sm font-bold text-right text-ink tabular-nums">
-                        {s.weight}
-                      </span>
-                      <span className="text-sm font-bold text-right text-ink tabular-nums">
-                        {s.reps}
-                      </span>
-                      <span className="text-xs text-ink-2 text-right tabular-nums">@{s.rpe}</span>
-                      <div className="flex justify-end">
-                        <div
-                          className={`w-6 h-6 rounded-md border flex items-center justify-center transition-all duration-200 ${
-                            s.done
-                              ? 'bg-brand border-brand text-white scale-105 shadow-[var(--shadow-brand)]'
-                              : 'bg-surface border-line-strong'
-                          }`}
-                        >
-                          {s.done && <Check className="w-3.5 h-3.5 stroke-[2.5] rr-pop-in" />}
-                        </div>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-
-                <div className="px-4 sm:px-5 py-3.5 border-t border-line bg-surface-2 space-y-2.5">
-                  <div className="flex items-center justify-between gap-4">
-                    <div>
-                      <div className="text-[11px] text-muted">Completed volume</div>
-                      <div className="text-lg font-bold text-ink tabular-nums">
-                        {totalVolume.toLocaleString()}{' '}
-                        <span className="text-xs font-medium text-muted">kg</span>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <div className="text-[11px] text-muted">Progress</div>
-                      <div className="text-xs font-semibold text-ink-2 tabular-nums">
-                        {doneSets.length} / 3 working sets ({completionPct}%)
-                      </div>
-                    </div>
-                  </div>
-
-                  <div
-                    className={`rounded-lg border px-3 py-2 flex items-center justify-between gap-2 text-xs transition-all duration-300 ${
-                      doneSets.length === 3
-                        ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-ink'
-                        : 'bg-surface border-line text-ink-2'
-                    }`}
-                  >
-                    <span className="flex items-center gap-1.5 truncate">
-                      <Award
-                        className={`w-3.5 h-3.5 shrink-0 ${
-                          doneSets.length === 3 ? 'text-brand rr-pop-in' : 'text-brand'
-                        }`}
-                      />
-                      <span className="truncate font-medium">
-                        {doneSets.length === 3
-                          ? `Unlocked: ${currentWorkout.badge}`
-                          : 'Complete Set #3 to trigger PR & badge unlock'}
-                      </span>
-                    </span>
-                    <span className="text-[11px] font-mono text-brand-ink font-semibold shrink-0">
-                      {doneSets.length === 3 ? '+2.5kg next' : 'Live'}
-                    </span>
-                  </div>
-                </div>
-              </div>
+              <HeroVectorIllustration />
             </div>
           </div>
         </div>
