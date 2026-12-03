@@ -8,7 +8,6 @@ import BrandLogo from '../shared/BrandLogo';
 import { formatRankLabel } from '../../constants/progression';
 import {
   Flame,
-  Trophy,
   Shield,
   Dumbbell,
   BookOpen,
@@ -75,18 +74,12 @@ export const Navbar = () => {
     { label: 'Progress',  path: '/overload',  icon: TrendingUp },
     { label: 'Nutrition', path: '/nutrition', icon: Utensils },
     { label: 'Exercises', path: '/exercises', icon: BookOpen },
-  ];
-
-  const competeLinks = [
-    { label: 'Competitions', path: '/competitions', icon: Shield },
-    { label: 'Leaderboards', path: '/leaderboards', icon: Trophy },
-    { label: 'Community',    path: '/feed',         icon: MessageSquare },
+    { label: 'Community', path: '/feed',      icon: MessageSquare },
   ];
 
   const isActive = (path) => {
     if (path === '/workouts'     && location.pathname.startsWith('/workouts'))     return true;
     if (path === '/overload'     && location.pathname.startsWith('/overload'))     return true;
-    if (path === '/competitions' && location.pathname.startsWith('/competitions')) return true;
     if (path === '/exercises'    && location.pathname.startsWith('/exercises'))    return true;
     if (path === '/nutrition'    && location.pathname.startsWith('/nutrition'))    return true;
     if (path === '/admin/catalog'&& location.pathname.startsWith('/admin'))        return true;
@@ -129,20 +122,6 @@ export const Navbar = () => {
               <GroupLabel>Training</GroupLabel>
               <div className="space-y-0.5">
                 {trainingLinks.map((l) => (
-                  <SidebarLink
-                    key={l.path}
-                    {...l}
-                    active={isActive(l.path)}
-                    onSelect={closeMobileMenu}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <GroupLabel>Compete</GroupLabel>
-              <div className="space-y-0.5">
-                {competeLinks.map((l) => (
                   <SidebarLink
                     key={l.path}
                     {...l}
@@ -265,29 +244,6 @@ export const Navbar = () => {
                 Training
               </p>
               {trainingLinks.map((link) => {
-                const Icon = link.icon;
-                const active = isActive(link.path);
-                return (
-                  <Link
-                    key={link.path}
-                    to={link.path}
-                    onClick={closeMobileMenu}
-                    className={`min-h-[44px] px-3.5 py-2 rounded-lg flex items-center gap-3 text-sm transition-colors ${
-                      active
-                        ? 'bg-surface-2 text-ink font-semibold'
-                        : 'text-ink-2 hover:text-ink hover:bg-surface-2/60'
-                    }`}
-                  >
-                    <Icon className={`w-4 h-4 ${active ? 'text-brand' : 'text-muted'}`} />
-                    <span>{link.label}</span>
-                  </Link>
-                );
-              })}
-
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted px-1 mt-3 mb-1">
-                Compete
-              </p>
-              {competeLinks.map((link) => {
                 const Icon = link.icon;
                 const active = isActive(link.path);
                 return (
