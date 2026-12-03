@@ -22,15 +22,15 @@ import {
 } from '../../../constants/progression';
 
 const MARQUEE_ITEMS = [
-  '2,800+ Exercises & Form Demos',
-  '3D Interactive Muscle Map',
-  'Gemini AI Coach Verdict',
-  '1,800+ Indian & Global Foods',
-  'Epley 1RM Overload Curves',
-  '42 Warrior Badges',
-  '7 Mortal Ranks → 7 Blood Tiers',
-  'Eternal Paragon ∞',
-  'Offline-Safe Gym Logger',
+  'Zero Ads · Zero Fluff',
+  'RPE & Drop Sets',
+  'Plate Math in Seconds',
+  'Est. 1RM Overload Curves',
+  '3D Muscle Targeting',
+  'Desi & Global Macros',
+  'Rest Timer Chimes',
+  '42 Earned Badges',
+  'Offline Basement-Gym Mode',
 ];
 
 function useCountUp(target, duration = 1100) {
@@ -108,39 +108,33 @@ export const LandingPage = () => {
   const features = [
     {
       icon: Dumbbell,
-      title: 'Built for the gym floor',
-      desc: 'Fast +/- steppers, plate calculator, rest timer with chimes, and offline-safe autosave.',
-      tag: 'Logger',
+      title: 'Fast between sets',
+      desc: '+/- weight steppers, instant plate math, rest timer chimes, and offline-safe logging when gym Wi-Fi dies.',
     },
     {
       icon: Activity,
-      title: '3D Muscle Map & Form Demos',
-      desc: 'Tap any muscle front or back to filter 2,800+ exercises with start/end pose loops and video guides.',
-      tag: 'Anatomy',
+      title: 'Hit the exact muscle',
+      desc: 'Tap any muscle front or back on the 3D anatomy map to filter 2,800+ lifts with form loops and video cues.',
     },
     {
       icon: TrendingUp,
-      title: 'Progressive Overload Graphs',
-      desc: 'Track Estimated 1RM curves, session volume bars, and exact +2.5 kg or +1 rep targets.',
-      tag: 'Analytics',
+      title: 'No guessing on overload',
+      desc: 'Watch your Est. 1RM climb, track session tonnage, and get exact +2.5 kg or +1 rep targets.',
     },
     {
       icon: Sparkles,
-      title: 'AI Coach & 42 Warrior Badges',
-      desc: 'Finish every session with Gemini AI critique, next-push targets, and badge unlocks.',
-      tag: 'Gemini AI',
+      title: 'Brutal post-session breakdown',
+      desc: 'Gemini analyzes your working sets, weak points, and next push—plus 42 earned Warrior Badges.',
     },
     {
       icon: Utensils,
-      title: 'Smart Indian & Global Nutrition',
-      desc: '1,800+ foods with AI search that matches "normal dosa" or "dhal" to your real database.',
-      tag: 'Nutrition',
+      title: 'Cut & bulk macros without pain',
+      desc: '1,800+ Indian & global foods. Search "normal dosa", "paneer", or "dal" and log in two taps.',
     },
     {
       icon: Shield,
-      title: 'Fair XP, Blood & Rest Days',
-      desc: 'Protect consistency with Sanctuary of Rest check-ins and keep climbing after Max XP.',
-      tag: 'Progression',
+      title: 'Rest days keep your streak alive',
+      desc: 'Check into the Sanctuary of Rest to protect consistency and keep climbing after Max XP.',
     },
   ];
 
@@ -208,25 +202,21 @@ export const LandingPage = () => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             {/* Left Copy */}
             <div className="lg:col-span-6 space-y-5">
-              <div
-                className="rr-fade-up inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-xs font-semibold text-brand-ink"
+              <p
+                className="rr-fade-up text-[11px] font-mono font-semibold uppercase tracking-[0.18em] text-brand-ink"
                 style={{ animationDelay: '40ms' }}
               >
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-brand" />
-                </span>
-                <span>Strength · AI Coaching · Progressive Overload</span>
-              </div>
+                No fluff · Raw iron · Every rep counted
+              </p>
 
               <h1
                 className="rr-fade-up font-display text-3xl sm:text-5xl lg:text-[54px] font-bold tracking-tight leading-[1.06] text-ink"
                 style={{ animationDelay: '120ms' }}
               >
-                Lift heavier.
+                Chalk up.
                 <br />
                 <span className="bg-gradient-to-r from-[#E10600] via-[#FF4D47] to-[#E10600] bg-clip-text text-transparent">
-                  Earn every rank.
+                  Break every PR.
                 </span>
               </h1>
 
@@ -234,7 +224,7 @@ export const LandingPage = () => {
                 className="rr-fade-up text-sm sm:text-[17px] text-ink-2 leading-relaxed max-w-lg"
                 style={{ animationDelay: '200ms' }}
               >
-                Track sets on a distraction-free gym logger, inspect progressive overload graphs, log Indian &amp; global meals with AI search, and unlock 42 Warrior Badges as you ascend from Trainee to Ascended Blood God.
+                Built for lifters who actually train to failure. Log heavy sets in seconds, track real progressive overload, dial in your cut or bulk macros, and grind from Trainee to Ascended Blood God.
               </p>
 
               <div
@@ -307,11 +297,11 @@ export const LandingPage = () => {
       {/* 6-Pillar Feature Grid */}
       <section className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
         <RevealBlock className="mb-8 sm:mb-10 max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-wider text-brand-ink mb-2">
-            Everything in one place
+          <p className="text-[11px] font-mono font-semibold uppercase tracking-[0.16em] text-brand-ink mb-2">
+            Built for the gym floor
           </p>
           <h2 className="text-2xl sm:text-3xl font-bold text-ink tracking-tight">
-            Designed for mobile lifters who track every kilo
+            Zero bloat. Just the tools that add weight to the bar.
           </h2>
         </RevealBlock>
 
@@ -324,13 +314,8 @@ export const LandingPage = () => {
                   {/* Top accent bar slide-in on hover */}
                   <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-brand via-[#FF5C54] to-brand scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left" />
 
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="w-9 h-9 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] text-brand-ink flex items-center justify-center transition-transform duration-300 group-hover:scale-110">
-                      <Icon className="w-4 h-4" />
-                    </div>
-                    <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-surface-2 text-muted border border-line">
-                      {f.tag}
-                    </span>
+                  <div className="w-9 h-9 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] text-brand-ink flex items-center justify-center transition-transform duration-300 group-hover:scale-110">
+                    <Icon className="w-4 h-4" />
                   </div>
 
                   <h3 className="text-base font-semibold text-ink group-hover:text-brand-ink transition-colors">
@@ -350,10 +335,10 @@ export const LandingPage = () => {
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
             <div>
               <h2 className="text-2xl sm:text-3xl font-bold text-ink tracking-tight">
-                Never hit a dead end
+                No level caps. Ever.
               </h2>
               <p className="text-xs sm:text-sm text-ink-2 mt-1 max-w-xl">
-                Ascend 7 Mortal Ranks to 7,440 XP, unlock the 7 Blood Ascendance Tiers, and keep scaling infinitely in Eternal Paragon.
+                Grind 7 Mortal Ranks to 7,440 XP, bleed through 7 Blood Tiers, and keep stacking Eternal Paragon forever.
               </p>
             </div>
 
@@ -509,15 +494,15 @@ export const LandingPage = () => {
             />
             <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-6">
               <div className="space-y-2 max-w-xl">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-brand-ink">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold uppercase tracking-[0.16em] text-brand-ink">
                   <Flame className="w-3.5 h-3.5" />
-                  <span>Ready for your next PR?</span>
+                  <span>Bar&apos;s loaded</span>
                 </span>
                 <h2 className="font-display text-2xl sm:text-3xl font-bold text-ink tracking-tight">
-                  Step onto the gym floor with a plan.
+                  Your turn to put the work in.
                 </h2>
                 <p className="text-xs sm:text-sm text-ink-2">
-                  Free to start, offline-safe during heavy sets, and built for lifters who care about every kilo.
+                  Free to log, works offline in basement gyms, and tracks every kilo you move.
                 </p>
               </div>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">

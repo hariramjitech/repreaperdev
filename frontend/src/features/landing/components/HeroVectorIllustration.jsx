@@ -1,60 +1,91 @@
-import React from 'react';
-import { Award, Flame, Shield, TrendingUp } from 'lucide-react';
+import React, { useRef, useState } from 'react';
 
 /**
- * Custom theme-aware animated SVG hero illustration for RepReaper.
- * Depicts an Olympic barbell centerpiece, rotating HUD rings,
- * rising progressive-overload 1RM curve, and floating telemetry highlights.
+ * Seamless, mouse-interactive vector centerpiece for RepReaper.
+ * No card container or borders — blends directly into the hero canvas
+ * with cursor-driven 3D parallax depth and a subtle crimson spotlight.
  */
 export const HeroVectorIllustration = () => {
+  const containerRef = useRef(null);
+  const [pointer, setPointer] = useState({ x: 0, y: 0, active: false });
+
+  const handleMouseMove = (e) => {
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2; // -1 to 1
+    const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2; // -1 to 1
+    setPointer({ x: nx, y: ny, active: true });
+  };
+
+  const handleMouseLeave = () => {
+    setPointer({ x: 0, y: 0, active: false });
+  };
+
+  const tiltStyle = {
+    transform: `perspective(900px) rotateY(${pointer.x * 7}deg) rotateX(${-pointer.y * 6}deg)`,
+    transition: pointer.active
+      ? 'transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1)'
+      : 'transform 500ms cubic-bezier(0.2, 0.8, 0.2, 1)',
+  };
+
+  const deepLayerStyle = {
+    transform: `translate3d(${pointer.x * -14}px, ${pointer.y * -10}px, 0)`,
+    transition: pointer.active ? 'transform 120ms ease-out' : 'transform 500ms ease-out',
+  };
+
+  const frontLayerStyle = {
+    transform: `translate3d(${pointer.x * 16}px, ${pointer.y * 12}px, 0)`,
+    transition: pointer.active ? 'transform 120ms ease-out' : 'transform 500ms ease-out',
+  };
+
   return (
-    <div className="relative w-full max-w-[540px] mx-auto select-none">
-      {/* Ambient Reaper Red Glow */}
+    <div
+      ref={containerRef}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      className="relative w-full max-w-[560px] mx-auto select-none cursor-crosshair py-4"
+    >
+      {/* Cursor-following seamless crimson aura */}
       <div
-        className="pointer-events-none absolute inset-6 rounded-full blur-3xl rr-aura-pulse"
+        className="pointer-events-none absolute inset-0 rounded-full blur-3xl transition-opacity duration-300"
         style={{
+          opacity: pointer.active ? 0.95 : 0.65,
+          transform: `translate3d(${pointer.x * 28}px, ${pointer.y * 24}px, 0)`,
           background:
-            'radial-gradient(circle, rgba(225, 6, 0, 0.24) 0%, rgba(225, 6, 0, 0.06) 50%, transparent 75%)',
+            'radial-gradient(circle at 55% 48%, rgba(225, 6, 0, 0.24) 0%, rgba(225, 6, 0, 0.06) 46%, transparent 72%)',
         }}
         aria-hidden="true"
       />
 
-      {/* Main Vector Frame */}
-      <div className="relative rounded-2xl border border-line-strong bg-surface/85 backdrop-blur-md p-4 sm:p-6 shadow-[var(--shadow-elevated)] overflow-hidden">
-        {/* Subtle inner corner accents */}
-        <span className="pointer-events-none absolute top-3 left-3 w-3 h-3 border-t-2 border-l-2 border-brand/60 rounded-tl-sm" />
-        <span className="pointer-events-none absolute top-3 right-3 w-3 h-3 border-t-2 border-r-2 border-brand/60 rounded-tr-sm" />
-        <span className="pointer-events-none absolute bottom-3 left-3 w-3 h-3 border-b-2 border-l-2 border-brand/60 rounded-bl-sm" />
-        <span className="pointer-events-none absolute bottom-3 right-3 w-3 h-3 border-b-2 border-r-2 border-brand/60 rounded-br-sm" />
-
+      <div style={tiltStyle} className="relative">
         <svg
-          viewBox="0 0 520 400"
+          viewBox="0 0 540 410"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
-          className="w-full h-auto block"
+          className="w-full h-auto block overflow-visible"
           role="img"
-          aria-label="RepReaper strength progression and barbell vector illustration"
+          aria-label="Interactive RepReaper Olympic barbell and progressive overload vector"
         >
           <defs>
-            <linearGradient id="rrRedGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <linearGradient id="rrIronRed" x1="0%" y1="0%" x2="100%" y2="0%">
               <stop offset="0%" stopColor="#E10600" />
-              <stop offset="50%" stopColor="#FF5C54" />
-              <stop offset="100%" stopColor="#E10600" />
+              <stop offset="55%" stopColor="#FF4D47" />
+              <stop offset="100%" stopColor="#B80500" />
             </linearGradient>
 
-            <linearGradient id="rrAreaGrad" x1="0" y1="150" x2="0" y2="335" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#E10600" stopOpacity="0.28" />
+            <linearGradient id="rrOverloadFill" x1="0" y1="120" x2="0" y2="355" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#E10600" stopOpacity="0.22" />
               <stop offset="100%" stopColor="#E10600" stopOpacity="0" />
             </linearGradient>
 
-            <linearGradient id="rrSteelGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#E4E4E7" />
-              <stop offset="50%" stopColor="#A1A1AA" />
+            <linearGradient id="rrBarSteel" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#F4F4F5" />
+              <stop offset="45%" stopColor="#A1A1AA" />
               <stop offset="100%" stopColor="#52525B" />
             </linearGradient>
 
-            <filter id="rrGlow" x="-25%" y="-25%" width="150%" height="150%">
-              <feGaussianBlur stdDeviation="4" result="blur" />
+            <filter id="rrCurveGlow" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="4.5" result="blur" />
               <feMerge>
                 <feMergeNode in="blur" />
                 <feMergeNode in="SourceGraphic" />
@@ -62,156 +93,223 @@ export const HeroVectorIllustration = () => {
             </filter>
           </defs>
 
-          {/* Subtle Background Grid Lines */}
-          <g opacity="0.22" stroke="var(--border-strong)" strokeWidth="1">
-            <line x1="40" y1="80" x2="480" y2="80" strokeDasharray="4 6" />
-            <line x1="40" y1="160" x2="480" y2="160" strokeDasharray="4 6" />
-            <line x1="40" y1="240" x2="480" y2="240" strokeDasharray="4 6" />
-            <line x1="40" y1="320" x2="480" y2="320" strokeDasharray="4 6" />
-          </g>
-
-          {/* Rotating Orbital HUD Rings */}
-          <g transform="translate(260 175)">
+          {/* Back Depth Layer: Subtle Reference Arcs & Ruler Lines */}
+          <g style={deepLayerStyle}>
             <circle
-              r="128"
+              cx="275"
+              cy="190"
+              r="146"
               stroke="var(--border-strong)"
               strokeWidth="1"
-              strokeDasharray="6 8"
-              opacity="0.7"
-            >
-              <animateTransform
-                attributeName="transform"
-                type="rotate"
-                from="0 0 0"
-                to="360 0 0"
-                dur="36s"
-                repeatCount="indefinite"
-              />
-            </circle>
-
+              strokeDasharray="3 9"
+              opacity="0.55"
+            />
             <circle
-              r="104"
-              stroke="url(#rrRedGrad)"
-              strokeWidth="2"
-              strokeDasharray="52 140 24 140"
-              strokeLinecap="round"
-              opacity="0.85"
-            >
-              <animateTransform
-                attributeName="transform"
-                type="rotate"
-                from="360 0 0"
-                to="0 0 0"
-                dur="20s"
-                repeatCount="indefinite"
-              />
-            </circle>
-
-            <circle
-              r="76"
-              fill="var(--accent-soft)"
+              cx="275"
+              cy="190"
+              r="112"
               stroke="var(--accent-border)"
               strokeWidth="1.2"
-            />
-          </g>
-
-          {/* Rising Progressive Overload 1RM Curve */}
-          <path
-            d="M 55 325 C 125 320, 165 292, 220 264 C 275 236, 325 228, 380 185 C 415 157, 445 130, 468 106 L 468 335 L 55 335 Z"
-            fill="url(#rrAreaGrad)"
-          />
-          <path
-            d="M 55 325 C 125 320, 165 292, 220 264 C 275 236, 325 228, 380 185 C 415 157, 445 130, 468 106"
-            stroke="url(#rrRedGrad)"
-            strokeWidth="3"
-            strokeLinecap="round"
-            filter="url(#rrGlow)"
-          />
-
-          {/* Overload Curve Milestone Nodes */}
-          <g>
-            <circle cx="135" cy="308" r="4.5" fill="var(--bg-surface)" stroke="#E10600" strokeWidth="2.5" />
-            <circle cx="220" cy="264" r="4.5" fill="var(--bg-surface)" stroke="#E10600" strokeWidth="2.5" />
-            <circle cx="380" cy="185" r="5" fill="var(--bg-surface)" stroke="#FF5C54" strokeWidth="2.5" />
-            {/* Pulsing Peak PR Node */}
-            <circle cx="468" cy="106" r="11" fill="#E10600" opacity="0.22">
-              <animate attributeName="r" values="8;16;8" dur="2.4s" repeatCount="indefinite" />
-              <animate attributeName="opacity" values="0.35;0.05;0.35" dur="2.4s" repeatCount="indefinite" />
+              strokeDasharray="44 120"
+              strokeLinecap="round"
+            >
+              <animateTransform
+                attributeName="transform"
+                type="rotate"
+                from="0 275 190"
+                to="360 275 190"
+                dur="40s"
+                repeatCount="indefinite"
+              />
             </circle>
-            <circle cx="468" cy="106" r="5.5" fill="#FF5C54" stroke="#FFFFFF" strokeWidth="2" />
+
+            {/* Minimalist Overload Trajectory */}
+            <path
+              d="M 44 342 C 118 336, 162 302, 224 270 C 282 240, 344 226, 404 172 C 440 139, 466 108, 492 78 L 492 352 L 44 352 Z"
+              fill="url(#rrOverloadFill)"
+            />
+            <path
+              d="M 44 342 C 118 336, 162 302, 224 270 C 282 240, 344 226, 404 172 C 440 139, 466 108, 492 78"
+              stroke="url(#rrIronRed)"
+              strokeWidth="2.8"
+              strokeLinecap="round"
+              filter="url(#rrCurveGlow)"
+            />
           </g>
 
-          {/* Centerpiece Stylized Olympic Barbell (with gentle float) */}
+          {/* Mid Layer: Loaded Olympic Barbell */}
           <g>
-            <animateTransform
-              attributeName="transform"
-              type="translate"
-              values="0 -4; 0 4; 0 -4"
-              dur="4.8s"
-              repeatCount="indefinite"
+            {/* Bar Shadow */}
+            <ellipse cx="275" cy="248" rx="150" ry="12" fill="#000000" opacity="0.22" />
+
+            {/* Steel Shaft */}
+            <rect x="68" y="184" width="414" height="11" rx="5.5" fill="url(#rrBarSteel)" />
+            {/* Center Knurl */}
+            <rect x="232" y="183" width="86" height="13" rx="2" fill="#18181B" opacity="0.72" />
+            <line
+              x1="242"
+              y1="189.5"
+              x2="308"
+              y2="189.5"
+              stroke="#E10600"
+              strokeWidth="2"
+              strokeDasharray="3 4"
             />
 
-            {/* Main Steel Shaft */}
-            <rect x="94" y="170" width="332" height="10" rx="5" fill="url(#rrSteelGrad)" />
-            {/* Center Knurling */}
-            <rect x="228" y="169" width="64" height="12" rx="2" fill="#27272A" opacity="0.7" />
-            <line x1="234" y1="175" x2="286" y2="175" stroke="#E10600" strokeWidth="2" strokeDasharray="3 3" />
+            {/* Left Sleeves & Calibrated Plates */}
+            <rect x="94" y="178" width="14" height="23" rx="3" fill="#71717A" />
+            <rect
+              x="111"
+              y="128"
+              width="20"
+              height="123"
+              rx="5"
+              fill="#E10600"
+              stroke="#8F0400"
+              strokeWidth="1.5"
+            />
+            <rect
+              x="134"
+              y="138"
+              width="16"
+              height="103"
+              rx="4"
+              fill="#2563EB"
+              stroke="#1E40AF"
+              strokeWidth="1.5"
+            />
+            <rect
+              x="153"
+              y="150"
+              width="12"
+              height="79"
+              rx="3.5"
+              fill="#EAB308"
+              stroke="#A16207"
+              strokeWidth="1.5"
+            />
+            <rect
+              x="168"
+              y="164"
+              width="8"
+              height="51"
+              rx="2.5"
+              fill="#16A34A"
+              stroke="#15803D"
+              strokeWidth="1.2"
+            />
 
-            {/* Left Sleeves & Plates */}
-            <rect x="114" y="165" width="12" height="20" rx="3" fill="#71717A" />
-            <rect x="128" y="128" width="16" height="94" rx="5" fill="#E10600" stroke="#990400" strokeWidth="1.5" />
-            <rect x="147" y="138" width="13" height="74" rx="4" fill="#2563EB" stroke="#1D4ED8" strokeWidth="1.5" />
-            <rect x="163" y="148" width="10" height="54" rx="3" fill="#EAB308" stroke="#CA8A04" strokeWidth="1.5" />
+            {/* Right Sleeves & Calibrated Plates */}
+            <rect x="442" y="178" width="14" height="23" rx="3" fill="#71717A" />
+            <rect
+              x="419"
+              y="128"
+              width="20"
+              height="123"
+              rx="5"
+              fill="#E10600"
+              stroke="#8F0400"
+              strokeWidth="1.5"
+            />
+            <rect
+              x="400"
+              y="138"
+              width="16"
+              height="103"
+              rx="4"
+              fill="#2563EB"
+              stroke="#1E40AF"
+              strokeWidth="1.5"
+            />
+            <rect
+              x="385"
+              y="150"
+              width="12"
+              height="79"
+              rx="3.5"
+              fill="#EAB308"
+              stroke="#A16207"
+              strokeWidth="1.5"
+            />
+            <rect
+              x="374"
+              y="164"
+              width="8"
+              height="51"
+              rx="2.5"
+              fill="#16A34A"
+              stroke="#15803D"
+              strokeWidth="1.2"
+            />
 
-            {/* Right Sleeves & Plates */}
-            <rect x="394" y="165" width="12" height="20" rx="3" fill="#71717A" />
-            <rect x="376" y="128" width="16" height="94" rx="5" fill="#E10600" stroke="#990400" strokeWidth="1.5" />
-            <rect x="360" y="138" width="13" height="74" rx="4" fill="#2563EB" stroke="#1D4ED8" strokeWidth="1.5" />
-            <rect x="347" y="148" width="10" height="54" rx="3" fill="#EAB308" stroke="#CA8A04" strokeWidth="1.5" />
-
-            {/* Plate Highlights */}
-            <line x1="133" y1="136" x2="133" y2="214" stroke="#FFFFFF" strokeOpacity="0.28" strokeWidth="2" strokeLinecap="round" />
-            <line x1="381" y1="136" x2="381" y2="214" stroke="#FFFFFF" strokeOpacity="0.28" strokeWidth="2" strokeLinecap="round" />
+            {/* Specular Steel Highlights on 25kg Reds */}
+            <line
+              x1="117"
+              y1="138"
+              x2="117"
+              y2="241"
+              stroke="#FFFFFF"
+              strokeOpacity="0.28"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+            />
+            <line
+              x1="425"
+              y1="138"
+              x2="425"
+              y2="241"
+              stroke="#FFFFFF"
+              strokeOpacity="0.28"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+            />
           </g>
 
-          {/* Bottom Axis Baseline */}
-          <line x1="48" y1="335" x2="472" y2="335" stroke="var(--border-strong)" strokeWidth="1.5" />
-          <text x="54" y="356" fill="var(--text-muted)" fontSize="11" fontFamily="JetBrains Mono, monospace">
-            WK 01
-          </text>
-          <text x="242" y="356" fill="var(--text-muted)" fontSize="11" fontFamily="JetBrains Mono, monospace">
-            OVERLOAD
-          </text>
-          <text x="424" y="356" fill="#FF6B66" fontSize="11" fontWeight="600" fontFamily="JetBrains Mono, monospace">
-            NEW PR
-          </text>
+          {/* Front Depth Layer: Interactive PR Nodes & Minimal Telemetry */}
+          <g style={frontLayerStyle}>
+            <circle cx="144" cy="316" r="4.5" fill="var(--bg-app)" stroke="#E10600" strokeWidth="2.5" />
+            <circle cx="224" cy="270" r="4.5" fill="var(--bg-app)" stroke="#E10600" strokeWidth="2.5" />
+            <circle cx="404" cy="172" r="5" fill="var(--bg-app)" stroke="#FF5C54" strokeWidth="2.5" />
+
+            {/* Pulsing Peak PR */}
+            <circle cx="492" cy="78" r="14" fill="#E10600" opacity="0.2">
+              <animate attributeName="r" values="9;18;9" dur="2.2s" repeatCount="indefinite" />
+              <animate attributeName="opacity" values="0.34;0.04;0.34" dur="2.2s" repeatCount="indefinite" />
+            </circle>
+            <circle cx="492" cy="78" r="6" fill="#FF4D47" stroke="#FFFFFF" strokeWidth="2" />
+
+            {/* Crisp Minimal Callouts (No boxes/cards) */}
+            <text
+              x="442"
+              y="56"
+              fill="var(--text-primary)"
+              fontSize="13"
+              fontWeight="700"
+              fontFamily="JetBrains Mono, monospace"
+            >
+              NEW PR · 220 KG
+            </text>
+            <text
+              x="48"
+              y="376"
+              fill="var(--text-muted)"
+              fontSize="11"
+              fontFamily="JetBrains Mono, monospace"
+            >
+              SET 01 · RPE 7.5
+            </text>
+            <text
+              x="396"
+              y="376"
+              fill="var(--accent-ink)"
+              fontSize="11"
+              fontWeight="600"
+              fontFamily="JetBrains Mono, monospace"
+            >
+              +12.5% EST. 1RM
+            </text>
+          </g>
         </svg>
-
-        {/* Floating Vector Highlight Pills */}
-        <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-2/95 border border-line-strong shadow-[var(--shadow-card)] text-xs font-medium text-ink absolute top-4 left-4 rr-float-slow">
-          <TrendingUp className="w-3.5 h-3.5 text-brand" />
-          <span>1RM Curve</span>
-          <span className="font-mono font-bold text-brand-ink">+12.5%</span>
-        </div>
-
-        <div
-          className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-2/95 border border-line-strong shadow-[var(--shadow-card)] text-xs font-medium text-ink absolute top-4 right-4 rr-float-slow"
-          style={{ animationDelay: '1.2s' }}
-        >
-          <Shield className="w-3.5 h-3.5 text-brand" />
-          <span>Blood Tier VII</span>
-        </div>
-
-        <div className="mt-3 pt-3 border-t border-line flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="inline-flex items-center gap-1.5 text-ink-2 font-medium">
-            <Flame className="w-3.5 h-3.5 text-brand" />
-            <span>Progressive Overload Engine</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-brand-ink font-semibold">
-            <Award className="w-3.5 h-3.5 text-brand" />
-            <span>42 Warrior Badges · Paragon ∞</span>
-          </span>
-        </div>
       </div>
     </div>
   );
