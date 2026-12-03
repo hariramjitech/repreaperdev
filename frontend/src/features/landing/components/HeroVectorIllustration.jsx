@@ -1,19 +1,63 @@
 import React, { useRef, useState } from 'react';
 
+const PLATES = [
+  {
+    id: '25',
+    weight: '25 KG',
+    label: 'REAPER RED',
+    rim: '#E10600',
+    rimDark: '#8F0400',
+    rimLight: '#FF5C54',
+    glow: 'rgba(225, 6, 0, 0.28)',
+  },
+  {
+    id: '20',
+    weight: '20 KG',
+    label: 'IRON BLUE',
+    rim: '#2563EB',
+    rimDark: '#1E3A8A',
+    rimLight: '#60A5FA',
+    glow: 'rgba(37, 99, 235, 0.26)',
+  },
+  {
+    id: '15',
+    weight: '15 KG',
+    label: 'GLADIATOR GOLD',
+    rim: '#EAB308',
+    rimDark: '#854D0E',
+    rimLight: '#FDE047',
+    glow: 'rgba(234, 179, 8, 0.24)',
+  },
+  {
+    id: '50',
+    weight: '50 KG',
+    label: 'PARAGON OBSIDIAN',
+    rim: '#27272A',
+    rimDark: '#09090B',
+    rimLight: '#E10600',
+    glow: 'rgba(225, 6, 0, 0.34)',
+  },
+];
+
+const BOLT_ANGLES = [0, 60, 120, 180, 240, 300];
+
 /**
- * Seamless, mouse-interactive vector centerpiece for RepReaper.
- * No card container or borders — blends directly into the hero canvas
- * with cursor-driven 3D parallax depth and a subtle crimson spotlight.
+ * Seamless, mouse-interactive calibrated competition plate + RepReaper emblem.
+ * Tilts in 3D with cursor movement, rotates its machined hub, and cycles plate weights on click.
  */
 export const HeroVectorIllustration = () => {
   const containerRef = useRef(null);
   const [pointer, setPointer] = useState({ x: 0, y: 0, active: false });
+  const [plateIdx, setPlateIdx] = useState(0);
+  const [pulseKey, setPulseKey] = useState(0);
+
+  const plate = PLATES[plateIdx];
 
   const handleMouseMove = (e) => {
     const rect = containerRef.current?.getBoundingClientRect();
     if (!rect) return;
-    const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2; // -1 to 1
-    const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2; // -1 to 1
+    const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+    const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
     setPointer({ x: nx, y: ny, active: true });
   };
 
@@ -21,295 +65,269 @@ export const HeroVectorIllustration = () => {
     setPointer({ x: 0, y: 0, active: false });
   };
 
+  const handleCyclePlate = () => {
+    setPlateIdx((prev) => (prev + 1) % PLATES.length);
+    setPulseKey((k) => k + 1);
+  };
+
   const tiltStyle = {
-    transform: `perspective(900px) rotateY(${pointer.x * 7}deg) rotateX(${-pointer.y * 6}deg)`,
+    transform: `perspective(950px) rotateY(${pointer.x * 11}deg) rotateX(${-pointer.y * 10}deg) scale(${pointer.active ? 1.025 : 1})`,
     transition: pointer.active
-      ? 'transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1)'
-      : 'transform 500ms cubic-bezier(0.2, 0.8, 0.2, 1)',
+      ? 'transform 110ms cubic-bezier(0.2, 0.8, 0.2, 1)'
+      : 'transform 520ms cubic-bezier(0.2, 0.8, 0.2, 1)',
   };
 
-  const deepLayerStyle = {
-    transform: `translate3d(${pointer.x * -14}px, ${pointer.y * -10}px, 0)`,
-    transition: pointer.active ? 'transform 120ms ease-out' : 'transform 500ms ease-out',
-  };
-
-  const frontLayerStyle = {
-    transform: `translate3d(${pointer.x * 16}px, ${pointer.y * 12}px, 0)`,
-    transition: pointer.active ? 'transform 120ms ease-out' : 'transform 500ms ease-out',
-  };
+  const hubSpinDeg = pointer.active ? pointer.x * 18 + pointer.y * 10 : 0;
 
   return (
     <div
       ref={containerRef}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      className="relative w-full max-w-[560px] mx-auto select-none cursor-crosshair py-4"
+      onClick={handleCyclePlate}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handleCyclePlate();
+        }
+      }}
+      aria-label={`Interactive ${plate.weight} competition plate. Click to cycle plate weight.`}
+      className="relative w-full max-w-[460px] mx-auto select-none cursor-pointer group focus:outline-none"
     >
-      {/* Cursor-following seamless crimson aura */}
+      {/* Seamless cursor-reactive aura */}
       <div
-        className="pointer-events-none absolute inset-0 rounded-full blur-3xl transition-opacity duration-300"
+        className="pointer-events-none absolute inset-2 rounded-full blur-3xl transition-all duration-500"
         style={{
-          opacity: pointer.active ? 0.95 : 0.65,
-          transform: `translate3d(${pointer.x * 28}px, ${pointer.y * 24}px, 0)`,
-          background:
-            'radial-gradient(circle at 55% 48%, rgba(225, 6, 0, 0.24) 0%, rgba(225, 6, 0, 0.06) 46%, transparent 72%)',
+          transform: `translate3d(${pointer.x * 26}px, ${pointer.y * 22}px, 0)`,
+          background: `radial-gradient(circle, ${plate.glow} 0%, transparent 70%)`,
         }}
         aria-hidden="true"
       />
 
       <div style={tiltStyle} className="relative">
         <svg
-          viewBox="0 0 540 410"
+          viewBox="0 0 440 440"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
           className="w-full h-auto block overflow-visible"
-          role="img"
-          aria-label="Interactive RepReaper Olympic barbell and progressive overload vector"
         >
           <defs>
-            <linearGradient id="rrIronRed" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#E10600" />
-              <stop offset="55%" stopColor="#FF4D47" />
-              <stop offset="100%" stopColor="#B80500" />
-            </linearGradient>
+            <radialGradient id="rrPlateBody" cx="38%" cy="32%" r="68%">
+              <stop offset="0%" stopColor={plate.rimLight} stopOpacity="0.95" />
+              <stop offset="48%" stopColor={plate.rim} />
+              <stop offset="100%" stopColor={plate.rimDark} />
+            </radialGradient>
 
-            <linearGradient id="rrOverloadFill" x1="0" y1="120" x2="0" y2="355" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#E10600" stopOpacity="0.22" />
-              <stop offset="100%" stopColor="#E10600" stopOpacity="0" />
-            </linearGradient>
-
-            <linearGradient id="rrBarSteel" x1="0%" y1="0%" x2="0%" y2="100%">
+            <radialGradient id="rrSteelHub" cx="40%" cy="35%" r="65%">
               <stop offset="0%" stopColor="#F4F4F5" />
               <stop offset="45%" stopColor="#A1A1AA" />
-              <stop offset="100%" stopColor="#52525B" />
-            </linearGradient>
+              <stop offset="85%" stopColor="#52525B" />
+              <stop offset="100%" stopColor="#27272A" />
+            </radialGradient>
 
-            <filter id="rrCurveGlow" x="-20%" y="-20%" width="140%" height="140%">
-              <feGaussianBlur stdDeviation="4.5" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
+            <radialGradient id="rrBarHole" cx="50%" cy="50%" r="50%">
+              <stop offset="60%" stopColor="#09090B" />
+              <stop offset="100%" stopColor="#27272A" />
+            </radialGradient>
+
+            <path
+              id="rrTopArc"
+              d="M 88 220 A 132 132 0 0 1 352 220"
+              fill="none"
+            />
+            <path
+              id="rrBottomArc"
+              d="M 352 220 A 132 132 0 0 1 88 220"
+              fill="none"
+            />
           </defs>
 
-          {/* Back Depth Layer: Subtle Reference Arcs & Ruler Lines */}
-          <g style={deepLayerStyle}>
+          {/* Outer Kinetic Shockwave Rings (expand on click) */}
+          <circle
+            key={`wave-${pulseKey}`}
+            cx="220"
+            cy="220"
+            r="176"
+            stroke={plate.rimLight}
+            strokeWidth="2"
+            opacity="0"
+          >
+            <animate
+              attributeName="r"
+              from="176"
+              to="216"
+              dur="0.7s"
+              begin="0s"
+              fill="freeze"
+            />
+            <animate
+              attributeName="opacity"
+              from="0.65"
+              to="0"
+              dur="0.7s"
+              begin="0s"
+              fill="freeze"
+            />
+          </circle>
+
+          {/* Ambient Outer Orbit Ticks */}
+          <circle
+            cx="220"
+            cy="220"
+            r="202"
+            stroke="var(--border-strong)"
+            strokeWidth="1"
+            strokeDasharray="2 10"
+            opacity="0.7"
+          >
+            <animateTransform
+              attributeName="transform"
+              type="rotate"
+              from="0 220 220"
+              to="360 220 220"
+              dur="45s"
+              repeatCount="indefinite"
+            />
+          </circle>
+
+          {/* Drop Shadow */}
+          <ellipse cx="220" cy="404" rx="126" ry="12" fill="#000000" opacity="0.28" />
+
+          {/* Main Competition Plate Body */}
+          <circle
+            cx="220"
+            cy="220"
+            r="174"
+            fill="url(#rrPlateBody)"
+            stroke={plate.rimDark}
+            strokeWidth="4"
+          />
+
+          {/* Machined Outer Lip & Grip Groove */}
+          <circle
+            cx="220"
+            cy="220"
+            r="164"
+            stroke="#FFFFFF"
+            strokeOpacity="0.22"
+            strokeWidth="1.5"
+          />
+          <circle
+            cx="220"
+            cy="220"
+            r="150"
+            stroke="#000000"
+            strokeOpacity="0.35"
+            strokeWidth="6"
+          />
+          <circle
+            cx="220"
+            cy="220"
+            r="146"
+            stroke="#FFFFFF"
+            strokeOpacity="0.14"
+            strokeWidth="1"
+          />
+
+          {/* Curved Embossed Plate Typography */}
+          <text
+            fill="#FFFFFF"
+            fillOpacity="0.92"
+            fontSize="16"
+            fontWeight="800"
+            fontFamily="Orbitron, Inter, sans-serif"
+            letterSpacing="4"
+          >
+            <textPath href="#rrTopArc" startOffset="50%" textAnchor="middle">
+              REPREAPER · {plate.weight}
+            </textPath>
+          </text>
+
+          <text
+            fill="#FFFFFF"
+            fillOpacity="0.72"
+            fontSize="11"
+            fontWeight="600"
+            fontFamily="JetBrains Mono, monospace"
+            letterSpacing="3"
+          >
+            <textPath href="#rrBottomArc" startOffset="50%" textAnchor="middle">
+              CALIBRATED · {plate.label}
+            </textPath>
+          </text>
+
+          {/* Rotating Machined Steel Center Hub (follows mouse) */}
+          <g
+            style={{
+              transform: `rotate(${hubSpinDeg}deg)`,
+              transformOrigin: '220px 220px',
+              transition: pointer.active ? 'transform 140ms ease-out' : 'transform 500ms ease-out',
+            }}
+          >
             <circle
-              cx="275"
-              cy="190"
-              r="146"
-              stroke="var(--border-strong)"
+              cx="220"
+              cy="220"
+              r="94"
+              fill="url(#rrSteelHub)"
+              stroke="#18181B"
+              strokeWidth="3"
+            />
+            <circle
+              cx="220"
+              cy="220"
+              r="84"
+              stroke="#FFFFFF"
+              strokeOpacity="0.35"
               strokeWidth="1"
-              strokeDasharray="3 9"
-              opacity="0.55"
+              strokeDasharray="18 8"
+            />
+
+            {/* 6 Steel Hex Bolts */}
+            {BOLT_ANGLES.map((deg) => {
+              const rad = (deg * Math.PI) / 180;
+              const bx = 220 + Math.cos(rad) * 68;
+              const by = 220 + Math.sin(rad) * 68;
+              return (
+                <g key={deg}>
+                  <circle cx={bx} cy={by} r="7.5" fill="#18181B" />
+                  <circle cx={bx} cy={by} r="5.5" fill="#D4D4D8" />
+                  <circle cx={bx} cy={by} r="2.2" fill="#3F3F46" />
+                </g>
+              );
+            })}
+
+            {/* Center 50mm Olympic Sleeve Bore */}
+            <circle
+              cx="220"
+              cy="220"
+              r="40"
+              fill="url(#rrBarHole)"
+              stroke="#52525B"
+              strokeWidth="3"
             />
             <circle
-              cx="275"
-              cy="190"
-              r="112"
-              stroke="var(--accent-border)"
-              strokeWidth="1.2"
-              strokeDasharray="44 120"
-              strokeLinecap="round"
-            >
-              <animateTransform
-                attributeName="transform"
-                type="rotate"
-                from="0 275 190"
-                to="360 275 190"
-                dur="40s"
-                repeatCount="indefinite"
-              />
-            </circle>
+              cx="220"
+              cy="220"
+              r="34"
+              stroke={plate.rimLight}
+              strokeWidth="1.5"
+              strokeOpacity="0.55"
+            />
 
-            {/* Minimalist Overload Trajectory */}
+            {/* Reaper Scythe / Blade Crest inside Hub */}
             <path
-              d="M 44 342 C 118 336, 162 302, 224 270 C 282 240, 344 226, 404 172 C 440 139, 466 108, 492 78 L 492 352 L 44 352 Z"
-              fill="url(#rrOverloadFill)"
+              d="M 205 234 L 224 202 C 231 196, 241 197, 244 203 C 236 204, 230 209, 226 216 L 214 236 Z"
+              fill={plate.rimLight}
             />
-            <path
-              d="M 44 342 C 118 336, 162 302, 224 270 C 282 240, 344 226, 404 172 C 440 139, 466 108, 492 78"
-              stroke="url(#rrIronRed)"
-              strokeWidth="2.8"
-              strokeLinecap="round"
-              filter="url(#rrCurveGlow)"
-            />
-          </g>
-
-          {/* Mid Layer: Loaded Olympic Barbell */}
-          <g>
-            {/* Bar Shadow */}
-            <ellipse cx="275" cy="248" rx="150" ry="12" fill="#000000" opacity="0.22" />
-
-            {/* Steel Shaft */}
-            <rect x="68" y="184" width="414" height="11" rx="5.5" fill="url(#rrBarSteel)" />
-            {/* Center Knurl */}
-            <rect x="232" y="183" width="86" height="13" rx="2" fill="#18181B" opacity="0.72" />
-            <line
-              x1="242"
-              y1="189.5"
-              x2="308"
-              y2="189.5"
-              stroke="#E10600"
-              strokeWidth="2"
-              strokeDasharray="3 4"
-            />
-
-            {/* Left Sleeves & Calibrated Plates */}
-            <rect x="94" y="178" width="14" height="23" rx="3" fill="#71717A" />
-            <rect
-              x="111"
-              y="128"
-              width="20"
-              height="123"
-              rx="5"
-              fill="#E10600"
-              stroke="#8F0400"
-              strokeWidth="1.5"
-            />
-            <rect
-              x="134"
-              y="138"
-              width="16"
-              height="103"
-              rx="4"
-              fill="#2563EB"
-              stroke="#1E40AF"
-              strokeWidth="1.5"
-            />
-            <rect
-              x="153"
-              y="150"
-              width="12"
-              height="79"
-              rx="3.5"
-              fill="#EAB308"
-              stroke="#A16207"
-              strokeWidth="1.5"
-            />
-            <rect
-              x="168"
-              y="164"
-              width="8"
-              height="51"
-              rx="2.5"
-              fill="#16A34A"
-              stroke="#15803D"
-              strokeWidth="1.2"
-            />
-
-            {/* Right Sleeves & Calibrated Plates */}
-            <rect x="442" y="178" width="14" height="23" rx="3" fill="#71717A" />
-            <rect
-              x="419"
-              y="128"
-              width="20"
-              height="123"
-              rx="5"
-              fill="#E10600"
-              stroke="#8F0400"
-              strokeWidth="1.5"
-            />
-            <rect
-              x="400"
-              y="138"
-              width="16"
-              height="103"
-              rx="4"
-              fill="#2563EB"
-              stroke="#1E40AF"
-              strokeWidth="1.5"
-            />
-            <rect
-              x="385"
-              y="150"
-              width="12"
-              height="79"
-              rx="3.5"
-              fill="#EAB308"
-              stroke="#A16207"
-              strokeWidth="1.5"
-            />
-            <rect
-              x="374"
-              y="164"
-              width="8"
-              height="51"
-              rx="2.5"
-              fill="#16A34A"
-              stroke="#15803D"
-              strokeWidth="1.2"
-            />
-
-            {/* Specular Steel Highlights on 25kg Reds */}
-            <line
-              x1="117"
-              y1="138"
-              x2="117"
-              y2="241"
-              stroke="#FFFFFF"
-              strokeOpacity="0.28"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-            />
-            <line
-              x1="425"
-              y1="138"
-              x2="425"
-              y2="241"
-              stroke="#FFFFFF"
-              strokeOpacity="0.28"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-            />
-          </g>
-
-          {/* Front Depth Layer: Interactive PR Nodes & Minimal Telemetry */}
-          <g style={frontLayerStyle}>
-            <circle cx="144" cy="316" r="4.5" fill="var(--bg-app)" stroke="#E10600" strokeWidth="2.5" />
-            <circle cx="224" cy="270" r="4.5" fill="var(--bg-app)" stroke="#E10600" strokeWidth="2.5" />
-            <circle cx="404" cy="172" r="5" fill="var(--bg-app)" stroke="#FF5C54" strokeWidth="2.5" />
-
-            {/* Pulsing Peak PR */}
-            <circle cx="492" cy="78" r="14" fill="#E10600" opacity="0.2">
-              <animate attributeName="r" values="9;18;9" dur="2.2s" repeatCount="indefinite" />
-              <animate attributeName="opacity" values="0.34;0.04;0.34" dur="2.2s" repeatCount="indefinite" />
-            </circle>
-            <circle cx="492" cy="78" r="6" fill="#FF4D47" stroke="#FFFFFF" strokeWidth="2" />
-
-            {/* Crisp Minimal Callouts (No boxes/cards) */}
-            <text
-              x="442"
-              y="56"
-              fill="var(--text-primary)"
-              fontSize="13"
-              fontWeight="700"
-              fontFamily="JetBrains Mono, monospace"
-            >
-              NEW PR · 220 KG
-            </text>
-            <text
-              x="48"
-              y="376"
-              fill="var(--text-muted)"
-              fontSize="11"
-              fontFamily="JetBrains Mono, monospace"
-            >
-              SET 01 · RPE 7.5
-            </text>
-            <text
-              x="396"
-              y="376"
-              fill="var(--accent-ink)"
-              fontSize="11"
-              fontWeight="600"
-              fontFamily="JetBrains Mono, monospace"
-            >
-              +12.5% EST. 1RM
-            </text>
           </g>
         </svg>
+
+        {/* Subtle interactive hint */}
+        <p className="mt-1 text-center text-[11px] font-mono tracking-wider text-muted group-hover:text-ink-2 transition-colors">
+          MOVE CURSOR · CLICK PLATE TO LOAD ({plate.weight})
+        </p>
       </div>
     </div>
   );
