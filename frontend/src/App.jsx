@@ -46,7 +46,7 @@ export function App() {
           Skip to main content
         </a>
         <Navbar />
-        <main id="main-content" tabIndex={-1} className={`flex-1 outline-none w-full ${showSidebar ? 'lg:pl-60' : ''}`}>
+        <main id="main-content" tabIndex={-1} className={`flex-1 outline-none w-full min-w-0 ${showSidebar ? 'lg:pl-64' : ''}`}>
           <ErrorBoundary>
             <Routes>
           {/* Public Landing Page */}

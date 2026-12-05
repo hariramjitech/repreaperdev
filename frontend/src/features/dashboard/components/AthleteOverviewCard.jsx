@@ -84,7 +84,7 @@ export function AthleteOverviewCard({
               {athleteName}
             </h1>
 
-            <div className="flex items-center gap-3 text-xs text-ink-2 mt-0.5 tabular-nums">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-ink-2 mt-1 tabular-nums">
               <span>
                 <strong className="text-ink font-semibold">{formatXp(xp)}</strong> total
               </span>

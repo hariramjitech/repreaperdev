@@ -5,3 +5,4 @@ export { PageHeader } from './PageHeader';
 export { Tabs } from './Tabs';
 export { StatCard, EmptyState, Skeleton } from './StatCard';
 export { Input, Select } from './Input';
+export { default as KineticGrid } from './kinetic-grid';

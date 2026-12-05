@@ -106,12 +106,12 @@ export const Navbar = () => {
   return (
     <>
       {useSidebar && (
-        <aside className="hidden lg:flex fixed inset-y-0 left-0 z-40 w-60 flex-col bg-surface border-r border-line">
-          <div className="h-[60px] px-4 flex items-center justify-between border-b border-line shrink-0">
-            <Link to="/dashboard" className="flex items-center">
-              <BrandLogo iconSize={24} wordmarkClassName="h-6" />
+        <aside className="hidden lg:flex fixed inset-y-0 left-0 z-40 w-64 flex-col bg-surface border-r border-line">
+          <div className="h-[60px] px-4 flex items-center justify-between gap-3 border-b border-line shrink-0">
+            <Link to="/dashboard" className="flex items-center min-w-0 rounded-md focus-visible:outline-offset-4">
+              <BrandLogo iconSize={22} wordmarkClassName="h-5" />
             </Link>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
               <ThemeToggle />
               <NotificationBell align="left" />
             </div>

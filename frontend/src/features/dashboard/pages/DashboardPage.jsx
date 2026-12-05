@@ -362,7 +362,7 @@ export const DashboardPage = () => {
           <button
             type="button"
             onClick={() => setRankModalTab('ALLOCATION')}
-            className="text-left cursor-pointer"
+            className="w-full h-full text-left cursor-pointer rounded-xl"
           >
             <StatCard
               label={`Daily ${dailyBudget?.currency || (isXpMaxed ? 'Blood' : 'XP')}`}
@@ -374,6 +374,7 @@ export const DashboardPage = () => {
               sublabel="View daily allocation & simulator"
               icon={Flame}
               highlight
+              className="h-full"
             />
           </button>
 
@@ -386,15 +387,16 @@ export const DashboardPage = () => {
                 : 'Daily training targets'
             }
             icon={Target}
+            className="h-full"
           />
 
-          <Link to="/overload" className="block">
+          <Link to="/overload" className="block h-full rounded-xl">
             <StatCard
               label="Personal records"
               value={personalRecords.length}
               sublabel="View strength overload →"
               icon={TrendingUp}
-              className="hover:border-line-strong transition-colors"
+              className="h-full hover:border-line-strong transition-colors"
             />
           </Link>
         </div>
