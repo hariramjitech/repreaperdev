@@ -343,38 +343,53 @@ async function awardProgressionXpInTransaction({
  * Protected against multiple claims within the same calendar day.
  */
 async function claimSanctuaryOfRest(userId, timezone) {
-  if (!timezone) {
-    const profileForTz = await ProfileModel.findOne({ userId }).select('timezone').lean();
-    timezone = profileForTz?.timezone || 'UTC';
+  const session = await mongoose.startSession();
+  let result;
+  let now;
+
+  try {
+    await session.withTransaction(async () => {
+      const profile = await bindSession(ProfileModel.findOne({ userId }), session);
+      if (!profile) {
+        throw ApiError.notFound('Profile not found');
+      }
+
+      const effectiveTimezone = timezone || profile.timezone || 'UTC';
+      now = new Date();
+      const todayKey = getLocalDateKey(now, effectiveTimezone);
+
+      if (
+        profile.recoveryXpClaimedAt &&
+        getLocalDateKey(profile.recoveryXpClaimedAt, effectiveTimezone) === todayKey
+      ) {
+        throw ApiError.badRequest(
+          'Sanctuary of Rest recovery progression has already been claimed today.'
+        );
+      }
+
+      const claimSourceId = new mongoose.Types.ObjectId();
+      result = await awardProgressionXp({
+        userId,
+        sourceType: 'REST_DAY_ADHERENCE',
+        sourceId: claimSourceId,
+        xpDelta: XP_CONSTANTS.REST_DAY_XP,
+        timezone: effectiveTimezone,
+        metadata: {
+          claimDate: now.toISOString(),
+          action: 'SANCTUARY_OF_REST_CLAIM',
+        },
+        session,
+      });
+
+      await ProfileModel.updateOne(
+        { _id: profile._id },
+        { $set: { recoveryXpClaimedAt: now } },
+        { session }
+      );
+    });
+  } finally {
+    await session.endSession();
   }
-
-  const profile = await ProfileModel.findOne({ userId });
-  if (!profile) {
-    throw ApiError.notFound('Profile not found');
-  }
-
-  const now = new Date();
-  const todayKey = getLocalDateKey(now, timezone);
-
-  if (profile.recoveryXpClaimedAt && getLocalDateKey(profile.recoveryXpClaimedAt, timezone) === todayKey) {
-    throw ApiError.badRequest('Sanctuary of Rest recovery progression has already been claimed today.');
-  }
-
-  const fakeId = new (require('mongoose').Types.ObjectId)();
-  const result = await awardProgressionXp({
-    userId,
-    sourceType: 'REST_DAY_ADHERENCE',
-    sourceId: fakeId,
-    xpDelta: XP_CONSTANTS.REST_DAY_XP,
-    timezone,
-    metadata: {
-      claimDate: now.toISOString(),
-      action: 'SANCTUARY_OF_REST_CLAIM',
-    },
-  });
-
-  profile.recoveryXpClaimedAt = now;
-  await profile.save();
 
   return {
     xpGranted: result.xpGranted,

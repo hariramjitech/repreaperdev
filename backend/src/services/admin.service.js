@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { UserModel } = require('../models/user.model');
+const { UserModel, UserRoles } = require('../models/user.model');
 const { ProfileModel } = require('../models/profile.model');
 const { clerkClient } = require('../middleware/auth.middleware');
 const { WorkoutSessionModel } = require('../models/workoutSession.model');
@@ -18,7 +18,7 @@ const {
 const ApiError = require('../utils/ApiError');
 const { parsePagination } = require('../utils/pagination');
 const { escapeRegex } = require('./exercise/exerciseSearch.helper');
-const { cascadeDeleteUser } = require('./userDeletion.service');
+const { cascadeDeleteUser, isProtectedSuperAdminUser } = require('./userDeletion.service');
 const config = require('../config/env');
 
 /**
@@ -148,9 +148,23 @@ async function updateUserRole(adminUserId, targetUserId, newRole, reason, ipAddr
 /**
  * Admin: suspends or activates user account with audit log.
  */
-async function updateUserStatus(adminUserId, targetUserId, newStatus, reason, ipAddress) {
+async function updateUserStatus(adminUserId, targetUserId, newStatus, reason, ipAddress, options = {}) {
+  if (String(adminUserId) === String(targetUserId)) {
+    throw ApiError.badRequest('Administrators cannot update their own account status.');
+  }
+
   const user = await UserModel.findById(targetUserId);
   if (!user) throw ApiError.notFound('User not found');
+
+  let actorRole = options.actorRole;
+  if (!actorRole && adminUserId) {
+    const actor = await UserModel.findById(adminUserId);
+    actorRole = actor?.role;
+  }
+
+  if (isProtectedSuperAdminUser(user) && actorRole !== UserRoles.SUPER_ADMIN) {
+    throw ApiError.forbidden('Only Super Admins can update a Super Admin account status.');
+  }
 
   const beforeStatus = user.status;
   user.status = newStatus;
@@ -446,9 +460,20 @@ async function getUserDetails(targetUserId) {
 /**
  * Admin: Send a Clerk invitation email and create a pending invitation record.
  */
-async function inviteMember(adminUserId, data, ipAddress) {
+async function inviteMember(adminUserId, data, ipAddress, options = {}) {
   const { email, firstName, lastName, role = 'ATHLETE' } = data;
   if (!email) throw ApiError.badRequest('Email is required');
+
+  if (role === UserRoles.ADMIN || role === UserRoles.SUPER_ADMIN) {
+    let actorRole = options.actorRole;
+    if (!actorRole && adminUserId) {
+      const actor = await UserModel.findById(adminUserId);
+      actorRole = actor?.role;
+    }
+    if (actorRole !== UserRoles.SUPER_ADMIN) {
+      throw ApiError.forbidden('Only Super Admins can invite Admin or Super Admin users.');
+    }
+  }
 
   const normalizedEmail = email.toLowerCase().trim();
   const existing = await UserModel.findOne({ email: normalizedEmail });
@@ -471,15 +496,23 @@ async function inviteMember(adminUserId, data, ipAddress) {
   const invitationId = invitation.id;
   const syntheticClerkId = `inv_${invitationId}`;
 
-  const user = await UserModel.create({
-    clerkId: syntheticClerkId,
-    clerkInvitationId: invitationId,
-    email: normalizedEmail,
-    firstName: firstName?.trim() || '',
-    lastName: lastName?.trim() || '',
-    role,
-    status: 'PENDING_INVITATION',
-  });
+  let user;
+  try {
+    user = await UserModel.create({
+      clerkId: syntheticClerkId,
+      clerkInvitationId: invitationId,
+      email: normalizedEmail,
+      firstName: firstName?.trim() || '',
+      lastName: lastName?.trim() || '',
+      role,
+      status: 'PENDING_INVITATION',
+    });
+  } catch (createErr) {
+    if (clerkClient?.invitations?.revokeInvitation) {
+      await clerkClient.invitations.revokeInvitation(invitationId).catch(() => {});
+    }
+    throw createErr;
+  }
 
   await AuditLogModel.create({
     actorId: adminUserId,

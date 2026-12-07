@@ -1,7 +1,7 @@
 const asyncHandler = require('../utils/asyncHandler');
 const ApiResponse = require('../utils/ApiResponse');
 const ApiError = require('../utils/ApiError');
-const { UserModel, UserRoles } = require('../models/user.model');
+const { UserModel, UserRoles, UserStatuses } = require('../models/user.model');
 const { ProfileModel } = require('../models/profile.model');
 const {
   getClerkClientForRequest,
@@ -15,6 +15,18 @@ const config = require('../config/env');
 
 function enrichProfile(profile) {
   return buildEnrichedProfilePayload(profile);
+}
+
+function resolveValidTimezone(rawTimezone, fallback = 'UTC') {
+  if (typeof rawTimezone !== 'string') return fallback;
+  const trimmed = rawTimezone.trim();
+  if (!trimmed) return fallback;
+  try {
+    Intl.DateTimeFormat(undefined, { timeZone: trimmed });
+    return trimmed;
+  } catch {
+    return fallback;
+  }
 }
 
 /**
@@ -108,6 +120,13 @@ const syncUser = asyncHandler(async (req, res) => {
     }
   }
 
+  if (user.status === UserStatuses.SUSPENDED) {
+    throw ApiError.forbidden('Your account has been suspended. Please contact support.', 'ACCOUNT_SUSPENDED');
+  }
+  if (user.status === UserStatuses.DELETED) {
+    throw ApiError.forbidden('This account is no longer active.', 'ACCOUNT_DELETED');
+  }
+
   user.email = primaryEmail || user.email;
   user.firstName = firstName || user.firstName;
   user.lastName = lastName || user.lastName;
@@ -135,7 +154,7 @@ const syncUser = asyncHandler(async (req, res) => {
       clerkId,
       displayName: defaultDisplayName,
       avatarUrl: imageUrl,
-      timezone: (body.timezone && typeof body.timezone === 'string') ? body.timezone.trim() : 'UTC',
+      timezone: resolveValidTimezone(body.timezone, 'UTC'),
       reaperRank: 'TRAINEE',
       currentLevel: 1,
       totalXp: 0,
@@ -146,16 +165,10 @@ const syncUser = asyncHandler(async (req, res) => {
       profile.avatarUrl = imageUrl;
       profileModified = true;
     }
-    if (body.timezone && typeof body.timezone === 'string') {
-      try {
-        Intl.DateTimeFormat(undefined, { timeZone: body.timezone.trim() });
-        if (profile.timezone !== body.timezone.trim()) {
-          profile.timezone = body.timezone.trim();
-          profileModified = true;
-        }
-      } catch {
-        // ignore invalid timezone
-      }
+    const validTimezone = resolveValidTimezone(body.timezone, null);
+    if (validTimezone && profile.timezone !== validTimezone) {
+      profile.timezone = validTimezone;
+      profileModified = true;
     }
     if (profileModified) {
       await profile.save();

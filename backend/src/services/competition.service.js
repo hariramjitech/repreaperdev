@@ -1,12 +1,30 @@
+const mongoose = require('mongoose');
 const { CompetitionModel } = require('../models/competition.model');
 const { CompetitionParticipantModel } = require('../models/competitionParticipant.model');
 const { CompetitionSubmissionModel } = require('../models/competitionSubmission.model');
 const { WorkoutSessionModel } = require('../models/workoutSession.model');
 const { ProfileModel } = require('../models/profile.model');
+const { UserModel, UserRoles } = require('../models/user.model');
 const { calculateSubmissionScore } = require('./scoring.service');
 const ApiError = require('../utils/ApiError');
 const { hashPasscode, verifyPasscode } = require('../utils/passcode');
 const { parsePagination } = require('../utils/pagination');
+
+async function assertCompetitionReviewAccess(competition, reviewerId, reviewerRole) {
+  let effectiveRole = reviewerRole;
+  if (!effectiveRole && reviewerId) {
+    const reviewer = await UserModel.findById(reviewerId).select('role').lean();
+    effectiveRole = reviewer?.role;
+  }
+
+  if (effectiveRole === UserRoles.ADMIN || effectiveRole === UserRoles.SUPER_ADMIN) {
+    return;
+  }
+
+  if (!reviewerId || !competition.organizerId || String(competition.organizerId) !== String(reviewerId)) {
+    throw ApiError.forbidden('Only the competition organizer or an admin can review this competition.');
+  }
+}
 
 /**
  * Lists public competitions with filtering and pagination.
@@ -142,23 +160,36 @@ async function joinCompetition(competitionId, userId, passcode) {
     if (existing.status === 'DISQUALIFIED') {
       throw ApiError.forbidden('You have been disqualified from this competition.');
     }
-    existing.status = 'REGISTERED';
-    await existing.save();
-    await CompetitionModel.updateOne({ _id: competitionId }, { $inc: { participantsCount: 1 } });
-    return existing;
   }
 
-  const participant = await CompetitionParticipantModel.create({
-    competitionId,
-    userId,
-    status: 'REGISTERED',
-    currentScore: 0,
-  });
+  const slotReserved = await CompetitionModel.findOneAndUpdate(
+    { _id: competitionId, participantsCount: { $lt: competition.participantLimit } },
+    { $inc: { participantsCount: 1 } },
+    { new: true }
+  );
+  if (!slotReserved) {
+    throw ApiError.badRequest('Competition has reached its maximum participant limit.');
+  }
 
-  // Increment participant count atomically
-  await CompetitionModel.updateOne({ _id: competitionId }, { $inc: { participantsCount: 1 } });
+  try {
+    if (existing) {
+      existing.status = 'REGISTERED';
+      await existing.save();
+      return existing;
+    }
 
-  return participant;
+    const participant = await CompetitionParticipantModel.create({
+      competitionId,
+      userId,
+      status: 'REGISTERED',
+      currentScore: 0,
+    });
+
+    return participant;
+  } catch (err) {
+    await CompetitionModel.updateOne({ _id: competitionId, participantsCount: { $gt: 0 } }, { $inc: { participantsCount: -1 } }).catch(() => {});
+    throw err;
+  }
 }
 
 /**
@@ -173,15 +204,28 @@ async function submitEntry(competitionId, userId, data) {
   ]);
 
   if (!competition) throw ApiError.notFound('Competition not found');
+  if (competition.status !== 'ACTIVE') {
+    throw ApiError.badRequest('Submissions are only accepted for active competitions.');
+  }
   if (!participant) throw ApiError.badRequest('You must be a registered participant to submit entries');
   if (!workout) throw ApiError.notFound('Completed workout session not found or does not belong to you');
 
-  // Prevent duplicate submission of the same workout
-  const duplicate = await CompetitionSubmissionModel.findOne({
+  const workoutTimestamp = new Date(
+    workout.completedAt || workout.endedAt || workout.startedAt || workout.createdAt || Date.now()
+  );
+  if (competition.startAt && workoutTimestamp < new Date(competition.startAt)) {
+    throw ApiError.badRequest('Workout session occurred before the competition start date.');
+  }
+  if (competition.endAt && workoutTimestamp > new Date(competition.endAt)) {
+    throw ApiError.badRequest('Workout session occurred after the competition end date.');
+  }
+
+  // Prevent duplicate submission of the same workout unless previously REJECTED
+  const existingSubmission = await CompetitionSubmissionModel.findOne({
     competitionId,
     workoutSessionId: data.workoutSessionId,
   });
-  if (duplicate) {
+  if (existingSubmission && existingSubmission.status !== 'REJECTED') {
     throw ApiError.conflict('This workout session has already been submitted to this competition.');
   }
 
@@ -194,59 +238,117 @@ async function submitEntry(competitionId, userId, data) {
     isFemale: athleteProfile?.gender === 'FEMALE',
   });
 
-  const submission = await CompetitionSubmissionModel.create({
-    competitionId,
-    userId,
-    workoutSessionId: data.workoutSessionId,
-    scoreCalculated: score,
-    proofVideoUrl: data.proofVideoUrl || null,
-    proofNotes: data.proofNotes || '',
-    status: 'PENDING_VERIFICATION',
-  });
+  if (existingSubmission && existingSubmission.status === 'REJECTED') {
+    existingSubmission.scoreCalculated = score;
+    existingSubmission.proofVideoUrl = data.proofVideoUrl || null;
+    existingSubmission.proofNotes = data.proofNotes || '';
+    existingSubmission.status = 'PENDING_VERIFICATION';
+    existingSubmission.reviewedBy = null;
+    existingSubmission.reviewNotes = '';
+    existingSubmission.reviewedAt = null;
+    existingSubmission.submittedAt = new Date();
+    await existingSubmission.save();
+    return existingSubmission;
+  }
 
-  return submission;
+  try {
+    const submission = await CompetitionSubmissionModel.create({
+      competitionId,
+      userId,
+      workoutSessionId: data.workoutSessionId,
+      scoreCalculated: score,
+      proofVideoUrl: data.proofVideoUrl || null,
+      proofNotes: data.proofNotes || '',
+      status: 'PENDING_VERIFICATION',
+    });
+
+    return submission;
+  } catch (err) {
+    if (err?.code === 11000) {
+      throw ApiError.conflict('This workout session has already been submitted to this competition.');
+    }
+    throw err;
+  }
 }
 
 /**
  * Organizer / Admin reviews and verifies an entry submission.
  */
-async function reviewSubmission(competitionId, submissionId, reviewerId, reviewData) {
+async function reviewSubmission(competitionId, submissionId, reviewerId, reviewData, options = {}) {
   const competition = await CompetitionModel.findById(competitionId);
   if (!competition) throw ApiError.notFound('Competition not found');
 
-  const submission = await CompetitionSubmissionModel.findOne({
-    _id: submissionId,
-    competitionId,
-  });
-  if (!submission) throw ApiError.notFound('Submission entry not found');
+  await assertCompetitionReviewAccess(competition, reviewerId, options.reviewerRole);
 
-  const prevStatus = submission.status;
-  submission.status = reviewData.status;
-  submission.reviewedBy = reviewerId;
-  submission.reviewNotes = reviewData.reviewNotes || '';
-  submission.reviewedAt = new Date();
-  await submission.save();
+  const session = await mongoose.startSession();
+  let updatedSubmission;
 
-  // If newly approved, update participant cumulative score
-  if (reviewData.status === 'APPROVED' && prevStatus !== 'APPROVED') {
-    await CompetitionParticipantModel.updateOne(
-      { competitionId, userId: submission.userId },
-      {
-        $inc: {
-          currentScore: submission.scoreCalculated,
-          approvedSubmissionsCount: 1,
-        },
+  try {
+    await session.withTransaction(async () => {
+      const submissionQuery = CompetitionSubmissionModel.findOne({
+        _id: submissionId,
+        competitionId,
+      });
+      const submission = typeof submissionQuery.session === 'function'
+        ? await submissionQuery.session(session)
+        : await submissionQuery;
+      if (!submission) throw ApiError.notFound('Submission entry not found');
+
+      if (String(submission.userId) === String(reviewerId)) {
+        throw ApiError.forbidden('You cannot review your own submission.');
       }
-    );
+
+      const prevStatus = submission.status;
+      const nextStatus = reviewData.status;
+
+      submission.status = nextStatus;
+      submission.reviewedBy = reviewerId;
+      submission.reviewNotes = reviewData.reviewNotes || '';
+      submission.reviewedAt = new Date();
+      await submission.save({ session });
+
+      if (nextStatus === 'APPROVED' && prevStatus !== 'APPROVED') {
+        await CompetitionParticipantModel.updateOne(
+          { competitionId, userId: submission.userId },
+          {
+            $inc: {
+              currentScore: submission.scoreCalculated,
+              approvedSubmissionsCount: 1,
+            },
+          },
+          { session }
+        );
+      } else if (prevStatus === 'APPROVED' && nextStatus !== 'APPROVED') {
+        await CompetitionParticipantModel.updateOne(
+          { competitionId, userId: submission.userId },
+          {
+            $inc: {
+              currentScore: -submission.scoreCalculated,
+              approvedSubmissionsCount: -1,
+            },
+          },
+          { session }
+        );
+      }
+
+      updatedSubmission = submission;
+    });
+  } finally {
+    await session.endSession();
   }
 
-  return submission;
+  return updatedSubmission;
 }
 
 /**
  * Retrieves the verification review queue for competition organizers.
  */
-async function getReviewQueue(competitionId, query = {}) {
+async function getReviewQueue(competitionId, query = {}, options = {}) {
+  const competition = await CompetitionModel.findById(competitionId).lean();
+  if (!competition) throw ApiError.notFound('Competition not found');
+
+  await assertCompetitionReviewAccess(competition, options.reviewerId, options.reviewerRole);
+
   const { status = 'PENDING_VERIFICATION', page = 1, limit = 20 } = query;
   const skip = (Math.max(1, Number(page)) - 1) * Math.max(1, Number(limit));
   const take = Math.min(50, Math.max(1, Number(limit)));

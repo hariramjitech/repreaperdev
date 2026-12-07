@@ -14,7 +14,9 @@ const {
   calculateLevelFromXp,
   getRankForXp,
   calculateBloodLevelFromBlood,
+  calculateParagonFromOverflow,
   MAX_XP,
+  MAX_BLOOD,
 } = require('../constants/ranks.constants');
 const { evaluateWorkoutBadges } = require('../constants/badges.constants');
 const { PersonalRecordModel } = require('../models/personalRecord.model');
@@ -464,8 +466,9 @@ async function discardWorkout(workoutId, userId) {
 
 async function getWorkoutHistory(userId, query = {}) {
   const { page = 1, limit = 20, status = 'COMPLETED' } = query;
-  const skip = (Math.max(1, Number(page)) - 1) * Math.max(1, Number(limit));
-  const take = Math.min(50, Math.max(1, Number(limit)));
+  const take = Math.min(50, Math.max(1, Number(limit) || 20));
+  const normalizedPage = Math.max(1, Number(page) || 1);
+  const skip = (normalizedPage - 1) * take;
 
   const filter = { userId };
   if (status) filter.status = status;
@@ -479,7 +482,7 @@ async function getWorkoutHistory(userId, query = {}) {
     workouts: workouts.map(formatSession),
     pagination: {
       total,
-      page: Number(page),
+      page: normalizedPage,
       limit: take,
       totalPages: Math.ceil(total / take),
       hasMore: skip + workouts.length < total,
@@ -555,10 +558,16 @@ async function applyCompletedWorkoutEditInTransaction(workout, userId, mongoSess
     intensityNumber: workout.intensityNumber,
   });
 
-  const oldXp = workout.xpAwarded || 0;
-  const xpDiff = newSessionXp - oldXp;
+  const oldGrantedXp = workout.xpAwarded || 0;
+  const oldGrantedBlood = workout.bloodAwarded || 0;
+  const oldGrantedParagon = workout.completionResult?.paragonAwarded || 0;
+  const oldGrantedTotal = oldGrantedXp + oldGrantedBlood + oldGrantedParagon;
+  const oldUncappedXp = workout.completionResult?.xpBreakdown?.finalXp ?? oldGrantedTotal;
 
-  if (xpDiff !== 0) {
+  const increaseDiff = Math.max(0, newSessionXp - oldUncappedXp);
+  const decreaseDiff = newSessionXp < oldGrantedTotal ? oldGrantedTotal - newSessionXp : 0;
+
+  if (increaseDiff > 0 || decreaseDiff > 0) {
     const correctionEventKey = `evt_WORKOUT_EDIT_${workout._id}_${Date.now()}`;
     const correctionMeta = {
       workoutId: workout._id.toString(),
@@ -568,59 +577,70 @@ async function applyCompletedWorkoutEditInTransaction(workout, userId, mongoSess
       durationSeconds: workout.durationSeconds,
       perceivedRpe: workout.perceivedRpe,
       newPrsCount: sessionPrs.length,
-      oldXpAwarded: oldXp,
+      oldXpAwarded: oldGrantedXp,
+      oldBloodAwarded: oldGrantedBlood,
+      oldParagonAwarded: oldGrantedParagon,
+      oldUncappedXp,
       newXpCalculated: newSessionXp,
       correctionEventKey,
       editedAt: new Date().toISOString(),
     };
 
-    if (xpDiff > 0) {
+    if (increaseDiff > 0) {
       const correctionSourceId = new mongoose.Types.ObjectId();
-      await awardProgressionXp({
+      const awardResult = await awardProgressionXp({
         userId,
         sourceType: 'WORKOUT_EDIT_CORRECTION',
         sourceId: correctionSourceId,
-        xpDelta: xpDiff,
+        xpDelta: increaseDiff,
         metadata: correctionMeta,
         session: mongoSession,
       });
-    } else {
+
+      workout.xpAwarded = oldGrantedXp + (awardResult?.xpGranted || 0);
+      workout.bloodAwarded = oldGrantedBlood + (awardResult?.bloodGranted || 0);
+      if (workout.completionResult) {
+        workout.completionResult.bloodAwarded = workout.bloodAwarded;
+        workout.completionResult.paragonAwarded =
+          oldGrantedParagon + (awardResult?.paragonGranted || 0);
+      }
+    } else if (decreaseDiff > 0) {
       const profile = await bindSession(ProfileModel.findOne({ userId }), mongoSession);
       if (profile) {
-        if ((profile.isXpMaxed || (profile.totalXp || 0) >= MAX_XP) && (workout.bloodAwarded || 0) > 0) {
+        const isProfileMaxed = profile.isXpMaxed || (profile.totalXp || 0) >= MAX_XP;
+        let remainingToRevert = decreaseDiff;
+
+        let paragonDelta = 0;
+        let bloodDelta = 0;
+        let xpDelta = 0;
+
+        if (oldGrantedParagon > 0 && remainingToRevert > 0) {
+          const prevParagon = profile.paragonXp || 0;
+          paragonDelta = -Math.min(prevParagon, oldGrantedParagon, remainingToRevert);
+          remainingToRevert -= Math.abs(paragonDelta);
+        }
+
+        if (oldGrantedBlood > 0 && remainingToRevert > 0) {
           const prevBlood = profile.blood || 0;
-          const bloodDiff = Math.max(-prevBlood, -Math.min(workout.bloodAwarded, Math.abs(xpDiff)));
-          const newBlood = Math.max(0, prevBlood + bloodDiff);
-          const bloodData = calculateBloodLevelFromBlood(newBlood);
+          bloodDelta = -Math.min(prevBlood, oldGrantedBlood, remainingToRevert);
+          remainingToRevert -= Math.abs(bloodDelta);
+        }
 
-          await ProgressionLedgerModel.create(
-            [{
-              userId,
-              eventKey: correctionEventKey,
-              sourceType: 'WORKOUT_EDIT_CORRECTION',
-              sourceId: workout._id,
-              xpDelta: 0,
-              balanceSnapshot: profile.totalXp || MAX_XP,
-              bloodDelta: bloodDiff,
-              bloodSnapshot: newBlood,
-              metadata: correctionMeta,
-            }],
-            { session: mongoSession }
-          );
-
-          profile.blood = newBlood;
-          profile.bloodLevel = bloodData.bloodLevel;
-          profile.bloodRank = bloodData.bloodRankId;
-          workout.bloodAwarded = Math.max(0, (workout.bloodAwarded || 0) + bloodDiff);
-          await profile.save({ session: mongoSession });
-        } else {
+        if (!isProfileMaxed && oldGrantedXp > 0 && remainingToRevert > 0) {
           const prevXp = profile.totalXp || 0;
-          const cappedDiff = Math.max(-prevXp, xpDiff);
-          const newTotalXp = prevXp + cappedDiff;
+          xpDelta = -Math.min(prevXp, oldGrantedXp, remainingToRevert);
+          remainingToRevert -= Math.abs(xpDelta);
+        }
+
+        if (xpDelta !== 0 || bloodDelta !== 0 || paragonDelta !== 0) {
+          const newTotalXp = Math.max(0, (profile.totalXp || 0) + xpDelta);
+          const newBlood = Math.max(0, (profile.blood || 0) + bloodDelta);
+          const newParagon = Math.max(0, (profile.paragonXp || 0) + paragonDelta);
           const levelData = calculateLevelFromXp(newTotalXp);
           const rankData = getRankForXp(newTotalXp);
-          const isXpMaxed = newTotalXp >= MAX_XP;
-          const bloodData = calculateBloodLevelFromBlood(profile.blood || 0);
+          const newIsXpMaxed = newTotalXp >= MAX_XP;
+          const bloodData = calculateBloodLevelFromBlood(newBlood);
+          const paragonData = calculateParagonFromOverflow(newParagon);
 
           await ProgressionLedgerModel.create(
             [{
@@ -628,10 +648,12 @@ async function applyCompletedWorkoutEditInTransaction(workout, userId, mongoSess
               eventKey: correctionEventKey,
               sourceType: 'WORKOUT_EDIT_CORRECTION',
               sourceId: workout._id,
-              xpDelta: cappedDiff,
+              xpDelta,
               balanceSnapshot: newTotalXp,
-              bloodDelta: 0,
-              bloodSnapshot: profile.blood || 0,
+              bloodDelta,
+              bloodSnapshot: newBlood,
+              paragonDelta,
+              paragonSnapshot: newParagon,
               metadata: correctionMeta,
             }],
             { session: mongoSession }
@@ -640,19 +662,31 @@ async function applyCompletedWorkoutEditInTransaction(workout, userId, mongoSess
           profile.totalXp = newTotalXp;
           profile.currentLevel = levelData.level;
           profile.reaperRank = rankData.id;
-          profile.isXpMaxed = isXpMaxed;
-          profile.bloodLevel = isXpMaxed ? bloodData.bloodLevel : 0;
-          profile.bloodRank = isXpMaxed ? bloodData.bloodRankId : 'NONE';
+          profile.isXpMaxed = newIsXpMaxed;
+          profile.blood = newBlood;
+          profile.bloodLevel = newIsXpMaxed ? bloodData.bloodLevel : 0;
+          profile.bloodRank = newIsXpMaxed ? bloodData.bloodRankId : 'NONE';
+          profile.paragonXp = newParagon;
+          profile.paragonLevel = paragonData.paragonLevel;
           await profile.save({ session: mongoSession });
+
+          workout.xpAwarded = Math.max(0, oldGrantedXp + xpDelta);
+          workout.bloodAwarded = Math.max(0, oldGrantedBlood + bloodDelta);
+          if (workout.completionResult) {
+            workout.completionResult.bloodAwarded = workout.bloodAwarded;
+            workout.completionResult.paragonAwarded = Math.max(0, oldGrantedParagon + paragonDelta);
+          }
         }
       }
     }
   }
 
-  workout.xpAwarded = newSessionXp;
   if (workout.completionResult) {
     workout.completionResult.newPersonalRecords = sessionPrs;
-    workout.completionResult.xpAwarded = newSessionXp;
+    workout.completionResult.xpAwarded = workout.xpAwarded;
+    if (workout.completionResult.xpBreakdown) {
+      workout.completionResult.xpBreakdown.finalXp = newSessionXp;
+    }
   }
   await workout.save({ session: mongoSession });
 }
@@ -679,55 +713,56 @@ async function deleteWorkoutInTransaction(workoutId, userId, session) {
   const workout = await bindSession(WorkoutSessionModel.findOne({ _id: workoutId, userId }), session);
   if (!workout) throw ApiError.notFound('Workout session not found');
 
+  const ledgerFilter = {
+    userId,
+    $or: [
+      { sourceId: workout._id },
+      { eventKey: `evt_WORKOUT_COMPLETE_${workout._id}` },
+      { 'metadata.workoutId': workout._id.toString() },
+    ],
+  };
+
   const ledgerEntries = await bindSession(
-    ProgressionLedgerModel.find({
-      userId,
-      $or: [
-        { sourceId: workout._id },
-        { eventKey: `evt_WORKOUT_COMPLETE_${workout._id}` },
-      ],
-    }),
+    ProgressionLedgerModel.find(ledgerFilter),
     session
   );
 
   let totalXpToRevert = 0;
   let totalBloodToRevert = 0;
+  let totalParagonToRevert = 0;
   for (const entry of ledgerEntries) {
     totalXpToRevert += entry.xpDelta || 0;
     totalBloodToRevert += entry.bloodDelta || 0;
+    totalParagonToRevert += entry.paragonDelta || 0;
   }
   if (totalXpToRevert === 0 && (workout.xpAwarded || 0) > 0) {
     totalXpToRevert = workout.xpAwarded;
   }
 
   const profile = await bindSession(ProfileModel.findOne({ userId }), session);
-  if (profile && (totalXpToRevert > 0 || totalBloodToRevert > 0)) {
+  if (profile && (totalXpToRevert > 0 || totalBloodToRevert > 0 || totalParagonToRevert > 0)) {
     const newTotalXp = Math.max(0, (profile.totalXp || 0) - totalXpToRevert);
+    const isXpMaxed = newTotalXp >= MAX_XP;
     const newBlood = Math.max(0, (profile.blood || 0) - totalBloodToRevert);
+    const newParagon = Math.max(0, (profile.paragonXp || 0) - totalParagonToRevert);
     const levelData = calculateLevelFromXp(newTotalXp);
     const rankData = getRankForXp(newTotalXp);
     const bloodData = calculateBloodLevelFromBlood(newBlood);
+    const paragonData = calculateParagonFromOverflow(newParagon);
 
     profile.totalXp = newTotalXp;
     profile.currentLevel = levelData.level;
     profile.reaperRank = rankData.id;
+    profile.isXpMaxed = isXpMaxed;
     profile.blood = newBlood;
-    profile.bloodLevel = bloodData.bloodLevel;
-    profile.bloodRank = bloodData.bloodRankId;
-    profile.isXpMaxed = newTotalXp >= MAX_XP;
+    profile.bloodLevel = isXpMaxed ? bloodData.bloodLevel : 0;
+    profile.bloodRank = isXpMaxed ? bloodData.bloodRankId : 'NONE';
+    profile.paragonXp = newParagon;
+    profile.paragonLevel = paragonData.paragonLevel;
     await profile.save({ session });
   }
 
-  await ProgressionLedgerModel.deleteMany(
-    {
-      userId,
-      $or: [
-        { sourceId: workout._id },
-        { eventKey: `evt_WORKOUT_COMPLETE_${workout._id}` },
-      ],
-    },
-    { session }
-  );
+  await ProgressionLedgerModel.deleteMany(ledgerFilter, { session });
 
   await recomputeAffectedPersonalRecords(userId, workout._id, {
     session,
@@ -769,12 +804,14 @@ async function deleteWorkoutInTransaction(workoutId, userId, session) {
 
   let runningXp = 0;
   let runningBlood = 0;
+  let runningParagon = 0;
   for (const entry of remainingLedger) {
-    runningXp = Math.max(0, runningXp + (entry.xpDelta || 0));
-    runningBlood = Math.max(0, runningBlood + (entry.bloodDelta || 0));
+    runningXp = Math.min(MAX_XP, Math.max(0, runningXp + (entry.xpDelta || 0)));
+    runningBlood = Math.min(MAX_BLOOD, Math.max(0, runningBlood + (entry.bloodDelta || 0)));
+    runningParagon = Math.max(0, runningParagon + (entry.paragonDelta || 0));
     await ProgressionLedgerModel.updateOne(
       { _id: entry._id },
-      { $set: { balanceSnapshot: runningXp, bloodSnapshot: runningBlood } },
+      { $set: { balanceSnapshot: runningXp, bloodSnapshot: runningBlood, paragonSnapshot: runningParagon } },
       { session }
     );
   }

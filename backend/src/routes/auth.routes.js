@@ -10,7 +10,7 @@ router.use(authLimiter);
 
 // Protected Auth Routes
 router.get('/me', requireApiAuth, authenticateAndSyncUser, authController.getMe);
-router.post('/sync', requireApiAuth, authController.syncUser);
+router.post('/sync', requireApiAuth, authenticateAndSyncUser, authController.syncUser);
 router.patch('/profile', requireApiAuth, authenticateAndSyncUser, validate(updateProfileSchema), authController.updateProfile);
 router.post('/onboarding', requireApiAuth, authenticateAndSyncUser, validate(onboardingSchema), authController.completeOnboarding);
 

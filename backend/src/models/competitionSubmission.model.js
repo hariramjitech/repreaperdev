@@ -73,6 +73,7 @@ const CompetitionSubmissionSchema = new mongoose.Schema(
 // Compound index to query submissions by competition and status for organizers
 CompetitionSubmissionSchema.index({ competitionId: 1, status: 1 });
 CompetitionSubmissionSchema.index({ userId: 1, competitionId: 1 });
+CompetitionSubmissionSchema.index({ competitionId: 1, workoutSessionId: 1 }, { unique: true });
 
 const CompetitionSubmissionModel =
   mongoose.models.CompetitionSubmission ||

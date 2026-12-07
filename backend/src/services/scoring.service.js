@@ -48,8 +48,8 @@ function calculateSubmissionScore({
 
   // Filter valid completed working sets
   const eligibleSets = workoutSets.filter((set) => {
-    if (!set.isCompleted || set.setType === 'WARMUP') return false;
-    if (filterByExercise && !targetIds.includes(set.exerciseId.toString())) {
+    if (!set || !set.isCompleted || set.setType === 'WARMUP') return false;
+    if (filterByExercise && (!set.exerciseId || !targetIds.includes(set.exerciseId.toString()))) {
       return false;
     }
     return true;
@@ -81,7 +81,7 @@ function calculateSubmissionScore({
       // Find top single lift (or max volume lift) and multiply by DOTS coefficient
       let maxSingleLiftWeight = 0;
       for (const set of eligibleSets) {
-        if ((set.weightKg || 0) > maxSingleLiftWeight) {
+        if ((set.repsCompleted || 0) > 0 && (set.weightKg || 0) > maxSingleLiftWeight) {
           maxSingleLiftWeight = set.weightKg;
         }
       }

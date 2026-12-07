@@ -105,7 +105,11 @@ async function deleteUserDocumentsInTransaction(userId, session) {
     NutritionSettingsModel.deleteMany({ userId }, txOpts),
     NotificationModel.deleteMany({ userId }, txOpts),
     SocialPostModel.deleteMany({ userId }, txOpts),
-    SocialPostModel.updateMany({ likes: userId }, { $pull: { likes: userId } }, txOpts),
+    SocialPostModel.updateMany(
+      { kudosUsers: userId },
+      { $pull: { kudosUsers: userId }, $inc: { kudosCount: -1 } },
+      txOpts
+    ),
     GuardianConsentModel.deleteMany({ minorUserId: userId }, txOpts),
     SafetyReportModel.deleteMany({ reporterUserId: userId }, txOpts),
     UserBlockModel.deleteMany({ $or: [{ userId }, { targetUserId: userId }] }, txOpts),

@@ -27,7 +27,7 @@ async function evaluateSessionPersonalRecords(userId, workoutSessionId, sets, se
   // Group completed working sets by exercise
   const byExercise = {};
   for (const set of sets) {
-    if (!set.isCompleted || set.setType === 'WARMUP') continue;
+    if (!set.isCompleted || set.setType === 'WARMUP' || !set.exerciseId) continue;
     const exId = set.exerciseId.toString();
     if (!byExercise[exId]) {
       byExercise[exId] = {
@@ -44,7 +44,7 @@ async function evaluateSessionPersonalRecords(userId, workoutSessionId, sets, se
     const reps = set.repsCompleted || 0;
     const e1rm = calculateEstimated1RM(weight, reps);
 
-    if (weight > byExercise[exId].maxWeight) {
+    if (reps > 0 && weight > byExercise[exId].maxWeight) {
       byExercise[exId].maxWeight = weight;
       byExercise[exId].maxWeightReps = reps;
     }
@@ -331,7 +331,7 @@ async function recomputeAffectedPersonalRecords(userId, workoutOrId, options = {
         const reps = Number(set.repsCompleted ?? set.reps) || 0;
         const exName = set.exerciseName || bestMaxWeightExerciseName;
 
-        if (weight > bestMaxWeight) {
+        if (reps > 0 && weight > bestMaxWeight) {
           bestMaxWeight = weight;
           bestMaxWeightReps = reps;
           bestMaxWeightSessionId = sess._id;

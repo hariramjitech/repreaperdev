@@ -115,28 +115,39 @@ async function createPost(userId, data) {
  * Toggles a Kudos / Fire reaction on a post.
  */
 async function toggleKudos(postId, userId) {
-  const post = await SocialPostModel.findById(postId);
+  const removed = await SocialPostModel.findOneAndUpdate(
+    { _id: postId, isModerated: { $ne: true }, kudosUsers: userId },
+    { $pull: { kudosUsers: userId }, $inc: { kudosCount: -1 } },
+    { new: true }
+  );
+  if (removed) {
+    if (removed.kudosCount < 0) {
+      await SocialPostModel.updateOne(
+        { _id: postId, kudosCount: { $lt: 0 } },
+        { $set: { kudosCount: 0 } }
+      );
+      removed.kudosCount = 0;
+    }
+    return { hasKudos: false, kudosCount: removed.kudosCount };
+  }
+
+  const added = await SocialPostModel.findOneAndUpdate(
+    { _id: postId, isModerated: { $ne: true }, kudosUsers: { $ne: userId } },
+    { $addToSet: { kudosUsers: userId }, $inc: { kudosCount: 1 } },
+    { new: true }
+  );
+  if (added) {
+    return { hasKudos: true, kudosCount: added.kudosCount };
+  }
+
+  const post = await SocialPostModel.findById(postId).select('isModerated kudosUsers kudosCount').lean();
   if (!post || post.isModerated) {
     throw ApiError.notFound('Post not found');
   }
-
-  const userIdx = post.kudosUsers.findIndex((id) => id.toString() === userId.toString());
-  let hasKudos = false;
-
-  if (userIdx > -1) {
-    // Remove kudos
-    post.kudosUsers.splice(userIdx, 1);
-    post.kudosCount = Math.max(0, post.kudosCount - 1);
-    hasKudos = false;
-  } else {
-    // Add kudos
-    post.kudosUsers.push(userId);
-    post.kudosCount += 1;
-    hasKudos = true;
-  }
-
-  await post.save();
-  return { hasKudos, kudosCount: post.kudosCount };
+  const hasKudos = Array.isArray(post.kudosUsers)
+    ? post.kudosUsers.some((id) => id.toString() === userId.toString())
+    : false;
+  return { hasKudos, kudosCount: Math.max(0, post.kudosCount || 0) };
 }
 
 // ───────────────────── Teams / Guilds ─────────────────────
@@ -219,10 +230,6 @@ async function joinTeam(teamId, userId, passcode) {
   const team = await TeamModel.findById(teamId);
   if (!team) throw ApiError.notFound('Team not found');
 
-  if (team.memberCount >= 30) {
-    throw ApiError.badRequest('Team is at maximum capacity (30 members)');
-  }
-
   if (team.isPrivate) {
     if (!verifyPasscode(passcode, team.passcode)) {
       throw ApiError.forbidden('Invalid team passcode');
@@ -234,14 +241,32 @@ async function joinTeam(teamId, userId, passcode) {
     throw ApiError.badRequest('You are already a member of this team');
   }
 
-  const member = await TeamMemberModel.create({
-    teamId,
-    userId,
-    role: 'MEMBER',
-  });
+  const slotReserved = await TeamModel.findOneAndUpdate(
+    { _id: teamId, memberCount: { $lt: 30 } },
+    { $inc: { memberCount: 1 } },
+    { new: true }
+  );
+  if (!slotReserved) {
+    throw ApiError.badRequest('Team is at maximum capacity (30 members)');
+  }
 
-  await TeamModel.updateOne({ _id: teamId }, { $inc: { memberCount: 1 } });
-  return member;
+  try {
+    const member = await TeamMemberModel.create({
+      teamId,
+      userId,
+      role: 'MEMBER',
+    });
+    return member;
+  } catch (err) {
+    await TeamModel.updateOne(
+      { _id: teamId, memberCount: { $gt: 0 } },
+      { $inc: { memberCount: -1 } }
+    ).catch(() => {});
+    if (err?.code === 11000) {
+      throw ApiError.badRequest('You are already a member of this team');
+    }
+    throw err;
+  }
 }
 
 /**

@@ -71,7 +71,8 @@ const reviewSubmission = asyncHandler(async (req, res) => {
     id,
     submissionId,
     req.user._id,
-    reviewData
+    reviewData,
+    { reviewerRole: req.user.role }
   );
   return ApiResponse.success(res, { submission }, `Submission ${reviewData.status.toLowerCase()}`);
 });
@@ -83,7 +84,10 @@ const reviewSubmission = asyncHandler(async (req, res) => {
  */
 const getReviewQueue = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const result = await competitionService.getReviewQueue(id, req.query);
+  const result = await competitionService.getReviewQueue(id, req.query, {
+    reviewerId: req.user._id,
+    reviewerRole: req.user.role,
+  });
   return ApiResponse.success(res, result, 'Verification queue retrieved');
 });
 

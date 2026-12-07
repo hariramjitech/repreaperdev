@@ -45,7 +45,14 @@ const updateUserStatus = asyncHandler(async (req, res) => {
   const { userId } = req.params;
   const { status, reason } = req.validated?.body || req.body;
   const ipAddress = getClientIp(req);
-  const user = await adminService.updateUserStatus(req.user._id, userId, status, reason, ipAddress);
+  const user = await adminService.updateUserStatus(
+    req.user._id,
+    userId,
+    status,
+    reason,
+    ipAddress,
+    { actorRole: req.user.role }
+  );
   return ApiResponse.success(res, { user }, 'User status updated successfully');
 });
 
@@ -134,7 +141,10 @@ const getUserDetails = asyncHandler(async (req, res) => {
  */
 const inviteMember = asyncHandler(async (req, res) => {
   const ipAddress = getClientIp(req);
-  const result = await adminService.inviteMember(req.user._id, req.body, ipAddress);
+  const data = req.validated?.body || req.body;
+  const result = await adminService.inviteMember(req.user._id, data, ipAddress, {
+    actorRole: req.user.role,
+  });
   return ApiResponse.created(res, result, 'Invitation sent successfully');
 });
 
