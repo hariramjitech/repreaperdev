@@ -43,19 +43,14 @@ export function HeroSection() {
           transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
           className="flex flex-col items-center text-center space-y-6 sm:space-y-7"
         >
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.04] border border-white/[0.1] backdrop-blur-sm text-xs font-medium text-[#D4D4D8]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#E10600]" />
-            <span>Strength &amp; nutrition log</span>
-          </div>
-
-          <h1 className="font-sans text-4xl sm:text-6xl lg:text-[4.5rem] font-bold tracking-[-0.035em] leading-[1.04] text-white max-w-4xl">
-            Log your lifts.
+          <h1 className="font-sans text-4xl sm:text-6xl lg:text-[4.5rem] font-bold tracking-[-0.035em] leading-[1.03] text-white max-w-4xl">
+            Every rep logged.
             <br />
-            <span className="text-[#E10600]">See your progress.</span>
+            <span className="text-[#E10600]">Every PR earned.</span>
           </h1>
 
           <p className="font-sans text-base sm:text-lg text-[#A1A1AA] max-w-xl leading-relaxed">
-            Track sets, reps, progressive overload, and daily nutrition in one place. Built to stay fast and work offline in any gym.
+            A fast, offline-ready training and nutrition log built to track your sets, dial in macros, and push progressive overload session after session.
           </p>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 w-full sm:w-auto pt-1">

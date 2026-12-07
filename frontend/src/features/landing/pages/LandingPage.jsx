@@ -9,6 +9,7 @@ import { ScrollProgressBar } from '../components/MotionPrimitives';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 import LandingNavbar from '../components/LandingNavbar';
 import HeroSection from '../components/HeroSection';
+import MarqueeSection from '../components/MarqueeSection';
 import TrainingSystemSection from '../components/TrainingSystemSection';
 import MuscleIntelligenceSection from '../components/MuscleIntelligenceSection';
 import ProgressAnalyticsSection from '../components/ProgressAnalyticsSection';
@@ -51,6 +52,7 @@ export const LandingPage = () => {
 
       <HeroSection />
       <div className="relative z-10">
+        <MarqueeSection />
         <TrainingSystemSection />
         <MuscleIntelligenceSection />
         <ProgressAnalyticsSection />

@@ -84,13 +84,14 @@ export function TrainingSystemSection() {
                 key={item.title}
                 initial={reduced ? false : { opacity: 0, y: 18 }}
                 whileInView={{ opacity: 1, y: 0 }}
+                whileHover={reduced ? undefined : { y: -4 }}
                 viewport={{ once: true, amount: 0.2 }}
                 transition={{
-                  duration: 0.5,
+                  duration: 0.45,
                   delay: reduced ? 0 : idx * 0.05,
                   ease: [0.16, 1, 0.3, 1],
                 }}
-                className="group rounded-2xl bg-[#0D0D10] border border-white/[0.08] hover:border-white/20 p-6 flex flex-col justify-between gap-6 transition-colors"
+                className="group rounded-2xl bg-[#0D0D10] border border-white/[0.08] hover:border-[#E10600]/40 p-6 flex flex-col justify-between gap-6 transition-colors shadow-[0_8px_24px_-12px_rgba(0,0,0,0.6)]"
               >
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">

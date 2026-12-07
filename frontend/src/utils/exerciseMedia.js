@@ -1,5 +1,5 @@
 /**
- * Resolves exercise demonstration images (including Start/End pose frames) and video links.
+ * Resolves exercise demonstration images (including Start/End pose frames, animated GIFs) and video links.
  */
 export function getYoutubeEmbedUrl(url) {
   if (!url || typeof url !== 'string') return null;
@@ -21,6 +21,7 @@ export function getExerciseMedia(exercise = {}) {
     secondaryImage = primaryImage.replace(/\/0\.(jpg|jpeg|png|webp)(\?.*)?$/i, '/1.$1$2');
   }
 
+  const isAnimatedGif = Boolean(primaryImage && /\.gif(\?.*)?$/i.test(primaryImage));
   const videoUrl = exercise?.videoDemoUrl || null;
   const youtubeEmbedUrl = getYoutubeEmbedUrl(videoUrl);
   const youtubeSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(
@@ -31,6 +32,7 @@ export function getExerciseMedia(exercise = {}) {
     name,
     primaryImage,
     secondaryImage,
+    isAnimatedGif,
     videoUrl,
     youtubeEmbedUrl,
     youtubeSearchUrl,

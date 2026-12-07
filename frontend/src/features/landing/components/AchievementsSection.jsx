@@ -59,13 +59,14 @@ export function AchievementsSection() {
                 key={badge.id}
                 initial={reduced ? false : { opacity: 0, y: 18 }}
                 whileInView={{ opacity: 1, y: 0 }}
+                whileHover={reduced ? undefined : { y: -3 }}
                 viewport={{ once: true, amount: 0.2 }}
                 transition={{
-                  duration: 0.45,
+                  duration: 0.4,
                   delay: reduced ? 0 : idx * 0.04,
                   ease: [0.16, 1, 0.3, 1],
                 }}
-                className={`rounded-xl bg-[#080808] border ${style.border} p-5 flex flex-col justify-between gap-4`}
+                className={`rounded-xl bg-[#080808] border ${style.border} hover:border-white/25 p-5 flex flex-col justify-between gap-4 transition-colors`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">

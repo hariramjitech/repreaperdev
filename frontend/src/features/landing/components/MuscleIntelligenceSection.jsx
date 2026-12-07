@@ -70,13 +70,14 @@ export function MuscleIntelligenceSection() {
               key={chain.title}
               initial={reduced ? false : { opacity: 0, y: 18 }}
               whileInView={{ opacity: 1, y: 0 }}
+              whileHover={reduced ? undefined : { y: -4 }}
               viewport={{ once: true, amount: 0.2 }}
               transition={{
-                duration: 0.5,
+                duration: 0.45,
                 delay: reduced ? 0 : idx * 0.06,
                 ease: [0.16, 1, 0.3, 1],
               }}
-              className="rounded-2xl bg-[#080808] border border-white/[0.08] p-6 flex flex-col justify-between gap-6"
+              className="rounded-2xl bg-[#080808] border border-white/[0.08] hover:border-white/20 p-6 flex flex-col justify-between gap-6 transition-colors"
             >
               <div className="space-y-4">
                 <div>
