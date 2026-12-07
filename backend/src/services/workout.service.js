@@ -626,7 +626,7 @@ async function applyCompletedWorkoutEditInTransaction(workout, userId, mongoSess
           remainingToRevert -= Math.abs(bloodDelta);
         }
 
-        if (!isProfileMaxed && oldGrantedXp > 0 && remainingToRevert > 0) {
+        if (oldGrantedXp > 0 && remainingToRevert > 0) {
           const prevXp = profile.totalXp || 0;
           xpDelta = -Math.min(prevXp, oldGrantedXp, remainingToRevert);
           remainingToRevert -= Math.abs(xpDelta);
@@ -686,6 +686,9 @@ async function applyCompletedWorkoutEditInTransaction(workout, userId, mongoSess
     workout.completionResult.xpAwarded = workout.xpAwarded;
     if (workout.completionResult.xpBreakdown) {
       workout.completionResult.xpBreakdown.finalXp = newSessionXp;
+    }
+    if (typeof workout.markModified === 'function') {
+      workout.markModified('completionResult');
     }
   }
   await workout.save({ session: mongoSession });

@@ -96,6 +96,7 @@ async function closeWorkoutQueue() {
 
 module.exports = {
   QUEUE_NAME,
+  buildRedisConnectionOptions,
   handleWorkoutJob,
   enqueueWorkoutPostProcess,
   closeWorkoutQueue,
