@@ -15,12 +15,31 @@ async function handleWorkoutJob(jobData) {
   }
 }
 
+function buildRedisConnectionOptions(redisUrl) {
+  const parsed = new URL(redisUrl);
+  const options = {
+    host: parsed.hostname || '127.0.0.1',
+    port: parsed.port ? Number(parsed.port) : 6379,
+    maxRetriesPerRequest: null,
+  };
+  if (parsed.username) options.username = decodeURIComponent(parsed.username);
+  if (parsed.password) options.password = decodeURIComponent(parsed.password);
+  if (parsed.pathname && parsed.pathname.length > 1) {
+    const db = Number(parsed.pathname.slice(1));
+    if (Number.isInteger(db) && db >= 0) options.db = db;
+  }
+  if (parsed.protocol === 'rediss:') {
+    options.tls = {};
+  }
+  return options;
+}
+
 function getWorkoutQueue() {
   if (!config.REDIS_URL || config.NODE_ENV === 'test' || process.env.VERCEL === '1') {
     return null;
   }
   if (!workoutQueue) {
-    const connection = { url: config.REDIS_URL };
+    const connection = buildRedisConnectionOptions(config.REDIS_URL);
     workoutQueue = new Queue(QUEUE_NAME, { connection });
     workoutQueue.on('error', (err) => {
       logger.warn({ err: err?.message }, '[BullMQ] Workout queue error');

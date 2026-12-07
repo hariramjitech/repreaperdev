@@ -332,8 +332,7 @@ async function smartSearchExercises(query, limit = 10) {
   }
 
   if (selectedDocs.length < take) {
-    const candidateNames = allExercises.map((e) => e.canonicalName);
-    const heuristics = geminiService.fallbackHeuristicSearch(cleanQuery, candidateNames, take);
+    const heuristics = geminiService.fallbackHeuristicSearch(cleanQuery, allExercises, take);
     for (const h of heuristics) {
       const doc = nameToDocMap.get((h.canonicalName || '').toLowerCase());
       if (doc && !addedIds.has(String(doc._id))) {
@@ -384,6 +383,9 @@ async function discoverAndSaveExercise(query) {
     $or: [{ canonicalName: canonicalRegex }, { aliases: canonicalRegex }],
   }).lean();
   if (existingCanonical) {
+    if (existingCanonical.isPublished === false) {
+      throw ApiError.notFound('This exercise is currently unavailable in the published catalogue.');
+    }
     return { exercise: formatExercise(existingCanonical), created: false, source: 'DATABASE' };
   }
 

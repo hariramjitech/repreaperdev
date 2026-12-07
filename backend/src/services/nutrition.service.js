@@ -232,11 +232,13 @@ function makeFoodSlug(name) {
 async function createFood(data) {
   ensureNutritionDatabaseAvailable();
   try {
-    return await NutritionFoodModel.create({
+    const created = await NutritionFoodModel.create({
       ...data,
       slug: data.slug || makeFoodSlug(data.name),
       cuisine: data.cuisine || 'General',
     });
+    await cache.delByPrefix('food:smart:');
+    return created;
   } catch (error) {
     if (error.code === 11000) {
       throw ApiError.conflict('A food with this catalogue slug already exists.');
@@ -258,6 +260,7 @@ async function updateFood(foodId, updates) {
     }
     throw error;
   }
+  await cache.delByPrefix('food:smart:');
   return food;
 }
 
@@ -267,6 +270,7 @@ async function archiveFood(foodId) {
   if (!food) throw ApiError.notFound('Food was not found in the nutrition catalogue.');
   food.isPublished = false;
   await food.save();
+  await cache.delByPrefix('food:smart:');
   return food;
 }
 
@@ -316,6 +320,27 @@ function calculateNutritionRecommendation(profile = {}, isMinor = Boolean(profil
   };
 }
 
+function applyProfileTargetOverrides(baseTarget, profile) {
+  if (!baseTarget) return null;
+  const profileCalorieTarget = Number(profile?.dailyCalorieTarget);
+  const profileWaterTarget = Number(profile?.dailyWaterTargetLiters);
+  return {
+    ...baseTarget,
+    ...(profileCalorieTarget > 0
+      ? {
+          calories: profileCalorieTarget,
+          carbs: Math.max(
+            0,
+            Math.round((profileCalorieTarget - (baseTarget.protein || 0) * 4 - (baseTarget.fat || 0) * 9) / 4)
+          ),
+        }
+      : {}),
+    ...(profileWaterTarget > 0
+      ? { waterMl: Math.round(profileWaterTarget * 1000) }
+      : {}),
+  };
+}
+
 async function getDailyLog(userId, dateKey) {
   const [log, profile, user, savedSettings] = await Promise.all([
     NutritionLogModel.findOne({ userId, dateKey }).lean(),
@@ -325,23 +350,7 @@ async function getDailyLog(userId, dateKey) {
   ]);
   const isMinor = Boolean(user?.isMinor || (Number(profile?.age) > 0 && Number(profile.age) < 18));
   const recommendation = calculateNutritionRecommendation(profile || {}, isMinor);
-  const profileCalorieTarget = Number(profile?.dailyCalorieTarget);
-  const defaultTargets = recommendation
-    ? {
-        ...recommendation,
-        ...(profileCalorieTarget > 0
-          ? {
-              calories: profileCalorieTarget,
-              carbs: Math.max(0, Math.round(
-                (profileCalorieTarget - recommendation.protein * 4 - recommendation.fat * 9) / 4
-              )),
-            }
-          : {}),
-        ...(profile?.dailyWaterTargetLiters > 0
-          ? { waterMl: Math.round(profile.dailyWaterTargetLiters * 1000) }
-          : {}),
-      }
-    : null;
+  const defaultTargets = applyProfileTargetOverrides(recommendation, profile);
   return {
     dateKey,
     entries: log?.entries || [],
@@ -532,7 +541,8 @@ async function getNutritionHistory(userId, days = 14, clientTimezone = null) {
   }).sort({ dateKey: -1 }).lean();
 
   const defaultRecommendation = calculateNutritionRecommendation(profile || {}, Boolean(user?.isMinor));
-  const baseTarget = savedSettings?.targets || defaultRecommendation || { calories: 2000, protein: 120, carbs: 250, fat: 65, waterMl: 2500 };
+  const fallbackTargets = { calories: 2000, protein: 120, carbs: 250, fat: 65, waterMl: 2500 };
+  const baseTarget = savedSettings?.targets || applyProfileTargetOverrides(defaultRecommendation || fallbackTargets, profile);
 
   const logMap = new Map();
   logs.forEach((l) => logMap.set(l.dateKey, l));

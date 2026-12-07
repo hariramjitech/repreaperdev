@@ -113,6 +113,14 @@ async function uploadMedia({
   exerciseId,
 }) {
   const { cloudName, apiKey, apiSecret } = getCloudinaryConfig();
+
+  if (exerciseId) {
+    const existingExercise = await ExerciseModel.findById(exerciseId).select('_id').lean();
+    if (!existingExercise) {
+      throw ApiError.notFound('Exercise not found for media attachment');
+    }
+  }
+
   const timestamp = Math.floor(Date.now() / 1000);
 
   const paramsToSign = {

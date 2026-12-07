@@ -72,11 +72,13 @@ async function resolveAthleteTimezone(userId, explicitTimezone) {
 /**
  * Deterministically generates or retrieves today's 3 quests for an athlete.
  */
-async function getDailyQuests(userId, timezone) {
+async function getDailyQuests(userId, timezone, session = null) {
   const athleteTimezone = await resolveAthleteTimezone(userId, timezone);
   const dateKey = getLocalDateKey(new Date(), athleteTimezone);
 
-  let quests = await UserQuestProgressModel.find({ userId, dateKey }).lean();
+  let findQuery = UserQuestProgressModel.find({ userId, dateKey });
+  if (session && typeof findQuery.session === 'function') findQuery = findQuery.session(session);
+  let quests = typeof findQuery.lean === 'function' ? await findQuery.lean() : await findQuery;
 
   if (!quests || quests.length === 0) {
     // Generate 3 quests deterministically based on dateKey and userId hash
@@ -111,13 +113,15 @@ async function getDailyQuests(userId, timezone) {
     }));
 
     try {
-      await UserQuestProgressModel.insertMany(docsToInsert);
+      await UserQuestProgressModel.insertMany(docsToInsert, session ? { session } : undefined);
     } catch (err) {
       // Guard against race conditions
       if (err.code !== 11000) throw err;
     }
 
-    quests = await UserQuestProgressModel.find({ userId, dateKey }).lean();
+    let refetchQuery = UserQuestProgressModel.find({ userId, dateKey });
+    if (session && typeof refetchQuery.session === 'function') refetchQuery = refetchQuery.session(session);
+    quests = typeof refetchQuery.lean === 'function' ? await refetchQuery.lean() : await refetchQuery;
   }
 
   return quests;
@@ -127,8 +131,9 @@ async function getDailyQuests(userId, timezone) {
  * Automatically updates quest progress following a completed workout.
  */
 async function evaluateQuestsFromWorkout(userId, workout, session, timezone) {
-  const athleteTimezone = timezone || 'UTC';
+  const athleteTimezone = await resolveAthleteTimezone(userId, timezone);
   const dateKey = getLocalDateKey(new Date(), athleteTimezone);
+  await getDailyQuests(userId, athleteTimezone, session);
   let query = UserQuestProgressModel.find({
     userId,
     dateKey,

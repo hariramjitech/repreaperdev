@@ -277,7 +277,7 @@ async function getBloodLeaderboard(query = {}) {
       avatarUrl: isMinor ? null : p.avatarUrl || p.userId?.imageUrl,
       blood: p.blood || 0,
       bloodLevel: bloodInfo.bloodLevel,
-      bloodRank: bloodInfo.bloodRank,
+      bloodRank: bloodInfo.bloodRankId,
       bloodInfo,
       totalXp: p.totalXp ?? 0,
     };
