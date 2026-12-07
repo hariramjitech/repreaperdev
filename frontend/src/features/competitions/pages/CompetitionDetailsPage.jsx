@@ -125,6 +125,7 @@ export const CompetitionDetailsPage = () => {
 
   const handleSubmitLift = async (e) => {
     e.preventDefault();
+    if (submitting || submitSuccess) return;
     if (!selectedWorkoutId) {
       setSubmitError('Select a completed workout session to submit.');
       return;

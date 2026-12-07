@@ -184,8 +184,15 @@ export const NutritionPage = () => {
     setIsSaving(true);
     setActionError('');
     try {
+      const isCustomFoodItem = !foodItem._id && !foodItem.slug;
+      const customPortion = isCustomFoodItem
+        ? (measureUnit === 'GRAMS' && (!foodItem.portion || foodItem.portion === '1 Serving')
+            ? `${measureAmount || 100}g`
+            : foodItem.portion || '1 Serving')
+        : foodItem.portion;
+
       const measure = computeMeasurePayload({
-        portion: foodItem.portion,
+        portion: customPortion,
         measureUnit,
         measureAmount,
       });
@@ -196,13 +203,9 @@ export const NutritionPage = () => {
         measureUnit: measure.measureUnit,
         measureAmount: measure.measureAmount,
       };
-      if (foodItem._id || foodItem.slug) {
+      if (!isCustomFoodItem) {
         payload.foodId = foodItem.slug || foodItem._id;
       } else {
-        const customPortion =
-          measureUnit === 'GRAMS' && (!foodItem.portion || foodItem.portion === '1 Serving')
-            ? `${measureAmount || 100}g`
-            : foodItem.portion || '1 Serving';
         payload.customFood = {
           name: foodItem.name,
           portion: customPortion,

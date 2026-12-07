@@ -12,8 +12,11 @@ export const PublicOnlyRoute = ({ children }) => {
   }
 
   if (isSignedIn) {
-    // If user was trying to access a protected page, navigate there, else /dashboard
-    const origin = location.state?.from?.pathname || '/dashboard';
+    // If user was trying to access a protected page, navigate there (preserving search & hash), else /dashboard
+    const from = location.state?.from;
+    const origin = from
+      ? `${from.pathname || '/dashboard'}${from.search || ''}${from.hash || ''}`
+      : '/dashboard';
     return <Navigate to={origin} replace />;
   }
 

@@ -38,6 +38,12 @@ const SCORING_MODES = [
   },
 ];
 
+function toLocalDateTimeInputValue(date) {
+  const d = date instanceof Date ? date : new Date(date);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 export const CreateCompetitionModal = ({ isOpen, onClose, onSuccess, defaultGym = '' }) => {
   const [exercises, setExercises] = useState([]);
   const [loadingExercises, setLoadingExercises] = useState(false);
@@ -54,9 +60,9 @@ export const CreateCompetitionModal = ({ isOpen, onClose, onSuccess, defaultGym 
       gymAffiliation: null,
       description: '',
       scoringMode: 'VOLUME_LOAD',
-      startAt: tomorrow.toISOString().slice(0, 16),
-      endAt: twoWeeksLater.toISOString().slice(0, 16),
-      registrationDeadline: tomorrow.toISOString().slice(0, 16),
+      startAt: toLocalDateTimeInputValue(tomorrow),
+      endAt: toLocalDateTimeInputValue(twoWeeksLater),
+      registrationDeadline: toLocalDateTimeInputValue(tomorrow),
       participantLimit: 100,
       isPrivate: false,
       passcode: '',
@@ -122,6 +128,7 @@ export const CreateCompetitionModal = ({ isOpen, onClose, onSuccess, defaultGym 
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting || success) return;
     setError(null);
 
     // Basic validation
@@ -498,7 +505,7 @@ export const CreateCompetitionModal = ({ isOpen, onClose, onSuccess, defaultGym 
             </button>
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || success}
               className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 bg-brand hover:bg-brand-hover disabled:opacity-50 text-white rounded-[10px] text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center gap-2"
             >
               {submitting ? (

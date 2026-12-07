@@ -35,6 +35,17 @@ export function computeMeasurePayload({ portion, measureUnit = 'COUNT', measureA
     };
   }
 
+  if (measureUnit === 'GRAMS' && !baseGrams) {
+    return {
+      quantity: 1,
+      measureUnit: 'COUNT',
+      measureAmount: 1,
+      supportsGrams: false,
+      baseGrams,
+      weightUnit,
+    };
+  }
+
   const quantity = Math.min(100, Math.max(0.01, Math.round(safeAmount * 100) / 100));
   return {
     quantity,

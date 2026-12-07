@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { routineService, workoutService, exerciseService } from '../../../services/api';
+import useWorkoutStore from '../../../store/useWorkoutStore';
 import { useAuthContext } from '../../auth/context/useAuthContext';
 import {
   computeActiveSessionDateInfo,
@@ -184,7 +185,8 @@ export function useRoutinesController() {
       onConfirm: async () => {
         setConfirmLoading(true);
         try {
-          await workoutService.delete(activeWorkout._id);
+          await workoutService.discard(activeWorkout._id);
+          useWorkoutStore.getState().clearBackup(activeWorkout._id);
           setActiveWorkout(null);
           fetchRoutinesAndHistory();
           if (refetchProfile) refetchProfile();

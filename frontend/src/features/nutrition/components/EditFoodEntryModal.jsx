@@ -46,13 +46,17 @@ export function EditFoodEntryModal({
     measureAmount: measureAmount || 1,
   });
 
+  const customQuantityRatio = initialQuantity > 0 ? measure.quantity / initialQuantity : 1;
   const previewMacros = isCustom
-    ? {
-        calories: Number(customCalories) || 0,
-        protein: Number(customProtein) || 0,
-        carbs: Number(customCarbs) || 0,
-        fat: Number(customFat) || 0,
-      }
+    ? scaleMacros(
+        {
+          calories: Number(customCalories) || 0,
+          protein: Number(customProtein) || 0,
+          carbs: Number(customCarbs) || 0,
+          fat: Number(customFat) || 0,
+        },
+        customQuantityRatio
+      )
     : scaleMacros(baseMacros, measure.quantity);
 
   const handleUnitSwitch = (nextUnit) => {
@@ -80,10 +84,10 @@ export function EditFoodEntryModal({
     if (isCustom) {
       payload.name = name.trim() || entry.name;
       payload.portion = portion.trim() || entry.portion;
-      payload.calories = Math.max(0, Number(customCalories) || 0);
-      payload.protein = Math.max(0, Number(customProtein) || 0);
-      payload.carbs = Math.max(0, Number(customCarbs) || 0);
-      payload.fat = Math.max(0, Number(customFat) || 0);
+      payload.calories = Math.max(0, previewMacros.calories);
+      payload.protein = Math.max(0, previewMacros.protein);
+      payload.carbs = Math.max(0, previewMacros.carbs);
+      payload.fat = Math.max(0, previewMacros.fat);
     }
 
     await onSave(entry.entryId, payload);

@@ -13,6 +13,7 @@ export const AuthProvider = ({ children }) => {
   const [isLoadingBackend, setIsLoadingBackend] = useState(false);
   const [syncError, setSyncError] = useState(null);
   const syncRequestId = useRef(0);
+  const lastSyncedClerkIdRef = useRef(null);
 
   // Register token provider with Axios instance
   const provideToken = useCallback(async () => {
@@ -34,22 +35,29 @@ export const AuthProvider = ({ children }) => {
   // Synchronize authenticated Clerk session with MongoDB Atlas
   const syncWithBackend = useCallback(async () => {
     const requestId = ++syncRequestId.current;
-    setBackendUser(null);
-    setProfile(null);
     setSyncError(null);
 
     if (!isSignedIn || !clerkUser) {
+      lastSyncedClerkIdRef.current = null;
+      setBackendUser(null);
+      setProfile(null);
       setIsLoadingBackend(false);
       return;
     }
 
-    setIsLoadingBackend(true);
+    const isInitialOrAccountSwitch = lastSyncedClerkIdRef.current !== clerkUser.id;
+    if (isInitialOrAccountSwitch) {
+      setBackendUser(null);
+      setProfile(null);
+      setIsLoadingBackend(true);
+    }
     const clientTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
     try {
       // 1. Fetch current profile from backend
       const res = await authService.getMe();
       if (syncRequestId.current === requestId && res?.data) {
+        lastSyncedClerkIdRef.current = clerkUser.id;
         setBackendUser(res.data.user);
         setProfile(res.data.profile);
 
@@ -76,6 +84,7 @@ export const AuthProvider = ({ children }) => {
           timezone: clientTimezone,
         });
         if (syncRequestId.current === requestId && syncRes?.data) {
+          lastSyncedClerkIdRef.current = clerkUser.id;
           setBackendUser(syncRes.data.user);
           setProfile(syncRes.data.profile);
         }
@@ -104,6 +113,7 @@ export const AuthProvider = ({ children }) => {
   const handleSignOut = async () => {
     try {
       await clerkSignOut();
+      lastSyncedClerkIdRef.current = null;
       setBackendUser(null);
       setProfile(null);
     } catch (err) {

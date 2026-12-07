@@ -80,9 +80,9 @@ export const ActiveWorkoutPage = () => {
       return;
     }
 
-    actions.cancelPendingAutosave?.();
     setIsCompleting(true);
     setFinishError('');
+    await actions.cancelPendingAutosave?.();
 
     try {
       const res = await workoutService.complete(state.workoutId, {
@@ -136,8 +136,8 @@ export const ActiveWorkoutPage = () => {
   };
 
   const handleDiscardWorkout = async () => {
-    actions.cancelPendingAutosave?.();
     setIsDiscarding(true);
+    await actions.cancelPendingAutosave?.();
     try {
       if (/^[a-f\d]{24}$/i.test(state.workoutId)) {
         await workoutService.discard(state.workoutId);

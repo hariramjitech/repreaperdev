@@ -7,6 +7,7 @@ export function useRestTimer() {
   const [isPaused, setIsPaused] = useState(false);
 
   const audioContextRef = useRef(null);
+  const restRemainingRef = useRef(0);
 
   // Initialize AudioContext lazily after user interaction
   const getAudioContext = useCallback(() => {
@@ -69,6 +70,7 @@ export function useRestTimer() {
     const sec = Math.max(5, Number(seconds) || 90);
     // Warm up audio context on user action
     getAudioContext();
+    restRemainingRef.current = sec;
     setTotalRest(sec);
     setRestRemaining(sec);
     setIsRestActive(true);
@@ -84,12 +86,14 @@ export function useRestTimer() {
   }, []);
 
   const skipRest = useCallback(() => {
+    restRemainingRef.current = 0;
     setIsRestActive(false);
     setRestRemaining(0);
     setIsPaused(false);
   }, []);
 
   const addRest = useCallback((seconds = 30) => {
+    restRemainingRef.current += seconds;
     setRestRemaining((prev) => prev + seconds);
     setTotalRest((prev) => prev + seconds);
     if (!isRestActive) {
@@ -98,25 +102,24 @@ export function useRestTimer() {
     }
   }, [isRestActive]);
 
-  // Countdown timer effect
+  // Countdown timer effect (only depends on active/paused state, not restRemaining)
   useEffect(() => {
-    if (!isRestActive || isPaused || restRemaining <= 0) return;
+    if (!isRestActive || isPaused) return;
 
     const timer = setInterval(() => {
-      setRestRemaining((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          setIsRestActive(false);
-          playRestCompleteTone();
-          triggerHaptic();
-          return 0;
-        }
-        return prev - 1;
-      });
+      const next = Math.max(0, restRemainingRef.current - 1);
+      restRemainingRef.current = next;
+      setRestRemaining(next);
+      if (next <= 0) {
+        clearInterval(timer);
+        setIsRestActive(false);
+        playRestCompleteTone();
+        triggerHaptic();
+      }
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [isRestActive, isPaused, restRemaining, playRestCompleteTone, triggerHaptic]);
+  }, [isRestActive, isPaused, playRestCompleteTone, triggerHaptic]);
 
   return {
     restRemaining,

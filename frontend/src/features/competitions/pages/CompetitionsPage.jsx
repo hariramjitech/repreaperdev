@@ -66,7 +66,7 @@ export const CompetitionsPage = () => {
 
   const handleJoinCompetition = async (e) => {
     e.preventDefault();
-    if (!selectedComp) return;
+    if (!selectedComp || joining || joinSuccess) return;
 
     try {
       setJoining(true);

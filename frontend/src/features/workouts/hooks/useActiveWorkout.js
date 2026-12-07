@@ -346,6 +346,8 @@ function activeWorkoutReducer(state, action) {
 export function useActiveWorkout(workoutId) {
   const [state, dispatch] = useReducer(activeWorkoutReducer, initialState);
   const saveTimeoutRef = useRef(null);
+  const inFlightSyncPromiseRef = useRef(null);
+  const autosaveCancelledRef = useRef(false);
   const isFirstRender = useRef(true);
 
   // Load active session from server and merge with any existing local backup
@@ -448,12 +450,21 @@ export function useActiveWorkout(workoutId) {
   const hasHandledInitialLoadRef = useRef(false);
   useEffect(() => {
     hasHandledInitialLoadRef.current = false;
+    autosaveCancelledRef.current = false;
   }, [activeWorkoutId]);
 
-  const cancelPendingAutosave = useCallback(() => {
+  const cancelPendingAutosave = useCallback(async () => {
+    autosaveCancelledRef.current = true;
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current);
       saveTimeoutRef.current = null;
+    }
+    if (inFlightSyncPromiseRef.current) {
+      try {
+        await inFlightSyncPromiseRef.current;
+      } catch {
+        // Ignore in-flight autosave error when cancelling for completion/discard
+      }
     }
   }, []);
 
@@ -495,29 +506,42 @@ export function useActiveWorkout(workoutId) {
       return;
     }
 
+    if (autosaveCancelledRef.current) {
+      return;
+    }
+
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current);
     }
 
-    saveTimeoutRef.current = setTimeout(async () => {
-      dispatch({ type: 'SET_SAVE_STATUS', payload: 'saving' });
-      try {
-        const payload = getWorkoutSetPayload(exercises);
-        const res = await workoutService.syncSets(activeWorkoutId, payload, revisionRef.current, {
-          title: workoutTitle,
-          notes: workoutNotes,
-        });
-        const serverRevision = res?.data?.workout?.revision || res?.workout?.revision;
-        if (serverRevision) {
-          dispatch({ type: 'SET_REVISION', payload: serverRevision });
-        } else {
-          dispatch({ type: 'BUMP_REVISION' });
+    saveTimeoutRef.current = setTimeout(() => {
+      if (autosaveCancelledRef.current) return;
+      const syncPromise = (async () => {
+        dispatch({ type: 'SET_SAVE_STATUS', payload: 'saving' });
+        try {
+          const payload = getWorkoutSetPayload(exercises);
+          const res = await workoutService.syncSets(activeWorkoutId, payload, revisionRef.current, {
+            title: workoutTitle,
+            notes: workoutNotes,
+          });
+          const serverRevision = res?.data?.workout?.revision || res?.workout?.revision;
+          if (serverRevision) {
+            dispatch({ type: 'SET_REVISION', payload: serverRevision });
+          } else {
+            dispatch({ type: 'BUMP_REVISION' });
+          }
+          dispatch({ type: 'SET_SAVE_STATUS', payload: 'saved' });
+        } catch (err) {
+          console.warn('Autosave sync failed:', err);
+          dispatch({ type: 'SET_SAVE_STATUS', payload: 'error' });
         }
-        dispatch({ type: 'SET_SAVE_STATUS', payload: 'saved' });
-      } catch (err) {
-        console.warn('Autosave sync failed:', err);
-        dispatch({ type: 'SET_SAVE_STATUS', payload: 'error' });
-      }
+      })();
+      inFlightSyncPromiseRef.current = syncPromise;
+      syncPromise.finally(() => {
+        if (inFlightSyncPromiseRef.current === syncPromise) {
+          inFlightSyncPromiseRef.current = null;
+        }
+      });
     }, 800);
 
     return () => {

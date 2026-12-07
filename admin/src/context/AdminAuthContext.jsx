@@ -12,6 +12,7 @@ export const AdminAuthProvider = ({ children }) => {
   const [loadingDb, setLoadingDb] = useState(false);
   const [authError, setAuthError] = useState(null);
   const requestId = useRef(0);
+  const lastSyncedClerkIdRef = useRef(null);
 
   useEffect(() => {
     setAuthTokenGetter(async () => {
@@ -27,20 +28,28 @@ export const AdminAuthProvider = ({ children }) => {
 
   const refreshUser = useCallback(async () => {
     const currentRequestId = ++requestId.current;
-    setDbUser(null);
-    setDbProfile(null);
     setAuthError(null);
 
     if (!clerkLoaded || !isSignedIn) {
+      lastSyncedClerkIdRef.current = null;
+      setDbUser(null);
+      setDbProfile(null);
       setLoadingDb(false);
       return;
     }
 
-    setLoadingDb(true);
+    const currentClerkId = clerkUser?.id || 'signed-in';
+    const isInitialOrAccountSwitch = lastSyncedClerkIdRef.current !== currentClerkId;
+    if (isInitialOrAccountSwitch) {
+      setDbUser(null);
+      setDbProfile(null);
+      setLoadingDb(true);
+    }
     try {
       const response = await apiClient.get('/auth/me');
       if (!response?.data?.user) throw new Error('The server did not return the signed-in user.');
       if (requestId.current === currentRequestId) {
+        lastSyncedClerkIdRef.current = currentClerkId;
         setDbUser(response.data.user);
         setDbProfile(response.data.profile || null);
       }
@@ -53,7 +62,7 @@ export const AdminAuthProvider = ({ children }) => {
         setLoadingDb(false);
       }
     }
-  }, [clerkLoaded, isSignedIn]);
+  }, [clerkLoaded, isSignedIn, clerkUser?.id]);
 
   useEffect(() => {
     if (clerkLoaded) Promise.resolve().then(refreshUser);
