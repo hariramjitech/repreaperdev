@@ -15,6 +15,7 @@ const adminRoutes = require('./admin.routes');
 const notificationRoutes = require('./notification.routes');
 const aiRoutes = require('./ai.routes');
 const nutritionRoutes = require('./nutrition.routes');
+const mediaRoutes = require('./media.routes');
 
 const router = express.Router();
 
@@ -45,6 +46,7 @@ router.use('/social', socialRoutes);
 router.use('/admin', adminRoutes);
 router.use('/notifications', notificationRoutes);
 router.use('/nutrition', nutritionRoutes);
+router.use('/media', mediaRoutes);
 
 if (config.ENABLE_AI_ENDPOINTS) {
   router.use('/ai', aiRoutes);
