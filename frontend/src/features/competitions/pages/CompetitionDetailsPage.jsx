@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { competitionService, leaderboardService, workoutService } from '../../../services/api';
 import { formatNumber } from '../../../utils/formatters';
+import { formatRankLabel } from '../../../constants/progression';
 import {
   Trophy,
   Shield,
@@ -77,7 +78,7 @@ export const CompetitionDetailsPage = () => {
           id: item.userId || `rank-${item.rankPosition || idx + 1}`,
           rank: item.rankPosition || idx + 1,
           handle: item.displayName || 'Athlete',
-          reaperRank: item.reaperRank || item.rankInfo?.name || 'Trainee',
+          reaperRank: formatRankLabel(item.rankInfo?.name || item.reaperRank, 'Trainee'),
           score: item.score || 0,
           verified: Boolean(item.approvedSubmissionsCount && item.approvedSubmissionsCount > 0),
         })));

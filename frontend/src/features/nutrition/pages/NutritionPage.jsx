@@ -209,7 +209,10 @@ export const NutritionPage = () => {
         payload.customFood = {
           name: foodItem.name,
           portion: customPortion,
-          calories: foodItem.calories,
+          calories:
+            foodItem.calories !== undefined && foodItem.calories !== ''
+              ? Number(foodItem.calories)
+              : undefined,
           protein: Number(foodItem.protein) || 0,
           carbs: Number(foodItem.carbs) || 0,
           fat: Number(foodItem.fat) || 0,

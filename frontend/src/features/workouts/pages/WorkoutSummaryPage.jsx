@@ -135,10 +135,19 @@ export const WorkoutSummaryPage = () => {
     setEditError('');
 
     try {
+      const missingExercise = (editForm.exercises || []).find(
+        (ex) => !/^[a-f\d]{24}$/i.test(String(ex.exerciseId || ''))
+      );
+      if (missingExercise) {
+        setEditError(`Missing valid catalogue exercise ID for "${missingExercise.exerciseName || 'exercise'}".`);
+        setSavingEdit(false);
+        return;
+      }
+
       const flattenedSets = (editForm.exercises || []).flatMap((ex) =>
         ex.sets.map((s, idx) => ({
           setId: s.setId,
-          exerciseId: String(ex.exerciseId || '000000000000000000000000'),
+          exerciseId: String(ex.exerciseId),
           exerciseName: ex.exerciseName,
           setNumber: idx + 1,
           setType: s.setType || 'WORKING',

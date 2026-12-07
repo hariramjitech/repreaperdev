@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuthContext } from '../../auth/context/useAuthContext';
+import { DAILY_BLOOD_CAP, DAILY_XP_CAP } from '../../../constants/progression';
 import {
   questService,
   progressionService,
@@ -369,7 +370,7 @@ export const DashboardPage = () => {
               value={
                 dailyBudget
                   ? `${dailyBudget.totalEarned} / ${dailyBudget.totalCap}`
-                  : '0 / 10'
+                  : `0 / ${isXpMaxed ? DAILY_BLOOD_CAP : DAILY_XP_CAP}`
               }
               sublabel="View daily allocation & simulator"
               icon={Flame}

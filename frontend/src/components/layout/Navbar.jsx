@@ -19,6 +19,8 @@ import {
   TrendingUp,
   User,
   ChevronRight,
+  Trophy,
+  Award,
 } from 'lucide-react';
 
 function SidebarLink({ path, icon: Icon, label, active, onSelect }) {
@@ -69,12 +71,14 @@ export const Navbar = () => {
   const useSidebar = isSignedIn && !isPublicOrLanding;
 
   const trainingLinks = [
-    { label: 'Dashboard', path: '/dashboard', icon: Flame },
-    { label: 'Workouts',  path: '/workouts',  icon: Dumbbell },
-    { label: 'Progress',  path: '/overload',  icon: TrendingUp },
-    { label: 'Nutrition', path: '/nutrition', icon: Utensils },
-    { label: 'Exercises', path: '/exercises', icon: BookOpen },
-    { label: 'Community', path: '/feed',      icon: MessageSquare },
+    { label: 'Dashboard',    path: '/dashboard',    icon: Flame },
+    { label: 'Workouts',     path: '/workouts',     icon: Dumbbell },
+    { label: 'Progress',     path: '/overload',     icon: TrendingUp },
+    { label: 'Nutrition',    path: '/nutrition',    icon: Utensils },
+    { label: 'Exercises',    path: '/exercises',    icon: BookOpen },
+    { label: 'Competitions', path: '/competitions', icon: Trophy },
+    { label: 'Leaderboards', path: '/leaderboards', icon: Award },
+    { label: 'Community',    path: '/feed',         icon: MessageSquare },
   ];
 
   const isActive = (path) => {
@@ -82,6 +86,8 @@ export const Navbar = () => {
     if (path === '/overload'     && location.pathname.startsWith('/overload'))     return true;
     if (path === '/exercises'    && location.pathname.startsWith('/exercises'))    return true;
     if (path === '/nutrition'    && location.pathname.startsWith('/nutrition'))    return true;
+    if (path === '/competitions' && location.pathname.startsWith('/competitions')) return true;
+    if (path === '/leaderboards' && location.pathname.startsWith('/leaderboards')) return true;
     if (path === '/admin/catalog'&& location.pathname.startsWith('/admin'))        return true;
     return location.pathname === path;
   };

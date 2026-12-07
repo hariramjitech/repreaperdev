@@ -1,7 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { socialService } from '../../../services/api';
+import { useAuthContext } from '../../auth/context/useAuthContext';
 import { formatKg, formatDate } from '../../../utils/formatters';
-import { PageHeader, Button, Card } from '../../../components/ui';
+import { formatRankLabel } from '../../../constants/progression';
+import { PageHeader, Button, Card, Tabs } from '../../../components/ui';
 import {
   Flame,
   ShieldAlert,
@@ -9,6 +11,8 @@ import {
   Plus,
   X,
   CheckCircle2,
+  Users,
+  Ban,
 } from 'lucide-react';
 
 const normalizeFeedPosts = (response) => {
@@ -20,7 +24,7 @@ const normalizeFeedPosts = (response) => {
   return feedPosts.map((post) => ({
     ...post,
     authorHandle: post.author?.displayName || 'Athlete',
-    authorRank: post.author?.reaperRank || 'TRAINEE',
+    authorRank: formatRankLabel(post.author?.reaperRank, 'Trainee'),
     volumeKg: post.workout?.totalVolumeKg ?? 0,
     kudosCount: post.kudosCount ?? 0,
     hasKudos: Boolean(post.hasKudosByMe),
@@ -28,8 +32,12 @@ const normalizeFeedPosts = (response) => {
 };
 
 export const SocialFeedPage = () => {
+  const { backendUser } = useAuthContext();
+  const [activeTab, setActiveTab] = useState('FEED');
   const [posts, setPosts] = useState([]);
+  const [teams, setTeams] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [teamsLoading, setTeamsLoading] = useState(false);
   const [error, setError] = useState(null);
 
   // New Post Modal
@@ -37,12 +45,32 @@ export const SocialFeedPage = () => {
   const [postCaption, setPostCaption] = useState('');
   const [posting, setPosting] = useState(false);
 
+  // New Team Modal
+  const [isTeamOpen, setIsTeamOpen] = useState(false);
+  const [teamName, setTeamName] = useState('');
+  const [teamDesc, setTeamDesc] = useState('');
+  const [creatingTeam, setCreatingTeam] = useState(false);
+  const [teamActionId, setTeamActionId] = useState(null);
+
   // Safety Report Modal
   const [reportPostId, setReportPostId] = useState(null);
   const [reportReason, setReportReason] = useState('UNSPORTSMANLIKE');
   const [reportDetails, setReportDetails] = useState('');
   const [reporting, setReporting] = useState(false);
   const [reportNotice, setReportNotice] = useState(null);
+
+  const fetchTeams = useCallback(async () => {
+    try {
+      setTeamsLoading(true);
+      const res = await socialService.listTeams({ limit: 30 });
+      const list = res?.data?.teams || res?.teams || [];
+      setTeams(Array.isArray(list) ? list : []);
+    } catch (err) {
+      setError(err?.message || 'Could not load teams.');
+    } finally {
+      setTeamsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     async function fetchFeed() {
@@ -60,6 +88,13 @@ export const SocialFeedPage = () => {
     }
     fetchFeed();
   }, []);
+
+  const handleTabChange = (nextTab) => {
+    setActiveTab(nextTab);
+    if (nextTab === 'TEAMS') {
+      fetchTeams();
+    }
+  };
 
   const handleToggleKudos = async (postId) => {
     const previousPost = posts.find((post) => post._id === postId);
@@ -145,18 +180,94 @@ export const SocialFeedPage = () => {
     }
   };
 
+  const handleBlockUser = async (targetUserId) => {
+    if (!targetUserId) return;
+    try {
+      setError(null);
+      await socialService.blockUser(targetUserId);
+      setPosts((prev) => prev.filter((p) => String(p.userId?._id || p.userId) !== String(targetUserId)));
+    } catch (err) {
+      setError(err?.message || 'Unable to block this user.');
+    }
+  };
+
+  const handleCreateTeam = async (e) => {
+    e.preventDefault();
+    if (!teamName.trim()) return;
+    try {
+      setCreatingTeam(true);
+      setError(null);
+      await socialService.createTeam({
+        name: teamName.trim(),
+        description: teamDesc.trim(),
+      });
+      setIsTeamOpen(false);
+      setTeamName('');
+      setTeamDesc('');
+      await fetchTeams();
+    } catch (err) {
+      setError(err?.message || 'Unable to create team.');
+    } finally {
+      setCreatingTeam(false);
+    }
+  };
+
+  const handleJoinTeam = async (teamId) => {
+    try {
+      setTeamActionId(teamId);
+      setError(null);
+      await socialService.joinTeam(teamId);
+      await fetchTeams();
+    } catch (err) {
+      setError(err?.message || 'Unable to join team.');
+    } finally {
+      setTeamActionId(null);
+    }
+  };
+
+  const handleLeaveTeam = async (teamId) => {
+    try {
+      setTeamActionId(teamId);
+      setError(null);
+      await socialService.leaveTeam(teamId);
+      await fetchTeams();
+    } catch (err) {
+      setError(err?.message || 'Unable to leave team.');
+    } finally {
+      setTeamActionId(null);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-app text-ink py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-28 md:pb-12">
       <div className="max-w-3xl mx-auto space-y-6">
         <PageHeader
           icon={Flame}
           title="Community"
-          description="Celebrate training milestones, share verified workouts, and give kudos."
+          description="Celebrate training milestones, share verified workouts, and join training guilds."
           actions={
-            <Button onClick={() => setIsPostOpen(true)}>
-              <Plus className="w-4 h-4" />
-              <span>New post</span>
-            </Button>
+            <div className="flex items-center gap-2 flex-wrap">
+              <Tabs
+                variant="segmented"
+                items={[
+                  { value: 'FEED', label: 'Feed' },
+                  { value: 'TEAMS', label: 'Teams', icon: Users },
+                ]}
+                value={activeTab}
+                onChange={handleTabChange}
+              />
+              {activeTab === 'FEED' ? (
+                <Button onClick={() => setIsPostOpen(true)}>
+                  <Plus className="w-4 h-4" />
+                  <span>New post</span>
+                </Button>
+              ) : (
+                <Button onClick={() => setIsTeamOpen(true)}>
+                  <Plus className="w-4 h-4" />
+                  <span>Create team</span>
+                </Button>
+              )}
+            </div>
           }
         />
 
@@ -168,8 +279,61 @@ export const SocialFeedPage = () => {
           </div>
         )}
 
-        {/* Posts Stream */}
-        {loading ? (
+        {/* Feed or Teams View */}
+        {activeTab === 'TEAMS' ? (
+          teamsLoading ? (
+            <div className="space-y-4">
+              {[1, 2].map((i) => (
+                <div key={i} className="bg-surface border border-line rounded-[12px] p-5 h-28 animate-pulse" />
+              ))}
+            </div>
+          ) : teams.length === 0 ? (
+            <Card className="p-8 text-center text-sm text-muted">
+              No public teams yet. Create a training guild to get started.
+            </Card>
+          ) : (
+            <div className="space-y-3.5">
+              {teams.map((team) => {
+                const isLeader = backendUser?._id && String(team.leaderId?._id || team.leaderId) === String(backendUser._id);
+                return (
+                  <Card key={team._id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="text-base font-bold text-ink truncate">{team.name}</h3>
+                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-[4px] bg-surface-2 border border-line text-ink-2 tabular-nums">
+                          {team.memberCount || 1} / 30 members
+                        </span>
+                      </div>
+                      {team.description && (
+                        <p className="text-xs text-muted line-clamp-2">{team.description}</p>
+                      )}
+                    </div>
+                    {!isLeader && (
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          loading={teamActionId === team._id}
+                          onClick={() => handleJoinTeam(team._id)}
+                        >
+                          Join
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={teamActionId === team._id}
+                          onClick={() => handleLeaveTeam(team._id)}
+                        >
+                          Leave
+                        </Button>
+                      </div>
+                    )}
+                  </Card>
+                );
+              })}
+            </div>
+          )
+        ) : loading ? (
           <div className="space-y-4">
             {[1, 2, 3].map((i) => (
               <div
@@ -214,15 +378,28 @@ export const SocialFeedPage = () => {
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setReportPostId(post._id)}
-                    className="min-h-[44px] min-w-[44px] flex items-center justify-center text-muted hover:text-brand-ink transition-colors cursor-pointer shrink-0 rounded-[8px]"
-                    title="Report post"
-                    aria-label="Report post"
-                  >
-                    <ShieldAlert className="w-4 h-4" />
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {post.userId && backendUser?._id && String(post.userId?._id || post.userId) !== String(backendUser._id) && (
+                      <button
+                        type="button"
+                        onClick={() => handleBlockUser(post.userId?._id || post.userId)}
+                        className="min-h-[44px] min-w-[44px] flex items-center justify-center text-muted hover:text-brand-ink transition-colors cursor-pointer rounded-[8px]"
+                        title="Block user"
+                        aria-label="Block user"
+                      >
+                        <Ban className="w-4 h-4" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setReportPostId(post._id)}
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center text-muted hover:text-brand-ink transition-colors cursor-pointer rounded-[8px]"
+                      title="Report post"
+                      aria-label="Report post"
+                    >
+                      <ShieldAlert className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
 
                 {/* Content */}
@@ -320,6 +497,64 @@ export const SocialFeedPage = () => {
                   className="flex-1"
                 >
                   {posting ? 'Posting...' : 'Publish post'}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Create Team Modal */}
+      {isTeamOpen && (
+        <div className="fixed inset-0 z-50 rr-modal-backdrop flex items-center justify-center p-4">
+          <div className="rr-modal w-full max-w-md p-6 space-y-5 max-h-[90vh] overflow-y-auto scroll-touch">
+            <div className="flex items-center justify-between border-b border-line pb-3.5">
+              <div className="flex items-center gap-2">
+                <Users className="w-5 h-5 text-brand" />
+                <h3 className="text-base font-bold text-ink">Create team</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsTeamOpen(false)}
+                aria-label="Close modal"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-muted hover:text-ink hover:bg-surface-2 rounded-[8px] transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateTeam} className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-ink-2 block">Team name *</label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={50}
+                  placeholder="e.g., Iron Vanguard"
+                  value={teamName}
+                  onChange={(e) => setTeamName(e.target.value)}
+                  className="w-full min-h-[44px] bg-input border border-line-strong rounded-[10px] px-3.5 text-xs sm:text-sm text-ink placeholder:text-muted focus:outline-none focus:border-brand"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-ink-2 block">Description</label>
+                <textarea
+                  rows={3}
+                  placeholder="Describe your training focus..."
+                  value={teamDesc}
+                  onChange={(e) => setTeamDesc(e.target.value)}
+                  className="w-full bg-input border border-line-strong rounded-[10px] p-3 text-xs sm:text-sm text-ink placeholder:text-muted focus:outline-none focus:border-brand"
+                />
+              </div>
+
+              <div className="flex gap-3 pt-2 border-t border-line">
+                <Button type="button" variant="secondary" onClick={() => setIsTeamOpen(false)} className="flex-1">
+                  Cancel
+                </Button>
+                <Button type="submit" loading={creatingTeam} className="flex-1">
+                  {creatingTeam ? 'Creating...' : 'Create team'}
                 </Button>
               </div>
             </form>

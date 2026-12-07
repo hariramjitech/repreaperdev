@@ -67,7 +67,19 @@ const TEMPLATE_DEFAULTS = {
   description: '',
   splitType: 'CUSTOM',
   daysPerWeek: 1,
-  schedule: '[]',
+  schedule: JSON.stringify(
+    [
+      {
+        dayNumber: 1,
+        dayName: 'Day 1',
+        targetMuscleGroups: ['CHEST'],
+        isRestDay: false,
+        exercises: [],
+      },
+    ],
+    null,
+    2
+  ),
 };
 
 const inputClass = 'w-full min-h-[42px] rounded-[9px] border border-line-strong bg-input px-3 text-sm text-ink placeholder:text-muted focus:border-brand focus:outline-none';
