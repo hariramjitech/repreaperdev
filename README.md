@@ -16,7 +16,7 @@ repreaper/
 - If the **API (`backend/`)** is unavailable, the Athlete App continues serving cached UI and local workout drafts (`useWorkoutStore`), and both web portals surface non-blocking retry banners.
 - If the **Athlete App (`frontend/`)** or **Admin Portal (`admin/`)** is down or redeploying, the remaining portal and core API continue operating independently.
 
-## Prerequisite
+## Prerequisites
 
 - **Node.js** `>= 20.0.0`
 - **MongoDB** (Atlas replica set recommended for multi-document transactions)
