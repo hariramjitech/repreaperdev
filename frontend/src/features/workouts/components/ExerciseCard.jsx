@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Dumbbell, Plus, Trash2, Disc, TrendingUp, Video } from 'lucide-react';
 import SetRow from './SetRow';
 import ExerciseDemoMedia from '../../exercises/components/ExerciseDemoMedia';
+import InfoTooltip from '../../../components/shared/InfoTooltip';
 
 export function ExerciseCard({
   exercise,
@@ -138,7 +139,12 @@ export function ExerciseCard({
         <div className="w-20 text-center shrink-0 hidden sm:block">Prev</div>
         <div className="flex-1 min-w-[64px] text-center">Weight (kg)</div>
         <div className="flex-1 min-w-[56px] text-center">Reps</div>
-        <div className="w-14 text-center shrink-0 hidden sm:block">RPE</div>
+        <div className="w-[68px] text-center shrink-0 hidden sm:flex items-center justify-center gap-0.5">
+          <span>RPE</span>
+          <InfoTooltip label="Explain RPE" align="right">
+            RPE measures effort. 6-6.5 moderate, 7-7.5 hard, 8-8.5 very hard, 9-9.5 near maximum, 10 maximum effort.
+          </InfoTooltip>
+        </div>
         <div className="w-11 sm:w-12 text-center shrink-0">Done</div>
         <div className="w-8 shrink-0" />
       </div>

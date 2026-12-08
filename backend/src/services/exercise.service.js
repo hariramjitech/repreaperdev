@@ -17,7 +17,6 @@ const {
   rankAndPaginateExercises,
 } = require('./exercise/exerciseSearch.helper');
 const {
-  ensureExerciseSubstitutionsSeeded,
   addSubstitution: addSubstitutionRecord,
   formatSubstitutionsForExercise,
 } = require('./exercise/exerciseSubstitutions.helper');
@@ -427,7 +426,6 @@ async function discoverAndSaveExercise(query) {
 }
 
 module.exports = {
-  ensureExerciseSubstitutionsSeeded,
   listExercises,
   smartSearchExercises,
   discoverAndSaveExercise,

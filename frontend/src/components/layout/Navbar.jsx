@@ -8,6 +8,7 @@ import QuickJumpPalette from './QuickJumpPalette';
 import ThemeToggle from '../shared/ThemeToggle';
 import BrandLogo from '../shared/BrandLogo';
 import { formatRankLabel } from '../../constants/progression';
+import { preloadRoute } from '../../routes/routeLoaders';
 import {
   Flame,
   Shield,
@@ -31,6 +32,8 @@ function SidebarLink({ path, icon: Icon, label, active, onSelect }) {
     <Link
       to={path}
       onClick={onSelect}
+      onMouseEnter={() => preloadRoute(path)}
+      onFocus={() => preloadRoute(path)}
       aria-current={active ? 'page' : undefined}
       className={`relative flex items-center gap-3 min-h-[40px] px-3 py-2 rounded-lg text-sm transition-all ${
         active

@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Check, Trash2 } from 'lucide-react';
+import InfoTooltip from '../../../components/shared/InfoTooltip';
 
 export function SetRow({
   set,
@@ -211,12 +212,12 @@ export function SetRow({
           />
         </div>
 
-        <div className="w-14 shrink-0 hidden sm:block">
+        <div className="w-[68px] shrink-0 hidden sm:block">
           <select
             value={set.rpe || 8}
             onChange={handleRpeChange}
             aria-label="RPE"
-            className="w-full h-11 px-1 text-center text-xs font-semibold rounded-lg bg-input text-ink-2 border border-line-strong focus:border-brand focus:outline-none tabular-nums"
+            className="w-full h-11 px-1.5 text-center text-xs font-semibold rounded-lg bg-input text-ink-2 border border-line-strong focus:border-brand focus:outline-none tabular-nums"
           >
             {[6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((val) => (
               <option key={val} value={val}>
@@ -263,8 +264,11 @@ export function SetRow({
         >
           Prev: {set.prev || '—'}
         </button>
-        <label className="inline-flex items-center gap-1 shrink-0">
+        <div className="inline-flex items-center gap-1 shrink-0">
           <span>RPE</span>
+          <InfoTooltip label="Explain RPE effort levels" align="right">
+            RPE = effort. 6-6.5 moderate, 7-7.5 hard, 8-8.5 very hard, 9-9.5 near maximum, 10 maximum effort.
+          </InfoTooltip>
           <select
             value={set.rpe || 8}
             onChange={handleRpeChange}
@@ -277,7 +281,7 @@ export function SetRow({
               </option>
             ))}
           </select>
-        </label>
+        </div>
       </div>
 
       {showSteppers && (

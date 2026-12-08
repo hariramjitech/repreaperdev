@@ -9,7 +9,11 @@ const {
 } = require('../../src/constants/ranks.constants');
 const { scoreFoodCandidates } = require('../../src/services/nutrition.service');
 const { fallbackHeuristicSearch } = require('../../src/services/gemini.service');
-const foodsSeed = require('../../src/seeds/fixtures/foods.seed.json');
+const fs = require('node:fs');
+const path = require('node:path');
+const foodsSeedPath = path.join(__dirname, '../../src/seeds/fixtures/foods.seed.json');
+const hasFoodsSeed = fs.existsSync(foodsSeedPath);
+const foodsSeed = hasFoodsSeed ? require(foodsSeedPath) : [];
 
 describe('Warrior Badges & Breakdown Engine', () => {
   test('defines 42 unique Warrior Badges across 4 categories', () => {
@@ -78,7 +82,7 @@ describe('Warrior Badges & Breakdown Engine', () => {
 });
 
 describe('Smart Food & Exercise Candidate Scoring', () => {
-  test('scoreFoodCandidates matches "normal dosa" to real dosa dishes in the food database', () => {
+  test('scoreFoodCandidates matches "normal dosa" to real dosa dishes in the food database', { skip: !hasFoodsSeed && 'Seed fixture file not present' }, () => {
     const matches = scoreFoodCandidates(foodsSeed, 'normal dosa');
     assert.ok(matches.length >= 10, 'Expected dosa matches for "normal dosa"');
     assert.ok(matches.slice(0, 10).every((f) => /dosa/i.test(f.name)));

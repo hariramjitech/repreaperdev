@@ -362,9 +362,18 @@ async function claimSanctuaryOfRest(userId, timezone) {
         profile.recoveryXpClaimedAt &&
         getLocalDateKey(profile.recoveryXpClaimedAt, effectiveTimezone) === todayKey
       ) {
-        throw ApiError.badRequest(
-          'Sanctuary of Rest recovery progression has already been claimed today.'
-        );
+        result = {
+          xpGranted: 0,
+          bloodGranted: 0,
+          newTotalXp: profile.totalXp || 0,
+          newTotalBlood: profile.blood || 0,
+          newTotalParagon: profile.paragonEssence || 0,
+          paragonGranted: 0,
+          isXpMaxed: Boolean(profile.isXpMaxed),
+          alreadyClaimed: true,
+          celebration: null,
+        };
+        return;
       }
 
       const claimSourceId = new mongoose.Types.ObjectId();
@@ -392,6 +401,7 @@ async function claimSanctuaryOfRest(userId, timezone) {
   }
 
   return {
+    alreadyClaimed: Boolean(result.alreadyClaimed),
     xpGranted: result.xpGranted,
     bloodGranted: result.bloodGranted,
     newTotalXp: result.newTotalXp,
@@ -399,7 +409,9 @@ async function claimSanctuaryOfRest(userId, timezone) {
     newTotalParagon: result.newTotalParagon || 0,
     paragonGranted: result.paragonGranted || 0,
     isXpMaxed: result.isXpMaxed,
-    message: (result.paragonGranted || 0) > 0
+    message: result.alreadyClaimed
+      ? 'Sanctuary of Rest has already been claimed today.'
+      : (result.paragonGranted || 0) > 0
       ? `Sanctuary of Rest claimed! +${result.paragonGranted} Paragon Essence added to your eternal ledger.`
       : result.isXpMaxed
         ? (result.bloodGranted > 0

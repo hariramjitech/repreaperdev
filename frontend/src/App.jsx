@@ -3,33 +3,34 @@ import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Navbar from './components/layout/Navbar';
 import MobileBottomNav from './components/layout/MobileBottomNav';
 import ErrorBoundary from './components/shared/ErrorBoundary';
-import BrandLoadingScreen from './components/shared/BrandLoadingScreen';
+import RouteLoadingSkeleton from './components/shared/RouteLoadingSkeleton';
 import ToastContainer from './components/shared/ToastContainer';
 import { useAuthContext } from './features/auth/context/useAuthContext';
 import ProtectedRoute from './routes/ProtectedRoute';
 import PublicOnlyRoute from './routes/PublicOnlyRoute';
+import { routeLoaders, preloadCoreRoutes } from './routes/routeLoaders';
 
-const LandingPage = lazy(() => import('./features/landing/pages/LandingPage'));
-const LoginPage = lazy(() => import('./features/auth/pages/LoginPage'));
-const RegisterPage = lazy(() => import('./features/auth/pages/RegisterPage'));
-const ForgotPasswordPage = lazy(() => import('./features/auth/pages/ForgotPasswordPage'));
-const OnboardingPage = lazy(() => import('./features/onboarding/pages/OnboardingPage'));
-const DashboardPage = lazy(() => import('./features/dashboard/pages/DashboardPage'));
-const RoutinesPage = lazy(() => import('./features/workouts/pages/RoutinesPage'));
-const ActiveWorkoutPage = lazy(() => import('./features/workouts/pages/ActiveWorkoutPage'));
-const WorkoutSummaryPage = lazy(() => import('./features/workouts/pages/WorkoutSummaryPage'));
-const ExerciseCatalogPage = lazy(() => import('./features/exercises/pages/ExerciseCatalogPage'));
-const NutritionPage = lazy(() => import('./features/nutrition/pages/NutritionPage'));
-const CatalogManagementPage = lazy(() => import('./features/admin/pages/CatalogManagementPage'));
-const CompetitionsPage = lazy(() => import('./features/competitions/pages/CompetitionsPage'));
-const CompetitionDetailsPage = lazy(() => import('./features/competitions/pages/CompetitionDetailsPage'));
-const SocialFeedPage = lazy(() => import('./features/social/pages/SocialFeedPage'));
-const ProfilePage = lazy(() => import('./features/profile/pages/ProfilePage'));
-const ProgressiveOverloadPage = lazy(() => import('./features/workouts/pages/ProgressiveOverloadPage'));
-const NutritionAnalyticsPage = lazy(() => import('./features/nutrition/pages/NutritionAnalyticsPage'));
-const TermsPage = lazy(() => import('./features/legal/pages/TermsPage'));
-const PrivacyPage = lazy(() => import('./features/legal/pages/PrivacyPage'));
-const AboutPage = lazy(() => import('./features/legal/pages/AboutPage'));
+const LandingPage = lazy(routeLoaders.LandingPage);
+const LoginPage = lazy(routeLoaders.LoginPage);
+const RegisterPage = lazy(routeLoaders.RegisterPage);
+const ForgotPasswordPage = lazy(routeLoaders.ForgotPasswordPage);
+const OnboardingPage = lazy(routeLoaders.OnboardingPage);
+const DashboardPage = lazy(routeLoaders.DashboardPage);
+const RoutinesPage = lazy(routeLoaders.RoutinesPage);
+const ActiveWorkoutPage = lazy(routeLoaders.ActiveWorkoutPage);
+const WorkoutSummaryPage = lazy(routeLoaders.WorkoutSummaryPage);
+const ExerciseCatalogPage = lazy(routeLoaders.ExerciseCatalogPage);
+const NutritionPage = lazy(routeLoaders.NutritionPage);
+const CatalogManagementPage = lazy(routeLoaders.CatalogManagementPage);
+const CompetitionsPage = lazy(routeLoaders.CompetitionsPage);
+const CompetitionDetailsPage = lazy(routeLoaders.CompetitionDetailsPage);
+const SocialFeedPage = lazy(routeLoaders.SocialFeedPage);
+const ProfilePage = lazy(routeLoaders.ProfilePage);
+const ProgressiveOverloadPage = lazy(routeLoaders.ProgressiveOverloadPage);
+const NutritionAnalyticsPage = lazy(routeLoaders.NutritionAnalyticsPage);
+const TermsPage = lazy(routeLoaders.TermsPage);
+const PrivacyPage = lazy(routeLoaders.PrivacyPage);
+const AboutPage = lazy(routeLoaders.AboutPage);
 
 export function App() {
   const { isSignedIn, syncError, refetchProfile } = useAuthContext();
@@ -38,6 +39,16 @@ export function App() {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (!isSignedIn) return undefined;
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(() => preloadCoreRoutes(), { timeout: 1200 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(() => preloadCoreRoutes(), 600);
+    return () => window.clearTimeout(timer);
+  }, [isSignedIn]);
   const noSidebarRoutes = ['/', '/login', '/register', '/forgot-password', '/onboarding', '/terms', '/privacy-policy', '/about'];
   const showSidebar = isSignedIn && !noSidebarRoutes.some((r) => (r === '/' ? location.pathname === '/' : location.pathname.startsWith(r)));
 
@@ -70,7 +81,7 @@ export function App() {
             </div>
           )}
           <ErrorBoundary>
-            <Suspense fallback={<BrandLoadingScreen />}>
+            <Suspense fallback={<RouteLoadingSkeleton />}>
               <Routes>
           {/* Public Landing Page */}
           <Route path="/" element={<LandingPage />} />

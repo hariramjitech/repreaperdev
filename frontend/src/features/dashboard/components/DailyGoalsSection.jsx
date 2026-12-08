@@ -8,6 +8,7 @@ export function DailyGoalsSection({
   claimingQuestId,
   onClaimQuest,
   isClaimingRest,
+  restClaimedToday: restClaimedTodayOverride,
   onClaimRest,
   isXpMaxed = false,
   dailyBudget = null,
@@ -15,7 +16,7 @@ export function DailyGoalsSection({
   const currency = dailyBudget?.currency || (isXpMaxed ? 'BLOOD' : 'XP');
   const unitLabel =
     currency === 'PARAGON' ? 'Paragon' : currency === 'BLOOD' ? 'Blood' : 'XP';
-  const restClaimedToday = Boolean(dailyBudget?.restDayClaimedToday);
+  const restClaimedToday = restClaimedTodayOverride ?? Boolean(dailyBudget?.restDayClaimedToday);
   const dailyTotalRemaining = dailyBudget ? dailyBudget.remainingDailyTotal : null;
 
   return (
@@ -129,21 +130,31 @@ export function DailyGoalsSection({
       </section>
 
       <section className="p-5 sm:p-6 rounded-xl bg-surface border border-line shadow-[var(--shadow-card)] flex flex-col justify-between space-y-5">
-        <div>
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-ink">
-              Rest day
-            </h2>
-            <span className="text-xs font-semibold px-2 py-0.5 rounded bg-surface-2 border border-line text-ink-2 tabular-nums">
-              +5 {unitLabel}
-            </span>
-          </div>
-          <p className="text-xs sm:text-sm text-ink-2 mt-2 leading-relaxed">
-            Taking a scheduled recovery day? Check in once per day to earn {unitLabel} without breaking consistency.
-          </p>
-        </div>
+        {isLoading ? (
+          <>
+            <div className="space-y-3" aria-label="Loading rest-day status">
+              <div className="h-5 w-24 skeleton rounded" />
+              <div className="h-10 skeleton rounded" />
+            </div>
+            <div className="h-[42px] skeleton rounded-lg" />
+          </>
+        ) : (
+          <>
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-base font-semibold text-ink">
+                  Rest day
+                </h2>
+                <span className="text-xs font-semibold px-2 py-0.5 rounded bg-surface-2 border border-line text-ink-2 tabular-nums">
+                  +5 {unitLabel}
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-ink-2 mt-2 leading-relaxed">
+                Taking a scheduled recovery day? Check in once per day to earn {unitLabel} without breaking consistency.
+              </p>
+            </div>
 
-        <button
+            <button
           type="button"
           onClick={onClaimRest}
           disabled={isClaimingRest || restClaimedToday}
@@ -165,7 +176,9 @@ export function DailyGoalsSection({
               <span>Claim rest day (+5 {unitLabel})</span>
             </>
           )}
-        </button>
+            </button>
+          </>
+        )}
       </section>
     </div>
   );

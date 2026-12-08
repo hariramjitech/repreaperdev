@@ -114,6 +114,7 @@ export const DashboardPage = () => {
   const [feedbackMessage, setFeedbackMessage] = useState(null);
   const [isDiscardConfirmOpen, setIsDiscardConfirmOpen] = useState(false);
   const [isDiscarding, setIsDiscarding] = useState(false);
+  const [restClaimedToday, setRestClaimedToday] = useState(null);
 
   const dashboardQuery = useQuery({
     queryKey: queryKeys.dashboard.overview(),
@@ -162,7 +163,13 @@ export const DashboardPage = () => {
     dashboardQuery.error?.message || dashboardQuery.data?.errorText || '';
 
   const handleClaimRest = async () => {
+    if (
+      isClaimingRest ||
+      restClaimedToday === true ||
+      progressionState?.dailyBudget?.restDayClaimedToday
+    ) return;
     setIsClaimingRest(true);
+    setRestClaimedToday(true);
     setFeedbackMessage(null);
     try {
       const res = await progressionService.claimSanctuaryOfRest();
@@ -177,9 +184,25 @@ export const DashboardPage = () => {
         queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() }),
       ]);
     } catch (err) {
+      const alreadyClaimed = err?.status === 400 ||
+        /already|claimed today/i.test(err?.message || '');
+      if (alreadyClaimed) {
+        setRestClaimedToday(true);
+        setFeedbackMessage({
+          type: 'SUCCESS',
+          text: 'Rest day credit has already been claimed today.',
+        });
+        await Promise.allSettled([
+          refetchProfile(),
+          queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() }),
+        ]);
+        return;
+      }
+      setRestClaimedToday(false);
       setFeedbackMessage({
         type: 'ERROR',
-        text: err.message || 'Rest day credit has already been claimed today.',
+        text: `Rest-day claim failed: ${err?.message || 'Unable to reach the service.'}`,
+        retryAction: 'REST',
       });
     } finally {
       setIsClaimingRest(false);
@@ -315,13 +338,24 @@ export const DashboardPage = () => {
               )}
               <span>{feedbackMessage.text}</span>
             </div>
-            <button
-              type="button"
-              onClick={() => setFeedbackMessage(null)}
-              className="text-xs font-medium opacity-80 hover:opacity-100 ml-3 cursor-pointer"
-            >
-              Dismiss
-            </button>
+            <div className="flex items-center gap-2 ml-3">
+              {feedbackMessage.retryAction === 'REST' && (
+                <button
+                  type="button"
+                  onClick={handleClaimRest}
+                  className="text-xs font-semibold underline underline-offset-2 cursor-pointer"
+                >
+                  Retry claim
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setFeedbackMessage(null)}
+                className="text-xs font-medium opacity-80 hover:opacity-100 cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
           </div>
         )}
 
@@ -458,6 +492,7 @@ export const DashboardPage = () => {
           claimingQuestId={claimingQuestId}
           onClaimQuest={handleClaimQuest}
           isClaimingRest={isClaimingRest}
+          restClaimedToday={restClaimedToday}
           onClaimRest={handleClaimRest}
           isXpMaxed={isXpMaxed}
           dailyBudget={dailyBudget}

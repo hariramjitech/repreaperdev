@@ -1,14 +1,14 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuthContext } from '../features/auth/context/useAuthContext';
-import BrandLoadingScreen from '../components/shared/BrandLoadingScreen';
+import RouteLoadingSkeleton from '../components/shared/RouteLoadingSkeleton';
 
 export const PublicOnlyRoute = ({ children }) => {
   const { isSignedIn, isLoaded } = useAuthContext();
   const location = useLocation();
 
   if (!isLoaded) {
-    return <BrandLoadingScreen statusMessage="Validating Session..." />;
+    return <RouteLoadingSkeleton />;
   }
 
   if (isSignedIn) {

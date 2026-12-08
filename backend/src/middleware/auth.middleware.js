@@ -33,11 +33,13 @@ const adminClerkClient = isSameClerkApp
     : null;
 
 const getAuthorizedParties = (origin) => {
-  if (!origin) return undefined;
+  if (config.ALLOW_VERCEL_PREVIEW_ORIGINS) return undefined;
+  const baseOrigins = [origin, ...config.CORS_ORIGINS].filter(Boolean);
+  if (baseOrigins.length === 0) return undefined;
   const parties =
     config.NODE_ENV === 'development'
-      ? [origin, origin.replace('localhost', '127.0.0.1')]
-      : [origin];
+      ? baseOrigins.flatMap((o) => [o, o.replace('localhost', '127.0.0.1')])
+      : baseOrigins;
   const filtered = [...new Set(parties.filter(Boolean))];
   return filtered.length > 0 ? filtered : undefined;
 };
@@ -337,30 +339,47 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
       totalXp: 0,
     });
   } else {
-    // Re-resolve Clerk identity details for existing records (cached briefly to avoid
-    // calling Clerk on every request while keeping bootstrap promotion live).
-    const emailCacheKey = `clerk:verified_email:${clerkProvider}:${clerkId}`;
-    const cachedEmail = await cache.getJson(emailCacheKey);
-    if (cachedEmail && typeof cachedEmail.email === 'string') {
-      verifiedPrimaryEmail = cachedEmail.email;
-    } else {
-      try {
-        const clerkUser = await requestClerkClient.users.getUser(clerkId);
-        const primaryEmailAddress =
-          clerkUser.emailAddresses?.find((e) => e.id === clerkUser.primaryEmailAddressId) ||
-          clerkUser.emailAddresses?.[0];
-        if (primaryEmailAddress?.verification?.status === 'verified' && primaryEmailAddress.emailAddress) {
-          verifiedPrimaryEmail = primaryEmailAddress.emailAddress;
+    const profilePromise = ProfileModel.findOne({ userId: user._id });
+
+    // Only check Clerk for super-admin email promotion if allowlist is configured,
+    // user is not yet SUPER_ADMIN, and user.email is missing or uncached.
+    const needsSuperAdminEmailCheck =
+      config.SUPER_ADMIN_EMAILS.length > 0 &&
+      user.role !== UserRoles.SUPER_ADMIN;
+
+    if (needsSuperAdminEmailCheck) {
+      if (user.email) {
+        verifiedPrimaryEmail = user.email;
+      } else {
+        const emailCacheKey = `clerk:verified_email:${clerkProvider}:${clerkId}`;
+        const cachedEmail = await cache.getJson(emailCacheKey);
+        if (cachedEmail && typeof cachedEmail.email === 'string') {
+          verifiedPrimaryEmail = cachedEmail.email;
+        } else {
+          try {
+            const clerkUser = await requestClerkClient.users.getUser(clerkId);
+            const primaryEmailAddress =
+              clerkUser.emailAddresses?.find((e) => e.id === clerkUser.primaryEmailAddressId) ||
+              clerkUser.emailAddresses?.[0];
+            if (primaryEmailAddress?.verification?.status === 'verified' && primaryEmailAddress.emailAddress) {
+              verifiedPrimaryEmail = primaryEmailAddress.emailAddress;
+            }
+            await cache.setJson(emailCacheKey, { email: verifiedPrimaryEmail }, 300);
+          } catch (clerkErr) {
+            console.warn('[Auth Middleware] Clerk identity refresh note:', clerkErr.message);
+          }
         }
-        await cache.setJson(emailCacheKey, { email: verifiedPrimaryEmail }, 300);
-      } catch (clerkErr) {
-        console.warn('[Auth Middleware] Clerk identity refresh note:', clerkErr.message);
       }
     }
 
-    // Update lastLoginAt asynchronously
-    UserModel.updateOne({ _id: user._id }, { lastLoginAt: new Date() }).exec();
-    profile = await ProfileModel.findOne({ userId: user._id });
+    // Throttle lastLoginAt writes to at most once every 5 minutes per user
+    const lastLoginAgeMs = user.lastLoginAt
+      ? Date.now() - new Date(user.lastLoginAt).getTime()
+      : Infinity;
+    if (lastLoginAgeMs > 5 * 60 * 1000) {
+      UserModel.updateOne({ _id: user._id }, { lastLoginAt: new Date() }).exec();
+    }
+    profile = await profilePromise;
 
     // Ensure profile exists if somehow missing
     if (!profile) {

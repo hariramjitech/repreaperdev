@@ -23,6 +23,7 @@ import RestTimerDock from '../components/RestTimerDock';
 import PlateCalculatorModal from '../components/PlateCalculatorModal';
 import ExercisePickerModal from '../components/ExercisePickerModal';
 import ConfirmModal from '../../../components/shared/ConfirmModal';
+import InfoTooltip from '../../../components/shared/InfoTooltip';
 
 export const ActiveWorkoutPage = () => {
   const navigate = useNavigate();
@@ -282,6 +283,11 @@ export const ActiveWorkoutPage = () => {
 
           <div className="col-span-2 bg-surface border border-line rounded-xl p-2 flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-1.5">
+              <div className="shrink-0">
+                <InfoTooltip label="Explain workout effort and XP" align="left">
+                  Effort tiers estimate workout XP: 1.0x Normal = normal effort, 1.5x Hard = harder training, 2.0x Max = near-maximal effort. Complete 3 working sets to unlock the session reward.
+                </InfoTooltip>
+              </div>
               {[
                 { val: 1.0, label: '1.0x Normal' },
                 { val: 1.5, label: '1.5x Hard' },

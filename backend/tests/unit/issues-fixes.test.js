@@ -657,10 +657,9 @@ test('Deep Functional & Edge-Case Verification Suite', async (t) => {
         recoveryXpClaimedAt: new Date(),
       });
 
-      await assert.rejects(
-        progressionService.claimSanctuaryOfRest('u-1', 'UTC'),
-        (err) => err.statusCode === 400 && /already been claimed/i.test(err.message)
-      );
+      const duplicate = await progressionService.claimSanctuaryOfRest('u-1', 'UTC');
+      assert.equal(duplicate.alreadyClaimed, true);
+      assert.match(duplicate.message, /already been claimed/i);
       assert.equal(txCount, 1);
     } finally {
       mongoose.startSession = origStartSession;

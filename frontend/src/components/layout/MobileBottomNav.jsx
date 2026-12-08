@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuthContext } from '../../features/auth/context/useAuthContext';
 import { Flame, Dumbbell, TrendingUp, Utensils, Trophy } from 'lucide-react';
+import { preloadRoute } from '../../routes/routeLoaders';
 
 export const MobileBottomNav = () => {
   const { isSignedIn } = useAuthContext();
@@ -42,6 +43,9 @@ export const MobileBottomNav = () => {
           <Link
             key={item.path}
             to={item.path}
+            onMouseEnter={() => preloadRoute(item.path)}
+            onFocus={() => preloadRoute(item.path)}
+            onTouchStart={() => preloadRoute(item.path)}
             aria-label={item.label}
             aria-current={active ? 'page' : undefined}
             className={`relative flex-1 min-h-[52px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
