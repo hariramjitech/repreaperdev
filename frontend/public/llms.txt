@@ -1,0 +1,13 @@
+# RepReaper
+
+> RepReaper is a strength training logger, progressive overload tracker, daily nutrition log, and verified gym competition platform.
+
+## Core Pages
+
+- [Home](https://repreaper.vercel.app/): Overview of RepReaper training system, muscle intelligence, and progression analytics.
+- [About](https://repreaper.vercel.app/about): Platform mission, scoring system, and competition rules.
+- [Exercise Catalog](https://repreaper.vercel.app/exercises): Searchable exercise library with muscle targeting and form cues.
+- [Nutrition](https://repreaper.vercel.app/nutrition): Daily calorie, macro, and water intake tracker with 14-day history.
+- [Competitions](https://repreaper.vercel.app/competitions): Verified strength competitions and leaderboards.
+- [Privacy Policy](https://repreaper.vercel.app/privacy-policy): Data handling and user privacy policy.
+- [Terms of Service](https://repreaper.vercel.app/terms): Platform terms and conditions.

@@ -2,6 +2,45 @@ const env = require('../config/env');
 const { ROUTINE_TARGET_MUSCLES } = require('../constants/routine.constants');
 
 const GEMINI_API_ENDPOINT = env.GEMINI_API_BASE_URL;
+const MODEL_COOLDOWN_UNTIL = new Map();
+const KEY_COOLDOWN_UNTIL = new Map();
+let keyRoundRobinIndex = 0;
+
+function isCoolingDown(map, key) {
+  const until = map.get(key);
+  if (!until) return false;
+  if (Date.now() >= until) {
+    map.delete(key);
+    return false;
+  }
+  return true;
+}
+
+function markModelCooldown(model, status) {
+  const durationMs = status === 404 ? 5 * 60 * 1000 : 45 * 1000;
+  MODEL_COOLDOWN_UNTIL.set(model, Date.now() + durationMs);
+}
+
+function markKeyCooldown(apiKey, status) {
+  const durationMs = status === 401 || status === 403 ? 10 * 60 * 1000 : 60 * 1000;
+  KEY_COOLDOWN_UNTIL.set(apiKey, Date.now() + durationMs);
+}
+
+function getOrderedApiKeys() {
+  const configured = Array.isArray(env.GEMINI_API_KEYS) && env.GEMINI_API_KEYS.length > 0
+    ? env.GEMINI_API_KEYS
+    : env.GEMINI_API_KEY
+      ? [env.GEMINI_API_KEY]
+      : [];
+  const uniqueKeys = [...new Set(configured.map((k) => String(k || '').trim()).filter(Boolean))];
+  if (uniqueKeys.length <= 1) return uniqueKeys;
+
+  const start = keyRoundRobinIndex % uniqueKeys.length;
+  keyRoundRobinIndex = (keyRoundRobinIndex + 1) % uniqueKeys.length;
+  const rotated = [...uniqueKeys.slice(start), ...uniqueKeys.slice(0, start)];
+  const healthy = rotated.filter((k) => !isCoolingDown(KEY_COOLDOWN_UNTIL, k));
+  return healthy.length > 0 ? healthy : rotated;
+}
 
 /**
  * Base prompt persona for the RepReaper AI Grim Coach
@@ -21,56 +60,107 @@ Tone & Persona:
  * Makes an HTTPS request to Gemini API or returns a smart fallback response if network is unavailable.
  */
 async function callGeminiApi(prompt, systemInstruction = REAPER_SYSTEM_INSTRUCTION, options = {}) {
-  const apiKey = env.GEMINI_API_KEY;
+  const candidateKeys = getOrderedApiKeys();
 
-  if (apiKey) {
-    const candidateModels = options.model
+  if (candidateKeys.length > 0) {
+    const allModels = options.model
       ? [...new Set([options.model, ...env.GEMINI_FALLBACK_MODELS])]
       : [...new Set(env.GEMINI_FALLBACK_MODELS)];
 
+    // Prefer models not currently cooling down from 503/404; keep cooling-down ones as last resort
+    const healthyModels = allModels.filter((m) => !isCoolingDown(MODEL_COOLDOWN_UNTIL, m));
+    const candidateModels = healthyModels.length > 0 ? healthyModels : allModels;
+
+    const perModelTimeoutMs = options.timeoutMs ?? env.GEMINI_TIMEOUT_MS;
+    const totalDeadline = Date.now() + (options.totalTimeoutMs ?? Math.max(perModelTimeoutMs * 2, 9500));
+    const authFailedKeys = new Set();
+
     for (const model of candidateModels) {
-      try {
-        const url = `${GEMINI_API_ENDPOINT}/${model}:generateContent?key=${apiKey}`;
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), options.timeoutMs ?? env.GEMINI_TIMEOUT_MS);
+      let shouldTryNextModel = false;
+      let sawRateLimit = false;
 
-        const response = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: controller.signal,
-          body: JSON.stringify({
-            systemInstruction: {
-              parts: [{ text: systemInstruction }],
-            },
-            contents: [
-              {
-                role: 'user',
-                parts: [{ text: prompt }],
+      for (let kIdx = 0; kIdx < candidateKeys.length; kIdx += 1) {
+        const apiKey = candidateKeys[kIdx];
+        if (authFailedKeys.has(apiKey)) continue;
+        const remainingMs = totalDeadline - Date.now();
+        if (remainingMs < 800) return null;
+
+        const attemptTimeoutMs = Math.min(perModelTimeoutMs, remainingMs);
+        let timeoutId;
+        try {
+          const url = `${GEMINI_API_ENDPOINT}/${model}:generateContent?key=${apiKey}`;
+          const controller = new AbortController();
+          timeoutId = setTimeout(() => controller.abort(), attemptTimeoutMs);
+
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+              systemInstruction: {
+                parts: [{ text: systemInstruction }],
               },
-            ],
-            generationConfig: {
-              temperature: options.temperature ?? 0.4,
-              maxOutputTokens: options.maxOutputTokens ?? 1000,
-              ...(options.responseMimeType ? { responseMimeType: options.responseMimeType } : {}),
-            },
-          }),
-        });
+              contents: [
+                {
+                  role: 'user',
+                  parts: [{ text: prompt }],
+                },
+              ],
+              generationConfig: {
+                temperature: options.temperature ?? 0.4,
+                maxOutputTokens: options.maxOutputTokens ?? 1000,
+                ...(options.responseMimeType ? { responseMimeType: options.responseMimeType } : {}),
+              },
+            }),
+          });
 
-        clearTimeout(timeoutId);
+          clearTimeout(timeoutId);
 
-        if (!response.ok) {
-          console.warn(`[Gemini Service] Model ${model} returned status ${response.status}.`);
-          continue; // Try next candidate model
+          if (!response.ok) {
+            const keyLabel = `key#${kIdx + 1}`;
+            if (response.status === 401 || response.status === 403 || response.status === 429) {
+              markKeyCooldown(apiKey, response.status);
+              if (response.status === 429) {
+                sawRateLimit = true;
+              } else {
+                authFailedKeys.add(apiKey);
+              }
+              console.warn(`[Gemini Service] ${keyLabel} returned status ${response.status} on ${model}; rotating key.`);
+              continue; // Try next API key for this model
+            }
+            if (response.status === 503 || response.status === 404) {
+              markModelCooldown(model, response.status);
+            }
+            console.warn(`[Gemini Service] Model ${model} returned status ${response.status}.`);
+            shouldTryNextModel = true;
+            break; // Model-level error: move to next fallback model
+          }
+
+          const data = await response.json();
+          const candidateText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (candidateText) {
+            return candidateText.trim();
+          }
+          console.warn(`[Gemini Service] Model ${model} returned empty content.`);
+          shouldTryNextModel = true;
+          break;
+        } catch (err) {
+          clearTimeout(timeoutId);
+          if (
+            attemptTimeoutMs >= perModelTimeoutMs &&
+            (err?.name === 'AbortError' || String(err?.message || '').toLowerCase().includes('aborted'))
+          ) {
+            markModelCooldown(model, 503);
+          }
+          console.warn(`[Gemini Service] Model ${model} attempt failed:`, err.message);
+          shouldTryNextModel = true;
+          break;
         }
+      }
 
-        const data = await response.json();
-        const candidateText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (candidateText) {
-          return candidateText.trim();
-        }
-        console.warn(`[Gemini Service] Model ${model} returned empty content.`);
-      } catch (err) {
-        console.warn(`[Gemini Service] Model ${model} attempt failed:`, err.message);
+      if (!shouldTryNextModel && !sawRateLimit) {
+        // Exhausted all keys with auth errors (401/403); stop retrying models
+        break;
       }
     }
   }
@@ -265,7 +355,8 @@ Return JSON array only: [{"canonicalName":"exact name","reason":"short 6-word re
     'Return ONLY a compact JSON array of exact exercise matches from the list.',
     {
       model: env.GEMINI_MODEL,
-      timeoutMs: 6500,
+      timeoutMs: 4000,
+      totalTimeoutMs: 9000,
       maxOutputTokens: 320,
       temperature: 0.1,
       responseMimeType: 'application/json',
@@ -406,7 +497,8 @@ Return JSON array of strings only: ["Exact Food Name 1","Exact Food Name 2"]`;
     'Return ONLY a valid JSON array of exact food name strings from the provided list.',
     {
       model: env.GEMINI_MODEL,
-      timeoutMs: 6500,
+      timeoutMs: 4000,
+      totalTimeoutMs: 9000,
       maxOutputTokens: 250,
       temperature: 0.1,
       responseMimeType: 'application/json',

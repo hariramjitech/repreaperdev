@@ -15,7 +15,11 @@ export function BrandLogo({
   return (
     <span className={cn('inline-flex items-center gap-2 shrink-0 select-none', className)}>
       <img
-        src="/brand/RepReaper_Symbol_Icon_Reaper_Red_256x256.png"
+        src={
+          iconSize <= 64
+            ? '/brand/RepReaper_Symbol_Icon_Reaper_Red_128x128.png'
+            : '/brand/RepReaper_Symbol_Icon_Reaper_Red_256x256.png'
+        }
         alt="RepReaper"
         width={iconSize}
         height={iconSize}

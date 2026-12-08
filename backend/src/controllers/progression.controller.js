@@ -6,6 +6,7 @@ const {
   calculateLevelFromXp,
   calculateBloodLevelFromBlood,
   calculateParagonFromOverflow,
+  buildEnrichedProfilePayload,
   XP_CONSTANTS,
   RANK_BANDS,
   BLOOD_BANDS,
@@ -36,6 +37,7 @@ const getMyProgression = asyncHandler(async (req, res) => {
     .reconcileProfileFromLedger(req.user._id, { profile: rawProfile })
     .catch(() => rawProfile);
   const profile = reconciled?.toObject ? reconciled.toObject() : reconciled;
+  const enriched = buildEnrichedProfilePayload(profile);
   const xpData = calculateLevelFromXp(profile.totalXp || 0);
   const isXpMaxed = Boolean(profile.isXpMaxed || xpData.isMaxXp);
   const bloodData = calculateBloodLevelFromBlood(profile.blood || 0);
@@ -52,7 +54,9 @@ const getMyProgression = asyncHandler(async (req, res) => {
       totalXp: profile.totalXp || 0,
       currentLevel: xpData.level,
       reaperRank: xpData.rankId,
-      rankInfo: xpData,
+      rankInfo: enriched.rankInfo || xpData,
+      levelProgress: enriched.levelProgress || null,
+      nextRankInfo: enriched.nextRankInfo || null,
       isXpMaxed,
       blood: profile.blood || 0,
       bloodLevel: isXpMaxed ? bloodData.bloodLevel : 0,

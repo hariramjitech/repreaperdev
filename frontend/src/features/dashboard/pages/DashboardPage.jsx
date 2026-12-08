@@ -150,7 +150,6 @@ export const DashboardPage = () => {
         fetchedAt: Date.now(),
       };
     },
-    staleTime: 30 * 1000,
   });
 
   const quests = dashboardQuery.data?.quests ?? [];
@@ -285,7 +284,17 @@ export const DashboardPage = () => {
     clerkUser?.primaryEmailAddress?.emailAddress?.split('@')[0] ||
     'Athlete';
 
-  const progressPercent = levelProgress?.progressPercent || 0;
+  const liveXp = progressionState?.totalXp ?? xp;
+  const liveLevel = progressionState?.currentLevel ?? level;
+  const liveRank = progressionState?.rankInfo?.name || rank;
+  const liveBlood = progressionState?.blood ?? blood;
+  const liveBloodLevel = progressionState?.bloodLevel ?? bloodLevel;
+  const liveIsXpMaxed = progressionState?.isXpMaxed ?? isXpMaxed;
+  const liveRankInfo = progressionState?.rankInfo || rankInfo;
+  const liveLevelProgress = progressionState?.levelProgress || levelProgress;
+  const liveNextRankInfo = progressionState?.nextRankInfo || nextRankInfo;
+
+  const progressPercent = liveLevelProgress?.progressPercent || 0;
   const completedQuestsCount = quests.filter((q) => q.isCompleted || q.isClaimed).length;
   const dailyBudget = progressionState?.dailyBudget || null;
 
@@ -363,13 +372,13 @@ export const DashboardPage = () => {
           athleteName={athleteName}
           profile={profile}
           clerkUser={clerkUser}
-          rankInfo={rankInfo}
-          rank={rank}
-          level={level}
-          xp={xp}
-          levelProgress={levelProgress}
+          rankInfo={liveRankInfo}
+          rank={liveRank}
+          level={liveLevel}
+          xp={liveXp}
+          levelProgress={liveLevelProgress}
           progressPercent={progressPercent}
-          nextRankInfo={nextRankInfo}
+          nextRankInfo={liveNextRankInfo}
           dailyBudget={dailyBudget}
           activeWorkout={activeWorkout}
           activeSessionDateInfo={activeSessionDateInfo}
@@ -450,11 +459,11 @@ export const DashboardPage = () => {
             className="w-full h-full text-left cursor-pointer rounded-xl"
           >
             <StatCard
-              label={`Daily ${dailyBudget?.currency || (isXpMaxed ? 'Blood' : 'XP')}`}
+              label={`Daily ${dailyBudget?.currency || (liveIsXpMaxed ? 'Blood' : 'XP')}`}
               value={
                 dailyBudget
                   ? `${dailyBudget.totalEarned} / ${dailyBudget.totalCap}`
-                  : `0 / ${isXpMaxed ? DAILY_BLOOD_CAP : DAILY_XP_CAP}`
+                  : `0 / ${liveIsXpMaxed ? DAILY_BLOOD_CAP : DAILY_XP_CAP}`
               }
               sublabel="View daily allocation & simulator"
               icon={Flame}
@@ -494,7 +503,7 @@ export const DashboardPage = () => {
           isClaimingRest={isClaimingRest}
           restClaimedToday={restClaimedToday}
           onClaimRest={handleClaimRest}
-          isXpMaxed={isXpMaxed}
+          isXpMaxed={liveIsXpMaxed}
           dailyBudget={dailyBudget}
         />
 
@@ -505,12 +514,12 @@ export const DashboardPage = () => {
         isOpen={Boolean(rankModalTab)}
         initialTab={rankModalTab || 'LADDER'}
         onClose={() => setRankModalTab(null)}
-        xp={xp}
-        level={level}
-        rank={rank}
-        isXpMaxed={isXpMaxed}
-        blood={blood}
-        bloodLevel={bloodLevel}
+        xp={liveXp}
+        level={liveLevel}
+        rank={liveRank}
+        isXpMaxed={liveIsXpMaxed}
+        blood={liveBlood}
+        bloodLevel={liveBloodLevel}
         dailyBudget={dailyBudget}
       />
 

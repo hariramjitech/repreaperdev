@@ -218,6 +218,43 @@ apiClient.interceptors.response.use(
   }
 );
 
+// Single-flight GET coalescing: deduplicate identical concurrent in-flight GETs without caching settled responses
+const inFlightGetRequests = new Map();
+const rawApiGet = apiClient.get.bind(apiClient);
+
+function buildGetRequestKey(url, config = {}) {
+  const responseTypePrefix = config?.responseType ? `${config.responseType}:` : '';
+  const params = config?.params;
+  if (!params || typeof params !== 'object') return `${responseTypePrefix}${url}`;
+  if (params instanceof URLSearchParams) {
+    const serialized = params.toString();
+    return serialized ? `${responseTypePrefix}${url}?${serialized}` : `${responseTypePrefix}${url}`;
+  }
+  const sortedEntries = Object.keys(params)
+    .sort()
+    .filter((k) => params[k] !== undefined)
+    .map((k) => `${k}=${JSON.stringify(params[k])}`);
+  return sortedEntries.length
+    ? `${responseTypePrefix}${url}?${sortedEntries.join('&')}`
+    : `${responseTypePrefix}${url}`;
+}
+
+apiClient.get = (url, config) => {
+  if (config?.signal || config?.dedupe === false) {
+    return rawApiGet(url, config);
+  }
+  const requestKey = buildGetRequestKey(url, config);
+  const existing = inFlightGetRequests.get(requestKey);
+  if (existing) {
+    return existing;
+  }
+  const promise = rawApiGet(url, config).finally(() => {
+    inFlightGetRequests.delete(requestKey);
+  });
+  inFlightGetRequests.set(requestKey, promise);
+  return promise;
+};
+
 // ───────────────────── Domain Service Definitions ─────────────────────
 
 export const authService = {

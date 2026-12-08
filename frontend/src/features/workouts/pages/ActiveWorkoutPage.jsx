@@ -12,6 +12,8 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import { workoutService, exerciseService } from '../../../services/api';
+import { queryClient } from '../../../lib/queryClient';
+import { queryKeys } from '../../../lib/queryKeys';
 import { useAuthContext } from '../../auth/context/useAuthContext';
 import { useToast } from '../../../hooks/useToast';
 import { formatKg } from '../../../utils/formatters';
@@ -102,6 +104,10 @@ export const ActiveWorkoutPage = () => {
       }
 
       actions.clearSessionBackup();
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });
 
       try {
         await refetchProfile?.();

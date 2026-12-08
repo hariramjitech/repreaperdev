@@ -166,8 +166,10 @@ export function useRoutinesController() {
         try {
           await workoutService.delete(workoutItem._id);
           setHistory((prev) => prev.filter((item) => item._id !== workoutItem._id));
-          queryClient.removeQueries({ queryKey: ['workout-summary', workoutItem._id] });
+          queryClient.removeQueries({ queryKey: queryKeys.workouts.summary(workoutItem._id) });
           queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
+          queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() });
+          queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard.all });
           if (refetchProfile) await refetchProfile();
           setConfirmState(null);
         } catch (err) {
@@ -192,6 +194,9 @@ export function useRoutinesController() {
           await workoutService.discard(activeWorkout._id);
           useWorkoutStore.getState().clearBackup(activeWorkout._id);
           setActiveWorkout(null);
+          queryClient.removeQueries({ queryKey: queryKeys.workouts.summary(activeWorkout._id) });
+          queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
+          queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() });
           fetchRoutinesAndHistory();
           if (refetchProfile) refetchProfile();
           setConfirmState(null);

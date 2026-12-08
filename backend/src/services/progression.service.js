@@ -1,5 +1,6 @@
 const { ProgressionLedgerModel } = require('../models/progressionLedger.model');
 const { ProfileModel } = require('../models/profile.model');
+const { WorkoutSessionModel } = require('../models/workoutSession.model');
 const mongoose = require('mongoose');
 const {
   MAX_XP,
@@ -437,12 +438,102 @@ async function claimSanctuaryOfRest(userId, timezone) {
   };
 }
 
+async function syncMissingWorkoutHistoryToLedger(userId, session = null) {
+  if (
+    !userId ||
+    mongoose.connection?.readyState !== 1 ||
+    typeof WorkoutSessionModel?.countDocuments !== 'function' ||
+    typeof ProgressionLedgerModel?.countDocuments !== 'function'
+  ) {
+    return false;
+  }
+
+  const [completedWithXpCount, ledgerWorkoutCount] = await Promise.all([
+    bindSession(
+      WorkoutSessionModel.countDocuments({
+        userId,
+        status: 'COMPLETED',
+        $or: [{ xpAwarded: { $gt: 0 } }, { bloodAwarded: { $gt: 0 } }],
+      }),
+      session
+    ),
+    bindSession(
+      ProgressionLedgerModel.countDocuments({
+        userId,
+        sourceType: 'WORKOUT_COMPLETED',
+      }),
+      session
+    ),
+  ]);
+
+  if (completedWithXpCount <= ledgerWorkoutCount) {
+    return false;
+  }
+
+  const [completedWorkouts, existingWorkoutEntries] = await Promise.all([
+    bindSession(
+      WorkoutSessionModel.find({
+        userId,
+        status: 'COMPLETED',
+        $or: [{ xpAwarded: { $gt: 0 } }, { bloodAwarded: { $gt: 0 } }],
+      })
+        .select('_id xpAwarded bloodAwarded completedAt updatedAt createdAt')
+        .lean(),
+      session
+    ),
+    bindSession(
+      ProgressionLedgerModel.find({
+        userId,
+        sourceType: { $in: ['WORKOUT_COMPLETED', 'WORKOUT_DELETED_REVERSION'] },
+      })
+        .select('sourceId')
+        .lean(),
+      session
+    ),
+  ]);
+
+  const recordedIds = new Set(
+    (existingWorkoutEntries || []).map((entry) => String(entry.sourceId || ''))
+  );
+  const missingEntries = (completedWorkouts || [])
+    .filter((w) => w?._id && !recordedIds.has(String(w._id)))
+    .map((w) => ({
+      userId,
+      eventKey: `evt_WORKOUT_COMPLETED_${w._id}`,
+      sourceType: 'WORKOUT_COMPLETED',
+      sourceId: String(w._id),
+      xpDelta: Math.max(0, Number(w.xpAwarded) || 0),
+      bloodDelta: Math.max(0, Number(w.bloodAwarded) || 0),
+      paragonDelta: 0,
+      balanceSnapshot: 0,
+      bloodSnapshot: 0,
+      paragonSnapshot: 0,
+      metadata: { backfilledFromWorkoutHistory: true },
+      createdAt: w.completedAt || w.updatedAt || w.createdAt || new Date(),
+    }));
+
+  if (missingEntries.length === 0) {
+    return false;
+  }
+
+  await ProgressionLedgerModel.insertMany(
+    missingEntries,
+    session ? { session, ordered: false } : { ordered: false }
+  ).catch((err) => {
+    if (err?.code !== 11000) throw err;
+  });
+
+  return true;
+}
+
 /**
  * Reconciles a user's ProfileModel totals/rank against ProgressionLedgerModel
  * whenever ledger entries exist and have drifted from the stored profile summary.
  */
 async function reconcileProfileFromLedger(userId, { profile = null, session = null } = {}) {
   if (!userId) return profile;
+
+  await syncMissingWorkoutHistoryToLedger(userId, session).catch(() => false);
 
   // Fast path: check aggregate sums before loading all ledger entries
   if (

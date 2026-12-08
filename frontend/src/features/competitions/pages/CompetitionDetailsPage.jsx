@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { competitionService, leaderboardService, workoutService } from '../../../services/api';
+import { queryClient } from '../../../lib/queryClient';
+import { queryKeys } from '../../../lib/queryKeys';
 import { formatNumber } from '../../../utils/formatters';
 import { formatRankLabel } from '../../../constants/progression';
 import {
@@ -116,6 +118,7 @@ export const CompetitionDetailsPage = () => {
     try {
       await competitionService.join(id, competition?.isPrivate ? joinPasscode : undefined);
       setJoinPasscode('');
+      queryClient.invalidateQueries({ queryKey: queryKeys.competitions.all });
       setReloadKey((k) => k + 1);
     } catch (err) {
       setJoinError(err?.message || 'Unable to join this competition.');
@@ -141,6 +144,7 @@ export const CompetitionDetailsPage = () => {
         ...(proofNotes.trim() ? { proofNotes: proofNotes.trim() } : {}),
       });
       setSubmitSuccess('Lift submitted for referee review.');
+      queryClient.invalidateQueries({ queryKey: queryKeys.competitions.all });
       setReloadKey((k) => k + 1);
       setTimeout(() => {
         setSubmitSuccess(null);

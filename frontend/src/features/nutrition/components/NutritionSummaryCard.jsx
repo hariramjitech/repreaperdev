@@ -48,8 +48,8 @@ export function NutritionSummaryCard({
           </div>
           <div className="w-full h-2 bg-surface-2 rounded-full overflow-hidden">
             <div
-              className="h-full bg-brand transition-all duration-300 rounded-full"
-              style={{ width: `${calPercent}%` }}
+              className="w-full h-full bg-brand origin-left transition-transform duration-300 rounded-full"
+              style={{ transform: `scaleX(${Math.min(100, Math.max(0, Number(calPercent) || 0)) / 100})` }}
             />
           </div>
         </div>
@@ -76,10 +76,10 @@ export function NutritionSummaryCard({
             </div>
             <div className="w-full h-1.5 bg-surface rounded-full overflow-hidden">
               <div
-                className={`h-full transition-all duration-300 rounded-full ${
+                className={`w-full h-full origin-left transition-transform duration-300 rounded-full ${
                   macro.primary ? 'bg-brand' : 'bg-ink-2'
                 }`}
-                style={{ width: `${macro.pct}%` }}
+                style={{ transform: `scaleX(${Math.min(100, Math.max(0, Number(macro.pct) || 0)) / 100})` }}
               />
             </div>
           </div>
@@ -97,8 +97,8 @@ export function NutritionSummaryCard({
           </div>
           <div className="w-full sm:w-80 h-1.5 bg-surface rounded-full overflow-hidden">
             <div
-              className="h-full bg-ink-2 transition-all duration-300 rounded-full"
-              style={{ width: `${waterPercent}%` }}
+              className="w-full h-full bg-ink-2 origin-left transition-transform duration-300 rounded-full"
+              style={{ transform: `scaleX(${Math.min(100, Math.max(0, Number(waterPercent) || 0)) / 100})` }}
             />
           </div>
         </div>

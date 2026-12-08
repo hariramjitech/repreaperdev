@@ -53,7 +53,7 @@ export const WorkoutSummaryPage = () => {
     isLoading: loading,
     error: queryError,
   } = useQuery({
-    queryKey: ['workout-summary', id],
+    queryKey: queryKeys.workouts.summary(id),
     enabled: Boolean(id),
     queryFn: async () => {
       const res = await workoutService.getById(id);
@@ -170,9 +170,11 @@ export const WorkoutSummaryPage = () => {
       const res = await workoutService.update(workout._id, payload);
       const updated = res?.data?.workout || res?.workout || res?.data;
       if (updated) {
-        queryClient.setQueryData(['workout-summary', id], updated);
+        queryClient.setQueryData(queryKeys.workouts.summary(id), updated);
       }
       queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard.all });
       if (refetchProfile) refetchProfile();
       setIsEditModalOpen(false);
     } catch (err) {
@@ -187,8 +189,10 @@ export const WorkoutSummaryPage = () => {
     setDeleteError('');
     try {
       await workoutService.delete(workout._id);
-      queryClient.removeQueries({ queryKey: ['workout-summary', id] });
+      queryClient.removeQueries({ queryKey: queryKeys.workouts.summary(id) });
       queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard.all });
       if (refetchProfile) await refetchProfile();
       navigate('/workouts', { replace: true });
     } catch (err) {

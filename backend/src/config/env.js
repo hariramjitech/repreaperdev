@@ -47,8 +47,34 @@ const corsOrigins = [
   ]),
 ];
 
-const defaultGeminiModel = process.env.GEMINI_MODEL || 'gemini-flash-lite-latest';
+const defaultGeminiModel = process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite';
 const fallbackModels = parseCsvList(process.env.GEMINI_FALLBACK_MODELS);
+const DEFAULT_GEMINI_FALLBACK_CHAIN = [
+  'gemini-2.5-flash-lite',
+  'gemini-flash-lite-latest',
+  'gemini-2.0-flash-lite',
+  'gemini-2.5-flash',
+  'gemini-flash-latest',
+  'gemini-2.0-flash',
+];
+
+function collectGeminiApiKeys() {
+  const numberedKeyEntries = Object.keys(process.env)
+    .filter((k) => /^GEMINI_API_KEY_\d+$/.test(k))
+    .sort((a, b) => Number(a.split('_').pop()) - Number(b.split('_').pop()))
+    .map((k) => String(process.env[k] || '').trim())
+    .filter(Boolean);
+
+  const listKeys = String(process.env.GEMINI_API_KEYS || '')
+    .split(/[\s,;]+/)
+    .map((k) => k.trim())
+    .filter(Boolean);
+
+  const primaryKey = String(process.env.GEMINI_API_KEY || '').trim();
+  return [...new Set([...(primaryKey ? [primaryKey] : []), ...listKeys, ...numberedKeyEntries])];
+}
+
+const geminiApiKeys = collectGeminiApiKeys();
 
 const isVercel = Boolean(process.env.VERCEL || process.env.VERCEL_URL);
 
@@ -101,15 +127,16 @@ const config = {
   ADMIN_CLERK_USER_IDS: parseCsvList(process.env.ADMIN_CLERK_USER_IDS),
   SUPER_ADMIN_EMAILS: parseCsvList(process.env.SUPER_ADMIN_EMAILS, (e) => e.toLowerCase()),
 
-  GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
+  GEMINI_API_KEY: geminiApiKeys[0] || '',
+  GEMINI_API_KEYS: geminiApiKeys,
   GEMINI_API_BASE_URL:
     process.env.GEMINI_API_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/models',
   GEMINI_MODEL: defaultGeminiModel,
   GEMINI_FALLBACK_MODELS:
     fallbackModels.length > 0
       ? fallbackModels
-      : [defaultGeminiModel, 'gemini-flash-latest'],
-  GEMINI_TIMEOUT_MS: parseIntWithDefault(process.env.GEMINI_TIMEOUT_MS, 7000),
+      : [...new Set([defaultGeminiModel, ...DEFAULT_GEMINI_FALLBACK_CHAIN])],
+  GEMINI_TIMEOUT_MS: parseIntWithDefault(process.env.GEMINI_TIMEOUT_MS, 5000),
   ENABLE_AI_ENDPOINTS: process.env.ENABLE_AI_ENDPOINTS === 'true',
 
   CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME || '',

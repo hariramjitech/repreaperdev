@@ -1,0 +1,34 @@
+{
+  "$schema": "https://agenticresourcediscovery.org/spec/v1/schema.json",
+  "version": "1.0.0",
+  "name": "RepReaper",
+  "description": "Strength training logger, progressive overload tracking, nutrition log, and verified gym competitions.",
+  "url": "https://repreaper.vercel.app",
+  "documentation": "https://repreaper.vercel.app/llms.txt",
+  "resources": [
+    {
+      "name": "llms.txt",
+      "type": "documentation",
+      "url": "https://repreaper.vercel.app/llms.txt",
+      "mediaType": "text/markdown"
+    },
+    {
+      "name": "Exercise Catalog",
+      "type": "webpage",
+      "url": "https://repreaper.vercel.app/exercises",
+      "description": "Searchable strength and conditioning exercise library."
+    },
+    {
+      "name": "Nutrition Tracker",
+      "type": "webpage",
+      "url": "https://repreaper.vercel.app/nutrition",
+      "description": "Daily macro, calorie, and hydration logging."
+    },
+    {
+      "name": "Competitions",
+      "type": "webpage",
+      "url": "https://repreaper.vercel.app/competitions",
+      "description": "Verified strength competitions and leaderboards."
+    }
+  ]
+}

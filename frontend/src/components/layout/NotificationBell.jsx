@@ -3,6 +3,7 @@ import { Bell, CheckCheck } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { notificationService } from '../../services/api';
 import { queryClient } from '../../lib/queryClient';
+import { queryKeys } from '../../lib/queryKeys';
 
 export function NotificationBell({ align = 'right' }) {
   const [open, setOpen] = useState(false);
@@ -13,7 +14,7 @@ export function NotificationBell({ align = 'right' }) {
     isLoading: loading,
     refetch,
   } = useQuery({
-    queryKey: ['notifications'],
+    queryKey: queryKeys.notifications.list(),
     queryFn: async () => {
       const res = await notificationService.list({ limit: 15 });
       const payload = res?.data || res;
@@ -57,7 +58,7 @@ export function NotificationBell({ align = 'right' }) {
   const handleMarkRead = async (id) => {
     try {
       await notificationService.markAsRead(id);
-      queryClient.setQueryData(['notifications'], (prev) => {
+      queryClient.setQueryData(queryKeys.notifications.list(), (prev) => {
         const prevItems = prev?.items || [];
         return {
           items: prevItems.map((n) => (n._id === id ? { ...n, isRead: true } : n)),
@@ -72,7 +73,7 @@ export function NotificationBell({ align = 'right' }) {
   const handleMarkAllRead = async () => {
     try {
       await notificationService.markAllAsRead();
-      queryClient.setQueryData(['notifications'], (prev) => ({
+      queryClient.setQueryData(queryKeys.notifications.list(), (prev) => ({
         items: (prev?.items || []).map((n) => ({ ...n, isRead: true })),
         unreadCount: 0,
       }));

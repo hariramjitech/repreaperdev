@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { nutritionService } from '../../../services/api';
 import { queryClient } from '../../../lib/queryClient';
+import { queryKeys } from '../../../lib/queryKeys';
 import { useAuthContext } from '../../auth/context/useAuthContext';
 import { ADMIN_APP_URL } from '../../../config/env';
 import ConfirmModal from '../../../components/shared/ConfirmModal';
@@ -114,7 +115,7 @@ export const NutritionPage = () => {
   }, [searchQuery]);
 
   const dailyQuery = useQuery({
-    queryKey: ['nutrition-daily', selectedDate],
+    queryKey: queryKeys.nutrition.daily(selectedDate),
     queryFn: () => nutritionService.getDaily(selectedDate),
   });
 
@@ -149,7 +150,7 @@ export const NutritionPage = () => {
   }, []);
 
   const historyQuery = useQuery({
-    queryKey: ['nutrition-history', 14, todayIsoDate],
+    queryKey: [...queryKeys.nutrition.history(14), todayIsoDate],
     enabled: pageView === 'HISTORY',
     queryFn: async () => {
       const res = await nutritionService.getHistory(14, browserTimeZone);
@@ -174,8 +175,9 @@ export const NutritionPage = () => {
 
   const applyDailyResponse = (response, targetDateKey = selectedDate) => {
     if (!response?.data?.daily) throw new Error('The nutrition update was not saved.');
-    queryClient.setQueryData(['nutrition-daily', targetDateKey], response);
-    queryClient.invalidateQueries({ queryKey: ['nutrition-history'] });
+    queryClient.setQueryData(queryKeys.nutrition.daily(targetDateKey), response);
+    queryClient.invalidateQueries({ queryKey: queryKeys.nutrition.all });
+    queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() });
     setActionError('');
   };
 

@@ -496,7 +496,12 @@ export function useActiveWorkout(workoutId) {
     autosaveCancelledRef.current = false;
   }, []);
 
-  // Save to Zustand persisted workout store immediately on every state modification
+  const elapsedSecondsRef = useRef(elapsedSeconds);
+  useEffect(() => {
+    elapsedSecondsRef.current = elapsedSeconds;
+  }, [elapsedSeconds]);
+
+  // Save to Zustand persisted workout store on content/pause changes (not every 1s timer tick)
   useEffect(() => {
     if (!workoutLoaded || !activeWorkoutId) return;
     saveLocalBackup(activeWorkoutId, {
@@ -504,7 +509,7 @@ export function useActiveWorkout(workoutId) {
       effortMultiplier,
       workoutIntensity,
       workoutNotes,
-      elapsedSeconds,
+      elapsedSeconds: elapsedSecondsRef.current,
       isPaused: state.isPaused,
       exercises,
       revision,
@@ -516,7 +521,44 @@ export function useActiveWorkout(workoutId) {
     effortMultiplier,
     workoutIntensity,
     workoutNotes,
-    elapsedSeconds,
+    state.isPaused,
+    exercises,
+    revision,
+  ]);
+
+  // Periodically sync timer progress (every 15s) and on tab hide so timer isn't lost without lagging every second
+  useEffect(() => {
+    if (!workoutLoaded || !activeWorkoutId) return undefined;
+    const syncTimerBackup = () => {
+      saveLocalBackup(activeWorkoutId, {
+        workoutTitle,
+        effortMultiplier,
+        workoutIntensity,
+        workoutNotes,
+        elapsedSeconds: elapsedSecondsRef.current,
+        isPaused: state.isPaused,
+        exercises,
+        revision,
+      });
+    };
+    const intervalId = setInterval(syncTimerBackup, 15000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') syncTimerBackup();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', syncTimerBackup);
+    return () => {
+      clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', syncTimerBackup);
+    };
+  }, [
+    workoutLoaded,
+    activeWorkoutId,
+    workoutTitle,
+    effortMultiplier,
+    workoutIntensity,
+    workoutNotes,
     state.isPaused,
     exercises,
     revision,
