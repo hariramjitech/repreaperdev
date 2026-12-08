@@ -450,8 +450,13 @@ export const SocialFeedPage = () => {
 
       {/* Create Post Modal */}
       {isPostOpen && (
-        <div className="fixed inset-0 z-50 rr-modal-backdrop flex items-center justify-center p-4">
-          <div className="rr-modal w-full max-w-lg p-6 space-y-5 max-h-[90vh] overflow-y-auto scroll-touch">
+        <div
+          className="fixed inset-0 z-50 rr-modal-backdrop flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !posting) setIsPostOpen(false);
+          }}
+        >
+          <div role="dialog" aria-modal="true" aria-label="New post" className="rr-modal w-full max-w-lg p-6 space-y-5 max-h-[90vh] overflow-y-auto scroll-touch">
             <div className="flex items-center justify-between border-b border-line pb-3.5">
               <div className="flex items-center gap-2">
                 <Flame className="w-5 h-5 text-brand" />
@@ -506,8 +511,13 @@ export const SocialFeedPage = () => {
 
       {/* Create Team Modal */}
       {isTeamOpen && (
-        <div className="fixed inset-0 z-50 rr-modal-backdrop flex items-center justify-center p-4">
-          <div className="rr-modal w-full max-w-md p-6 space-y-5 max-h-[90vh] overflow-y-auto scroll-touch">
+        <div
+          className="fixed inset-0 z-50 rr-modal-backdrop flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !creatingTeam) setIsTeamOpen(false);
+          }}
+        >
+          <div role="dialog" aria-modal="true" aria-label="Create team" className="rr-modal w-full max-w-md p-6 space-y-5 max-h-[90vh] overflow-y-auto scroll-touch">
             <div className="flex items-center justify-between border-b border-line pb-3.5">
               <div className="flex items-center gap-2">
                 <Users className="w-5 h-5 text-brand" />
@@ -564,8 +574,13 @@ export const SocialFeedPage = () => {
 
       {/* Safety Report Modal */}
       {reportPostId && (
-        <div className="fixed inset-0 z-50 rr-modal-backdrop flex items-center justify-center p-4">
-          <div className="rr-modal w-full max-w-md p-5 sm:p-6 space-y-4 sm:space-y-5 max-h-[90vh] overflow-y-auto scroll-touch">
+        <div
+          className="fixed inset-0 z-50 rr-modal-backdrop flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !reporting) setReportPostId(null);
+          }}
+        >
+          <div role="dialog" aria-modal="true" aria-label="Report post" className="rr-modal w-full max-w-md p-5 sm:p-6 space-y-4 sm:space-y-5 max-h-[90vh] overflow-y-auto scroll-touch">
             <div className="flex items-center justify-between border-b border-line pb-3.5">
               <div className="flex items-center gap-2">
                 <ShieldAlert className="w-5 h-5 text-brand" />

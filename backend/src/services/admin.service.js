@@ -62,9 +62,9 @@ async function listUsers(query = {}) {
   });
 
   const filter = {};
-  if (role) filter.role = role;
-  if (status) filter.status = status;
-  if (search) {
+  if (typeof role === 'string' && role) filter.role = role;
+  if (typeof status === 'string' && status) filter.status = status;
+  if (typeof search === 'string' && search.trim()) {
     const escapedSearch = escapeRegex(search.trim());
     filter.$or = [
       { email: { $regex: escapedSearch, $options: 'i' } },
@@ -275,7 +275,7 @@ async function getAuditLogs(query = {}) {
   });
 
   const filter = {};
-  if (action) filter.action = action;
+  if (typeof action === 'string' && action) filter.action = action;
 
   const [logs, total] = await Promise.all([
     AuditLogModel.find(filter)
@@ -362,7 +362,7 @@ async function listReports(query = {}) {
   });
 
   const filter = {};
-  if (status) filter.status = status;
+  if (typeof status === 'string' && status) filter.status = status;
 
   const [reports, total] = await Promise.all([
     SafetyReportModel.find(filter)

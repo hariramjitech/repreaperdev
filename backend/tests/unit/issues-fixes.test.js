@@ -939,4 +939,52 @@ test('Deep Functional & Edge-Case Verification Suite', async (t) => {
       WorkoutSessionModel.countDocuments = origWkCount;
     }
   });
+
+  await t.test('security hardening: safeHttpUrl blocks javascript:/data: URLs and non-string query params do not crash or inject operators', async () => {
+    const { isSafeHttpUrl } = require('../../src/utils/urlValidator');
+    const { submitEntrySchema } = require('../../src/validators/competition.validator');
+
+    assert.equal(isSafeHttpUrl('https://youtube.com/watch?v=123'), true);
+    assert.equal(isSafeHttpUrl('http://localhost:3000/video.mp4'), true);
+    assert.equal(isSafeHttpUrl('javascript:alert(1)'), false);
+    assert.equal(isSafeHttpUrl('data:text/html,<script>alert(1)</script>'), false);
+
+    const badSubmit = submitEntrySchema.safeParse({
+      body: {
+        workoutSessionId: '507f1f77bcf86cd799439011',
+        proofVideoUrl: 'javascript:alert(document.cookie)',
+      },
+    });
+    assert.equal(badSubmit.success, false);
+
+    // Non-string query parameters must not crash or inject $ne operators
+    const origCompFind = CompetitionModel.find;
+    const origCompCount = CompetitionModel.countDocuments;
+    let capturedCompFilter = null;
+    try {
+      CompetitionModel.find = (filter) => {
+        capturedCompFilter = filter;
+        return {
+          select: () => ({
+            populate: () => ({
+              populate: () => ({
+                sort: () => ({
+                  skip: () => ({
+                    limit: () => ({ lean: async () => [] }),
+                  }),
+                }),
+              }),
+            }),
+          }),
+        };
+      };
+      CompetitionModel.countDocuments = async () => 0;
+
+      await competitionService.listCompetitions({ status: { $ne: 'ARCHIVED' }, scoringMode: ['VOLUME_LOAD'] });
+      assert.deepEqual(capturedCompFilter, { isPrivate: false });
+    } finally {
+      CompetitionModel.find = origCompFind;
+      CompetitionModel.countDocuments = origCompCount;
+    }
+  });
 });

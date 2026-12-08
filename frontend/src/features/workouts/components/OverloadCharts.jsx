@@ -289,6 +289,7 @@ export function OverloadCharts({ history = [], nextTarget = null, weeklyTrends =
                     key={p.workoutId || idx}
                     type="button"
                     onClick={() => setActivePointIdx(idx)}
+                    aria-label={`${p.date}: ${formatKg(vol)}`}
                     title={`${p.date}: ${formatKg(vol)}`}
                     className="flex-1 h-full flex flex-col justify-end items-center gap-1 group cursor-pointer"
                   >

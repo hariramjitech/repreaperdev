@@ -94,7 +94,9 @@ export const RoutinesPage = () => {
                 <span>{c.activeSessionDateInfo?.label || 'Resume'}</span>
               </button>
               <button
+                type="button"
                 onClick={c.handleDiscardActiveWorkout}
+                aria-label="Discard active workout"
                 title="Discard active workout"
                 className="min-h-[38px] px-3 rounded-lg bg-surface-2 hover:bg-surface-3 border border-line text-ink-2 hover:text-brand-ink transition-colors cursor-pointer"
               >

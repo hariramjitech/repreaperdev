@@ -88,7 +88,12 @@ export default function NutritionAnalyticsPage() {
           setCurrentDailyTargets(d.targets);
         }
       })
-      .catch((err) => console.error('[Nutrition Target Fetch Error]:', err));
+      .catch((err) => {
+        setFeedback({
+          type: 'ERROR',
+          message: err?.message || 'Unable to load current nutrition targets.',
+        });
+      });
   }, []);
 
   // Biomechanical BMR calculation (Mifflin-St Jeor)

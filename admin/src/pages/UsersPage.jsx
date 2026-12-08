@@ -594,8 +594,10 @@ export const UsersPage = () => {
           </div>
           <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={() => fetchUsers(pagination.page - 1)}
               disabled={pagination.page <= 1 || loading}
+              aria-label="Previous page"
               className="p-1 rounded bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-zinc-300 cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -604,8 +606,10 @@ export const UsersPage = () => {
               Page {pagination.page} / {pagination.totalPages || 1}
             </span>
             <button
+              type="button"
               onClick={() => fetchUsers(pagination.page + 1)}
               disabled={pagination.page >= pagination.totalPages || loading}
+              aria-label="Next page"
               className="p-1 rounded bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-zinc-300 cursor-pointer"
             >
               <ChevronRight className="w-4 h-4" />

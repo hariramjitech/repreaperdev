@@ -1,5 +1,6 @@
 const { z } = require('zod');
 const { ScoringModes, CompetitionStatuses } = require('../models/competition.model');
+const { safeHttpUrl } = require('../utils/urlValidator');
 
 const createCompetitionSchema = z.object({
   body: z
@@ -15,7 +16,7 @@ const createCompetitionSchema = z.object({
       isPrivate: z.boolean().default(false),
       passcode: z.string().trim().min(4).max(30).optional(),
       rules: z.array(z.string().trim()).default([]),
-      bannerImageUrl: z.string().url().optional(),
+      bannerImageUrl: safeHttpUrl('Banner image must be a valid http(s) URL').optional(),
       gymAffiliation: z.string().trim().max(100).optional(),
     })
     .strict()
@@ -37,7 +38,7 @@ const submitEntrySchema = z.object({
   body: z
     .object({
       workoutSessionId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid workout ID'),
-      proofVideoUrl: z.string().url('Proof video must be a valid URL').optional(),
+      proofVideoUrl: safeHttpUrl('Proof video must be a valid http(s) URL').optional(),
       proofNotes: z.string().trim().max(500).optional().default(''),
     })
     .strict(),

@@ -191,9 +191,10 @@ async function getProgressiveOverloadAnalytics(userId, query = {}) {
   const exercisesList = Array.from(exercisesMap.values()).sort((a, b) => b.totalSessions - a.totalSessions);
 
   let selectedExerciseData = null;
-  if (exerciseId) {
+  if (typeof exerciseId === 'string' && exerciseId.trim()) {
+    const targetLower = exerciseId.trim().toLowerCase();
     selectedExerciseData = exercisesList.find(
-      (e) => e.exerciseId === exerciseId || e.exerciseName.toLowerCase() === exerciseId.toLowerCase()
+      (e) => e.exerciseId === exerciseId || e.exerciseName.toLowerCase() === targetLower
     );
   }
   if (!selectedExerciseData && exercisesList.length > 0) {

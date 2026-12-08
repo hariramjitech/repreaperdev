@@ -66,16 +66,43 @@ app.use(
   })
 );
 
+// Distributed / memory-backed rate limit protection (applies to webhooks too)
+app.use(config.API_PREFIX, apiLimiter);
+
 // Request Parsing & Compression
 app.use(compression());
 // Clerk webhooks require the raw request body for Svix signature verification.
 app.use(`${config.API_PREFIX}/webhooks`, webhookRoutes);
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(cookieParser());
 
-// Distributed / memory-backed rate limit protection
-app.use(config.API_PREFIX, apiLimiter);
+// Strip MongoDB operator keys ($...) and prototype-pollution keys from inputs
+function sanitizePlainValue(value) {
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i += 1) {
+      value[i] = sanitizePlainValue(value[i]);
+    }
+    return value;
+  }
+  if (value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
+    for (const key of Object.keys(value)) {
+      if (key.startsWith('$') || key.includes('.') || key === '__proto__' || key === 'constructor' || key === 'prototype') {
+        delete value[key];
+      } else {
+        value[key] = sanitizePlainValue(value[key]);
+      }
+    }
+  }
+  return value;
+}
+
+app.use((req, _res, next) => {
+  if (req.body && typeof req.body === 'object') sanitizePlainValue(req.body);
+  if (req.query && typeof req.query === 'object') sanitizePlainValue(req.query);
+  if (req.params && typeof req.params === 'object') sanitizePlainValue(req.params);
+  next();
+});
 
 // Verify each portal's Clerk token with that portal's own Clerk application.
 app.use(clerkAuthMiddleware);

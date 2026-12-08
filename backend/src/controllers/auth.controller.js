@@ -11,6 +11,7 @@ const {
 const { buildEnrichedProfilePayload } = require('../constants/ranks.constants');
 const progressionService = require('../services/progression.service');
 const profileService = require('../services/profile.service');
+const { isSafeHttpUrl } = require('../utils/urlValidator');
 const config = require('../config/env');
 
 function enrichProfile(profile) {
@@ -65,9 +66,9 @@ const syncUser = asyncHandler(async (req, res) => {
   const body = req.body || {};
   let primaryEmail = '';
   let verifiedPrimaryEmail = '';
-  let firstName = body.firstName || '';
-  let lastName = body.lastName || '';
-  let imageUrl = body.imageUrl || null;
+  let firstName = typeof body.firstName === 'string' ? body.firstName.trim().slice(0, 100) : '';
+  let lastName = typeof body.lastName === 'string' ? body.lastName.trim().slice(0, 100) : '';
+  let imageUrl = isSafeHttpUrl(body.imageUrl) ? body.imageUrl.trim() : null;
 
   // Retrieve user details from Clerk SDK if available
   try {

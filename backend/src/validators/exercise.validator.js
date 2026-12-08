@@ -1,6 +1,7 @@
 const { z } = require('zod');
 const { MovementPatterns, EquipmentTypes, SkillLevels } = require('../models/exercise.model');
 const { EquivalenceTypes } = require('../models/exerciseSubstitution.model');
+const { safeHttpUrl } = require('../utils/urlValidator');
 
 const createExerciseSchema = z.object({
   body: z
@@ -15,7 +16,7 @@ const createExerciseSchema = z.object({
       instructions: z.array(z.string()).default([]),
       coachingCues: z.array(z.string()).default([]),
       contraindications: z.array(z.string()).default([]),
-      videoDemoUrl: z.string().url().nullable().optional().or(z.literal('')),
+      videoDemoUrl: safeHttpUrl('Video demo must be a valid http(s) URL').nullable().optional().or(z.literal('')),
       isPublished: z.boolean().default(true),
     })
     .strict(),
@@ -34,7 +35,7 @@ const updateExerciseSchema = z.object({
       instructions: z.array(z.string()).optional(),
       coachingCues: z.array(z.string()).optional(),
       contraindications: z.array(z.string()).optional(),
-      videoDemoUrl: z.string().url().nullable().optional().or(z.literal('')),
+      videoDemoUrl: safeHttpUrl('Video demo must be a valid http(s) URL').nullable().optional().or(z.literal('')),
       isPublished: z.boolean().optional(),
     })
     .strict(),

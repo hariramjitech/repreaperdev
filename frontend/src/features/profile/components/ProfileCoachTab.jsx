@@ -140,7 +140,9 @@ export function ProfileCoachTab({
                         </h4>
                       </div>
                       <button
+                        type="button"
                         onClick={() => onNavigate(`/competitions/${arena._id}`)}
+                        aria-label={`Open ${arena.title || arena.name || 'competition'}`}
                         className="w-8 h-8 rounded-lg bg-surface-2 hover:bg-brand text-ink-2 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />

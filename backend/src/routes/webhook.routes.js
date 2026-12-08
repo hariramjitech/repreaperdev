@@ -24,8 +24,8 @@ router.post(
       evt = await verifyWebhook(req, {
         signingSecret: config.CLERK_WEBHOOK_SIGNING_SECRET,
       });
-    } catch (err) {
-      throw ApiError.badRequest(`Invalid Clerk webhook signature: ${err.message}`);
+    } catch {
+      throw ApiError.badRequest('Invalid Clerk webhook signature.');
     }
 
     if (evt?.type === 'user.deleted') {

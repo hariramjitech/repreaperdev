@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { UserButton } from '@clerk/react';
 import { useAuthContext } from '../../features/auth/context/useAuthContext';
@@ -58,6 +58,15 @@ export const Navbar = () => {
   const { isSignedIn, rank, level, signOut, profile, role } = useAuthContext();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
 
   const authRoutes = ['/login', '/register', '/forgot-password'];
   if (authRoutes.some((route) => location.pathname.startsWith(route))) {
@@ -222,6 +231,7 @@ export const Navbar = () => {
                   type="button"
                   onClick={() => setMobileMenuOpen((v) => !v)}
                   aria-label="Toggle menu"
+                  aria-expanded={mobileMenuOpen}
                   className="w-9 h-9 flex items-center justify-center rounded-lg bg-surface-2 border border-line text-ink cursor-pointer"
                 >
                   {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}

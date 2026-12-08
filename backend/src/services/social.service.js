@@ -196,7 +196,7 @@ async function listTeams(query = {}) {
   });
 
   const filter = { isPrivate: false };
-  if (search) {
+  if (typeof search === 'string' && search.trim()) {
     filter.name = { $regex: escapeRegex(search.trim()), $options: 'i' };
   }
 

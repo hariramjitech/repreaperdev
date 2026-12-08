@@ -37,8 +37,15 @@ export function NotificationBell({ align = 'right' }) {
         setOpen(false);
       }
     };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, [open]);
 
   const handleToggle = () => {
@@ -80,6 +87,8 @@ export function NotificationBell({ align = 'right' }) {
         type="button"
         onClick={handleToggle}
         aria-label="Notifications"
+        aria-expanded={open}
+        aria-haspopup="menu"
         title="Notifications"
         className="relative w-9 h-9 flex items-center justify-center rounded-lg bg-surface-2 border border-line hover:border-line-strong text-ink-2 hover:text-ink transition-colors cursor-pointer"
       >

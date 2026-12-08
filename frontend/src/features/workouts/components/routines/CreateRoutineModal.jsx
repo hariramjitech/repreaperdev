@@ -162,6 +162,7 @@ export function CreateRoutineModal({
                       <button
                         type="button"
                         onClick={() => onRemoveExercise(item.exerciseId)}
+                        aria-label={`Remove ${item.exerciseName}`}
                         className="min-h-[34px] min-w-[34px] flex items-center justify-center text-brand-ink p-1 cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -246,12 +247,14 @@ export function CreateRoutineModal({
                   const equip = ex.equipmentRequired || ex.equipment || 'BARBELL';
                   const muscle = ex.primaryMuscle || ex.movementPattern || 'STRENGTH';
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={ex._id || exName}
-                      className={`p-3 flex items-center justify-between hover:bg-surface-3 transition-colors cursor-pointer text-xs ${
+                      className={`w-full text-left p-3 flex items-center justify-between hover:bg-surface-3 transition-colors cursor-pointer text-xs ${
                         isAdded ? 'bg-surface-3/70' : ''
                       }`}
                       onClick={() => onAddExercise(ex)}
+                      aria-label={`${isAdded ? 'Remove' : 'Add'} ${exName}`}
                     >
                       <div>
                         <div className="font-medium text-ink">{exName}</div>
@@ -261,15 +264,15 @@ export function CreateRoutineModal({
                           <span>{muscle}</span>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        className={`min-h-[38px] min-w-[38px] flex items-center justify-center font-bold cursor-pointer ${
+                      <span
+                        aria-hidden="true"
+                        className={`min-h-[38px] min-w-[38px] flex items-center justify-center font-bold ${
                           isAdded ? 'text-brand' : 'text-ink-2'
                         }`}
                       >
                         {isAdded ? <Check className="w-4 h-4 stroke-[2.5]" /> : <Plus className="w-4 h-4" />}
-                      </button>
-                    </div>
+                      </span>
+                    </button>
                   );
                 })
               )}

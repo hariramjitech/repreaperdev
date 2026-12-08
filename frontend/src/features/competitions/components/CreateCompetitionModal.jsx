@@ -81,6 +81,15 @@ export const CreateCompetitionModal = ({ isOpen, onClose, onSuccess, defaultGym 
   // Load exercises for target exercise selector
   useEffect(() => {
     if (!isOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && !submitting) onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, submitting, onClose]);
+
+  useEffect(() => {
+    if (!isOpen) return;
     async function loadExercises() {
       try {
         setLoadingExercises(true);
@@ -190,8 +199,18 @@ export const CreateCompetitionModal = ({ isOpen, onClose, onSuccess, defaultGym 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 rr-modal-backdrop overflow-y-auto">
-      <div className="rr-modal relative w-full max-w-2xl p-4 xs:p-5 sm:p-7 my-auto sm:my-8 max-h-[92vh] flex flex-col">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 rr-modal-backdrop overflow-y-auto"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !submitting) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Create competition"
+        className="rr-modal relative w-full max-w-2xl p-4 xs:p-5 sm:p-7 my-auto sm:my-8 max-h-[92vh] flex flex-col"
+      >
         {/* Header */}
         <div className="flex items-start justify-between pb-4 border-b border-line shrink-0 gap-2">
           <div className="flex items-center gap-3 min-w-0">

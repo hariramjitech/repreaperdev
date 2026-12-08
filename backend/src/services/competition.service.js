@@ -33,8 +33,8 @@ async function listCompetitions(query = {}) {
   const { status, scoringMode } = query;
   const filter = { isPrivate: false };
 
-  if (status) filter.status = status;
-  if (scoringMode) filter.scoringMode = scoringMode;
+  if (typeof status === 'string' && status) filter.status = status;
+  if (typeof scoringMode === 'string' && scoringMode) filter.scoringMode = scoringMode;
 
   const { page: normalizedPage, limit: take, skip } = parsePagination(query, {
     defaultLimit: 20,
@@ -354,7 +354,7 @@ async function getReviewQueue(competitionId, query = {}, options = {}) {
   const take = Math.min(50, Math.max(1, Number(limit)));
 
   const filter = { competitionId };
-  if (status) filter.status = status;
+  if (typeof status === 'string' && status) filter.status = status;
 
   const [submissions, total] = await Promise.all([
     CompetitionSubmissionModel.find(filter)

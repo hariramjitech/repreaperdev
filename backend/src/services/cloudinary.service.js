@@ -56,8 +56,7 @@ async function getUsage() {
   });
 
   if (!res.ok) {
-    const text = await res.text().catch(() => '');
-    throw ApiError.badGateway(`Failed to fetch Cloudinary usage (${res.status}): ${text}`);
+    throw ApiError.badGateway(`Failed to fetch Cloudinary usage (HTTP ${res.status}).`);
   }
 
   const data = await res.json();

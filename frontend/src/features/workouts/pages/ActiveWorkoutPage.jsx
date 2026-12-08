@@ -202,6 +202,7 @@ export const ActiveWorkoutPage = () => {
               type="button"
               onClick={() => navigate('/workouts')}
               className="min-w-[42px] min-h-[42px] rounded-lg bg-surface-2 hover:bg-surface-3 border border-line flex items-center justify-center text-ink-2 hover:text-ink transition-colors cursor-pointer shrink-0"
+              aria-label="Back to workouts"
               title="Back to workouts"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -221,12 +222,17 @@ export const ActiveWorkoutPage = () => {
                   className="bg-input border border-brand rounded-lg px-2.5 py-1 text-sm sm:text-base font-bold text-ink focus:outline-none w-full"
                 />
               ) : (
-                <div className="flex items-center gap-1.5 group cursor-pointer" onClick={() => actions.setEditingTitle(true)}>
+                <button
+                  type="button"
+                  className="flex items-center gap-1.5 group cursor-pointer text-left max-w-full"
+                  onClick={() => actions.setEditingTitle(true)}
+                  aria-label="Edit workout title"
+                >
                   <h1 className="text-sm sm:text-base font-bold text-ink tracking-tight truncate">
                     {state.workoutTitle}
                   </h1>
-                  <Edit2 className="w-3.5 h-3.5 text-muted opacity-0 group-hover:opacity-100 transition-opacity" />
-                </div>
+                  <Edit2 className="w-3.5 h-3.5 text-muted opacity-60 group-hover:opacity-100 transition-opacity shrink-0" />
+                </button>
               )}
               <div className="flex items-center gap-2 mt-0.5 text-xs text-muted">
                 <span className={state.saveStatus === 'error' ? 'text-brand-ink font-medium' : state.saveStatus === 'saving' ? 'text-[var(--warn-ink)]' : 'text-muted'}>

@@ -471,7 +471,7 @@ async function getWorkoutHistory(userId, query = {}) {
   const skip = (normalizedPage - 1) * take;
 
   const filter = { userId };
-  if (status) filter.status = status;
+  if (typeof status === 'string' && status) filter.status = status;
 
   const [workouts, total] = await Promise.all([
     WorkoutSessionModel.find(filter).sort({ startedAt: -1 }).skip(skip).limit(take).lean(),

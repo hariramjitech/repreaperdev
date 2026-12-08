@@ -9,8 +9,8 @@ export const MobileBottomNav = () => {
 
   if (!isSignedIn) return null;
 
-  const hiddenRoutes = ['/', '/login', '/register', '/forgot-password', '/onboarding', '/workouts/active'];
-  if (hiddenRoutes.includes(location.pathname)) return null;
+  const hiddenRoutes = ['/', '/login', '/register', '/forgot-password', '/onboarding', '/workouts/active', '/terms', '/privacy-policy', '/about'];
+  if (hiddenRoutes.some((r) => (r === '/' ? location.pathname === '/' : location.pathname.startsWith(r)))) return null;
 
   const isActive = (path) => {
     if (path === '/workouts'  && location.pathname.startsWith('/workouts'))  return true;
