@@ -8,6 +8,7 @@ const { requestContextMiddleware } = require('./config/logger');
 const { apiLimiter } = require('./middleware/rateLimit.middleware');
 const routes = require('./routes');
 const webhookRoutes = require('./routes/webhook.routes');
+const ApiError = require('./utils/ApiError');
 const errorHandler = require('./middleware/error.middleware');
 const notFoundHandler = require('./middleware/not-found.middleware');
 const { clerkAuthMiddleware } = require('./middleware/auth.middleware');
@@ -102,6 +103,19 @@ app.use((req, _res, next) => {
   if (req.query && typeof req.query === 'object') sanitizePlainValue(req.query);
   if (req.params && typeof req.params === 'object') sanitizePlainValue(req.params);
   next();
+});
+
+// Fail cleanly on serverless DB connection outages while keeping /health responsive
+app.use(config.API_PREFIX, (req, _res, next) => {
+  if (req.dbUnavailable && req.path !== '/health') {
+    return next(
+      ApiError.serviceUnavailable(
+        'Database service is temporarily unavailable.',
+        'SERVICE_UNAVAILABLE'
+      )
+    );
+  }
+  return next();
 });
 
 // Verify each portal's Clerk token with that portal's own Clerk application.

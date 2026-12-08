@@ -1,7 +1,7 @@
 {
-  "name": "backend",
+  "name": "repreaper-api",
   "version": "1.0.0",
-  "description": "",
+  "description": "RepReaper REST API service.",
   "main": "index.js",
   "engines": {
     "node": ">=20.0.0"
@@ -17,8 +17,8 @@
     "migrate:workout-indexes": "node src/scripts/migrateWorkoutIndexes.js"
   },
   "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "author": "RepReaper",
+  "license": "UNLICENSED",
   "type": "commonjs",
   "dependencies": {
     "@clerk/express": "^2.1.90",

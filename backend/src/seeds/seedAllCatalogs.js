@@ -2,10 +2,10 @@ const seedExercises = require('./seedExercises');
 const seedFoods = require('./seedFoods');
 
 async function seedAllCatalogs() {
-  console.log('⚡ [Seed] Initializing complete catalog seed (Exercises & Foods)...');
+  console.log('[Seed] Initializing catalog seed (exercises and foods)...');
   await seedExercises();
   await seedFoods();
-  console.log('✅ [Seed] All catalogs seeded successfully into MongoDB.');
+  console.log('[Seed] All catalogs seeded successfully.');
 }
 
 if (require.main === module) {

@@ -172,16 +172,16 @@ async function runImport(filePath) {
   const resolvedPath = filePath || path.join(__dirname, 'exercises.csv');
 
   if (!fs.existsSync(resolvedPath)) {
-    console.error(`❌ CSV file not found at: ${resolvedPath}`);
-    console.log('💡 Tip: Place your CSV file in backend/src/seeds/exercises.csv or pass the file path:');
-    console.log('   node src/seeds/importExercisesFromCsv.js C:\\path\\to\\my_exercises.csv');
+    console.error(`[CSV Import] File not found: ${resolvedPath}`);
+    console.log('Place your CSV file in backend/src/seeds/exercises.csv or pass a file path:');
+    console.log('  node src/seeds/importExercisesFromCsv.js C:\\path\\to\\my_exercises.csv');
     return;
   }
 
-  console.log(`📄 Reading exercise CSV from: ${resolvedPath}`);
+  console.log(`[CSV Import] Reading exercise CSV from: ${resolvedPath}`);
   const csvContent = fs.readFileSync(resolvedPath, 'utf8');
   const rows = parseCsv(csvContent);
-  console.log(`📊 Found ${rows.length} rows in CSV.`);
+  console.log(`[CSV Import] Found ${rows.length} rows in CSV.`);
 
   const exercisesToInsert = [];
   const seenNames = new Set();
@@ -194,18 +194,18 @@ async function runImport(filePath) {
     }
   }
 
-  console.log(`✅ Normalized ${exercisesToInsert.length} distinct exercises from CSV.`);
+  console.log(`[CSV Import] Normalized ${exercisesToInsert.length} distinct exercises.`);
 
   if (exercisesToInsert.length === 0) {
-    console.warn('⚠️ No valid exercises found in CSV.');
+    console.warn('[CSV Import] No valid exercises found in CSV.');
     return;
   }
 
   // Connect to MongoDB if not connected
   if (mongoose.connection.readyState !== 1) {
-    console.log('🔌 Connecting to MongoDB...');
+    console.log('[CSV Import] Connecting to MongoDB...');
     await mongoose.connect(config.MONGODB_URI, { autoIndex: true });
-    console.log('✅ Connected to MongoDB.');
+    console.log('[CSV Import] Connected to MongoDB.');
   }
 
   let insertedCount = 0;
@@ -227,11 +227,7 @@ async function runImport(filePath) {
     }
   }
 
-  console.log('====================================================');
-  console.log(`🎉 CSV Import Completed!`);
-  console.log(`✨ Inserted: ${insertedCount} new movements`);
-  console.log(`⏭️  Skipped:  ${skippedCount} duplicates/existing`);
-  console.log('====================================================');
+  console.log(`[CSV Import] Completed. Inserted: ${insertedCount}, Skipped: ${skippedCount}`);
 }
 
 module.exports = {
@@ -245,7 +241,7 @@ if (require.main === module) {
   runImport(targetFile)
     .then(() => process.exit(0))
     .catch((err) => {
-      console.error('❌ Error importing CSV:', err);
+      console.error('[CSV Import] Failed:', err);
       process.exit(1);
     });
 }

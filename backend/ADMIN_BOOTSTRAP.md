@@ -4,7 +4,7 @@ This document explains how to set up the first admin account after a fresh deplo
 
 ## Overview
 
-Admin promotion is handled automatically by the authentication middleware (`authenticateAndSyncUser`). When a user signs in through Clerk, the middleware checks whether their Clerk User ID or email matches the configured admin lists and auto-promotes them to `ADMIN` status on first login.
+Admin promotion is handled automatically by the authentication middleware (`authenticateAndSyncUser`). When a user signs in through Clerk, the middleware checks whether their Clerk User ID or verified email matches the configured admin lists and auto-promotes them to `SUPER_ADMIN` status on first login.
 
 ---
 
@@ -45,7 +45,7 @@ SUPER_ADMIN_EMAILS=admin@example.com,second@example.com
 1. Add the appropriate env variable(s) to `backend/.env` as shown above.
 2. Restart the backend server so the new env values are loaded.
 3. Sign in to the app through the normal Clerk sign-in flow.
-4. The middleware will detect your Clerk ID or email and auto-promote your account to `ADMIN` on first login.
+4. The middleware will detect your Clerk ID or verified email and auto-promote your account to `SUPER_ADMIN` on first login.
 5. You can now access admin-only routes and the admin panel.
 
 ---
@@ -55,7 +55,7 @@ SUPER_ADMIN_EMAILS=admin@example.com,second@example.com
 If you wipe the database (e.g. in development), all user records are deleted. To re-establish admin access:
 
 1. Ensure `ADMIN_CLERK_USER_IDS` or `SUPER_ADMIN_EMAILS` is still set in `.env`.
-2. Sign back in to the app — the middleware will auto-provision a new user record and promote it to `ADMIN` automatically.
+2. Sign back in to the app — the middleware will auto-provision a new user record and promote it to `SUPER_ADMIN` automatically.
 
 > [!CAUTION]
 > **Never clear production data without first confirming the target database connection string.**  

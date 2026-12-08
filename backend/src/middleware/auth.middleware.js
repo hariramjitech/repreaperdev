@@ -5,10 +5,15 @@ const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 const config = require('../config/env');
 
-const clerkClient = createClerkClient({
-  secretKey: config.CLERK_SECRET_KEY,
-  publishableKey: config.CLERK_PUBLISHABLE_KEY,
-});
+const hasAthleteClerkConfig = Boolean(
+  config.CLERK_SECRET_KEY && config.CLERK_PUBLISHABLE_KEY
+);
+const clerkClient = hasAthleteClerkConfig
+  ? createClerkClient({
+      secretKey: config.CLERK_SECRET_KEY,
+      publishableKey: config.CLERK_PUBLISHABLE_KEY,
+    })
+  : null;
 const hasAdminClerkConfig = Boolean(
   config.ADMIN_CLERK_SECRET_KEY && config.ADMIN_CLERK_PUBLISHABLE_KEY
 );
@@ -19,17 +24,24 @@ const adminClerkClient = hasAdminClerkConfig
     })
   : null;
 
-const getAuthorizedParties = (origin) =>
-  config.NODE_ENV === 'development'
-    ? [origin, origin.replace('localhost', '127.0.0.1')]
-    : [origin];
+const getAuthorizedParties = (origin) => {
+  if (!origin) return undefined;
+  const parties =
+    config.NODE_ENV === 'development'
+      ? [origin, origin.replace('localhost', '127.0.0.1')]
+      : [origin];
+  const filtered = [...new Set(parties.filter(Boolean))];
+  return filtered.length > 0 ? filtered : undefined;
+};
 
-const athleteClerkMiddleware = clerkMiddleware({
-  clerkClient,
-  secretKey: config.CLERK_SECRET_KEY,
-  publishableKey: config.CLERK_PUBLISHABLE_KEY,
-  authorizedParties: getAuthorizedParties(config.CLIENT_ORIGIN),
-});
+const athleteClerkMiddleware = hasAthleteClerkConfig
+  ? clerkMiddleware({
+      clerkClient,
+      secretKey: config.CLERK_SECRET_KEY,
+      publishableKey: config.CLERK_PUBLISHABLE_KEY,
+      authorizedParties: getAuthorizedParties(config.CLIENT_ORIGIN),
+    })
+  : null;
 const adminClerkMiddleware = hasAdminClerkConfig
   ? clerkMiddleware({
       clerkClient: adminClerkClient,
@@ -50,12 +62,24 @@ function resolveClerkProvider(req) {
 }
 
 function clerkAuthMiddleware(req, res, next) {
+  if (req.method === 'OPTIONS' || req.path === '/api/v1/health' || req.path === '/health') {
+    return next();
+  }
+
   const provider = resolveClerkProvider(req);
   if (provider === 'admin' && !adminClerkMiddleware) {
     return next(
       ApiError.serviceUnavailable(
         'The admin sign-in application is not configured on the API.',
         'ADMIN_AUTH_NOT_CONFIGURED'
+      )
+    );
+  }
+  if (provider === 'athlete' && !athleteClerkMiddleware) {
+    return next(
+      ApiError.serviceUnavailable(
+        'Authentication service is not configured on the API.',
+        'AUTH_NOT_CONFIGURED'
       )
     );
   }
@@ -233,7 +257,7 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
         if (pendingRecord) {
           pendingRecord.clerkId = clerkId;
           pendingRecord.clerkProvider = clerkProvider;
-          pendingRecord.status = isConfiguredAdmin ? 'ACTIVE' : 'ACTIVE';
+          pendingRecord.status = UserStatuses.ACTIVE;
           pendingRecord.role = isConfiguredAdmin ? UserRoles.SUPER_ADMIN : pendingRecord.role;
           pendingRecord.firstName = firstName || pendingRecord.firstName;
           pendingRecord.lastName = lastName || pendingRecord.lastName;

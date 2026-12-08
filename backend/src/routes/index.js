@@ -24,7 +24,9 @@ router.get('/health', (req, res) => {
   const mongoose = require('mongoose');
   const dbConnected = mongoose.connection.readyState === 1;
   res.status(dbConnected ? 200 : 503).json({
+    service: 'repreaper-api',
     status: dbConnected ? 'ONLINE' : 'DEGRADED',
+    timestamp: new Date().toISOString(),
     uptime: Math.floor(process.uptime()),
     requestId: req.requestId || null,
     database: {

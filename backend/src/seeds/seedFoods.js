@@ -3,7 +3,7 @@ const foodsData = require('./fixtures/foods.seed.json');
 const { connectDatabase, disconnectDatabase } = require('../config/database');
 
 async function seedFoods({ closeConnection = true } = {}) {
-  console.log(`🌱 [Seed] Seeding ${foodsData.length} Indian nutrition food items into MongoDB...`);
+  console.log(`[Seed] Seeding ${foodsData.length} nutrition food items...`);
   await connectDatabase();
 
   const operations = foodsData.map((food) => ({
@@ -16,11 +16,11 @@ async function seedFoods({ closeConnection = true } = {}) {
 
   const result = await NutritionFoodModel.bulkWrite(operations, { ordered: false });
   console.log(
-    `✅ [Seed] Nutrition foods processed. Upserted: ${result.upsertedCount}, Modified: ${result.modifiedCount}, Matched: ${result.matchedCount}`
+    `[Seed] Nutrition foods processed. Upserted: ${result.upsertedCount}, Modified: ${result.modifiedCount}, Matched: ${result.matchedCount}`
   );
 
   const totalInDb = await NutritionFoodModel.countDocuments();
-  console.log(`📊 [Seed] Total foods in database: ${totalInDb}`);
+  console.log(`[Seed] Total foods in database: ${totalInDb}`);
 
   if (closeConnection) {
     await disconnectDatabase();
@@ -38,7 +38,7 @@ if (require.main === module) {
   seedFoods()
     .then(() => process.exit(0))
     .catch((err) => {
-      console.error('❌ [Seed Error]:', err);
+      console.error('[Seed] Food seeding failed:', err);
       process.exit(1);
     });
 }

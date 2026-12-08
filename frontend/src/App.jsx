@@ -32,7 +32,7 @@ const PrivacyPage = lazy(() => import('./features/legal/pages/PrivacyPage'));
 const AboutPage = lazy(() => import('./features/legal/pages/AboutPage'));
 
 export function App() {
-  const { isSignedIn } = useAuthContext();
+  const { isSignedIn, syncError, refetchProfile } = useAuthContext();
   const location = useLocation();
 
   useEffect(() => {
@@ -52,6 +52,23 @@ export function App() {
         </a>
         <Navbar />
         <main id="main-content" tabIndex={-1} className={`flex-1 outline-none w-full min-w-0 ${showSidebar ? 'lg:pl-64' : ''}`}>
+          {isSignedIn && syncError && (
+            <div
+              role="alert"
+              className="mx-4 mt-4 sm:mx-6 lg:mx-8 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-ink flex flex-wrap items-center justify-between gap-3"
+            >
+              <span>
+                Unable to reach the RepReaper API ({syncError}). Offline workout drafts remain saved locally.
+              </span>
+              <button
+                type="button"
+                onClick={refetchProfile}
+                className="px-3 py-1 rounded-md bg-surface border border-line text-xs font-semibold text-ink hover:bg-surface-2 transition-colors cursor-pointer"
+              >
+                Retry connection
+              </button>
+            </div>
+          )}
           <ErrorBoundary>
             <Suspense fallback={<BrandLoadingScreen />}>
               <Routes>

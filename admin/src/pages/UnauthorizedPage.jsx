@@ -46,12 +46,14 @@ export const UnauthorizedPage = () => {
             Sign Out / Switch Account
           </button>
 
-          <a
-            href={ATHLETE_APP_URL}
-            className="w-full py-2.5 px-4 rounded-xl bg-transparent hover:bg-zinc-900 border border-zinc-800 text-xs font-medium text-zinc-400 hover:text-white flex items-center justify-center gap-1.5 transition-colors"
-          >
-            Return to Athlete Platform <ExternalLink className="w-3.5 h-3.5" />
-          </a>
+          {ATHLETE_APP_URL && ATHLETE_APP_URL !== '/' && (
+            <a
+              href={ATHLETE_APP_URL}
+              className="w-full py-2.5 px-4 rounded-xl bg-transparent hover:bg-zinc-900 border border-zinc-800 text-xs font-medium text-zinc-400 hover:text-white flex items-center justify-center gap-1.5 transition-colors"
+            >
+              Return to Athlete Platform <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          )}
         </div>
       </div>
     </div>

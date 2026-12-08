@@ -337,4 +337,108 @@ describe('Backend Infrastructure & Security Hardening', () => {
     assert.equal(statusOut, 201);
     assert.equal(bodyOut.meta.requestId, 'req-resp-99');
   });
+
+  test('env normalizes trailing slashes from CORS origins for separate deployments', () => {
+    const configPath = require.resolve('../../src/config/env');
+    const origClient = process.env.CLIENT_ORIGIN;
+    const origAdmin = process.env.ADMIN_CLIENT_ORIGIN;
+    const origCors = process.env.CORS_ORIGINS;
+
+    try {
+      process.env.CLIENT_ORIGIN = 'https://app.example.com/';
+      process.env.ADMIN_CLIENT_ORIGIN = 'https://admin.example.com///';
+      process.env.CORS_ORIGINS = 'https://extra.example.com/ , https://extra.example.com';
+      delete require.cache[configPath];
+      const reloaded = require(configPath);
+      assert.equal(reloaded.CLIENT_ORIGIN, 'https://app.example.com');
+      assert.equal(reloaded.ADMIN_CLIENT_ORIGIN, 'https://admin.example.com');
+      assert.deepEqual(reloaded.CORS_ORIGINS, [
+        'https://extra.example.com',
+        'https://app.example.com',
+        'https://admin.example.com',
+      ]);
+    } finally {
+      if (origClient === undefined) delete process.env.CLIENT_ORIGIN;
+      else process.env.CLIENT_ORIGIN = origClient;
+      if (origAdmin === undefined) delete process.env.ADMIN_CLIENT_ORIGIN;
+      else process.env.ADMIN_CLIENT_ORIGIN = origAdmin;
+      if (origCors === undefined) delete process.env.CORS_ORIGINS;
+      else process.env.CORS_ORIGINS = origCors;
+      delete require.cache[configPath];
+    }
+  });
+
+  test('serverless handler degrades gracefully when database connection fails', async () => {
+    const dbModule = require('../../src/config/database');
+    const handlerPath = require.resolve('../../api/index');
+    const origConnect = dbModule.connectDatabase;
+    dbModule.connectDatabase = async () => {
+      throw new Error('MongoDB unreachable');
+    };
+    delete require.cache[handlerPath];
+    const handler = require('../../api/index');
+
+    const runHandler = (url) =>
+      new Promise((resolve) => {
+        const { PassThrough } = require('stream');
+        const req = new PassThrough();
+        req.method = 'GET';
+        req.url = url;
+        req.originalUrl = url;
+        req.headers = { host: 'localhost:5000' };
+        req.connection = { remoteAddress: '127.0.0.1' };
+        req.socket = req.connection;
+
+        const headers = {};
+        const chunks = [];
+        const res = {
+          statusCode: 200,
+          setHeader(k, v) {
+            headers[k.toLowerCase()] = v;
+          },
+          getHeader(k) {
+            return headers[k.toLowerCase()];
+          },
+          removeHeader(k) {
+            delete headers[k.toLowerCase()];
+          },
+          writeHead(code, hdrs = {}) {
+            this.statusCode = code;
+            for (const [k, v] of Object.entries(hdrs)) {
+              headers[k.toLowerCase()] = v;
+            }
+          },
+          write(chunk) {
+            chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+            return true;
+          },
+          end(chunk) {
+            if (chunk) this.write(chunk);
+            const raw = Buffer.concat(chunks).toString('utf8');
+            let body = raw;
+            try {
+              body = JSON.parse(raw);
+            } catch {}
+            resolve({ status: this.statusCode, headers, body });
+          },
+        };
+        handler(req, res);
+        req.end();
+      });
+
+    try {
+      const healthRes = await runHandler('/api/v1/health');
+      assert.equal(healthRes.status, 503);
+      assert.equal(healthRes.body.status, 'DEGRADED');
+      assert.equal(healthRes.body.service, 'repreaper-api');
+
+      const apiRes = await runHandler('/api/v1/exercises');
+      assert.equal(apiRes.status, 503);
+      assert.equal(apiRes.body.success, false);
+      assert.equal(apiRes.body.error.code, 'SERVICE_UNAVAILABLE');
+    } finally {
+      dbModule.connectDatabase = origConnect;
+      delete require.cache[handlerPath];
+    }
+  });
 });

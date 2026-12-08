@@ -23,7 +23,7 @@ const navItems = [
   { path: '/exercises', label: 'Exercises', icon: Dumbbell },
   { path: '/foods', label: 'Foods & Nutrition', icon: Utensils },
   { path: '/templates', label: 'Routine Splits', icon: Layers },
-  { path: '/arena', label: 'Battle Arena', icon: Swords },
+  { path: '/arena', label: 'Competitions', icon: Swords },
   { path: '/users', label: 'Users & Athletes', icon: Users },
   { path: '/governance', label: 'Governance', icon: ShieldCheck },
 ];
@@ -50,6 +50,7 @@ export const AdminLayout = () => {
     : 'Admin';
 
   const userRole = dbUser?.role || 'ATHLETE';
+  const hasAthleteAppLink = Boolean(ATHLETE_APP_URL && ATHLETE_APP_URL !== '/');
 
   return (
     <div className="min-h-screen bg-obsidian-shell text-zinc-100 font-sans selection:bg-red-600/30">
@@ -94,17 +95,19 @@ export const AdminLayout = () => {
           </div>
         </nav>
 
-        <div className="border-t border-zinc-800/80 p-3">
-          <a
-            href={ATHLETE_APP_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="flex h-10 items-center justify-center gap-2 rounded-lg border border-zinc-800 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:bg-zinc-900 hover:text-white"
-          >
-            Open Athlete App
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
-        </div>
+        {hasAthleteAppLink && (
+          <div className="border-t border-zinc-800/80 p-3">
+            <a
+              href={ATHLETE_APP_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="flex h-10 items-center justify-center gap-2 rounded-lg border border-zinc-800 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:bg-zinc-900 hover:text-white"
+            >
+              Open Athlete App
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </div>
+        )}
       </aside>
 
       <div className="lg:pl-60">
@@ -130,7 +133,7 @@ export const AdminLayout = () => {
           </div>
 
           <div className="hidden lg:block">
-            <span className="text-xs font-medium text-zinc-400">Admin workspace</span>
+            <span className="text-xs font-medium text-zinc-400">Administration</span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -226,17 +229,19 @@ export const AdminLayout = () => {
                 );
               })}
             </nav>
-            <div className="border-t border-zinc-800/80 p-3">
-              <a
-                href={ATHLETE_APP_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="flex h-10 items-center justify-center gap-2 rounded-lg border border-zinc-800 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:bg-zinc-900 hover:text-white"
-              >
-                Open Athlete App
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
-            </div>
+            {hasAthleteAppLink && (
+              <div className="border-t border-zinc-800/80 p-3">
+                <a
+                  href={ATHLETE_APP_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex h-10 items-center justify-center gap-2 rounded-lg border border-zinc-800 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:bg-zinc-900 hover:text-white"
+                >
+                  Open Athlete App
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              </div>
+            )}
           </aside>
         </div>
       )}

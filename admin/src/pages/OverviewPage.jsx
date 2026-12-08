@@ -62,11 +62,11 @@ export const OverviewPage = () => {
         <div>
           <div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-zinc-600">
             <span className="h-px w-5 bg-red-600" />
-            Command overview
+            Operations overview
           </div>
-          <h1 className="text-2xl font-display font-bold tracking-tight text-white sm:text-[30px]">Good to have you back.</h1>
+          <h1 className="text-2xl font-display font-bold tracking-tight text-white sm:text-[30px]">Platform Overview</h1>
           <p className="mt-1.5 text-sm text-zinc-500">
-            Monitor athletes, catalogues, and competitions from one workspace.
+            Manage athletes, catalogs, competitions, and moderation from one console.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -119,7 +119,7 @@ export const OverviewPage = () => {
           className="p-5 rounded-xl bg-obsidian-panel border border-zinc-800/90 hover:border-zinc-700 transition-all group"
         >
           <div className="flex items-center justify-between text-xs text-zinc-400 mb-2">
-            <span>Movement Arsenal</span>
+            <span>Exercise Catalog</span>
             <Dumbbell className="w-4 h-4 text-zinc-300 group-hover:scale-110 transition-transform" />
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-white">
@@ -147,22 +147,22 @@ export const OverviewPage = () => {
           </div>
         </div>
 
-        {/* Battle Arenas */}
+        {/* Competitions */}
         <Link
           to="/arena"
           className="p-5 rounded-xl bg-obsidian-panel border border-zinc-800/90 hover:border-zinc-700 transition-all group"
         >
           <div className="flex items-center justify-between text-xs text-zinc-400 mb-2">
-            <span>Battle Arenas</span>
+            <span>Competitions</span>
             <Swords className="w-4 h-4 text-red-500 group-hover:scale-110 transition-transform" />
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-white">
             {stats?.totalCompetitions ?? '—'}
           </div>
           <div className="text-[11px] text-zinc-500 mt-2 flex items-center justify-between">
-            <span>Tournament challenges</span>
+            <span>Managed events</span>
             <span className="text-zinc-400 group-hover:text-white flex items-center gap-0.5">
-              Enter <ArrowRight className="w-3 h-3" />
+              Manage <ArrowRight className="w-3 h-3" />
             </span>
           </div>
         </Link>
@@ -183,9 +183,9 @@ export const OverviewPage = () => {
               <Plus className="w-4 h-4" />
             </div>
             <div>
-              <div className="text-xs font-semibold text-white">Add Exercise Movement</div>
+              <div className="text-xs font-semibold text-white">Add Exercise</div>
               <p className="text-[11px] text-zinc-500 mt-0.5">
-                Add one-by-one or import from spreadsheet.
+                Create an entry or bulk import from CSV.
               </p>
             </div>
           </Link>
@@ -198,9 +198,9 @@ export const OverviewPage = () => {
               <Swords className="w-4 h-4" />
             </div>
             <div>
-              <div className="text-xs font-semibold text-white">Create Battle Arena</div>
+              <div className="text-xs font-semibold text-white">Create Competition</div>
               <p className="text-[11px] text-zinc-500 mt-0.5">
-                Launch tournament challenge and verify entries.
+                Publish an event and review athlete submissions.
               </p>
             </div>
           </Link>
@@ -215,7 +215,7 @@ export const OverviewPage = () => {
             <div>
               <div className="text-xs font-semibold text-white">Manage Members</div>
               <p className="text-[11px] text-zinc-500 mt-0.5">
-                Onboard athletes, calibrate XP, and update roles.
+                Invite members, adjust progression, and manage roles.
               </p>
             </div>
           </Link>

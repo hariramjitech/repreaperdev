@@ -24,7 +24,7 @@ const QUICK_ROUTES = [
   { label: 'Progressive Overload', hint: '1RM trends, volume & targets', path: '/overload', icon: TrendingUp, keywords: 'strength analytics 1rm pr' },
   { label: 'Nutrition Log', hint: 'Log meals, macros & water', path: '/nutrition', icon: Utensils, keywords: 'food calories protein water diet' },
   { label: 'Nutrition Analytics', hint: 'Weekly macro & calorie trends', path: '/nutrition/analytics', icon: BarChart3, keywords: 'charts calories macros history' },
-  { label: 'Exercise Codex', hint: 'Browse exercises & muscle map', path: '/exercises', icon: BookOpen, keywords: 'library muscles form demo' },
+  { label: 'Exercise Library', hint: 'Browse exercises & muscle map', path: '/exercises', icon: BookOpen, keywords: 'library muscles form demo' },
   { label: 'Competitions', hint: 'Join challenges & submit entries', path: '/competitions', icon: Trophy, keywords: 'arena battle challenge' },
   { label: 'Leaderboards', hint: 'Global, weekly & Blood rankings', path: '/competitions?tab=leaderboards', icon: Award, keywords: 'rank top athletes' },
   { label: 'Community Feed', hint: 'Squads, kudos & training updates', path: '/feed', icon: MessageSquare, keywords: 'social squad friends posts' },

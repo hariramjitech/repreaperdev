@@ -1,16 +1,21 @@
-# React + Vite
+# RepReaper Web (`frontend`)
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Athlete-facing React 19 + Vite 8 web application for workout logging, progressive overload analytics, nutrition tracking, and verified competitions.
 
-Currently, two official plugins are available:
+## Configuration
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Copy `.env.example` to `.env` and set:
 
-## React Compiler
+- `VITE_CLERK_PUBLISHABLE_KEY` — Clerk publishable key for the Athlete application
+- `VITE_API_BASE_URL` — RepReaper API base URL (e.g. `https://api.example.com/api/v1`)
+- `VITE_API_TIMEOUT_MS` — Request timeout in milliseconds (default `15000`)
+- `VITE_ADMIN_URL` — Optional URL to the Admin Portal
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Scripts
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+```bash
+npm run dev      # Start Vite dev server (default port 5173)
+npm test         # Run unit tests
+npm run lint     # Run Oxlint
+npm run build    # Build production bundle to dist/
+```

@@ -111,7 +111,7 @@ export const BattleArenaPage = () => {
       }
     } catch (err) {
       console.error(err);
-      setFetchError(err?.message || 'Failed to load battle arenas.');
+      setFetchError(err?.message || 'Failed to load competitions.');
     } finally {
       setLoading(false);
     }
@@ -163,12 +163,12 @@ export const BattleArenaPage = () => {
       };
 
       await adminApi.createCompetition(payload);
-      showToast(`Battle Arena "${form.title}" launched!`);
+      showToast(`Competition "${form.title}" created.`);
       setCreateModalOpen(false);
       setForm(createDefaultCompetitionForm());
       fetchCompetitions();
     } catch (err) {
-      setModalError(err?.message || 'Failed to create battle arena');
+      setModalError(err?.message || 'Failed to create competition.');
     } finally {
       setSubmitting(false);
     }
@@ -186,11 +186,11 @@ export const BattleArenaPage = () => {
     setDeletingComp(true);
     try {
       await adminApi.deleteCompetition(confirmDeleteComp._id);
-      showToast('Arena deleted');
+      showToast('Competition deleted.');
       setConfirmDeleteComp(null);
       fetchCompetitions();
     } catch (err) {
-      setFetchError(err?.message || 'Failed to delete arena');
+      setFetchError(err?.message || 'Failed to delete competition.');
     } finally {
       setDeletingComp(false);
     }
@@ -220,10 +220,10 @@ export const BattleArenaPage = () => {
         <div>
           <h1 className="text-xl sm:text-2xl font-display font-bold text-white tracking-tight flex items-center gap-2">
             <Swords className="w-5 h-5 text-red-500" />
-            Battle Arena
+            Competitions
           </h1>
           <p className="text-xs sm:text-sm text-zinc-400 mt-0.5">
-            Create tournaments, volume challenges, and athletic showdowns.
+            Create strength competitions, configure scoring rules, and verify athlete entries.
           </p>
         </div>
 
@@ -247,7 +247,7 @@ export const BattleArenaPage = () => {
             className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>Create Battle Arena</span>
+            <span>Create Competition</span>
           </button>
         </div>
       </div>
@@ -258,7 +258,7 @@ export const BattleArenaPage = () => {
           <Search className="absolute left-3 top-2.5 w-4 h-4 text-zinc-500" />
           <input
             type="text"
-            placeholder="Search battle arenas..."
+            placeholder="Search competitions..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-9 pr-9 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs sm:text-sm text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-red-500 transition-colors"
@@ -338,15 +338,15 @@ export const BattleArenaPage = () => {
         {loading && competitions.length === 0 ? (
           <div className="col-span-full py-16 text-center text-zinc-500 text-xs">
             <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-red-500" />
-            Loading Battle Arenas...
+            Loading competitions...
           </div>
         ) : filteredCompetitions.length === 0 ? (
           <div className="col-span-full p-12 text-center rounded-2xl bg-obsidian-panel border border-zinc-800 text-zinc-400 text-xs space-y-3">
             <Swords className="w-8 h-8 text-zinc-600 mx-auto" />
             <div>
               {search || statusFilter || scoringFilter
-                ? 'No Battle Arenas match the current filters.'
-                : 'No Battle Arenas created yet. Click above to launch one.'}
+                ? 'No competitions match the current filters.'
+                : 'No competitions created yet.'}
             </div>
             {(search || statusFilter || scoringFilter) && (
               <button
@@ -412,7 +412,7 @@ export const BattleArenaPage = () => {
                 <button
                   type="button"
                   onClick={() => handleDelete(comp)}
-                  title="Delete Arena"
+                  title="Delete competition"
                   aria-label={`Delete ${comp.title}`}
                   className="p-1.5 rounded hover:bg-red-950/50 text-zinc-400 hover:text-red-400 transition-colors cursor-pointer"
                 >
@@ -424,24 +424,24 @@ export const BattleArenaPage = () => {
         )}
       </div>
 
-      {/* Modal: Create Arena */}
+      {/* Modal: Create Competition */}
       <Modal
         isOpen={createModalOpen}
         onClose={() => setCreateModalOpen(false)}
-        title="Create Battle Arena"
+        title="Create Competition"
         maxWidth="max-w-lg"
       >
         <form onSubmit={handleCreate} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-zinc-300 mb-1">
-              Tournament Title:
+              Competition Title:
             </label>
             <input
               type="text"
               required
               minLength={3}
               maxLength={100}
-              placeholder="e.g. SLAM 100-TON HEAVYWEIGHT CHALLENGE"
+              placeholder="e.g. Summer Strength Challenge"
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
               className="w-full px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-lg text-xs sm:text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-red-500"
@@ -457,7 +457,7 @@ export const BattleArenaPage = () => {
               minLength={10}
               maxLength={2000}
               rows={3}
-              placeholder="Describe the challenge rules, volume criteria, and podium glory..."
+              placeholder="Describe the competition format, eligibility, and scoring criteria."
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
               className="w-full px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-lg text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-red-500"
@@ -467,7 +467,7 @@ export const BattleArenaPage = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-zinc-300 mb-1">
-                Scoring Engine:
+                Scoring Mode:
               </label>
               <select
                 value={form.scoringMode}
@@ -568,7 +568,7 @@ export const BattleArenaPage = () => {
               disabled={submitting}
               className="px-5 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition-colors cursor-pointer"
             >
-              {submitting ? 'Creating...' : 'Launch Battle Arena'}
+              {submitting ? 'Creating...' : 'Create Competition'}
             </button>
           </div>
         </form>
@@ -591,7 +591,7 @@ export const BattleArenaPage = () => {
             <div className="py-10 text-center text-xs text-zinc-400">Loading pending submissions...</div>
           ) : reviewQueue.length === 0 ? (
             <div className="py-10 text-center text-xs text-zinc-400">
-              All pending submissions for this arena have been reviewed.
+              All pending submissions for this competition have been reviewed.
             </div>
           ) : (
             <div className="space-y-2.5 max-h-[60vh] overflow-y-auto pr-1">
@@ -654,9 +654,9 @@ export const BattleArenaPage = () => {
         onClose={() => setConfirmDeleteComp(null)}
         onConfirm={confirmDeleteArena}
         isLoading={deletingComp}
-        title="Delete Battle Arena"
-        description={`Delete Battle Arena "${confirmDeleteComp?.title || ''}"? This action cannot be undone.`}
-        confirmLabel="Delete Arena"
+        title="Delete Competition"
+        description={`Delete competition "${confirmDeleteComp?.title || ''}"? This action cannot be undone.`}
+        confirmLabel="Delete Competition"
       />
     </div>
   );

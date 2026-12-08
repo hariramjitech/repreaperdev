@@ -54,19 +54,19 @@ function registerConnectionListeners() {
   listenersRegistered = true;
 
   mongoose.connection.on('connected', () => {
-    console.log('⚡ [Database] Connected to MongoDB.');
+    console.log('[Database] Connected to MongoDB.');
   });
 
   mongoose.connection.on('reconnected', () => {
-    console.log('🔄 [Database] Reconnected to MongoDB.');
+    console.log('[Database] Reconnected to MongoDB.');
   });
 
   mongoose.connection.on('error', (err) => {
-    console.error('❌ [Database] Connection error:', err.message);
+    console.error('[Database] Connection error:', err.message);
   });
 
   mongoose.connection.on('disconnected', () => {
-    console.warn('⚠️ [Database] Disconnected from MongoDB.');
+    console.warn('[Database] Disconnected from MongoDB.');
   });
 }
 
@@ -90,7 +90,7 @@ function createFriendlyConnectionError(error) {
       'Could not reach the MongoDB server. Make sure your current IP is allowed in MongoDB Atlas Network Access and that the cluster is not paused.';
   }
 
-  const friendlyError = new Error(`${message}\n   💡 Hint: ${hint}`);
+  const friendlyError = new Error(`${message}\n   Hint: ${hint}`);
   friendlyError.cause = error;
   return friendlyError;
 }
@@ -118,7 +118,7 @@ async function connectDatabase() {
   registerConnectionListeners();
 
   const target = formatDatabaseTarget(config.MONGODB_URI);
-  console.log(`⏳ [Database] Connecting to ${target}...`);
+  console.log(`[Database] Connecting to ${target}...`);
 
   connectPromise = (async () => {
     try {
@@ -127,7 +127,7 @@ async function connectDatabase() {
       const isSrvLookupError = Boolean(error?.message && error.message.includes('querySrv'));
       if (isSrvLookupError && configurePublicDns()) {
         console.warn(
-          `⚠️ [Database] SRV DNS lookup failed. Retrying with configured DNS (${config.DB_PUBLIC_DNS_SERVERS.join(', ')})...`
+          `[Database] SRV DNS lookup failed. Retrying with configured DNS (${config.DB_PUBLIC_DNS_SERVERS.join(', ')})...`
         );
         try {
           await mongoose.connect(config.MONGODB_URI, CONNECTION_OPTIONS);
@@ -157,7 +157,7 @@ async function disconnectDatabase() {
     return;
   }
   await mongoose.disconnect();
-  console.log('🔌 [Database] MongoDB disconnected gracefully.');
+  console.log('[Database] MongoDB disconnected gracefully.');
 }
 
 module.exports = {

@@ -5,7 +5,7 @@ const { connectDatabase, disconnectDatabase } = require('../config/database');
 const { ensureExerciseSubstitutionsSeeded } = require('../services/exercise.service');
 
 async function seedExercises() {
-  console.log('🌱 [Seed] Seeding exercise catalogue into MongoDB...');
+  console.log('[Seed] Seeding exercise catalog...');
   await connectDatabase();
 
   const operations = exercisesData.map((ex) => ({
@@ -17,10 +17,10 @@ async function seedExercises() {
   }));
 
   const result = await ExerciseModel.bulkWrite(operations, { ordered: false });
-  console.log(`✅ [Seed] Exercises processed: ${exercisesData.length} total. Upserted: ${result.upsertedCount}, Modified: ${result.modifiedCount}`);
+  console.log(`[Seed] Exercises processed: ${exercisesData.length} total. Upserted: ${result.upsertedCount}, Modified: ${result.modifiedCount}`);
 
-  // ── SEED BIOMECHANICAL SUBSTITUTIONS ──
-  console.log('🌱 [Seed] Mapping standard biomechanical substitutions...');
+  // Seed biomechanical substitutions
+  console.log('[Seed] Mapping standard biomechanical substitutions...');
 
   // Map of canonical names for easy ID lookup
   const allExercises = await ExerciseModel.find({}).lean();
@@ -341,7 +341,7 @@ async function seedExercises() {
   }
 
   await ensureExerciseSubstitutionsSeeded();
-  console.log(`✅ [Seed] Successfully mapped ${subCount} substitution relationships.`);
+  console.log(`[Seed] Mapped ${subCount} substitution relationships.`);
 
   await disconnectDatabase();
 }
@@ -350,7 +350,7 @@ if (require.main === module) {
   seedExercises()
     .then(() => process.exit(0))
     .catch((err) => {
-      console.error('❌ [Seed Error]:', err);
+      console.error('[Seed] Exercise seeding failed:', err);
       process.exit(1);
     });
 }

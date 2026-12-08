@@ -28,13 +28,17 @@ function parseIntWithDefault(value, fallback) {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+function normalizeOrigin(value) {
+  return typeof value === 'string' ? value.trim().replace(/\/+$/, '') : '';
+}
+
 const defaultClientOrigin = isDev ? 'http://localhost:5173' : '';
 const defaultAdminOrigin = isDev ? 'http://localhost:5174' : '';
 
-const clientOrigin = process.env.CLIENT_ORIGIN ?? defaultClientOrigin;
-const adminClientOrigin = process.env.ADMIN_CLIENT_ORIGIN ?? defaultAdminOrigin;
+const clientOrigin = normalizeOrigin(process.env.CLIENT_ORIGIN ?? defaultClientOrigin);
+const adminClientOrigin = normalizeOrigin(process.env.ADMIN_CLIENT_ORIGIN ?? defaultAdminOrigin);
 
-const configuredCorsOrigins = parseCsvList(process.env.CORS_ORIGINS);
+const configuredCorsOrigins = parseCsvList(process.env.CORS_ORIGINS, normalizeOrigin);
 const corsOrigins = [
   ...new Set([
     ...configuredCorsOrigins,
