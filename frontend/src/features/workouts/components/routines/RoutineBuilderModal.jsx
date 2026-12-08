@@ -39,10 +39,10 @@ export function RoutineBuilderModal({
         <div className="p-4 sm:p-5 border-b border-line flex items-center justify-between">
           <div>
             <h2 className="text-base sm:text-lg font-semibold text-ink">
-              Auto split
+              Customize AI split
             </h2>
             <p className="text-xs text-ink-2 mt-0.5">
-              Preview a plan first before deciding whether to save it.
+              Override your profile defaults and regenerate with AI.
             </p>
           </div>
           <button
@@ -165,7 +165,7 @@ export function RoutineBuilderModal({
               disabled={generating || preferences.equipment.length === 0}
               className="min-h-[42px] px-5 rounded-lg bg-brand hover:bg-brand-hover text-xs font-semibold text-white disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
             >
-              {generating ? 'Building...' : 'Generate preview'}
+              {generating ? 'Generating...' : 'Generate AI preview'}
             </button>
           </div>
         </div>

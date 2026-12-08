@@ -246,16 +246,21 @@ export function useRoutinesController() {
     }
   };
 
-  const handleGenerateSplit = async () => {
+  const handleGenerateSplit = async (useCustomPreferences = false) => {
+    if (generating) return;
     try {
       setGenerating(true);
       setError(null);
-      const response = await routineService.preview({
-        splitType: routinePreferences.splitType,
-        daysPerWeek: routinePreferences.daysPerWeek,
-        primaryGoal: routinePreferences.goal,
-        equipment: routinePreferences.equipment,
-      });
+      const payload = useCustomPreferences
+        ? {
+            goal: routinePreferences.goal,
+            daysPerWeek: routinePreferences.daysPerWeek,
+            splitType: routinePreferences.splitType,
+            experience: routinePreferences.experience,
+            equipment: routinePreferences.equipment,
+          }
+        : {};
+      const response = await routineService.generateAi(payload);
       const draft = getRoutineDraft(response);
       if (!draft) {
         throw new Error(response?.message || 'The server did not return a valid routine preview.');

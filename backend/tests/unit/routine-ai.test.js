@@ -2,6 +2,7 @@ const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const mongoose = require('mongoose');
 const { WorkoutRoutineModel } = require('../../src/models/workoutRoutine.model');
+const { WorkoutSessionModel } = require('../../src/models/workoutSession.model');
 const { ExerciseModel } = require('../../src/models/exercise.model');
 const { ProfileModel } = require('../../src/models/profile.model');
 const env = require('../../src/config/env');
@@ -336,5 +337,319 @@ describe('AI routine previews', () => {
       },
     });
     assert.equal(result.success, true);
+  });
+
+  test('AI routine generation includes user weight and workout history when available', async () => {
+    const originalReadyState = mongoose.connection.readyState;
+    const originalProfileFindOne = ProfileModel.findOne;
+    const originalSessionFind = WorkoutSessionModel.find;
+    const originalExerciseFind = ExerciseModel.find;
+    const originalGenerateAiRoutine = geminiService.generateAiRoutine;
+
+    let capturedAiArgs = null;
+    const exercises = [
+      { _id: 'e1', canonicalName: 'Bench Press' },
+      { _id: 'e2', canonicalName: 'Barbell Row' },
+      { _id: 'e3', canonicalName: 'Back Squat' },
+    ];
+
+    try {
+      mongoose.connection.readyState = 1;
+      ProfileModel.findOne = () => ({
+        lean: async () => ({
+          weight: 78,
+          targetWeight: 82,
+          primaryGoal: 'HYPERTROPHY',
+          trainingDaysPerWeek: 2,
+          experienceLevel: 'INTERMEDIATE',
+          trainingSplit: 'UPPER_LOWER',
+          equipmentAccess: ['BARBELL'],
+        }),
+      });
+      WorkoutSessionModel.find = () => ({
+        sort() { return this; },
+        limit() { return this; },
+        select() { return this; },
+        lean: async () => ([
+          {
+            title: 'Upper A',
+            totalVolumeKg: 4200,
+            avgRpe: 8,
+            sets: [
+              { exerciseName: 'Bench Press', weightKg: 80, repsCompleted: 8, isCompleted: true },
+              { exerciseName: 'Bench Press', weightKg: 82.5, repsCompleted: 6, isCompleted: true },
+            ],
+          },
+        ]),
+      });
+      ExerciseModel.find = () => ({
+        select() { return this; },
+        sort() { return this; },
+        lean: async () => exercises,
+      });
+      geminiService.generateAiRoutine = async (args) => {
+        capturedAiArgs = args;
+        return {
+          name: 'AI Upper/Lower',
+          description: 'Tailored to your weight and recent bench progression.',
+          days: [
+            {
+              name: 'Upper',
+              muscles: ['Chest', 'Back'],
+              exercises: [
+                { name: 'Bench Press', sets: 3, repsMin: 6, repsMax: 10, rpe: 8, restSeconds: 120 },
+                { name: 'Barbell Row', sets: 3, repsMin: 8, repsMax: 12, rpe: 8, restSeconds: 90 },
+                { name: 'Back Squat', sets: 3, repsMin: 6, repsMax: 10, rpe: 8, restSeconds: 120 },
+              ],
+            },
+            {
+              name: 'Lower',
+              muscles: ['Legs'],
+              exercises: [
+                { name: 'Back Squat', sets: 4, repsMin: 6, repsMax: 8, rpe: 8, restSeconds: 120 },
+                { name: 'Bench Press', sets: 3, repsMin: 8, repsMax: 12, rpe: 8, restSeconds: 90 },
+                { name: 'Barbell Row', sets: 3, repsMin: 8, repsMax: 12, rpe: 8, restSeconds: 90 },
+              ],
+            },
+          ],
+        };
+      };
+
+      const draft = await generateAiRoutineDraft('athlete-1', {});
+      assert.equal(draft.generationSource, 'AI');
+      assert.equal(draft.splitType, 'UPPER_LOWER');
+      assert.equal(capturedAiArgs.bodyWeightKg, 78);
+      assert.equal(capturedAiArgs.targetWeightKg, 82);
+      assert.equal(capturedAiArgs.workoutHistorySummary.sessionsCompleted, 1);
+      assert.equal(capturedAiArgs.workoutHistorySummary.avgVolumeKg, 4200);
+      assert.match(capturedAiArgs.workoutHistorySummary.topExercises[0], /Bench Press \(2 sets, max 82\.5kg\)/);
+    } finally {
+      mongoose.connection.readyState = originalReadyState;
+      ProfileModel.findOne = originalProfileFindOne;
+      WorkoutSessionModel.find = originalSessionFind;
+      ExerciseModel.find = originalExerciseFind;
+      geminiService.generateAiRoutine = originalGenerateAiRoutine;
+    }
+  });
+
+  test('AI routine generation handles missing profile, null RPE/volume, bodyweight sets, and incomplete sets safely', async () => {
+    const originalReadyState = mongoose.connection.readyState;
+    const originalProfileFindOne = ProfileModel.findOne;
+    const originalSessionFind = WorkoutSessionModel.find;
+    const originalExerciseFind = ExerciseModel.find;
+    const originalGenerateAiRoutine = geminiService.generateAiRoutine;
+
+    let capturedAiArgs = null;
+    const exercises = [
+      { _id: 'e1', canonicalName: 'Push-Up' },
+      { _id: 'e2', canonicalName: 'Pull-Up' },
+      { _id: 'e3', canonicalName: 'Bodyweight Squat' },
+    ];
+
+    try {
+      mongoose.connection.readyState = 1;
+      ProfileModel.findOne = () => ({
+        lean: async () => ({
+          weight: 0,
+          trainingSplit: 'CUSTOM',
+          trainingDaysPerWeek: 2,
+          equipmentAccess: ['BODYWEIGHT'],
+        }),
+      });
+      WorkoutSessionModel.find = () => ({
+        sort() { return this; },
+        limit() { return this; },
+        select() { return this; },
+        lean: async () => ([
+          {
+            title: 'Home Session',
+            totalVolumeKg: null,
+            avgRpe: null,
+            sets: [
+              { exerciseName: 'Push-Up', weightKg: 0, repsCompleted: 15, isCompleted: true },
+              { exerciseName: 'Pull-Up', weightKg: 0, repsCompleted: 8, isCompleted: false },
+            ],
+          },
+        ]),
+      });
+      ExerciseModel.find = () => ({
+        select() { return this; },
+        sort() { return this; },
+        lean: async () => exercises,
+      });
+      geminiService.generateAiRoutine = async (args) => {
+        capturedAiArgs = args;
+        return {
+          name: 'Bodyweight Plan',
+          description: 'No equipment needed.',
+          days: [
+            {
+              name: 'Day 1',
+              muscles: ['Chest'],
+              exercises: [
+                { name: 'Push-Up' },
+                { name: 'Pull-Up' },
+                { name: 'Bodyweight Squat' },
+              ],
+            },
+            {
+              name: 'Day 2',
+              muscles: ['Legs'],
+              exercises: [
+                { name: 'Bodyweight Squat' },
+                { name: 'Push-Up' },
+                { name: 'Pull-Up' },
+              ],
+            },
+          ],
+        };
+      };
+
+      const draft = await generateAiRoutineDraft('athlete-1', {});
+      assert.equal(draft.generationSource, 'AI');
+      assert.equal(draft.splitType, 'FULL_BODY');
+      assert.equal(capturedAiArgs.bodyWeightKg, null);
+      assert.equal(capturedAiArgs.preferredSplit, null);
+      assert.equal(capturedAiArgs.workoutHistorySummary.avgRpe, null);
+      assert.equal(capturedAiArgs.workoutHistorySummary.avgVolumeKg, 0);
+      assert.deepEqual(capturedAiArgs.workoutHistorySummary.topExercises, ['Push-Up (1 sets)']);
+    } finally {
+      mongoose.connection.readyState = originalReadyState;
+      ProfileModel.findOne = originalProfileFindOne;
+      WorkoutSessionModel.find = originalSessionFind;
+      ExerciseModel.find = originalExerciseFind;
+      geminiService.generateAiRoutine = originalGenerateAiRoutine;
+    }
+  });
+
+  test('AI routine generation continues if workout history query fails', async () => {
+    const originalReadyState = mongoose.connection.readyState;
+    const originalProfileFindOne = ProfileModel.findOne;
+    const originalSessionFind = WorkoutSessionModel.find;
+    const originalExerciseFind = ExerciseModel.find;
+    const originalGenerateAiRoutine = geminiService.generateAiRoutine;
+
+    let capturedAiArgs = null;
+    const exercises = [
+      { _id: 'e1', canonicalName: 'Bench Press' },
+      { _id: 'e2', canonicalName: 'Barbell Row' },
+      { _id: 'e3', canonicalName: 'Back Squat' },
+    ];
+
+    try {
+      mongoose.connection.readyState = 1;
+      ProfileModel.findOne = () => ({ lean: async () => null });
+      WorkoutSessionModel.find = () => { throw new Error('history unavailable'); };
+      ExerciseModel.find = () => ({
+        select() { return this; },
+        sort() { return this; },
+        lean: async () => exercises,
+      });
+      geminiService.generateAiRoutine = async (args) => {
+        capturedAiArgs = args;
+        return {
+          name: 'Resilient Plan',
+          days: [
+            { name: 'Day 1', exercises: [{ name: 'Bench Press' }, { name: 'Barbell Row' }, { name: 'Back Squat' }] },
+            { name: 'Day 2', exercises: [{ name: 'Back Squat' }, { name: 'Bench Press' }, { name: 'Barbell Row' }] },
+          ],
+        };
+      };
+
+      const draft = await generateAiRoutineDraft('athlete-1', { daysPerWeek: 2 });
+      assert.equal(draft.generationSource, 'AI');
+      assert.equal(capturedAiArgs.workoutHistorySummary, null);
+    } finally {
+      mongoose.connection.readyState = originalReadyState;
+      ProfileModel.findOne = originalProfileFindOne;
+      WorkoutSessionModel.find = originalSessionFind;
+      ExerciseModel.find = originalExerciseFind;
+      geminiService.generateAiRoutine = originalGenerateAiRoutine;
+    }
+  });
+
+  test('mapAiRoutineToSchedule deduplicates repeated exercises in the same day', () => {
+    const exercises = [
+      { _id: 'e1', canonicalName: 'Barbell Squat' },
+      { _id: 'e2', canonicalName: 'Bench Press' },
+      { _id: 'e3', canonicalName: 'Barbell Row' },
+    ];
+
+    const rejected = mapAiRoutineToSchedule({
+      days: [{
+        name: 'Day A',
+        exercises: [
+          { name: 'Barbell Squat' },
+          { name: 'Barbell Squat' },
+          { name: 'Bench Press' },
+        ],
+      }],
+    }, exercises, 1);
+    assert.equal(rejected, null);
+
+    const accepted = mapAiRoutineToSchedule({
+      days: [{
+        name: 'Day A',
+        exercises: [
+          { name: 'Barbell Squat' },
+          { name: 'Barbell Squat' },
+          { name: 'Bench Press' },
+          { name: 'Barbell Row' },
+        ],
+      }],
+    }, exercises, 1);
+    assert.equal(accepted.length, 1);
+    assert.deepEqual(accepted[0].exercises.map((e) => e.orderIndex), [0, 1, 2]);
+    assert.deepEqual(accepted[0].exercises.map((e) => e.exerciseId), ['e1', 'e2', 'e3']);
+  });
+
+  test('Gemini prompt includes athlete weight and workout history when provided', async () => {
+    const originalApiKey = env.GEMINI_API_KEY;
+    const originalFetch = global.fetch;
+    let requestBody = null;
+    env.GEMINI_API_KEY = 'test-key';
+    global.fetch = async (_url, options) => {
+      requestBody = JSON.parse(options.body);
+      return {
+        ok: true,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ text: '{"name":"AI Plan","days":[]}' }] } }],
+        }),
+      };
+    };
+
+    try {
+      await geminiService.generateAiRoutine({
+        daysPerWeek: 3,
+        bodyWeightKg: 75,
+        targetWeightKg: 80,
+        preferredSplit: 'FULL_BODY',
+        injuriesOrLimitations: 'Left shoulder impingement',
+        workoutHistorySummary: {
+          sessionsCompleted: 4,
+          avgVolumeKg: 3500,
+          avgRpe: 8.2,
+          recentTitles: ['Full Body A'],
+          topExercises: ['Back Squat (12 sets, max 100kg)'],
+        },
+        availableExercises: ['Back Squat'],
+      });
+
+      const prompt = requestBody.contents[0].parts[0].text;
+      assert.match(prompt, /Body weight: 75 kg \(target: 80 kg\)/);
+      assert.match(prompt, /Preferred split style: FULL_BODY/);
+      assert.match(prompt, /Injuries or limitations: Left shoulder impingement/);
+      assert.match(prompt, /Recent workout history \(4 completed sessions\): avg volume 3500 kg\/session, avg RPE 8\.2/);
+      assert.match(prompt, /Back Squat \(12 sets, max 100kg\)/);
+    } finally {
+      env.GEMINI_API_KEY = originalApiKey;
+      global.fetch = originalFetch;
+    }
+  });
+
+  test('AI routine validator accepts empty body and splitType, and rejects invalid splitType', () => {
+    assert.equal(generateAiRoutineSchema.safeParse({ body: {} }).success, true);
+    assert.equal(generateAiRoutineSchema.safeParse({ body: { splitType: 'UPPER_LOWER' } }).success, true);
+    assert.equal(generateAiRoutineSchema.safeParse({ body: { splitType: 'INVALID_SPLIT' } }).success, false);
   });
 });

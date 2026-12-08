@@ -43,15 +43,12 @@ export const RoutinesPage = () => {
             </button>
             <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto order-2 sm:order-1">
               <button
-                onClick={() => {
-                  c.setError(null);
-                  c.setIsRoutineBuilderOpen(true);
-                }}
+                onClick={() => c.handleGenerateSplit(false)}
                 disabled={c.generating}
                 className="min-h-[42px] px-3.5 py-2 bg-surface-2 hover:bg-surface-3 text-ink border border-line rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
               >
                 <Calendar className="w-3.5 h-3.5 text-ink-2" />
-                <span>{c.generating ? 'Building...' : 'Auto split'}</span>
+                <span>{c.generating ? 'Generating...' : 'Auto split'}</span>
               </button>
               <button
                 onClick={c.handleOpenCreateModal}
@@ -146,6 +143,10 @@ export const RoutinesPage = () => {
           <RoutineDraftBanner
             draft={c.routineDraft}
             savingDraft={c.savingDraft}
+            onCustomize={() => {
+              c.setError(null);
+              c.setIsRoutineBuilderOpen(true);
+            }}
             onDiscard={() => c.setRoutineDraft(null)}
             onSave={(mode) => c.handleSaveGeneratedRoutine({ mode })}
           />
@@ -268,7 +269,7 @@ export const RoutinesPage = () => {
         onUpdatePreferences={c.updateRoutinePreferences}
         onToggleEquipment={c.toggleRoutineEquipment}
         onClose={() => c.setIsRoutineBuilderOpen(false)}
-        onGenerate={c.handleGenerateSplit}
+        onGenerate={() => c.handleGenerateSplit(true)}
       />
 
       <EditRoutineModal

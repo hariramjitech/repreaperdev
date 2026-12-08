@@ -278,14 +278,30 @@ async function generateAiRoutine({
   experience = 'INTERMEDIATE',
   targetMuscles = [],
   availableExercises = [],
+  bodyWeightKg = null,
+  targetWeightKg = null,
+  injuriesOrLimitations = '',
+  preferredSplit = null,
+  workoutHistorySummary = null,
 }) {
   const targetFocus = targetMuscles.length
     ? targetMuscles.join(', ')
     : 'No specific groups; create a balanced full-body routine.';
+  const weightContext = bodyWeightKg
+    ? `Body weight: ${bodyWeightKg} kg${targetWeightKg ? ` (target: ${targetWeightKg} kg)` : ''}.`
+    : 'Body weight: Not specified.';
+  const historyContext = workoutHistorySummary
+    ? `Recent workout history (${workoutHistorySummary.sessionsCompleted} completed sessions): avg volume ${workoutHistorySummary.avgVolumeKg} kg/session${workoutHistorySummary.avgRpe ? `, avg RPE ${workoutHistorySummary.avgRpe}` : ''}. Recent sessions: ${workoutHistorySummary.recentTitles.join(', ') || 'N/A'}. Frequently trained exercises: ${workoutHistorySummary.topExercises.join('; ') || 'N/A'}.`
+    : 'Recent workout history: No completed sessions yet (new or returning lifter).';
   const prompt = `
 Create a safe, balanced ${daysPerWeek}-day ${goal} routine for an ${experience} lifter.
+${weightContext}
+${preferredSplit ? `Preferred split style: ${preferredSplit}.` : ''}
+${injuriesOrLimitations ? `Injuries or limitations: ${injuriesOrLimitations}.` : ''}
+${historyContext}
 Available equipment: ${equipment.join(', ')}.
 Target muscle groups to emphasize: ${targetFocus}
+Tailor exercise selection, sets, rep ranges, RPE, and rest seconds to the lifter's body weight, goal, and recent workout history (progressing or balancing around their recent exercises and RPE).
 Only use exact exercise names from this published exercise catalogue: ${JSON.stringify(availableExercises)}.
 For each day's "muscles" field, use only exact labels from the selected target groups. If none are selected, use only these labels: ${ROUTINE_TARGET_MUSCLES.join(', ')}.
 Return only valid JSON with this shape:

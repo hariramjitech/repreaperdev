@@ -291,6 +291,7 @@ export const routineService = {
   update: (id, data) => apiClient.put(`/routines/${id}`, data),
   delete: (id) => apiClient.delete(`/routines/${id}`),
   generate: (overrides = {}) => apiClient.post('/routines/generate', overrides),
+  generateAi: (overrides = {}) => apiClient.post('/ai/generate-routine', overrides),
   preview: (overrides = {}) => apiClient.post('/routines/preview', overrides),
   adminListTemplates: () => apiClient.get('/routines/admin/templates'),
   adminCreateTemplate: (data) => apiClient.post('/routines/admin/templates', data),

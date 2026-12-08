@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const { WorkoutRoutineModel } = require('../models/workoutRoutine.model');
+const { WorkoutSessionModel } = require('../models/workoutSession.model');
 const { ExerciseModel, EquipmentTypes } = require('../models/exercise.model');
 const { ProfileModel } = require('../models/profile.model');
 const geminiService = require('./gemini.service');
@@ -320,15 +321,93 @@ async function previewAutoRoutine(userId, overrides = {}) {
   return buildAutoRoutineDraft(userId, overrides);
 }
 
+async function getRecentWorkoutHistorySummary(userId) {
+  if (typeof WorkoutSessionModel?.find !== 'function') return null;
+  if (!mongoose.connection?.db && WorkoutSessionModel.find === mongoose.Model.find) {
+    return null;
+  }
+  try {
+    const recentSessions = await WorkoutSessionModel.find({
+      userId,
+      status: 'COMPLETED',
+    })
+      .sort({ completedAt: -1, startedAt: -1 })
+      .limit(8)
+      .select('title startedAt completedAt durationSeconds totalVolumeKg avgRpe sets.exerciseName sets.weightKg sets.repsCompleted sets.rpe sets.isCompleted')
+      .lean();
+
+    if (!Array.isArray(recentSessions) || recentSessions.length === 0) {
+      return null;
+    }
+
+    const exerciseStats = new Map();
+    let totalRpe = 0;
+    let rpeCount = 0;
+    let totalVolumeKg = 0;
+
+    for (const session of recentSessions) {
+      if (session.totalVolumeKg != null && Number.isFinite(Number(session.totalVolumeKg)) && Number(session.totalVolumeKg) >= 0) {
+        totalVolumeKg += Number(session.totalVolumeKg);
+      }
+      if (session.avgRpe != null && Number.isFinite(Number(session.avgRpe)) && Number(session.avgRpe) > 0) {
+        totalRpe += Number(session.avgRpe);
+        rpeCount += 1;
+      }
+      for (const set of session.sets || []) {
+        if (set?.isCompleted === false || !set?.exerciseName) continue;
+        const current = exerciseStats.get(set.exerciseName) || {
+          name: set.exerciseName,
+          sets: 0,
+          maxWeightKg: 0,
+        };
+        current.sets += 1;
+        const weight = Number(set.weightKg) || 0;
+        if (weight > current.maxWeightKg) current.maxWeightKg = weight;
+        exerciseStats.set(set.exerciseName, current);
+      }
+    }
+
+    const topExercises = [...exerciseStats.values()]
+      .sort((a, b) => b.sets - a.sets)
+      .slice(0, 10)
+      .map((item) =>
+        item.maxWeightKg > 0
+          ? `${item.name} (${item.sets} sets, max ${item.maxWeightKg}kg)`
+          : `${item.name} (${item.sets} sets)`
+      );
+
+    return {
+      sessionsCompleted: recentSessions.length,
+      avgVolumeKg: Math.round(totalVolumeKg / recentSessions.length),
+      avgRpe: rpeCount > 0 ? Number((totalRpe / rpeCount).toFixed(1)) : null,
+      recentTitles: recentSessions.map((s) => s.title).filter(Boolean).slice(0, 5),
+      topExercises,
+    };
+  } catch {
+    return null;
+  }
+}
+
 async function generateAiRoutineDraft(userId, options = {}) {
   if (mongoose.connection.readyState !== 1) {
     throw ApiError.serviceUnavailable('Workout routines are currently unavailable. Please try again shortly.');
   }
 
-  const profile = await ProfileModel.findOne({ userId }).lean();
+  const [profile, workoutHistorySummary] = await Promise.all([
+    ProfileModel.findOne({ userId }).lean(),
+    getRecentWorkoutHistorySummary(userId),
+  ]);
   const daysPerWeek = Math.min(6, Math.max(2, Number(options.daysPerWeek || profile?.trainingDaysPerWeek || 4)));
   const goal = options.goal || profile?.primaryGoal || 'STRENGTH';
   const experience = options.experience || profile?.experienceLevel || 'INTERMEDIATE';
+  const rawPreferredSplit = options.splitType || profile?.trainingSplit || null;
+  const preferredSplit = rawPreferredSplit && rawPreferredSplit !== 'CUSTOM' ? rawPreferredSplit : null;
+  const bodyWeightKg = profile?.weight != null && Number.isFinite(Number(profile.weight)) && Number(profile.weight) > 0
+    ? Number(profile.weight)
+    : null;
+  const targetWeightKg = profile?.targetWeight != null && Number.isFinite(Number(profile.targetWeight)) && Number(profile.targetWeight) > 0
+    ? Number(profile.targetWeight)
+    : null;
   const targetMuscles = Array.isArray(options.targetMuscles)
     ? [...new Set(options.targetMuscles.filter((muscle) => ROUTINE_TARGET_MUSCLES.includes(muscle)))]
     : [];
@@ -360,16 +439,23 @@ async function generateAiRoutineDraft(userId, options = {}) {
     experience,
     targetMuscles,
     availableExercises: exercises.map((exercise) => exercise.canonicalName),
+    bodyWeightKg,
+    targetWeightKg,
+    injuriesOrLimitations: profile?.injuriesOrLimitations || '',
+    preferredSplit,
+    workoutHistorySummary,
   });
   if (!aiRoutine) {
-    return buildAiRoutineFallback(userId, { daysPerWeek, goal, equipment });
+    return buildAiRoutineFallback(userId, { daysPerWeek, goal, equipment, splitType: preferredSplit });
   }
 
   const schedule = mapAiRoutineToSchedule(aiRoutine, exercises, daysPerWeek, targetMuscles);
   if (!schedule) {
-    return buildAiRoutineFallback(userId, { daysPerWeek, goal, equipment });
+    return buildAiRoutineFallback(userId, { daysPerWeek, goal, equipment, splitType: preferredSplit });
   }
-  const splitType = daysPerWeek <= 3 ? 'FULL_BODY' : daysPerWeek === 4 ? 'UPPER_LOWER' : 'PUSH_PULL_LEGS';
+  const splitType = ['FULL_BODY', 'UPPER_LOWER', 'PUSH_PULL_LEGS'].includes(preferredSplit)
+    ? preferredSplit
+    : (daysPerWeek <= 3 ? 'FULL_BODY' : daysPerWeek === 4 ? 'UPPER_LOWER' : 'PUSH_PULL_LEGS');
 
   return {
     name: typeof aiRoutine?.name === 'string' && aiRoutine.name.trim()
@@ -385,11 +471,13 @@ async function generateAiRoutineDraft(userId, options = {}) {
   };
 }
 
-async function buildAiRoutineFallback(userId, { daysPerWeek, goal, equipment }) {
+async function buildAiRoutineFallback(userId, { daysPerWeek, goal, equipment, splitType }) {
   console.warn('[Routine Service] Gemini routine unavailable; using catalogue-based fallback.');
-  const splitType = daysPerWeek <= 3 ? 'FULL_BODY' : daysPerWeek === 4 ? 'UPPER_LOWER' : 'PUSH_PULL_LEGS';
+  const resolvedSplitType = ['FULL_BODY', 'UPPER_LOWER', 'PUSH_PULL_LEGS'].includes(splitType)
+    ? splitType
+    : (daysPerWeek <= 3 ? 'FULL_BODY' : daysPerWeek === 4 ? 'UPPER_LOWER' : 'PUSH_PULL_LEGS');
   const fallback = await buildAutoRoutineDraft(userId, {
-    splitType,
+    splitType: resolvedSplitType,
     daysPerWeek,
     primaryGoal: goal,
     equipment,
@@ -416,17 +504,21 @@ function mapAiRoutineToSchedule(aiRoutine, exercises, daysPerWeek, targetMuscles
   const schedule = aiRoutine.days.map((day, dayIndex) => {
     if (!day || typeof day !== 'object') return null;
     const dayExercises = Array.isArray(day.exercises) ? day.exercises : [];
-    const mappedExercises = dayExercises.slice(0, 6).flatMap((item, index) => {
+    const seenExerciseIds = new Set();
+    const mappedExercises = dayExercises.slice(0, 6).flatMap((item) => {
       if (!item || typeof item !== 'object') return [];
       const name = typeof item.name === 'string' ? item.name.trim().toLowerCase() : '';
       const exercise = exerciseByName.get(name);
       if (!exercise) return [];
+      const exerciseKey = String(exercise._id);
+      if (seenExerciseIds.has(exerciseKey)) return [];
+      seenExerciseIds.add(exerciseKey);
       const repsMin = clampRoutineValue(item.repsMin, 8, 1, 100);
       const repsMax = Math.max(repsMin, clampRoutineValue(item.repsMax, 12, 1, 100));
       return [{
         exerciseId: exercise._id,
         exerciseName: exercise.canonicalName,
-        orderIndex: index,
+        orderIndex: seenExerciseIds.size - 1,
         targetSets: clampRoutineValue(item.sets, 3, 1, 12),
         targetRepsMin: repsMin,
         targetRepsMax: repsMax,

@@ -6,6 +6,7 @@ const generateAiRoutineSchema = z.object({
   body: z.object({
     goal: z.enum(['STRENGTH', 'HYPERTROPHY', 'ENDURANCE', 'HEALTH']).optional(),
     daysPerWeek: z.number().int().min(2).max(6).optional(),
+    splitType: z.enum(['FULL_BODY', 'UPPER_LOWER', 'PUSH_PULL_LEGS']).optional(),
     equipment: z.array(z.enum(EquipmentTypes)).max(EquipmentTypes.length).optional(),
     experience: z.enum(['BEGINNER', 'INTERMEDIATE', 'ADVANCED']).optional(),
     targetMuscles: z.array(z.enum(ROUTINE_TARGET_MUSCLES)).max(ROUTINE_TARGET_MUSCLES.length).optional(),
