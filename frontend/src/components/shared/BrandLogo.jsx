@@ -2,8 +2,15 @@ import React from 'react';
 import { useTheme } from '../../context/useTheme';
 import { cn } from '../../lib/utils';
 
-export function BrandLogo({ showWordmark = true, iconSize = 26, wordmarkClassName, className }) {
+export function BrandLogo({
+  showWordmark = true,
+  iconSize = 26,
+  wordmarkClassName,
+  className,
+  variant = 'auto',
+}) {
   const { isLight } = useTheme();
+  const useDarkWordmark = variant === 'light' || (variant === 'auto' && isLight);
 
   return (
     <span className={cn('inline-flex items-center gap-2 shrink-0 select-none', className)}>
@@ -23,7 +30,7 @@ export function BrandLogo({ showWordmark = true, iconSize = 26, wordmarkClassNam
         <span className="inline-flex items-center overflow-hidden">
           <img
             src={
-              isLight
+              useDarkWordmark
                 ? '/brand/RepReaper_Wordmark_Black_600x150.png'
                 : '/brand/RepReaper_Wordmark_White_600x150.png'
             }

@@ -13,8 +13,8 @@ function getCloudinaryConfig() {
     try {
       const parsed = new URL(config.CLOUDINARY_URL);
       cloudName = cloudName || parsed.hostname;
-      apiKey = apiKey || parsed.username;
-      apiSecret = apiSecret || parsed.password;
+      apiKey = apiKey || decodeURIComponent(parsed.username);
+      apiSecret = apiSecret || decodeURIComponent(parsed.password);
     } catch {
       // Ignore malformed CLOUDINARY_URL; handled below
     }
@@ -47,11 +47,21 @@ function signParams(params, apiSecret) {
   return crypto.createHash('sha1').update(`${serialized}${apiSecret}`).digest('hex');
 }
 
+async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function getUsage() {
   const { cloudName, apiKey, apiSecret } = getCloudinaryConfig();
   const auth = Buffer.from(`${apiKey}:${apiSecret}`).toString('base64');
 
-  const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/usage`, {
+  const res = await fetchWithTimeout(`https://api.cloudinary.com/v1_1/${cloudName}/usage`, {
     headers: { Authorization: `Basic ${auth}` },
   });
 
@@ -108,10 +118,11 @@ async function uploadMedia({
   file,
   folder = 'repreaper/exercises',
   publicId,
-  resourceType = 'image',
+  resourceType,
   exerciseId,
 }) {
   const { cloudName, apiKey, apiSecret } = getCloudinaryConfig();
+  const resolvedResourceType = resourceType || (/^data:video\//i.test(String(file || '')) ? 'video' : 'image');
 
   if (exerciseId) {
     const existingExercise = await ExerciseModel.findById(exerciseId).select('_id').lean();
@@ -140,11 +151,11 @@ async function uploadMedia({
     ...(publicId ? { public_id: publicId } : {}),
   });
 
-  const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`, {
+  const res = await fetchWithTimeout(`https://api.cloudinary.com/v1_1/${cloudName}/${resolvedResourceType}/upload`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: form.toString(),
-  });
+  }, 30000);
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -152,13 +163,13 @@ async function uploadMedia({
   }
 
   const optimizedUrl =
-    resourceType === 'image' && typeof data.secure_url === 'string'
+    resolvedResourceType === 'image' && typeof data.secure_url === 'string'
       ? data.secure_url.replace('/upload/', '/upload/f_auto,q_auto/')
       : data.secure_url;
 
   let updatedExercise = null;
   if (exerciseId) {
-    const updateField = resourceType === 'video' ? { videoDemoUrl: optimizedUrl } : { imageDemoUrl: optimizedUrl };
+    const updateField = resolvedResourceType === 'video' ? { videoDemoUrl: optimizedUrl } : { imageDemoUrl: optimizedUrl };
     updatedExercise = await ExerciseModel.findByIdAndUpdate(
       exerciseId,
       { $set: updateField },
@@ -195,15 +206,18 @@ async function deleteMedia({ publicId, resourceType = 'image' }) {
     signature,
   });
 
-  const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/destroy`, {
+  const res = await fetchWithTimeout(`https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/destroy`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: form.toString(),
   });
 
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.result === 'not found') {
+  if (res.status === 404 || data.result === 'not found') {
     throw ApiError.notFound(data?.error?.message || `Cloudinary asset "${publicId}" not found`);
+  }
+  if (!res.ok) {
+    throw ApiError.badGateway(data?.error?.message || `Cloudinary delete failed (${res.status})`);
   }
 
   return { publicId, result: data.result };

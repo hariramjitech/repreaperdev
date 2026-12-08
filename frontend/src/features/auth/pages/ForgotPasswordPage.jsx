@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useSignIn } from '@clerk/react';
 import { useNavigate, Link } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
@@ -13,6 +13,13 @@ export const ForgotPasswordPage = () => {
   const [password, setPassword] = useState('');
   const [step, setStep] = useState('REQUEST');
   const [isLoading, setIsLoading] = useState(false);
+  const redirectTimeoutRef = useRef(null);
+
+  useEffect(() => () => {
+    if (redirectTimeoutRef.current) {
+      clearTimeout(redirectTimeoutRef.current);
+    }
+  }, []);
   const [errorMessage, setErrorMessage] = useState('');
 
   const handleRequestReset = async (e) => {
@@ -51,7 +58,7 @@ export const ForgotPasswordPage = () => {
       if (result.status === 'complete') {
         await setActive({ session: result.createdSessionId });
         setStep('SUCCESS');
-        setTimeout(() => {
+        redirectTimeoutRef.current = setTimeout(() => {
           navigate('/dashboard');
         }, 2000);
       } else {

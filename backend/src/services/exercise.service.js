@@ -291,7 +291,7 @@ async function bulkImportExercises(exercisesList) {
 }
 
 async function smartSearchExercises(query, limit = 10) {
-  if (!query || !query.trim()) {
+  if (typeof query !== 'string' || !query.trim()) {
     return { exercises: [], query: '', total: 0, interpretedBy: 'EMPTY' };
   }
 
@@ -407,13 +407,23 @@ async function discoverAndSaveExercise(query) {
     throw ApiError.badRequest(`Could not validate generated exercise: ${qg.errors.join(' ')}`);
   }
 
-  const created = await ExerciseModel.create(payload);
-  await invalidateExerciseCache();
-  return {
-    exercise: formatExercise(created.toObject ? created.toObject() : created),
-    created: true,
-    source: generated.source || 'GEMINI_AI',
-  };
+  try {
+    const created = await ExerciseModel.create(payload);
+    await invalidateExerciseCache();
+    return {
+      exercise: formatExercise(created.toObject ? created.toObject() : created),
+      created: true,
+      source: generated.source || 'GEMINI_AI',
+    };
+  } catch (err) {
+    if (err?.code === 11000) {
+      const raceExisting = await ExerciseModel.findOne({ canonicalName: canonicalRegex }).lean();
+      if (raceExisting) {
+        return { exercise: formatExercise(raceExisting), created: false, source: 'DATABASE' };
+      }
+    }
+    throw err;
+  }
 }
 
 module.exports = {

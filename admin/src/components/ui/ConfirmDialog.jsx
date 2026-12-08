@@ -12,6 +12,7 @@ export const ConfirmDialog = ({
   cancelLabel = 'Cancel',
   variant = 'danger',
   isLoading = false,
+  error = '',
 }) => {
   const confirmButtonClasses =
     variant === 'danger'
@@ -27,6 +28,12 @@ export const ConfirmDialog = ({
           </div>
           <p className="text-sm leading-relaxed text-zinc-300">{description}</p>
         </div>
+
+        {error && (
+          <div className="p-2.5 rounded-lg bg-red-950/40 border border-red-500/40 text-red-200 text-xs" role="alert">
+            {error}
+          </div>
+        )}
 
         <div className="flex items-center justify-end gap-2.5 border-t border-zinc-800/80 pt-4">
           <button

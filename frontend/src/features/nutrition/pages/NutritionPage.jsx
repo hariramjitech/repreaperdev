@@ -565,9 +565,13 @@ export const NutritionPage = () => {
         isFoodsLoading={foodsQuery.isLoading || smartFoodsQuery.isFetching}
         usingAiMatches={usingAiMatches}
         isSaving={isSaving}
+        error={actionError}
         customFood={customFood}
         onCustomFoodChange={setCustomFood}
-        onClose={() => setActivePhase(null)}
+        onClose={() => {
+          setActionError('');
+          setActivePhase(null);
+        }}
         onAddFood={handleAddFoodToPhase}
         onCreateCustomFood={handleCreateCustomFood}
       />
@@ -577,7 +581,11 @@ export const NutritionPage = () => {
         entry={editingEntry}
         mealPhases={MEAL_PHASES}
         isSaving={isSaving}
-        onClose={() => setEditingEntry(null)}
+        error={actionError}
+        onClose={() => {
+          setActionError('');
+          setEditingEntry(null);
+        }}
         onSave={handleUpdateFoodEntry}
       />
 
@@ -585,7 +593,11 @@ export const NutritionPage = () => {
         isOpen={isEditingTargets}
         initialTargets={targets}
         isSaving={isSaving}
-        onClose={() => setIsEditingTargets(false)}
+        error={actionError}
+        onClose={() => {
+          setActionError('');
+          setIsEditingTargets(false);
+        }}
         onSubmitTargets={handleSaveTargets}
       />
 

@@ -125,9 +125,7 @@ async function awardProgressionXpInTransaction({
 
   for (const tx of todayTxs) {
     if (!tx.createdAt || getLocalDateKey(tx.createdAt, timezone) !== todayKey) continue;
-    const amount = isAlreadyMaxed
-      ? ((tx.bloodDelta || 0) + (tx.paragonDelta || 0))
-      : (tx.xpDelta || 0);
+    const amount = (tx.xpDelta || 0) + (tx.bloodDelta || 0) + (tx.paragonDelta || 0);
     const effectiveSource = tx.metadata?.originalSourceType || tx.sourceType;
     todayTotal += amount;
     if (
@@ -161,7 +159,11 @@ async function awardProgressionXpInTransaction({
     ? Math.min(26, Math.round(XP_CONSTANTS.DAILY_TOTAL_XP_CAP * effectiveIntensity))
     : XP_CONSTANTS.DAILY_TOTAL_XP_CAP;
 
-  if (sourceType === 'WORKOUT_COMPLETE' || sourceType === 'PR_ACHIEVED') {
+  if (
+    sourceType === 'WORKOUT_COMPLETE' ||
+    sourceType === 'PR_ACHIEVED' ||
+    sourceType === 'WORKOUT_EDIT_CORRECTION'
+  ) {
     const remainingWorkoutCap = Math.max(0, effectiveWorkoutCap - todayWorkout);
     finalDelta = Math.min(finalDelta, remainingWorkoutCap);
   } else if (sourceType === 'QUEST_COMPLETE') {

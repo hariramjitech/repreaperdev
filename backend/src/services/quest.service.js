@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const { UserQuestProgressModel } = require('../models/userQuestProgress.model');
 const { ProfileModel } = require('../models/profile.model');
 const { awardProgressionXp, getLocalDateKey } = require('./progression.service');
@@ -183,40 +184,54 @@ async function evaluateQuestsFromWorkout(userId, workout, session, timezone) {
  * Claims the XP reward for a completed quest.
  */
 async function claimQuestReward(userId, questDocId) {
-  const quest = await UserQuestProgressModel.findOne({
-    _id: questDocId,
-    userId,
-  });
+  const session = await mongoose.startSession();
+  let quest;
+  let progressionResult;
 
-  if (!quest) {
-    throw ApiError.notFound('Quest not found');
+  try {
+    await session.withTransaction(async () => {
+      const questQuery = UserQuestProgressModel.findOne({
+        _id: questDocId,
+        userId,
+      });
+      quest = typeof questQuery?.session === 'function'
+        ? await questQuery.session(session)
+        : await questQuery;
+
+      if (!quest) {
+        throw ApiError.notFound('Quest not found');
+      }
+
+      if (!quest.isCompleted) {
+        throw ApiError.badRequest('Quest has not been completed yet');
+      }
+
+      if (quest.isClaimed) {
+        throw ApiError.badRequest('Quest reward has already been claimed');
+      }
+
+      const athleteTimezone = await resolveAthleteTimezone(userId);
+      progressionResult = await awardProgressionXp({
+        userId,
+        sourceType: 'QUEST_COMPLETE',
+        sourceId: quest._id,
+        xpDelta: quest.xpReward,
+        timezone: athleteTimezone,
+        metadata: {
+          questId: quest.questId,
+          questTitle: quest.title,
+          archetype: quest.archetype,
+        },
+        session,
+      });
+
+      quest.isClaimed = true;
+      quest.claimedAt = new Date();
+      await quest.save({ session });
+    });
+  } finally {
+    await session.endSession();
   }
-
-  if (!quest.isCompleted) {
-    throw ApiError.badRequest('Quest has not been completed yet');
-  }
-
-  if (quest.isClaimed) {
-    throw ApiError.badRequest('Quest reward has already been claimed');
-  }
-
-  const athleteTimezone = await resolveAthleteTimezone(userId);
-  const progressionResult = await awardProgressionXp({
-    userId,
-    sourceType: 'QUEST_COMPLETE',
-    sourceId: quest._id,
-    xpDelta: quest.xpReward,
-    timezone: athleteTimezone,
-    metadata: {
-      questId: quest.questId,
-      questTitle: quest.title,
-      archetype: quest.archetype,
-    },
-  });
-
-  quest.isClaimed = true;
-  quest.claimedAt = new Date();
-  await quest.save();
 
   const isParagon = (progressionResult.paragonGranted || 0) > 0;
   const isBlood = !isParagon && (progressionResult.isXpMaxed || progressionResult.bloodGranted > 0);

@@ -276,7 +276,13 @@ export default function CatalogManagementPage() {
             <button
               key={id}
               type="button"
-              onClick={() => { closeForms(); setError(''); setLoading(true); setActiveTab(id); }}
+              onClick={() => {
+                if (id === activeTab) return;
+                closeForms();
+                setError('');
+                setLoading(true);
+                setActiveTab(id);
+              }}
               className={`flex min-h-[44px] shrink-0 items-center gap-2 border-b-2 px-4 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
                 activeTab === id ? 'border-brand text-ink' : 'border-transparent text-muted hover:text-ink'
               }`}

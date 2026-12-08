@@ -6,6 +6,7 @@ export function EditRoutineModal({
   setEditDraft,
   exercisesList,
   savingEdit,
+  error,
   onClose,
   onSave,
   onUpdateDay,
@@ -33,6 +34,12 @@ export function EditRoutineModal({
         </div>
 
         <form onSubmit={onSave} className="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1">
+          {error && (
+            <div className="p-3 rounded-lg rr-alert-danger text-xs">
+              {error}
+            </div>
+          )}
+
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="space-y-1 text-xs font-medium text-ink-2">
               Routine name
@@ -111,8 +118,18 @@ export function EditRoutineModal({
                         type="number"
                         min="1"
                         max="12"
-                        value={exercise.targetSets}
-                        onChange={(event) => onUpdateExercise(dayIndex, exerciseIndex, { targetSets: Number(event.target.value) })}
+                        value={exercise.targetSets ?? ''}
+                        onChange={(event) => {
+                          const raw = event.target.value;
+                          onUpdateExercise(dayIndex, exerciseIndex, {
+                            targetSets: raw === '' ? '' : Math.max(1, Math.min(12, Number(raw) || 1)),
+                          });
+                        }}
+                        onBlur={() => {
+                          if (!exercise.targetSets || Number(exercise.targetSets) < 1) {
+                            onUpdateExercise(dayIndex, exerciseIndex, { targetSets: 3 });
+                          }
+                        }}
                         className="min-h-[40px] bg-input border border-line-strong rounded-lg px-2 text-xs text-ink"
                       />
                       <input
@@ -120,8 +137,18 @@ export function EditRoutineModal({
                         type="number"
                         min="1"
                         max="100"
-                        value={exercise.targetRepsMin}
-                        onChange={(event) => onUpdateExercise(dayIndex, exerciseIndex, { targetRepsMin: Number(event.target.value) })}
+                        value={exercise.targetRepsMin ?? ''}
+                        onChange={(event) => {
+                          const raw = event.target.value;
+                          onUpdateExercise(dayIndex, exerciseIndex, {
+                            targetRepsMin: raw === '' ? '' : Math.max(1, Math.min(100, Number(raw) || 1)),
+                          });
+                        }}
+                        onBlur={() => {
+                          if (!exercise.targetRepsMin || Number(exercise.targetRepsMin) < 1) {
+                            onUpdateExercise(dayIndex, exerciseIndex, { targetRepsMin: 8 });
+                          }
+                        }}
                         className="min-h-[40px] bg-input border border-line-strong rounded-lg px-2 text-xs text-ink"
                       />
                       <input
@@ -129,8 +156,19 @@ export function EditRoutineModal({
                         type="number"
                         min="1"
                         max="100"
-                        value={exercise.targetRepsMax}
-                        onChange={(event) => onUpdateExercise(dayIndex, exerciseIndex, { targetRepsMax: Number(event.target.value) })}
+                        value={exercise.targetRepsMax ?? ''}
+                        onChange={(event) => {
+                          const raw = event.target.value;
+                          onUpdateExercise(dayIndex, exerciseIndex, {
+                            targetRepsMax: raw === '' ? '' : Math.max(1, Math.min(100, Number(raw) || 1)),
+                          });
+                        }}
+                        onBlur={() => {
+                          const minReps = Math.max(1, Number(exercise.targetRepsMin) || 1);
+                          if (!exercise.targetRepsMax || Number(exercise.targetRepsMax) < minReps) {
+                            onUpdateExercise(dayIndex, exerciseIndex, { targetRepsMax: Math.max(12, minReps) });
+                          }
+                        }}
                         className="min-h-[40px] bg-input border border-line-strong rounded-lg px-2 text-xs text-ink"
                       />
                       <button

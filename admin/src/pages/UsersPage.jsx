@@ -189,10 +189,12 @@ export const UsersPage = () => {
   };
 
   const [confirmStatusUser, setConfirmStatusUser] = useState(null);
+  const [confirmStatusError, setConfirmStatusError] = useState('');
   const [updatingStatus, setUpdatingStatus] = useState(false);
 
   // 3. Status Toggle (Suspend / Activate)
   const handleToggleStatus = (user) => {
+    setConfirmStatusError('');
     setConfirmStatusUser(user);
   };
 
@@ -200,6 +202,7 @@ export const UsersPage = () => {
     if (!confirmStatusUser) return;
     const nextStatus = confirmStatusUser.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
     setUpdatingStatus(true);
+    setConfirmStatusError('');
     try {
       await adminApi.updateUserStatus(confirmStatusUser._id, {
         status: nextStatus,
@@ -209,7 +212,7 @@ export const UsersPage = () => {
       setConfirmStatusUser(null);
       fetchUsers(pagination.page);
     } catch (err) {
-      setLoadError(err.message || 'Failed to update status');
+      setConfirmStatusError(err.message || 'Failed to update status');
     } finally {
       setUpdatingStatus(false);
     }
@@ -415,7 +418,9 @@ export const UsersPage = () => {
             <option value="">All Statuses</option>
             <option value="ACTIVE">Active</option>
             <option value="SUSPENDED">Suspended</option>
+            <option value="PENDING_INVITATION">Pending Invitation</option>
             <option value="PENDING_VERIFICATION">Pending Verification</option>
+            <option value="DELETED">Deleted</option>
           </select>
 
           {(search || roleFilter || statusFilter) && (
@@ -560,7 +565,9 @@ export const UsersPage = () => {
                             </button>
                           )}
 
-                          {u.role !== 'SUPER_ADMIN' && u._id !== dbUser?._id && (
+                          {u.role !== 'SUPER_ADMIN' &&
+                            u._id !== dbUser?._id &&
+                            (u.status === 'ACTIVE' || u.status === 'SUSPENDED') && (
                             <button
                               type="button"
                               onClick={() => handleToggleStatus(u)}
@@ -747,6 +754,7 @@ export const UsersPage = () => {
               <option value="ORGANIZER">ORGANIZER</option>
               <option value="COACH">COACH</option>
               <option value="ATHLETE">ATHLETE</option>
+              <option value="MINOR_ATHLETE">MINOR_ATHLETE</option>
             </select>
           </div>
 
@@ -1007,9 +1015,13 @@ export const UsersPage = () => {
 
       <ConfirmDialog
         isOpen={Boolean(confirmStatusUser)}
-        onClose={() => setConfirmStatusUser(null)}
+        onClose={() => {
+          setConfirmStatusError('');
+          setConfirmStatusUser(null);
+        }}
         onConfirm={confirmToggleUserStatus}
         isLoading={updatingStatus}
+        error={confirmStatusError}
         variant={confirmStatusUser?.status === 'ACTIVE' ? 'danger' : 'warning'}
         title={confirmStatusUser?.status === 'ACTIVE' ? 'Suspend User' : 'Activate User'}
         description={`Set ${confirmStatusUser?.email || 'this user'} status to ${

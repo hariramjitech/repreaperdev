@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../../../lib/queryKeys';
@@ -35,6 +35,13 @@ export const CompetitionsPage = () => {
   const [joining, setJoining] = useState(false);
   const [joinSuccess, setJoinSuccess] = useState(null);
   const [joinError, setJoinError] = useState(null);
+  const joinTimeoutRef = useRef(null);
+
+  useEffect(() => () => {
+    if (joinTimeoutRef.current) {
+      clearTimeout(joinTimeoutRef.current);
+    }
+  }, []);
 
   const isCoachOrOrganizer =
     role === 'COACH' ||
@@ -82,7 +89,7 @@ export const CompetitionsPage = () => {
       setJoinError(null);
       await competitionService.join(selectedComp._id, passcode);
       setJoinSuccess('Joined competition.');
-      setTimeout(() => {
+      joinTimeoutRef.current = setTimeout(() => {
         setJoinSuccess(null);
         setSelectedComp(null);
         setPasscode('');

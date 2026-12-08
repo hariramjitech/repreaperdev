@@ -121,6 +121,15 @@ export function useRestTimer() {
     return () => clearInterval(timer);
   }, [isRestActive, isPaused, playRestCompleteTone, triggerHaptic]);
 
+  useEffect(() => {
+    return () => {
+      if (audioContextRef.current && typeof audioContextRef.current.close === 'function') {
+        audioContextRef.current.close().catch(() => {});
+        audioContextRef.current = null;
+      }
+    };
+  }, []);
+
   return {
     restRemaining,
     totalRest,

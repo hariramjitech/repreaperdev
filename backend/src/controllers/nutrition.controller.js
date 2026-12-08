@@ -8,9 +8,12 @@ const listFoods = asyncHandler(async (req, res) => {
 });
 
 const smartSearchFoods = asyncHandler(async (req, res) => {
-  const query = req.query.q || req.query.search || req.body?.query || req.body?.q || '';
-  const category = req.query.category || req.body?.category || 'ALL';
-  const limit = req.query.limit || req.body?.limit || 15;
+  const vQuery = req.validated?.query || req.query || {};
+  const vBody = req.validated?.body || req.body || {};
+  const rawQuery = vQuery.q || vQuery.search || vBody.query || vBody.q || '';
+  const query = typeof rawQuery === 'string' ? rawQuery : '';
+  const category = vQuery.category || vBody.category || 'ALL';
+  const limit = vQuery.limit || vBody.limit || 15;
   const result = await nutritionService.smartSearchFoods(query, { category, limit });
   return ApiResponse.success(res, result, 'Smart nutrition search completed');
 });

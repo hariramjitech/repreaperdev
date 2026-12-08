@@ -203,10 +203,13 @@ function mergeConflictingSets(existingSets, incomingSets) {
     const ms = new Date(value).getTime();
     return Number.isFinite(ms) ? ms : 0;
   };
+  const toPlain = (s) => (s && typeof s.toObject === 'function' ? s.toObject() : { ...s });
   for (const s of existingSets || []) {
-    mergedSetsMap.set(s.setId, s);
+    const plain = toPlain(s);
+    mergedSetsMap.set(plain.setId, plain);
   }
-  for (const clientSet of incomingSets || []) {
+  for (const rawClientSet of incomingSets || []) {
+    const clientSet = toPlain(rawClientSet);
     const serverSet = mergedSetsMap.get(clientSet.setId);
     if (!serverSet) {
       mergedSetsMap.set(clientSet.setId, clientSet);

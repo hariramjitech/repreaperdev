@@ -39,10 +39,10 @@ const updateProfileSchema = z.object({
     preferredUnits: z.enum(['METRIC_KG', 'IMPERIAL_LBS']).optional(),
     privacyVisibility: z.enum(['PUBLIC', 'FRIENDS_ONLY', 'PRIVATE']).optional(),
     // Biometric & Fitness Metrics
-    height: z.number().min(30).max(300).nullable().optional(),
+    height: z.number().min(40).max(300).nullable().optional(),
     weight: z.number().min(20).max(500).nullable().optional(),
     targetWeight: z.number().min(20).max(500).nullable().optional(),
-    bodyFatPercentage: z.number().min(1).max(75).nullable().optional(),
+    bodyFatPercentage: z.number().min(2).max(75).nullable().optional(),
     gender: z.enum(['MALE', 'FEMALE', 'OTHER', 'PREFER_NOT_TO_SAY', '']).optional(),
     age: z.number().int().min(10).max(120).nullable().optional(),
     fitnessGoals: z.array(z.string()).optional(),
@@ -75,10 +75,10 @@ const onboardingSchema = z.object({
       .max(50, 'Display name cannot exceed 50 characters')
       .optional(),
     experienceLevel: z.enum(['BEGINNER', 'INTERMEDIATE', 'ADVANCED'], {
-      required_error: 'Experience level is required',
+      error: 'Experience level is required',
     }),
     primaryGoal: z.enum(['STRENGTH', 'HYPERTROPHY', 'ENDURANCE', 'HEALTH'], {
-      required_error: 'Primary goal is required',
+      error: 'Primary goal is required',
     }),
     equipmentAccess: z
       .array(VALID_EQUIPMENT_ENUM)

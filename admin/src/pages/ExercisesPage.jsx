@@ -81,6 +81,7 @@ export const ExercisesPage = () => {
     primaryMuscle: 'Chest',
     skillLevel: 'BEGINNER',
     instructions: '',
+    isPublished: true,
   });
 
   // Bulk Import state
@@ -111,13 +112,7 @@ export const ExercisesPage = () => {
         movementPattern: selectedPattern || undefined,
       };
 
-      let res;
-      try {
-        res = await adminApi.getAdminExercises(params);
-      } catch {
-        // Fallback to standard exercises endpoint if admin catalog route errors
-        res = await adminApi.getExercises(params);
-      }
+      const res = await adminApi.getAdminExercises(params);
 
       if (reqId !== requestCounterRef.current) return;
       const payload = res?.data || res;
@@ -196,7 +191,7 @@ export const ExercisesPage = () => {
         instructions: form.instructions
           ? form.instructions.split('\n').map((s) => s.trim()).filter(Boolean)
           : [],
-        isPublished: true,
+        isPublished: Boolean(form.isPublished),
       };
 
       if (editModalItem) {
@@ -217,6 +212,7 @@ export const ExercisesPage = () => {
         primaryMuscle: 'Chest',
         skillLevel: 'BEGINNER',
         instructions: '',
+        isPublished: true,
       });
       fetchExercises(pagination.page);
     } catch (err) {
@@ -227,10 +223,12 @@ export const ExercisesPage = () => {
   };
 
   const [confirmDeleteEx, setConfirmDeleteEx] = useState(null);
+  const [confirmExError, setConfirmExError] = useState('');
   const [deletingEx, setDeletingEx] = useState(false);
 
   // Delete Exercise
   const handleDeleteExercise = (ex) => {
+    setConfirmExError('');
     setConfirmDeleteEx(ex);
   };
 
@@ -238,6 +236,7 @@ export const ExercisesPage = () => {
     if (!confirmDeleteEx) return;
     const exName = confirmDeleteEx.canonicalName || confirmDeleteEx.name || 'this exercise';
     setDeletingEx(true);
+    setConfirmExError('');
     try {
       await adminApi.deleteExercise(confirmDeleteEx._id);
       showToast(`Deleted "${exName}"`);
@@ -245,7 +244,7 @@ export const ExercisesPage = () => {
       const nextPage = exercises.length === 1 && pagination.page > 1 ? pagination.page - 1 : pagination.page;
       fetchExercises(nextPage);
     } catch (err) {
-      setFetchError(err?.message || 'Failed to delete exercise');
+      setConfirmExError(err?.message || 'Failed to delete exercise');
     } finally {
       setDeletingEx(false);
     }
@@ -283,9 +282,10 @@ export const ExercisesPage = () => {
     const lines = text.trim().split(/\r?\n/);
     if (lines.length === 0) return [];
 
-    const delimiter = text.includes('\t') ? '\t' : ',';
+    const firstNonEmptyLine = lines.find((l) => l.trim()) || '';
+    const delimiter = firstNonEmptyLine.includes('\t') ? '\t' : ',';
     const rows = [];
-    const first = lines[0].toLowerCase();
+    const first = firstNonEmptyLine.toLowerCase();
     const hasHeader = first.includes('name') || first.includes('exercise') || first.includes('muscle');
     const start = hasHeader ? 1 : 0;
 
@@ -435,6 +435,7 @@ export const ExercisesPage = () => {
                 primaryMuscle: 'Chest',
                 skillLevel: 'BEGINNER',
                 instructions: '',
+                isPublished: true,
               });
               setAddModalOpen(true);
             }}
@@ -573,10 +574,21 @@ export const ExercisesPage = () => {
               className="p-4 rounded-xl bg-obsidian-panel border border-zinc-800/90 hover:border-zinc-700 transition-all flex flex-col justify-between group"
             >
               <div>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-zinc-800/80 text-zinc-300">
-                    {ex.equipmentRequired || ex.category || 'BARBELL'}
-                  </span>
+                <div className="flex items-center justify-between mb-2 gap-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-zinc-800/80 text-zinc-300">
+                      {ex.equipmentRequired || ex.category || 'BARBELL'}
+                    </span>
+                    <span
+                      className={`text-[9px] font-mono font-semibold px-1.5 py-0.5 rounded border ${
+                        ex.isPublished !== false
+                          ? 'bg-zinc-900 text-white border-zinc-700'
+                          : 'bg-zinc-900 text-zinc-500 border-zinc-800'
+                      }`}
+                    >
+                      {ex.isPublished !== false ? 'PUBLISHED' : 'DRAFT'}
+                    </span>
+                  </div>
                   <span className="text-[10px] font-mono text-zinc-500 uppercase">
                     {ex.skillLevel || 'BEGINNER'}
                   </span>
@@ -611,6 +623,7 @@ export const ExercisesPage = () => {
                         primaryMuscle: ex.primaryMuscle || 'Chest',
                         skillLevel: ex.skillLevel || 'BEGINNER',
                         instructions: Array.isArray(ex.instructions) ? ex.instructions.join('\n') : (ex.instructions || ''),
+                        isPublished: ex.isPublished !== false,
                       });
                       setAddModalOpen(true);
                     }}
@@ -623,10 +636,11 @@ export const ExercisesPage = () => {
 
                   <button
                     type="button"
+                    disabled={ex.isPublished === false}
                     onClick={() => handleDeleteExercise(ex)}
-                    title="Delete"
+                    title={ex.isPublished === false ? 'Already Draft' : 'Unpublish'}
                     aria-label={`Delete ${displayName}`}
-                    className="p-1.5 rounded-md hover:bg-red-950/50 text-zinc-400 hover:text-red-400 transition-colors cursor-pointer"
+                    className="p-1.5 rounded-md hover:bg-red-950/50 text-zinc-400 hover:text-red-400 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -774,6 +788,16 @@ export const ExercisesPage = () => {
             />
           </div>
 
+          <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={Boolean(form.isPublished)}
+              onChange={(e) => setForm({ ...form, isPublished: e.target.checked })}
+              className="w-4 h-4 accent-red-600 rounded bg-zinc-900 border-zinc-700"
+            />
+            <span>Publish to Exercise Library</span>
+          </label>
+
           {modalError && addModalOpen && (
             <div className="p-2.5 rounded-lg bg-red-950/40 border border-red-500/40 text-red-200 text-xs" role="alert">
               {modalError}
@@ -874,8 +898,21 @@ export const ExercisesPage = () => {
           )}
 
           {importReport && (
-            <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-700 text-white text-xs font-semibold">
-              Import Completed: {importReport.imported} imported, {importReport.skipped} skipped.
+            <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-700 text-white text-xs space-y-1">
+              <div className="font-semibold">
+                Import Completed: {importReport.imported} imported, {importReport.skipped} skipped.
+              </div>
+              {Array.isArray(importReport.errors) && importReport.errors.length > 0 && (
+                <ul className="text-[11px] text-amber-300 list-disc pl-4 space-y-0.5 max-h-24 overflow-y-auto">
+                  {importReport.errors.slice(0, 8).map((errItem, idx) => (
+                    <li key={idx}>
+                      {typeof errItem === 'string'
+                        ? errItem
+                        : `${errItem.canonicalName || errItem.name || `Row ${idx + 1}`}: ${errItem.error || errItem.message || 'Skipped'}`}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
 
@@ -907,9 +944,13 @@ export const ExercisesPage = () => {
 
       <ConfirmDialog
         isOpen={Boolean(confirmDeleteEx)}
-        onClose={() => setConfirmDeleteEx(null)}
+        onClose={() => {
+          setConfirmExError('');
+          setConfirmDeleteEx(null);
+        }}
         onConfirm={confirmDeleteExercise}
         isLoading={deletingEx}
+        error={confirmExError}
         title="Delete Exercise"
         description={`Delete "${confirmDeleteEx?.canonicalName || confirmDeleteEx?.name || 'this exercise'}" from catalog?`}
         confirmLabel="Delete Exercise"

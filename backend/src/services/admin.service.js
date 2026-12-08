@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const { UserModel, UserRoles } = require('../models/user.model');
 const { ProfileModel } = require('../models/profile.model');
-const { clerkClient } = require('../middleware/auth.middleware');
+const { clerkClient, adminClerkClient } = require('../middleware/auth.middleware');
 const { WorkoutSessionModel } = require('../models/workoutSession.model');
 const { CompetitionModel } = require('../models/competition.model');
 const { SafetyReportModel } = require('../models/safetyReport.model');
@@ -120,16 +120,20 @@ async function updateUserRole(adminUserId, targetUserId, newRole, reason, ipAddr
   const user = await UserModel.findById(targetUserId);
   if (!user) throw ApiError.notFound('User not found');
 
-  const isConfiguredSuperAdmin =
-    config.ADMIN_CLERK_USER_IDS.includes(user.clerkId) ||
-    config.SUPER_ADMIN_EMAILS.includes((user.email || '').trim().toLowerCase());
-  if (isConfiguredSuperAdmin && newRole !== 'SUPER_ADMIN') {
+  if (isProtectedSuperAdminUser(user) && newRole !== 'SUPER_ADMIN') {
     throw ApiError.forbidden('A configured Super Admin cannot be demoted.');
   }
 
   const beforeRole = user.role;
   user.role = newRole;
   await user.save();
+
+  if (typeof ProfileModel.updateOne === 'function') {
+    await ProfileModel.updateOne(
+      { userId: targetUserId },
+      { $set: { isCoach: newRole === UserRoles.COACH } }
+    ).catch(() => {});
+  }
 
   await AuditLogModel.create({
     actorId: adminUserId,
@@ -331,7 +335,7 @@ async function resolveReport(adminUserId, reportId, data, ipAddress) {
 /**
  * India DPDP: Export all data belonging to an athlete.
  */
-async function exportUserDataDpdp(targetUserId) {
+async function exportUserDataDpdp(targetUserId, { actorId = null, ipAddress = null } = {}) {
   const [user, profile, workouts, prs, ledger] = await Promise.all([
     UserModel.findById(targetUserId).lean(),
     ProfileModel.findOne({ userId: targetUserId }).lean(),
@@ -339,6 +343,21 @@ async function exportUserDataDpdp(targetUserId) {
     PersonalRecordModel.find({ userId: targetUserId }).lean(),
     ProgressionLedgerModel.find({ userId: targetUserId }).lean(),
   ]);
+
+  if (!user) {
+    throw ApiError.notFound('User not found');
+  }
+
+  if (actorId && typeof AuditLogModel.create === 'function') {
+    await AuditLogModel.create({
+      actorId,
+      action: 'DPDP_DATA_EXPORTED',
+      targetType: 'USER',
+      targetId: targetUserId,
+      reason: 'India DPDP statutory data export',
+      ipAddress,
+    });
+  }
 
   return {
     complianceNotice: 'India DPDP Act Statutory Data Export',
@@ -479,10 +498,13 @@ async function inviteMember(adminUserId, data, ipAddress, options = {}) {
   const existing = await UserModel.findOne({ email: normalizedEmail });
   if (existing) throw ApiError.conflict('An account with this email already exists');
 
+  const targetIsPortalAdmin = role === UserRoles.ADMIN || role === UserRoles.SUPER_ADMIN;
+  const inviteClient = targetIsPortalAdmin && adminClerkClient ? adminClerkClient : clerkClient;
+
   // Send a real Clerk invitation so the user can authenticate
   let invitation;
   try {
-    invitation = await clerkClient.invitations.createInvitation({
+    invitation = await inviteClient.invitations.createInvitation({
       emailAddress: normalizedEmail,
       redirectUrl: config.CLERK_INVITATION_REDIRECT_URL || undefined,
       publicMetadata: { role, invitedBy: adminUserId?.toString() },
@@ -500,6 +522,7 @@ async function inviteMember(adminUserId, data, ipAddress, options = {}) {
   try {
     user = await UserModel.create({
       clerkId: syntheticClerkId,
+      clerkProvider: targetIsPortalAdmin ? 'admin' : 'athlete',
       clerkInvitationId: invitationId,
       email: normalizedEmail,
       firstName: firstName?.trim() || '',
@@ -508,8 +531,8 @@ async function inviteMember(adminUserId, data, ipAddress, options = {}) {
       status: 'PENDING_INVITATION',
     });
   } catch (createErr) {
-    if (clerkClient?.invitations?.revokeInvitation) {
-      await clerkClient.invitations.revokeInvitation(invitationId).catch(() => {});
+    if (inviteClient?.invitations?.revokeInvitation) {
+      await inviteClient.invitations.revokeInvitation(invitationId).catch(() => {});
     }
     throw createErr;
   }
@@ -540,9 +563,23 @@ async function listPendingInvitations() {
 /**
  * Admin: Permanently deletes an account and cascades across user collections & Clerk.
  */
-async function deleteUser(adminUserId, targetUserId, reason, ipAddress) {
+async function deleteUser(adminUserId, targetUserId, reason, ipAddress, options = {}) {
   if (String(adminUserId) === String(targetUserId)) {
     throw ApiError.badRequest('Administrators cannot delete their own account from the admin console.');
+  }
+  const targetUser = await UserModel.findById(targetUserId).select('role').lean();
+  if (!targetUser) {
+    throw ApiError.notFound('User not found');
+  }
+  if (targetUser.role === UserRoles.ADMIN || targetUser.role === UserRoles.SUPER_ADMIN) {
+    let actorRole = options.actorRole;
+    if (!actorRole && adminUserId) {
+      const actor = await UserModel.findById(adminUserId).select('role').lean();
+      actorRole = actor?.role;
+    }
+    if (actorRole !== UserRoles.SUPER_ADMIN) {
+      throw ApiError.forbidden('Only Super Admins can delete an Admin account.');
+    }
   }
   return cascadeDeleteUser(targetUserId, {
     actorId: adminUserId,

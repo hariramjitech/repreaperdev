@@ -52,7 +52,7 @@ export function FinalCtaFooter() {
       <footer className="w-full py-10">
         <div className="w-full max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-            <BrandLogo showWordmark iconSize={22} wordmarkClassName="h-5" />
+            <BrandLogo variant="dark" showWordmark iconSize={22} wordmarkClassName="h-5" />
             <span className="text-xs text-[#71717A] sm:pl-4 sm:border-l sm:border-white/[0.08]">
               © 2026 RepReaper. All rights reserved.
             </span>

@@ -16,10 +16,13 @@ const publicIdSchema = z
   .regex(/^[a-zA-Z0-9/_-]+$/, 'publicId must contain only alphanumeric, _, -, or / characters');
 
 const signatureSchema = z.object({
-  body: z.object({
-    folder: folderSchema,
-    publicId: publicIdSchema.optional(),
-  }),
+  body: z
+    .object({
+      folder: folderSchema,
+      publicId: publicIdSchema.optional(),
+    })
+    .optional()
+    .default({}),
 });
 
 const uploadSchema = z.object({

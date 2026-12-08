@@ -423,12 +423,27 @@ export function useRoutinesController() {
     try {
       setSavingEdit(true);
       setError(null);
+      const normalizedSchedule = editDraft.schedule.map((day, dIdx) => ({
+        ...day,
+        dayNumber: day.dayNumber || dIdx + 1,
+        exercises: (day.exercises || []).map((ex, eIdx) => {
+          const minReps = Math.max(1, Math.min(100, Number(ex.targetRepsMin) || 8));
+          const maxReps = Math.max(minReps, Math.min(100, Number(ex.targetRepsMax) || 12));
+          return {
+            ...ex,
+            orderIndex: eIdx,
+            targetSets: Math.max(1, Math.min(12, Number(ex.targetSets) || 3)),
+            targetRepsMin: minReps,
+            targetRepsMax: maxReps,
+          };
+        }),
+      }));
       await routineService.update(editDraft._id, {
         name: editDraft.name,
         description: editDraft.description,
         splitType: editDraft.splitType,
         daysPerWeek: editDraft.daysPerWeek,
-        schedule: editDraft.schedule,
+        schedule: normalizedSchedule,
       });
       setEditDraft(null);
       await fetchRoutinesAndHistory();
@@ -535,7 +550,10 @@ export function useRoutinesController() {
       setError('This exercise is missing its database ID. Reload the exercise catalog and try again.');
       return;
     }
-    if (selectedExercises.some((item) => item.exerciseId === ex._id)) return;
+    if (selectedExercises.some((item) => item.exerciseId === ex._id)) {
+      setSelectedExercises((prev) => prev.filter((item) => item.exerciseId !== ex._id));
+      return;
+    }
     setSelectedExercises([
       ...selectedExercises,
       {

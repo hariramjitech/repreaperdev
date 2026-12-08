@@ -143,7 +143,7 @@ async function listFoods({ search, category, limit } = {}) {
 }
 
 async function smartSearchFoods(query, { category = 'ALL', limit = 15 } = {}) {
-  if (!query || !query.trim()) {
+  if (typeof query !== 'string' || !query.trim()) {
     return { foods: [], query: '', total: 0, interpretedBy: 'EMPTY' };
   }
 
@@ -540,8 +540,11 @@ async function getNutritionHistory(userId, days = 14, clientTimezone = null) {
     dateKey: { $gte: startDateKey, $lte: endDateKey },
   }).sort({ dateKey: -1 }).lean();
 
-  const defaultRecommendation = calculateNutritionRecommendation(profile || {}, Boolean(user?.isMinor));
-  const fallbackTargets = { calories: 2000, protein: 120, carbs: 250, fat: 65, waterMl: 2500 };
+  const isMinor = Boolean(user?.isMinor || (Number(profile?.age) > 0 && Number(profile.age) < 18));
+  const defaultRecommendation = calculateNutritionRecommendation(profile || {}, isMinor);
+  const fallbackTargets = isMinor
+    ? null
+    : { calories: 2000, protein: 120, carbs: 250, fat: 65, waterMl: 2500 };
   const baseTarget = savedSettings?.targets || applyProfileTargetOverrides(defaultRecommendation || fallbackTargets, profile);
 
   const logMap = new Map();

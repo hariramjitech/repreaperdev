@@ -21,8 +21,8 @@ const router = express.Router();
 
 // ───────────── Public Endpoints ─────────────
 
-// GET /api/v1/competitions — Browse competitions
-router.get('/', competitionController.listCompetitions);
+// GET /api/v1/competitions — Browse competitions (admin can pass includePrivate=true)
+router.get('/', optionalAuthenticateUser, competitionController.listCompetitions);
 
 // GET /api/v1/competitions/:id/leaderboard — Competition leaderboard
 router.get('/:id/leaderboard', validate(competitionIdParamSchema), competitionController.getCompetitionLeaderboard);

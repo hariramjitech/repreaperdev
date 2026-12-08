@@ -193,8 +193,8 @@ export function NutritionHistoryView({
                           {mealPhases.map((phase) => {
                             const phaseItems = (day.entries || []).filter((e) => e.phase === phase.id);
                             if (phaseItems.length === 0) return null;
-                            const pCalories = phaseItems.reduce((acc, i) => acc + Number(i.calories || 0), 0);
-                            const pProtein = phaseItems.reduce((acc, i) => acc + Number(i.protein || 0), 0);
+                            const pCalories = Math.round(phaseItems.reduce((acc, i) => acc + Number(i.calories || 0), 0));
+                            const pProtein = Math.round(phaseItems.reduce((acc, i) => acc + Number(i.protein || 0), 0) * 10) / 10;
                             return (
                               <div key={phase.id} className="bg-surface rounded-[10px] p-3.5 border border-line space-y-2">
                                 <div className="flex items-center justify-between text-xs font-semibold text-muted border-b border-line pb-1.5 tabular-nums">

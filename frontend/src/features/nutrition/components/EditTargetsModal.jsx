@@ -7,6 +7,7 @@ export function EditTargetsModal({
   isOpen,
   initialTargets,
   isSaving,
+  error,
   onClose,
   onSubmitTargets,
 }) {
@@ -41,6 +42,10 @@ export function EditTargetsModal({
         </div>
 
         <form onSubmit={handleSubmit(onSubmitTargets)} className="space-y-4">
+          {error && (
+            <div className="p-3 rounded-lg rr-alert-danger text-xs">{error}</div>
+          )}
+
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-ink-2 block">
               Daily calorie target (kcal)

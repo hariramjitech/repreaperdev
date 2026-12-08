@@ -25,6 +25,7 @@ export function FoodPickerModal({
   isFoodsLoading,
   usingAiMatches = false,
   isSaving,
+  error,
   customFood,
   onCustomFoodChange,
   onClose,
@@ -91,6 +92,10 @@ export function FoodPickerModal({
         </div>
 
         <div className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
+          {error && (
+            <div className="p-3 rounded-lg rr-alert-danger text-xs">{error}</div>
+          )}
+
           <div className="bg-surface-2 border border-line rounded-[10px] p-3 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex items-center gap-1.5 bg-surface border border-line rounded-lg p-1">

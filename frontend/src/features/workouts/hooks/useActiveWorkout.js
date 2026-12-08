@@ -47,6 +47,13 @@ export function getWorkoutSetPayload(exercises = []) {
   );
 }
 
+let nextClientSetSeq = 0;
+
+function generateClientSetId(prefix = 'set') {
+  nextClientSetSeq += 1;
+  return `${prefix}-${Date.now()}-${nextClientSetSeq}`;
+}
+
 export function formatWorkoutExercises(session) {
   const groupedExercises = session?.exercises?.length
     ? session.exercises
@@ -71,7 +78,7 @@ export function formatWorkoutExercises(session) {
     equipment: exercise.equipmentRequired || exercise.equipment || 'BARBELL',
     movementPattern: exercise.movementPattern || 'COMPOUND',
     sets: (exercise.sets || []).map((set, index) => ({
-      id: set.setId || set._id || `set-${index}-${Date.now()}`,
+      id: set.setId || set._id || generateClientSetId(`set-${index}`),
       setNumber: Number(set.setNumber) || index + 1,
       type: set.setType || set.type || 'WORKING',
       prev: set.prev || '—',
@@ -115,8 +122,15 @@ function activeWorkoutReducer(state, action) {
       let workoutNotes = session?.notes || state.workoutNotes;
       let elapsedSeconds = Number(session?.durationSeconds) || state.elapsedSeconds;
       let revision = session?.revision || 1;
+      let isPaused = Boolean(session?.pausedAt);
 
-      if (backup && Array.isArray(backup.exercises) && backup.exercises.length > 0) {
+      const shouldRestoreBackup =
+        backup &&
+        Array.isArray(backup.exercises) &&
+        backup.exercises.length > 0 &&
+        (!session?.revision || !backup.revision || backup.revision >= revision);
+
+      if (shouldRestoreBackup) {
         // Restore sets from backup
         exercises = backup.exercises;
         if (backup.workoutTitle) workoutTitle = backup.workoutTitle;
@@ -125,6 +139,9 @@ function activeWorkoutReducer(state, action) {
         if (backup.workoutNotes !== undefined) workoutNotes = backup.workoutNotes;
         if (backup.elapsedSeconds) elapsedSeconds = Math.max(elapsedSeconds, backup.elapsedSeconds);
         if (backup.revision) revision = Math.max(revision, backup.revision);
+        if (typeof backup.isPaused === 'boolean' && (!session?.revision || (backup.revision || 0) >= (session?.revision || 1))) {
+          isPaused = backup.isPaused;
+        }
       }
 
       return {
@@ -135,6 +152,7 @@ function activeWorkoutReducer(state, action) {
         workoutIntensity,
         workoutNotes,
         elapsedSeconds,
+        isPaused,
         exercises,
         revision,
         workoutLoaded: true,
@@ -220,7 +238,7 @@ function activeWorkoutReducer(state, action) {
         const lastSet = exercise.sets[exercise.sets.length - 1];
         const newSetNumber = (exercise.sets.length || 0) + 1;
         const newSet = defaultSet || {
-          id: `set-${Date.now()}-${newSetNumber}`,
+          id: generateClientSetId('set'),
           setNumber: newSetNumber,
           type: 'WORKING',
           prev: lastSet?.prev || '—',
@@ -257,7 +275,7 @@ function activeWorkoutReducer(state, action) {
         const ghost = ghostSets[idx];
         const prevText = ghost ? `${ghost.weightKg}kg × ${ghost.repsCompleted}` : '—';
         return {
-          id: `set-${Date.now()}-${idx + 1}`,
+          id: generateClientSetId(`set-${idx + 1}`),
           setNumber: num,
           type: ghost?.setType || 'WORKING',
           prev: prevText,
@@ -369,6 +387,12 @@ export function useActiveWorkout(workoutId) {
           throw new Error('Workout session not found on server.');
         }
 
+        if (session.status && session.status !== 'IN_PROGRESS') {
+          const terminalErr = new Error('This workout session is already completed or discarded.');
+          terminalErr.isTerminalSession = true;
+          throw terminalErr;
+        }
+
         const backup = loadLocalBackup(session._id || workoutId);
         if (isMounted) {
           dispatch({
@@ -401,8 +425,8 @@ export function useActiveWorkout(workoutId) {
         }
       } catch (err) {
         if (isMounted) {
-          // If network failed, attempt to boot completely from local backup
-          const backup = loadLocalBackup(workoutId);
+          // Do not resurrect local backup if the server confirmed this session is already terminal
+          const backup = err?.isTerminalSession ? null : loadLocalBackup(workoutId);
           if (backup) {
             dispatch({
               type: 'INIT_WORKOUT',
@@ -468,6 +492,10 @@ export function useActiveWorkout(workoutId) {
     }
   }, []);
 
+  const resumeAutosave = useCallback(() => {
+    autosaveCancelledRef.current = false;
+  }, []);
+
   // Save to Zustand persisted workout store immediately on every state modification
   useEffect(() => {
     if (!workoutLoaded || !activeWorkoutId) return;
@@ -477,6 +505,7 @@ export function useActiveWorkout(workoutId) {
       workoutIntensity,
       workoutNotes,
       elapsedSeconds,
+      isPaused: state.isPaused,
       exercises,
       revision,
     });
@@ -488,6 +517,7 @@ export function useActiveWorkout(workoutId) {
     workoutIntensity,
     workoutNotes,
     elapsedSeconds,
+    state.isPaused,
     exercises,
     revision,
   ]);
@@ -533,6 +563,17 @@ export function useActiveWorkout(workoutId) {
           dispatch({ type: 'SET_SAVE_STATUS', payload: 'saved' });
         } catch (err) {
           console.warn('Autosave sync failed:', err);
+          if (err?.status === 409 && !autosaveCancelledRef.current) {
+            try {
+              const latestRes = await workoutService.getById(activeWorkoutId);
+              const latestSession = latestRes?.data?.workout || latestRes?.data || latestRes?.workout || latestRes;
+              if (latestSession?.revision) {
+                dispatch({ type: 'SET_REVISION', payload: latestSession.revision });
+              }
+            } catch {
+              // Keep error status if revision refresh also fails
+            }
+          }
           dispatch({ type: 'SET_SAVE_STATUS', payload: 'error' });
         }
       })();
@@ -639,6 +680,7 @@ export function useActiveWorkout(workoutId) {
       reorderExercises,
       clearSessionBackup,
       cancelPendingAutosave,
+      resumeAutosave,
     },
   };
 }

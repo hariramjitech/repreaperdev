@@ -94,6 +94,21 @@ async function deleteUserDocumentsInTransaction(userId, session) {
   await CompetitionParticipantModel.deleteMany({ userId }, txOpts);
   await CompetitionSubmissionModel.deleteMany({ userId }, txOpts);
 
+  if (mongoose.isValidObjectId(userId) && mongoose.connection.readyState === 1 && typeof CompetitionModel.find === 'function') {
+    const orgQuery = bind(CompetitionModel.find({ organizerId: userId }));
+    const orgComps = orgQuery && typeof orgQuery.lean === 'function'
+      ? await orgQuery.lean()
+      : (Array.isArray(orgQuery) ? orgQuery : []);
+    const orgCompIds = orgComps.map((c) => c._id).filter(Boolean);
+    if (orgCompIds.length > 0) {
+      await Promise.all([
+        CompetitionParticipantModel.deleteMany({ competitionId: { $in: orgCompIds } }, txOpts),
+        CompetitionSubmissionModel.deleteMany({ competitionId: { $in: orgCompIds } }, txOpts),
+        CompetitionModel.deleteMany({ _id: { $in: orgCompIds } }, txOpts),
+      ]);
+    }
+  }
+
   await Promise.all([
     ProfileModel.deleteMany({ userId }, txOpts),
     WorkoutSessionModel.deleteMany({ userId }, txOpts),
@@ -125,12 +140,15 @@ async function deleteClerkIdentitiesForUser(user) {
     clients.push(adminClerkClient);
   }
 
-  if (user.clerkInvitationId && clerkClient?.invitations?.revokeInvitation) {
-    try {
-      await clerkClient.invitations.revokeInvitation(user.clerkInvitationId);
-      results.revokedInvitations.push(user.clerkInvitationId);
-    } catch (err) {
-      results.warnings.push(`Invitation revoke ${user.clerkInvitationId}: ${err.message}`);
+  if (user.clerkInvitationId) {
+    const inviteClient = user.clerkProvider === 'admin' && adminClerkClient ? adminClerkClient : clerkClient;
+    if (inviteClient?.invitations?.revokeInvitation) {
+      try {
+        await inviteClient.invitations.revokeInvitation(user.clerkInvitationId);
+        results.revokedInvitations.push(user.clerkInvitationId);
+      } catch (err) {
+        results.warnings.push(`Invitation revoke ${user.clerkInvitationId}: ${err.message}`);
+      }
     }
   }
 

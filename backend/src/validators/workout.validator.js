@@ -39,6 +39,7 @@ const startWorkoutSchema = z.object({
       routineDayNumber: z.number().int().min(1).max(7).optional(),
       title: z.string().trim().min(1, 'Workout title is required').max(80),
       notes: z.string().trim().max(1000).optional().default(''),
+      intensityNumber: z.number().min(0.5).max(2.0).optional(),
       idempotencyKey: z.string().trim().max(100).optional(),
     })
     .passthrough(),
@@ -62,13 +63,17 @@ const completeWorkoutSchema = z.object({
       endedAt: z.string().datetime({ offset: true }).optional(),
       durationSeconds: z.number().int().min(0).max(86400).optional(),
       perceivedRpe: z.number().min(1).max(10).optional(),
+      effortMultiplier: z.number().min(0.5).max(2.0).optional(),
+      intensityNumber: z.number().min(0.5).max(2.0).optional(),
       effortRating: z.number().optional(),
       totalVolumeKg: z.number().optional(),
       notes: z.string().trim().max(1000).optional(),
       idempotencyKey: z.string().trim().max(100).optional(),
       sets: z.array(workoutSetInputSchema).optional(),
     })
-    .passthrough(),
+    .passthrough()
+    .optional()
+    .default({}),
 });
 
 const updateWorkoutSchema = z.object({

@@ -80,7 +80,10 @@ export const GovernancePage = () => {
       await adminApi.resolveReport(selectedReport._id, {
         action: actionChoice,
         actionNotes: actionNotes.trim(),
-        takeDownPost: selectedReport.targetType === 'POST' ? takeDownPost : false,
+        takeDownPost:
+          actionChoice === 'ACTION_TAKEN' && selectedReport.targetType === 'POST'
+            ? takeDownPost
+            : false,
       });
       showToast(`Report resolved (${actionChoice})`);
       setSelectedReport(null);
@@ -219,6 +222,7 @@ export const GovernancePage = () => {
             >
               <option value="PENDING">Pending Only</option>
               <option value="">All Reports</option>
+              <option value="REVIEWED">Reviewed</option>
               <option value="ACTION_TAKEN">Action Taken</option>
               <option value="DISMISSED">Dismissed</option>
             </select>

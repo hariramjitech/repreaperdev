@@ -18,6 +18,7 @@ export function CreateRoutineModal({
   onAddExercise,
   onRemoveExercise,
   savingRoutine,
+  error,
   onClose,
   onSubmitRoutine,
 }) {
@@ -88,6 +89,12 @@ export function CreateRoutineModal({
     return [...directMatches, ...extra];
   }, [directMatches, aiMatches, equipmentFilter]);
 
+  const handleClose = () => {
+    reset();
+    setAiState({ query: '', matches: [] });
+    onClose();
+  };
+
   if (!isOpen) return null;
 
   const onFormSubmit = async (values) => {
@@ -104,7 +111,7 @@ export function CreateRoutineModal({
           <h2 className="text-base sm:text-lg font-semibold text-ink">New routine</h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Close modal"
             className="min-h-[40px] min-w-[40px] flex items-center justify-center text-muted hover:text-ink rounded-lg transition-colors cursor-pointer"
           >
@@ -113,14 +120,27 @@ export function CreateRoutineModal({
         </div>
 
         <form onSubmit={handleSubmit(onFormSubmit)} className="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1">
+          {error && (
+            <div className="p-3 rounded-lg rr-alert-danger text-xs">
+              {error}
+            </div>
+          )}
+
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-ink-2">
               Routine name *
             </label>
             <input
               type="text"
+              maxLength={80}
               placeholder="e.g., Upper Body A"
-              {...register('name', { required: true, validate: (v) => v.trim().length > 0 })}
+              {...register('name', {
+                required: true,
+                validate: (v) => {
+                  const len = v.trim().length;
+                  return len >= 2 && len <= 80;
+                },
+              })}
               className="w-full min-h-[42px] bg-input border border-line-strong rounded-lg px-3.5 text-sm text-ink focus:outline-none focus:border-brand"
             />
           </div>
@@ -131,8 +151,9 @@ export function CreateRoutineModal({
             </label>
             <input
               type="text"
+              maxLength={500}
               placeholder="Optional notes"
-              {...register('description')}
+              {...register('description', { maxLength: 500 })}
               className="w-full min-h-[42px] bg-input border border-line-strong rounded-lg px-3.5 text-sm text-ink focus:outline-none focus:border-brand"
             />
           </div>
@@ -282,7 +303,7 @@ export function CreateRoutineModal({
           <div className="pt-4 border-t border-line flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="w-full sm:w-auto min-h-[42px] px-4 py-2 bg-surface-2 hover:bg-surface-3 border border-line rounded-lg text-xs font-semibold text-ink cursor-pointer"
             >
               Cancel

@@ -153,4 +153,34 @@ describe('Admin API Client & Env Edge Cases', () => {
       setAuthTokenGetter(null);
     }
   });
+
+  test('adminApi targets admin-only catalog endpoints and forwards includePrivate competition filter', async () => {
+    const originalAdapter = apiClient.defaults.adapter;
+    const requests = [];
+    apiClient.defaults.adapter = async (config) => {
+      requests.push({ method: config.method, url: config.url, params: config.params });
+      return { status: 200, statusText: 'OK', headers: {}, config, data: { success: true, data: {} } };
+    };
+
+    try {
+      setAuthTokenGetter(async () => 'admin-jwt');
+      await adminApi.getAdminExercises({ limit: 1 });
+      await adminApi.getAdminFoods({ limit: 20 });
+      await adminApi.getAdminTemplates();
+      await adminApi.getCompetitions({ limit: 50, includePrivate: true });
+
+      assert.deepEqual(
+        requests.map((r) => ({ method: String(r.method).toUpperCase(), url: r.url, params: r.params })),
+        [
+          { method: 'GET', url: '/exercises/admin/catalog', params: { limit: 1 } },
+          { method: 'GET', url: '/nutrition/admin/foods', params: { limit: 20 } },
+          { method: 'GET', url: '/routines/admin/templates', params: undefined },
+          { method: 'GET', url: '/competitions', params: { limit: 50, includePrivate: true } },
+        ]
+      );
+    } finally {
+      apiClient.defaults.adapter = originalAdapter;
+      setAuthTokenGetter(null);
+    }
+  });
 });

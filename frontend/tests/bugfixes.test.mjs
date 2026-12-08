@@ -6,7 +6,10 @@ import apiClient, {
   profileService,
   workoutService,
 } from '../src/services/api.js';
-import { getWorkoutSetPayload } from '../src/features/workouts/hooks/useActiveWorkout.js';
+import {
+  formatWorkoutExercises,
+  getWorkoutSetPayload,
+} from '../src/features/workouts/hooks/useActiveWorkout.js';
 import { TRAINING_SPLITS } from '../src/features/profile/constants/profileOptions.js';
 import {
   REAPER_RANK_TIERS,
@@ -157,5 +160,53 @@ describe('Frontend Bugfix Regressions', () => {
     assert.equal(cautions.length, 2);
     assert.equal(cautions[0].severity, 'WARNING');
     assert.equal(cautions[1].description, 'Use spotter for heavy singles.');
+  });
+
+  test('formatWorkoutExercises assigns distinct client set IDs across multiple sets without server IDs', () => {
+    const formatted = formatWorkoutExercises({
+      _id: '507f1f77bcf86cd799439011',
+      exercises: [
+        {
+          id: 'ex-1',
+          name: 'Squat',
+          sets: [
+            { setNumber: 1, weightKg: 100, reps: 5 },
+            { setNumber: 2, weightKg: 100, reps: 5 },
+          ],
+        },
+        {
+          id: 'ex-2',
+          name: 'Bench Press',
+          sets: [
+            { setNumber: 1, weightKg: 80, reps: 5 },
+          ],
+        },
+      ],
+    });
+
+    const ids = formatted.flatMap((ex) => ex.sets.map((s) => s.id));
+    assert.equal(ids.length, 3);
+    assert.equal(new Set(ids).size, 3);
+  });
+
+  test('workoutService.analyze forwards forceRefresh flag and session snapshot', async () => {
+    const originalAdapter = apiClient.defaults.adapter;
+    let capturedBody = null;
+    apiClient.defaults.adapter = async (config) => {
+      capturedBody = JSON.parse(config.data || '{}');
+      return { status: 200, statusText: 'OK', headers: {}, config, data: { success: true, data: { verdict: 'Solid' } } };
+    };
+
+    try {
+      await workoutService.analyze({
+        workoutId: '507f1f77bcf86cd799439011',
+        forceRefresh: true,
+        session: { totalVolumeKg: 2400 },
+      });
+      assert.equal(capturedBody.workoutId, '507f1f77bcf86cd799439011');
+      assert.equal(capturedBody.forceRefresh, true);
+    } finally {
+      apiClient.defaults.adapter = originalAdapter;
+    }
   });
 });

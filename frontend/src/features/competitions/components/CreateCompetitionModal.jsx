@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { competitionService, exerciseService } from '../../../services/api';
 import {
   Trophy,
@@ -50,6 +50,13 @@ export const CreateCompetitionModal = ({ isOpen, onClose, onSuccess, defaultGym 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
+  const successTimeoutRef = useRef(null);
+
+  useEffect(() => () => {
+    if (successTimeoutRef.current) {
+      clearTimeout(successTimeoutRef.current);
+    }
+  }, []);
 
   const [formData, setFormData] = useState(() => {
     const now = Date.now();
@@ -152,7 +159,16 @@ export const CreateCompetitionModal = ({ isOpen, onClose, onSuccess, defaultGym 
 
     const start = new Date(formData.startAt);
     const end = new Date(formData.endAt);
-    const regDeadline = new Date(formData.registrationDeadline);
+    const regDeadline = new Date(formData.registrationDeadline || formData.startAt);
+
+    if (
+      !Number.isFinite(start.getTime()) ||
+      !Number.isFinite(end.getTime()) ||
+      !Number.isFinite(regDeadline.getTime())
+    ) {
+      setError('Please enter valid start, end, and registration deadline dates.');
+      return;
+    }
 
     if (start >= end) {
       setError('Start date must be before end date.');
@@ -186,7 +202,7 @@ export const CreateCompetitionModal = ({ isOpen, onClose, onSuccess, defaultGym 
 
       const res = await competitionService.create(payload);
       setSuccess(true);
-      setTimeout(() => {
+      successTimeoutRef.current = setTimeout(() => {
         setSuccess(false);
         if (onSuccess) onSuccess(res?.data?.competition || res?.competition);
         onClose();
@@ -341,7 +357,7 @@ export const CreateCompetitionModal = ({ isOpen, onClose, onSuccess, defaultGym 
           </div>
 
           {/* Dates & Participant Limit */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
               <label className="block text-xs font-semibold text-ink-2 mb-1.5 flex items-center gap-1.5">
                 <Calendar className="w-3.5 h-3.5 text-brand" />
@@ -366,6 +382,19 @@ export const CreateCompetitionModal = ({ isOpen, onClose, onSuccess, defaultGym 
                 required
                 value={formData.endAt}
                 onChange={(e) => setFormData({ ...formData, endAt: e.target.value })}
+                className="w-full min-h-[44px] bg-input border border-line-strong focus:border-brand rounded-[10px] px-2.5 py-2 text-ink text-xs outline-none transition-colors"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-ink-2 mb-1.5 flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-brand" />
+                Entry deadline
+              </label>
+              <input
+                type="datetime-local"
+                value={formData.registrationDeadline}
+                onChange={(e) => setFormData({ ...formData, registrationDeadline: e.target.value })}
                 className="w-full min-h-[44px] bg-input border border-line-strong focus:border-brand rounded-[10px] px-2.5 py-2 text-ink text-xs outline-none transition-colors"
               />
             </div>

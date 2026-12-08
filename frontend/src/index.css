@@ -173,6 +173,7 @@
 }
 
 @theme inline {
+  --breakpoint-xs: 30rem;
   --color-app:           var(--bg-app);
   --color-surface:       var(--bg-surface);
   --color-surface-2:     var(--bg-surface-2);

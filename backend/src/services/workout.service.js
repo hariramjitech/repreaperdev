@@ -95,7 +95,7 @@ async function startWorkout(userId, data) {
     const resolvedIntensity = (routine && typeof routine.intensityNumber === 'number' && routine.intensityNumber > 0)
       ? routine.intensityNumber
       : (typeof data.intensityNumber === 'number' && data.intensityNumber > 0)
-        ? data.intensityNumber
+        ? Math.min(2.0, data.intensityNumber)
         : 1.0;
 
     const workout = await WorkoutSessionModel.create({
@@ -279,14 +279,20 @@ async function completeWorkoutInTransaction(workoutId, userId, data, session) {
   workout.totalVolumeKg = totalVolumeKg;
   workout.totalSetsCount = workingSetsCount;
 
+  const clientIntensity = typeof data.intensityNumber === 'number' && data.intensityNumber > 0
+    ? Math.min(2.0, data.intensityNumber)
+    : 1.0;
+  const clientEffort = typeof data.effortMultiplier === 'number' && data.effortMultiplier > 0
+    ? Math.min(2.0, data.effortMultiplier)
+    : 1.0;
   const explicitIntensity = Math.max(
-    typeof data.intensityNumber === 'number' && data.intensityNumber > 0 ? data.intensityNumber : 1.0,
+    clientIntensity,
     typeof workout.intensityNumber === 'number' && workout.intensityNumber > 0 ? workout.intensityNumber : 1.0,
-    typeof data.effortMultiplier === 'number' && data.effortMultiplier > 0 ? data.effortMultiplier : 1.0
+    clientEffort
   );
   workout.intensityNumber = explicitIntensity;
   if (data.perceivedRpe !== undefined) workout.perceivedRpe = data.perceivedRpe;
-  if (data.effortMultiplier !== undefined) workout.effortMultiplier = data.effortMultiplier;
+  if (data.effortMultiplier !== undefined) workout.effortMultiplier = clientEffort;
   if (data.notes !== undefined) workout.notes = data.notes;
   if (data.idempotencyKey) workout.idempotencyKey = data.idempotencyKey;
 
@@ -510,6 +516,19 @@ async function updateWorkout(workoutId, userId, data) {
 
   let setsChanged = false;
   if (data.sets && Array.isArray(data.sets)) {
+    if (
+      mongoose.connection.readyState === 1 &&
+      workout.status === 'COMPLETED' &&
+      typeof CompetitionSubmissionModel?.findOne === 'function'
+    ) {
+      const approvedSubmission = await CompetitionSubmissionModel.findOne({
+        workoutSessionId: workout._id,
+        status: 'APPROVED',
+      }).lean();
+      if (approvedSubmission) {
+        throw ApiError.badRequest('Cannot edit sets of a workout that has an approved competition submission.');
+      }
+    }
     setsChanged = true;
     const normalizedSets = await validateExerciseReferences(data.sets.map(normalizeSet));
     validateSetCountLimits(normalizedSets);
@@ -562,7 +581,24 @@ async function applyCompletedWorkoutEditInTransaction(workout, userId, mongoSess
   const oldGrantedBlood = workout.bloodAwarded || 0;
   const oldGrantedParagon = workout.completionResult?.paragonAwarded || 0;
   const oldGrantedTotal = oldGrantedXp + oldGrantedBlood + oldGrantedParagon;
-  const oldUncappedXp = workout.completionResult?.xpBreakdown?.finalXp ?? oldGrantedTotal;
+  const oldUncappedXp =
+    workout.completionResult?.xpBreakdown?.totalXp ??
+    workout.completionResult?.xpBreakdown?.finalXp ??
+    oldGrantedTotal;
+
+  const profileQuery =
+    typeof ProfileModel?.findOne === 'function' ? ProfileModel.findOne({ userId }) : null;
+  let profileForTz = null;
+  if (profileQuery) {
+    const selectedProfileQuery =
+      typeof profileQuery.select === 'function' ? profileQuery.select('timezone') : profileQuery;
+    const boundProfileQuery = bindSession(selectedProfileQuery, mongoSession);
+    profileForTz =
+      typeof boundProfileQuery?.lean === 'function'
+        ? await boundProfileQuery.lean()
+        : await boundProfileQuery;
+  }
+  const athleteTimezone = profileForTz?.timezone || 'UTC';
 
   const increaseDiff = Math.max(0, newSessionXp - oldUncappedXp);
   const decreaseDiff = newSessionXp < oldGrantedTotal ? oldGrantedTotal - newSessionXp : 0;
@@ -594,6 +630,7 @@ async function applyCompletedWorkoutEditInTransaction(workout, userId, mongoSess
         sourceId: correctionSourceId,
         xpDelta: increaseDiff,
         metadata: correctionMeta,
+        timezone: athleteTimezone,
         session: mongoSession,
       });
 
@@ -684,6 +721,7 @@ async function applyCompletedWorkoutEditInTransaction(workout, userId, mongoSess
     workout.completionResult.newPersonalRecords = sessionPrs;
     workout.completionResult.xpAwarded = workout.xpAwarded;
     if (workout.completionResult.xpBreakdown) {
+      workout.completionResult.xpBreakdown.totalXp = newSessionXp;
       workout.completionResult.xpBreakdown.finalXp = newSessionXp;
     }
     if (typeof workout.markModified === 'function') {

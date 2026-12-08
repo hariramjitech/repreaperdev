@@ -20,9 +20,30 @@ const nutritionTargetsSchema = z.object({
 const foodsQuerySchema = z.object({
   query: z.object({
     search: z.string().trim().max(80).optional(),
-    category: z.enum(['PROTEIN', 'CARBS', 'FATS', 'DAIRY', 'FRUIT', 'VEGETABLE', 'MEALS', 'DRINKS']).optional(),
+    category: z.enum(['ALL', 'PROTEIN', 'CARBS', 'FATS', 'DAIRY', 'FRUIT', 'VEGETABLE', 'MEALS', 'DRINKS']).optional(),
     limit: z.coerce.number().int().min(1).max(500).optional(),
   }),
+});
+
+const smartSearchFoodsSchema = z.object({
+  query: z
+    .object({
+      q: z.string().trim().max(120).optional(),
+      search: z.string().trim().max(120).optional(),
+      category: z.enum(['ALL', ...NutritionFoodCategories]).optional(),
+      limit: z.coerce.number().int().min(1).max(30).optional(),
+    })
+    .optional()
+    .default({}),
+  body: z
+    .object({
+      query: z.string().trim().max(120).optional(),
+      q: z.string().trim().max(120).optional(),
+      category: z.enum(['ALL', ...NutritionFoodCategories]).optional(),
+      limit: z.coerce.number().int().min(1).max(30).optional(),
+    })
+    .optional()
+    .default({}),
 });
 
 const adminFoodsQuerySchema = z.object({
@@ -155,6 +176,7 @@ const copyDaySchema = z.object({
 
 module.exports = {
   foodsQuerySchema,
+  smartSearchFoodsSchema,
   adminFoodsQuerySchema,
   createFoodSchema,
   updateFoodSchema,

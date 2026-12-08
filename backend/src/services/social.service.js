@@ -174,11 +174,16 @@ async function createTeam(userId, data) {
     passcode: data.passcode ? hashPasscode(data.passcode) : null,
   });
 
-  await TeamMemberModel.create({
-    teamId: team._id,
-    userId,
-    role: 'LEADER',
-  });
+  try {
+    await TeamMemberModel.create({
+      teamId: team._id,
+      userId,
+      role: 'LEADER',
+    });
+  } catch (err) {
+    await TeamModel.deleteOne({ _id: team._id }).catch(() => {});
+    throw err;
+  }
 
   const safeTeam = team.toObject ? team.toObject() : { ...team };
   delete safeTeam.passcode;
@@ -282,8 +287,19 @@ async function leaveTeam(teamId, userId) {
     throw ApiError.badRequest('Team leader cannot leave. Assign a new leader or disband team.');
   }
 
-  await TeamMemberModel.deleteOne({ _id: member._id });
-  await TeamModel.updateOne({ _id: teamId }, { $inc: { memberCount: -1 } });
+  const deleted = await TeamMemberModel.findOneAndDelete({
+    _id: member._id,
+    teamId,
+    userId,
+    role: { $ne: 'LEADER' },
+  });
+  if (!deleted) {
+    throw ApiError.badRequest('You are not a member of this team');
+  }
+  await TeamModel.updateOne(
+    { _id: teamId, memberCount: { $gt: 0 } },
+    { $inc: { memberCount: -1 } }
+  );
 
   return { success: true, message: 'Successfully left team' };
 }

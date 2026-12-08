@@ -29,6 +29,7 @@ export function LandingNavbar() {
       <div className="w-full max-w-[1280px] mx-auto px-4 sm:px-8 lg:px-12 h-16 flex items-center justify-between gap-4">
         <Link to="/" className="flex items-center shrink-0 group rounded-md">
           <BrandLogo
+            variant="dark"
             iconSize={24}
             wordmarkClassName="h-5 sm:h-6 transition-transform duration-300 group-hover:scale-[1.02]"
           />

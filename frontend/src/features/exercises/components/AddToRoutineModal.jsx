@@ -320,7 +320,13 @@ export function AddToRoutineModal({ exercise, isOpen, onClose }) {
                 min={1}
                 max={12}
                 value={targetSets}
-                onChange={(e) => setTargetSets(Number(e.target.value))}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setTargetSets(raw === '' ? '' : Math.max(1, Math.min(12, Number(raw) || 1)));
+                }}
+                onBlur={() => {
+                  if (!targetSets || Number(targetSets) < 1) setTargetSets(3);
+                }}
                 className="w-full min-h-[38px] bg-input border border-line-strong rounded-lg px-2.5 text-sm text-ink tabular-nums focus:outline-none focus:border-brand"
               />
             </label>
@@ -331,7 +337,13 @@ export function AddToRoutineModal({ exercise, isOpen, onClose }) {
                 min={1}
                 max={100}
                 value={targetRepsMin}
-                onChange={(e) => setTargetRepsMin(Number(e.target.value))}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setTargetRepsMin(raw === '' ? '' : Math.max(1, Math.min(100, Number(raw) || 1)));
+                }}
+                onBlur={() => {
+                  if (!targetRepsMin || Number(targetRepsMin) < 1) setTargetRepsMin(8);
+                }}
                 className="w-full min-h-[38px] bg-input border border-line-strong rounded-lg px-2.5 text-sm text-ink tabular-nums focus:outline-none focus:border-brand"
               />
             </label>
@@ -342,7 +354,16 @@ export function AddToRoutineModal({ exercise, isOpen, onClose }) {
                 min={1}
                 max={100}
                 value={targetRepsMax}
-                onChange={(e) => setTargetRepsMax(Number(e.target.value))}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setTargetRepsMax(raw === '' ? '' : Math.max(1, Math.min(100, Number(raw) || 1)));
+                }}
+                onBlur={() => {
+                  const minReps = Math.max(1, Number(targetRepsMin) || 1);
+                  if (!targetRepsMax || Number(targetRepsMax) < minReps) {
+                    setTargetRepsMax(Math.max(12, minReps));
+                  }
+                }}
                 className="w-full min-h-[38px] bg-input border border-line-strong rounded-lg px-2.5 text-sm text-ink tabular-nums focus:outline-none focus:border-brand"
               />
             </label>

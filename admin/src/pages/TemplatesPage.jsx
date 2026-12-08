@@ -43,6 +43,7 @@ export const TemplatesPage = () => {
   const [templates, setTemplates] = useState([]);
   const [search, setSearch] = useState('');
   const [splitFilter, setSplitFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(null);
   const [toast, setToast] = useState(null);
@@ -146,22 +147,25 @@ export const TemplatesPage = () => {
   };
 
   const [confirmArchiveTpl, setConfirmArchiveTpl] = useState(null);
+  const [confirmTplError, setConfirmTplError] = useState('');
   const [archivingTpl, setArchivingTpl] = useState(false);
 
   const handleDeleteTemplate = (tpl) => {
+    setConfirmTplError('');
     setConfirmArchiveTpl(tpl);
   };
 
   const confirmArchiveTemplate = async () => {
     if (!confirmArchiveTpl) return;
     setArchivingTpl(true);
+    setConfirmTplError('');
     try {
       await adminApi.archiveTemplate(confirmArchiveTpl._id);
       showToast(`Archived template "${confirmArchiveTpl.name}"`);
       setConfirmArchiveTpl(null);
       fetchTemplates();
     } catch (err) {
-      setFetchError(err?.message || 'Failed to archive template');
+      setConfirmTplError(err?.message || 'Failed to archive template');
     } finally {
       setArchivingTpl(false);
     }
@@ -169,12 +173,17 @@ export const TemplatesPage = () => {
 
   const filteredTemplates = templates.filter((tpl) => {
     const matchesSplit = !splitFilter || tpl.splitType === splitFilter;
+    const isArchived = tpl.isPublished === false;
+    const matchesStatus =
+      statusFilter === 'ALL' ||
+      (statusFilter === 'ARCHIVED' && isArchived) ||
+      (statusFilter === 'PUBLISHED' && !isArchived);
     const matchesSearch =
       !search.trim() ||
       (tpl.name && tpl.name.toLowerCase().includes(search.toLowerCase())) ||
       (tpl.description && tpl.description.toLowerCase().includes(search.toLowerCase())) ||
       (tpl.splitType && tpl.splitType.toLowerCase().includes(search.toLowerCase()));
-    return matchesSplit && matchesSearch;
+    return matchesSplit && matchesStatus && matchesSearch;
   });
 
   return (
@@ -258,6 +267,17 @@ export const TemplatesPage = () => {
 
         <div className="flex items-center gap-2">
           <select
+            aria-label="Filter by publish status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-300 focus:outline-none focus:border-red-500"
+          >
+            <option value="ALL">All Statuses</option>
+            <option value="PUBLISHED">Published</option>
+            <option value="ARCHIVED">Archived</option>
+          </select>
+
+          <select
             aria-label="Filter by split type"
             value={splitFilter}
             onChange={(e) => setSplitFilter(e.target.value)}
@@ -269,12 +289,13 @@ export const TemplatesPage = () => {
             ))}
           </select>
 
-          {(search || splitFilter) && (
+          {(search || splitFilter || statusFilter !== 'ALL') && (
             <button
               type="button"
               onClick={() => {
                 setSearch('');
                 setSplitFilter('');
+                setStatusFilter('ALL');
               }}
               className="px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-400 hover:text-white transition-colors cursor-pointer"
             >
@@ -330,9 +351,20 @@ export const TemplatesPage = () => {
             >
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-zinc-800/80 text-zinc-300">
-                    {tpl.splitType || 'CUSTOM'}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-zinc-800/80 text-zinc-300">
+                      {tpl.splitType || 'CUSTOM'}
+                    </span>
+                    <span
+                      className={`text-[9px] font-mono font-semibold px-1.5 py-0.5 rounded border ${
+                        tpl.isPublished !== false
+                          ? 'bg-zinc-900 text-white border-zinc-700'
+                          : 'bg-zinc-900 text-zinc-500 border-zinc-800'
+                      }`}
+                    >
+                      {tpl.isPublished !== false ? 'PUBLISHED' : 'ARCHIVED'}
+                    </span>
+                  </div>
                   <span className="text-[10px] font-mono text-zinc-500">
                     {tpl.daysPerWeek || 1} DAYS / WEEK
                   </span>
@@ -361,10 +393,11 @@ export const TemplatesPage = () => {
                 </button>
                 <button
                   type="button"
+                  disabled={tpl.isPublished === false}
                   onClick={() => handleDeleteTemplate(tpl)}
-                  title="Archive Template"
+                  title={tpl.isPublished === false ? 'Already Archived' : 'Archive Template'}
                   aria-label={`Archive ${tpl.name}`}
-                  className="p-1.5 rounded-md hover:bg-red-950/50 text-zinc-400 hover:text-red-400 transition-colors cursor-pointer"
+                  className="p-1.5 rounded-md hover:bg-red-950/50 text-zinc-400 hover:text-red-400 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -506,9 +539,13 @@ export const TemplatesPage = () => {
 
       <ConfirmDialog
         isOpen={Boolean(confirmArchiveTpl)}
-        onClose={() => setConfirmArchiveTpl(null)}
+        onClose={() => {
+          setConfirmTplError('');
+          setConfirmArchiveTpl(null);
+        }}
         onConfirm={confirmArchiveTemplate}
         isLoading={archivingTpl}
+        error={confirmTplError}
         title="Archive Template"
         description={`Unpublish and archive template "${confirmArchiveTpl?.name || ''}"?`}
         confirmLabel="Archive Template"

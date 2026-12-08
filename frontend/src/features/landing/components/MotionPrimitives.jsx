@@ -356,7 +356,7 @@ export function ParticleMorph({ activeTarget = '2800+', className = '' }) {
       canvas.removeEventListener('mouseleave', handleLeave);
       window.removeEventListener('resize', handleResize);
     };
-  }, [reduced, activeTarget]);
+  }, [reduced]);
 
   return (
     <canvas

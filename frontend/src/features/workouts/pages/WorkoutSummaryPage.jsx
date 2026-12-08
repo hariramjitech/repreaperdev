@@ -3,6 +3,7 @@ import { useParams, useNavigate, useLocation, useSearchParams, Link } from 'reac
 import { useQuery } from '@tanstack/react-query';
 import { workoutService } from '../../../services/api';
 import { queryClient } from '../../../lib/queryClient';
+import { queryKeys } from '../../../lib/queryKeys';
 import { useAuthContext } from '../../auth/context/useAuthContext';
 import { formatKg, formatDate, formatNumber } from '../../../utils/formatters';
 import { getLevelProgressInfo, formatRankLabel } from '../../../constants/progression';
@@ -171,6 +172,7 @@ export const WorkoutSummaryPage = () => {
       if (updated) {
         queryClient.setQueryData(['workout-summary', id], updated);
       }
+      queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
       if (refetchProfile) refetchProfile();
       setIsEditModalOpen(false);
     } catch (err) {
@@ -186,6 +188,7 @@ export const WorkoutSummaryPage = () => {
     try {
       await workoutService.delete(workout._id);
       queryClient.removeQueries({ queryKey: ['workout-summary', id] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
       if (refetchProfile) refetchProfile();
       navigate('/workouts', { replace: true });
     } catch (err) {
@@ -463,13 +466,15 @@ export const WorkoutSummaryPage = () => {
             <h2 className="text-base sm:text-lg font-semibold text-ink">
               Exercises
             </h2>
-            <button
-              onClick={handleOpenEditModal}
-              className="text-xs text-brand-ink hover:underline font-medium flex items-center gap-1 cursor-pointer"
-            >
-              <Edit3 className="w-3.5 h-3.5" />
-              <span>Edit sets</span>
-            </button>
+            {!isDiscarded && (
+              <button
+                onClick={handleOpenEditModal}
+                className="text-xs text-brand-ink hover:underline font-medium flex items-center gap-1 cursor-pointer"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Edit sets</span>
+              </button>
+            )}
           </div>
 
           <div className="space-y-3">

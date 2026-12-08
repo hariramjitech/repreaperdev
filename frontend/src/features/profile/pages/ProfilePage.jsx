@@ -22,6 +22,7 @@ import {
   Activity,
   Edit3,
   Trash2,
+  AlertCircle,
 } from 'lucide-react';
 
 export const ProfilePage = () => {
@@ -186,9 +187,41 @@ export const ProfilePage = () => {
     );
   }
 
+  if (error && !profileData) {
+    return (
+      <div className="min-h-screen bg-app text-ink flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-surface border border-line rounded-xl p-6 space-y-4 text-center shadow-[var(--shadow-card)]">
+          <div className="w-11 h-11 rounded-full bg-brand/10 border border-brand/25 text-brand flex items-center justify-center mx-auto">
+            <AlertCircle className="w-5 h-5" />
+          </div>
+          <div className="space-y-1">
+            <h2 className="text-base font-bold text-ink">Unable to load profile</h2>
+            <p className="text-xs text-ink-2">{error}</p>
+          </div>
+          <div className="flex items-center justify-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => navigate('/dashboard')}
+              className="min-h-[38px] px-4 py-2 rounded-lg bg-surface-2 hover:bg-surface-3 border border-line text-xs font-semibold text-ink cursor-pointer"
+            >
+              Back to dashboard
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-app text-ink py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-32 font-sans">
       <div className="max-w-5xl mx-auto space-y-6">
+        {error && activeTab !== 'edit' && (
+          <div className="p-3.5 rounded-xl rr-alert-danger flex items-center gap-2.5 text-xs">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
         <ProfileHeaderCard
           profileData={profileData}
           clerkUser={clerkUser}

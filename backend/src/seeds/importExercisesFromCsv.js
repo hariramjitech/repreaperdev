@@ -95,8 +95,13 @@ function splitCsvRow(row) {
 
   for (let i = 0; i < row.length; i++) {
     const char = row[i];
-    if (char === '"' || char === "'") {
-      insideQuote = !insideQuote;
+    if (char === '"') {
+      if (insideQuote && row[i + 1] === '"') {
+        current += '"';
+        i += 1;
+      } else {
+        insideQuote = !insideQuote;
+      }
     } else if (char === ',' && !insideQuote) {
       result.push(current);
       current = '';
@@ -155,7 +160,7 @@ function mapRowToExercise(row) {
 
   return {
     canonicalName: name.trim(),
-    aliases: [name.trim()],
+    aliases: [],
     movementPattern: normalizeMovementPattern(rawPattern, primaryMuscle),
     primaryMuscle: primaryMuscle.trim(),
     secondaryMuscles: [],

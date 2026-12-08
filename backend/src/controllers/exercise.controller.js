@@ -81,7 +81,7 @@ const deleteExercise = asyncHandler(async (req, res) => {
  * @access  Private (Admin)
  */
 const bulkImportExercises = asyncHandler(async (req, res) => {
-  const { exercises } = req.body;
+  const { exercises } = req.validated?.body || req.body || {};
   const result = await exerciseService.bulkImportExercises(exercises);
   return ApiResponse.success(res, result, 'Exercises bulk import completed');
 });
@@ -93,8 +93,11 @@ const bulkImportExercises = asyncHandler(async (req, res) => {
  * @access  Public
  */
 const smartSearchExercises = asyncHandler(async (req, res) => {
-  const query = req.query.q || req.query.search || req.body?.query || req.body?.q || '';
-  const limit = req.query.limit || req.body?.limit || 10;
+  const vQuery = req.validated?.query || req.query || {};
+  const vBody = req.validated?.body || req.body || {};
+  const rawQuery = vQuery.q || vQuery.search || vBody.query || vBody.q || '';
+  const query = typeof rawQuery === 'string' ? rawQuery : '';
+  const limit = vQuery.limit || vBody.limit || 10;
   const result = await exerciseService.smartSearchExercises(query, limit);
   return ApiResponse.success(res, result, 'Smart search executed successfully');
 });
@@ -105,7 +108,10 @@ const smartSearchExercises = asyncHandler(async (req, res) => {
  * @access  Private (Authenticated)
  */
 const discoverExercise = asyncHandler(async (req, res) => {
-  const query = req.body?.query || req.body?.name || req.query?.q || '';
+  const vQuery = req.validated?.query || req.query || {};
+  const vBody = req.validated?.body || req.body || {};
+  const rawQuery = vBody.query || vBody.name || vQuery.q || '';
+  const query = typeof rawQuery === 'string' ? rawQuery : '';
   const result = await exerciseService.discoverAndSaveExercise(query);
   return ApiResponse.success(
     res,

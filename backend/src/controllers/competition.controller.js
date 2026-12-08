@@ -8,7 +8,10 @@ const competitionService = require('../services/competition.service');
  * @access  Public
  */
 const listCompetitions = asyncHandler(async (req, res) => {
-  const result = await competitionService.listCompetitions(req.query);
+  const allowPrivate = Boolean(
+    req.user && (req.user.role === 'ADMIN' || req.user.role === 'SUPER_ADMIN')
+  );
+  const result = await competitionService.listCompetitions(req.query, { allowPrivate });
   return ApiResponse.success(res, result, 'Competitions retrieved successfully');
 });
 

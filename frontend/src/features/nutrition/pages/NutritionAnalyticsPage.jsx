@@ -91,7 +91,7 @@ export default function NutritionAnalyticsPage() {
       .catch((err) => {
         setFeedback({
           type: 'ERROR',
-          message: err?.message || 'Unable to load current nutrition targets.',
+          text: err?.message || 'Unable to load current nutrition targets.',
         });
       });
   }, []);

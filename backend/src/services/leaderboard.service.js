@@ -103,7 +103,15 @@ async function getWeeklyLeaderboard(query = {}) {
     {
       $group: {
         _id: '$userId',
-        weeklyXp: { $sum: '$xpDelta' },
+        weeklyXp: {
+          $sum: {
+            $add: [
+              { $ifNull: ['$xpDelta', 0] },
+              { $ifNull: ['$bloodDelta', 0] },
+              { $ifNull: ['$paragonDelta', 0] },
+            ],
+          },
+        },
       },
     },
     {
@@ -121,6 +129,7 @@ async function getWeeklyLeaderboard(query = {}) {
         'profile.isOnboardingCompleted': true,
       },
     },
+    { $match: { weeklyXp: { $gt: 0 } } },
     {
       $lookup: {
         from: 'users',

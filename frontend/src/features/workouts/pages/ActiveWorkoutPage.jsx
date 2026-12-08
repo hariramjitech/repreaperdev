@@ -129,6 +129,7 @@ export const ActiveWorkoutPage = () => {
         },
       });
     } catch (err) {
+      actions.resumeAutosave?.();
       setFinishError(err?.message || 'Could not complete this workout. Please retry.');
     } finally {
       setIsCompleting(false);
@@ -146,6 +147,7 @@ export const ActiveWorkoutPage = () => {
       setIsDiscardConfirmOpen(false);
       navigate('/workouts');
     } catch (err) {
+      actions.resumeAutosave?.();
       setFinishError(err?.message || 'Unable to discard this workout right now. Please try again.');
       setIsDiscardConfirmOpen(false);
     } finally {
@@ -324,7 +326,7 @@ export const ActiveWorkoutPage = () => {
         <div className="space-y-4">
           {state.exercises.map((exercise, exerciseIndex) => (
             <ExerciseCard
-              key={exercise.id || `exercise-${exerciseIndex}`}
+              key={`${exercise.id || 'exercise'}-${exerciseIndex}`}
               exercise={exercise}
               exerciseIndex={exerciseIndex}
               onUpdateSet={actions.updateSet}

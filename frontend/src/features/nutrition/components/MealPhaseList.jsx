@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { Utensils, Plus, Trash2, Pencil, Target } from 'lucide-react';
 import { formatEntryMeasure } from '../utils/portionMeasure';
 
+const roundMacro = (val) => Math.round((Number(val) || 0) * 10) / 10;
+
 export function MealPhaseList({
   mealPhases,
   meals,
@@ -90,10 +92,10 @@ export function MealPhaseList({
         <div className="space-y-3.5">
           {mealPhases.map((phase) => {
             const entries = meals[phase.id] || [];
-            const phaseCalories = entries.reduce((acc, item) => acc + Number(item.calories || 0), 0);
-            const phaseProtein = entries.reduce((acc, item) => acc + Number(item.protein || 0), 0);
-            const phaseCarbs = entries.reduce((acc, item) => acc + Number(item.carbs || 0), 0);
-            const phaseFat = entries.reduce((acc, item) => acc + Number(item.fat || 0), 0);
+            const phaseCalories = Math.round(entries.reduce((acc, item) => acc + Number(item.calories || 0), 0));
+            const phaseProtein = roundMacro(entries.reduce((acc, item) => acc + Number(item.protein || 0), 0));
+            const phaseCarbs = roundMacro(entries.reduce((acc, item) => acc + Number(item.carbs || 0), 0));
+            const phaseFat = roundMacro(entries.reduce((acc, item) => acc + Number(item.fat || 0), 0));
 
             return (
               <div

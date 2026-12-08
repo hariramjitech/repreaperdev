@@ -49,6 +49,35 @@ async function getRoutineById(id, userId) {
   return formatRoutine(routine);
 }
 
+async function validateUserRoutineScheduleExercises(schedule) {
+  if (!Array.isArray(schedule) || schedule.length === 0) return schedule;
+  const exerciseIds = [...new Set(
+    schedule.flatMap((day) => (day.exercises || []).map((ex) => String(ex?.exerciseId || '')).filter(Boolean))
+  )];
+  if (exerciseIds.length === 0) return schedule;
+  if (exerciseIds.some((id) => !mongoose.isValidObjectId(id))) {
+    throw ApiError.badRequest('Every routine exercise must reference a valid exercise ID from the catalogue.');
+  }
+  if (mongoose.connection.readyState !== 1 || typeof ExerciseModel.find !== 'function') {
+    return schedule;
+  }
+  const exercises = await ExerciseModel.find({
+    _id: { $in: exerciseIds },
+    isPublished: { $ne: false },
+  }).select('_id canonicalName').lean();
+  const byId = new Map(exercises.map((ex) => [String(ex._id), ex]));
+  if (byId.size !== exerciseIds.length) {
+    throw ApiError.badRequest('One or more routine exercises are missing or unpublished.');
+  }
+  return schedule.map((day) => ({
+    ...day,
+    exercises: (day.exercises || []).map((ex) => {
+      const cat = byId.get(String(ex.exerciseId));
+      return cat ? { ...ex, exerciseId: cat._id, exerciseName: cat.canonicalName } : ex;
+    }),
+  }));
+}
+
 /**
  * Creates a new custom routine for the user.
  */
@@ -65,6 +94,7 @@ async function createRoutine(userId, data) {
       },
     ];
   }
+  schedule = await validateUserRoutineScheduleExercises(schedule);
 
   const routine = await WorkoutRoutineModel.create({
     name: data.name,
@@ -93,7 +123,11 @@ async function updateRoutine(id, userId, updates) {
     throw ApiError.forbidden('You are not authorized to modify this routine');
   }
 
-  Object.assign(routine, updates);
+  const nextUpdates = { ...updates };
+  if (Array.isArray(nextUpdates.schedule)) {
+    nextUpdates.schedule = await validateUserRoutineScheduleExercises(nextUpdates.schedule);
+  }
+  Object.assign(routine, nextUpdates);
   await routine.save();
   return formatRoutine(routine);
 }
@@ -240,7 +274,10 @@ async function buildAutoRoutineDraft(userId, overrides = {}) {
     else if (requestedDays === 4) split = 'UPPER_LOWER';
     else split = 'PUSH_PULL_LEGS';
   }
-  const splitMaximumDays = split === 'FULL_BODY' ? 3 : split === 'UPPER_LOWER' ? 4 : 6;
+  const effectiveSplit = ['FULL_BODY', 'UPPER_LOWER', 'PUSH_PULL_LEGS'].includes(split)
+    ? split
+    : (requestedDays <= 3 ? 'FULL_BODY' : requestedDays === 4 ? 'UPPER_LOWER' : 'PUSH_PULL_LEGS');
+  const splitMaximumDays = effectiveSplit === 'FULL_BODY' ? 3 : effectiveSplit === 'UPPER_LOWER' ? 4 : 6;
   const days = Math.min(splitMaximumDays, 6, Math.max(2, requestedDays));
 
   // Query available exercises from catalog
@@ -262,7 +299,7 @@ async function buildAutoRoutineDraft(userId, overrides = {}) {
     );
   }
 
-  const schedule = buildSplitSchedule(split, days, allExercises, goal);
+  const schedule = buildSplitSchedule(effectiveSplit, days, allExercises, goal);
   if (schedule.some((day) => day.exercises.length < 3)) {
     throw ApiError.serviceUnavailable(
       'The exercise catalogue does not contain enough distinct exercises for this split and equipment selection.'
@@ -270,9 +307,9 @@ async function buildAutoRoutineDraft(userId, overrides = {}) {
   }
 
   return {
-    name: `Personalized ${formatSplitName(split)} (${days}-Day)`,
+    name: `Personalized ${formatSplitName(effectiveSplit)} (${days}-Day)`,
     description: `Auto-generated training program optimized for ${goal.toLowerCase()} with ${days} sessions per week.`,
-    splitType: split,
+    splitType: effectiveSplit,
     daysPerWeek: days,
     isTemplate: false,
     schedule,

@@ -5,8 +5,17 @@ import { PLATE_PALETTE } from '../../../styles/themeTokens';
 const STANDARD_PLATES = PLATE_PALETTE;
 
 export function PlateCalculatorModal({ isOpen, onClose, initialWeight = 100 }) {
-  const [targetWeight, setTargetWeight] = useState(Number(initialWeight) || 100);
+  const normalizedInitial = Number(initialWeight) || 100;
+  const [targetWeight, setTargetWeight] = useState(normalizedInitial);
+  const [prevSync, setPrevSync] = useState({ isOpen, initialWeight: normalizedInitial });
   const [barWeight, setBarWeight] = useState(20);
+
+  if (prevSync.isOpen !== isOpen || prevSync.initialWeight !== normalizedInitial) {
+    setPrevSync({ isOpen, initialWeight: normalizedInitial });
+    if (isOpen) {
+      setTargetWeight(normalizedInitial);
+    }
+  }
 
   if (!isOpen) return null;
 

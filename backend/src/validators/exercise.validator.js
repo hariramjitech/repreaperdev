@@ -2,6 +2,7 @@ const { z } = require('zod');
 const { MovementPatterns, EquipmentTypes, SkillLevels } = require('../models/exercise.model');
 const { EquivalenceTypes } = require('../models/exerciseSubstitution.model');
 const { safeHttpUrl } = require('../utils/urlValidator');
+const { normalizeEquipment } = require('../services/exercise/exerciseSearch.helper');
 
 const createExerciseSchema = z.object({
   body: z
@@ -56,13 +57,62 @@ const queryExercisesSchema = z.object({
       limit: z.coerce.number().int().min(1).max(500).default(50),
       page: z.coerce.number().int().min(1).default(1),
     })
-    .transform((data) => ({
-      ...data,
-      search: data.search || data.query || data.q || undefined,
-      equipmentRequired: data.equipmentRequired || (data.equipment ? data.equipment.toUpperCase() : undefined),
-      primaryMuscle: data.primaryMuscle || data.muscle || undefined,
-    }))
+    .transform((data) => {
+      const rawEquip = data.equipmentRequired || (data.equipment ? data.equipment.toUpperCase() : undefined);
+      const normalizedEquip = rawEquip ? normalizeEquipment(rawEquip) : undefined;
+      return {
+        ...data,
+        search: data.search || data.query || data.q || undefined,
+        equipmentRequired: normalizedEquip,
+        primaryMuscle: data.primaryMuscle || data.muscle || undefined,
+      };
+    })
+    .refine(
+      (data) => !data || !data.equipmentRequired || EquipmentTypes.includes(data.equipmentRequired),
+      { message: 'Invalid equipment filter', path: ['equipment'] }
+    )
     .optional(),
+});
+
+const smartSearchExercisesSchema = z.object({
+  query: z
+    .object({
+      q: z.string().trim().max(120).optional(),
+      search: z.string().trim().max(120).optional(),
+      limit: z.coerce.number().int().min(1).max(30).optional(),
+    })
+    .optional()
+    .default({}),
+  body: z
+    .object({
+      query: z.string().trim().max(120).optional(),
+      q: z.string().trim().max(120).optional(),
+      limit: z.coerce.number().int().min(1).max(30).optional(),
+    })
+    .optional()
+    .default({}),
+});
+
+const discoverExerciseSchema = z.object({
+  query: z
+    .object({
+      q: z.string().trim().max(120).optional(),
+    })
+    .optional()
+    .default({}),
+  body: z
+    .object({
+      query: z.string().trim().max(120).optional(),
+      name: z.string().trim().max(120).optional(),
+    })
+    .optional()
+    .default({}),
+});
+
+const bulkImportExercisesSchema = z.object({
+  body: z.object({
+    exercises: z.array(z.record(z.string(), z.unknown())).min(1, 'At least one exercise row is required').max(1000),
+  }),
 });
 
 const exerciseIdParamSchema = z.object({
@@ -87,4 +137,7 @@ module.exports = {
   queryExercisesSchema,
   exerciseIdParamSchema,
   createSubstitutionSchema,
+  smartSearchExercisesSchema,
+  discoverExerciseSchema,
+  bulkImportExercisesSchema,
 };

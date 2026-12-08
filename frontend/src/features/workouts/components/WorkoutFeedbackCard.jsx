@@ -85,13 +85,14 @@ export function WorkoutFeedbackCard({ workout, autoAnalyze = false }) {
   const aiVerdict = generatedVerdict || workout?.aiVerdict || '';
   const deterministicFeedback = buildDeterministicSessionFeedback(workout);
 
-  const requestAiVerdict = useCallback(async () => {
+  const requestAiVerdict = useCallback(async ({ forceRefresh = false, silent = false } = {}) => {
     if (!workout || workout.status !== 'COMPLETED' || loadingAi) return;
     setLoadingAi(true);
     setAiError('');
     try {
       const res = await workoutService.analyze({
         workoutId: workout._id,
+        forceRefresh,
         session: {
           _id: workout._id,
           title: workout.title,
@@ -110,7 +111,9 @@ export function WorkoutFeedbackCard({ workout, autoAnalyze = false }) {
         setGeneratedVerdict(verdict);
       }
     } catch (err) {
-      setAiError(err?.message || 'AI Coach unavailable; showing local breakdown.');
+      if (!(silent && (err?.status === 410 || err?.code === 'FEATURE_DEPRECATED'))) {
+        setAiError(err?.message || 'AI Coach unavailable; showing local breakdown.');
+      }
     } finally {
       setLoadingAi(false);
     }
@@ -124,7 +127,7 @@ export function WorkoutFeedbackCard({ workout, autoAnalyze = false }) {
     let cancelled = false;
     Promise.resolve().then(() => {
       if (!cancelled) {
-        requestAiVerdict();
+        requestAiVerdict({ silent: true });
       }
     });
     return () => {
@@ -161,7 +164,7 @@ export function WorkoutFeedbackCard({ workout, autoAnalyze = false }) {
         {workout?.status === 'COMPLETED' && !aiVerdict && (
           <button
             type="button"
-            onClick={requestAiVerdict}
+            onClick={() => requestAiVerdict()}
             disabled={loadingAi}
             className="min-h-[36px] px-3 py-1.5 rounded-lg bg-brand hover:bg-brand-hover disabled:opacity-60 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
           >
@@ -173,7 +176,7 @@ export function WorkoutFeedbackCard({ workout, autoAnalyze = false }) {
         {workout?.status === 'COMPLETED' && aiVerdict && (
           <button
             type="button"
-            onClick={requestAiVerdict}
+            onClick={() => requestAiVerdict({ forceRefresh: true })}
             disabled={loadingAi}
             title="Regenerate AI feedback"
             className="min-h-[34px] px-2.5 py-1 rounded-lg bg-surface-2 hover:bg-surface-3 border border-line text-ink-2 hover:text-ink text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors"

@@ -26,12 +26,48 @@ async function assertCompetitionReviewAccess(competition, reviewerId, reviewerRo
   }
 }
 
+function resolveEffectiveCompetitionStatus(competition, now = new Date()) {
+  if (!competition) return null;
+  if (competition.status === 'COMPLETED' || competition.status === 'ARCHIVED') {
+    return competition.status;
+  }
+  const startAt = competition.startAt ? new Date(competition.startAt) : null;
+  const endAt = competition.endAt ? new Date(competition.endAt) : null;
+  if (
+    competition.status === 'UPCOMING' &&
+    startAt &&
+    !Number.isNaN(startAt.getTime()) &&
+    now >= startAt &&
+    (!endAt || Number.isNaN(endAt.getTime()) || now < endAt)
+  ) {
+    return 'ACTIVE';
+  }
+  return competition.status;
+}
+
+async function syncCompetitionTimeWindowStatuses(now = new Date()) {
+  if (mongoose.connection.readyState !== 1 || typeof CompetitionModel.updateMany !== 'function') {
+    return;
+  }
+  await Promise.all([
+    CompetitionModel.updateMany(
+      { status: 'UPCOMING', startAt: { $lte: now }, endAt: { $gt: now } },
+      { $set: { status: 'ACTIVE' } }
+    ).catch(() => {}),
+    CompetitionModel.updateMany(
+      { status: { $in: ['UPCOMING', 'ACTIVE', 'FINALIZING'] }, endAt: { $lte: now } },
+      { $set: { status: 'COMPLETED' } }
+    ).catch(() => {}),
+  ]);
+}
+
 /**
  * Lists public competitions with filtering and pagination.
  */
-async function listCompetitions(query = {}) {
-  const { status, scoringMode } = query;
-  const filter = { isPrivate: false };
+async function listCompetitions(query = {}, options = {}) {
+  await syncCompetitionTimeWindowStatuses();
+  const { status, scoringMode, includePrivate } = query;
+  const filter = options.allowPrivate && includePrivate === 'true' ? {} : { isPrivate: false };
 
   if (typeof status === 'string' && status) filter.status = status;
   if (typeof scoringMode === 'string' && scoringMode) filter.scoringMode = scoringMode;
@@ -77,6 +113,14 @@ async function getCompetitionById(competitionId, userId) {
 
   if (!competition) {
     throw ApiError.notFound('Competition not found');
+  }
+
+  const effectiveStatus = resolveEffectiveCompetitionStatus(competition);
+  if (effectiveStatus && effectiveStatus !== competition.status) {
+    competition.status = effectiveStatus;
+    if (mongoose.connection.readyState === 1 && typeof CompetitionModel.updateOne === 'function') {
+      await CompetitionModel.updateOne({ _id: competitionId }, { $set: { status: effectiveStatus } }).catch(() => {});
+    }
   }
 
   let userParticipation = null;
@@ -126,6 +170,14 @@ async function joinCompetition(competitionId, userId, passcode) {
   const competition = await CompetitionModel.findById(competitionId);
   if (!competition) {
     throw ApiError.notFound('Competition not found');
+  }
+
+  const effectiveStatus = resolveEffectiveCompetitionStatus(competition);
+  if (effectiveStatus && effectiveStatus !== competition.status) {
+    competition.status = effectiveStatus;
+    if (mongoose.connection.readyState === 1 && typeof CompetitionModel.updateOne === 'function') {
+      await CompetitionModel.updateOne({ _id: competitionId }, { $set: { status: effectiveStatus } }).catch(() => {});
+    }
   }
 
   if (competition.status === 'COMPLETED' || competition.status === 'ARCHIVED') {
@@ -204,6 +256,13 @@ async function submitEntry(competitionId, userId, data) {
   ]);
 
   if (!competition) throw ApiError.notFound('Competition not found');
+  const effectiveStatus = resolveEffectiveCompetitionStatus(competition);
+  if (effectiveStatus && effectiveStatus !== competition.status) {
+    competition.status = effectiveStatus;
+    if (typeof competition.save === 'function') {
+      await competition.save().catch(() => {});
+    }
+  }
   if (competition.status !== 'ACTIVE') {
     throw ApiError.badRequest('Submissions are only accepted for active competitions.');
   }
@@ -360,9 +419,11 @@ async function getReviewQueue(competitionId, query = {}, options = {}) {
 
   await assertCompetitionReviewAccess(competition, options.reviewerId, options.reviewerRole);
 
-  const { status = 'PENDING_VERIFICATION', page = 1, limit = 20 } = query;
-  const skip = (Math.max(1, Number(page)) - 1) * Math.max(1, Number(limit));
-  const take = Math.min(50, Math.max(1, Number(limit)));
+  const { status = 'PENDING_VERIFICATION' } = query;
+  const { page: normalizedPage, limit: take, skip } = parsePagination(query, {
+    defaultLimit: 20,
+    maxLimit: 50,
+  });
 
   const filter = { competitionId };
   if (typeof status === 'string' && status) filter.status = status;
@@ -382,7 +443,7 @@ async function getReviewQueue(competitionId, query = {}, options = {}) {
     submissions,
     pagination: {
       total,
-      page: Number(page),
+      page: normalizedPage,
       limit: take,
       totalPages: Math.ceil(total / take),
       hasMore: skip + submissions.length < total,

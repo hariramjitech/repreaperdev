@@ -72,13 +72,7 @@ export const FoodsPage = () => {
       if (searchRef.current.trim()) params.search = searchRef.current.trim();
       if (selectedCategory) params.category = selectedCategory;
 
-      let res;
-      try {
-        res = await adminApi.getAdminFoods(params);
-      } catch {
-        // Fallback to public foods query if admin route is unavailable
-        res = await adminApi.getFoods(params);
-      }
+      const res = await adminApi.getAdminFoods(params);
 
       if (reqId !== requestCounterRef.current) return;
       const payload = res?.data || res;
@@ -190,22 +184,25 @@ export const FoodsPage = () => {
   };
 
   const [confirmDeleteFood, setConfirmDeleteFood] = useState(null);
+  const [confirmFoodError, setConfirmFoodError] = useState('');
   const [deletingFood, setDeletingFood] = useState(false);
 
   const handleDeleteFood = (food) => {
+    setConfirmFoodError('');
     setConfirmDeleteFood(food);
   };
 
   const confirmRemoveFood = async () => {
     if (!confirmDeleteFood) return;
     setDeletingFood(true);
+    setConfirmFoodError('');
     try {
       await adminApi.deleteFood(confirmDeleteFood._id);
       showToast(`Removed "${confirmDeleteFood.name}" from active catalog`);
       setConfirmDeleteFood(null);
       fetchFoods();
     } catch (err) {
-      setFetchError(err?.message || 'Failed to remove food item');
+      setConfirmFoodError(err?.message || 'Failed to remove food item');
     } finally {
       setDeletingFood(false);
     }
@@ -452,10 +449,11 @@ export const FoodsPage = () => {
 
                   <button
                     type="button"
+                    disabled={food.isPublished === false}
                     onClick={() => handleDeleteFood(food)}
-                    title="Unpublish"
+                    title={food.isPublished === false ? 'Already Draft' : 'Unpublish'}
                     aria-label={`Unpublish ${food.name}`}
-                    className="p-1.5 rounded-md hover:bg-red-950/50 text-zinc-400 hover:text-red-400 transition-colors cursor-pointer"
+                    className="p-1.5 rounded-md hover:bg-red-950/50 text-zinc-400 hover:text-red-400 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -662,9 +660,13 @@ export const FoodsPage = () => {
 
       <ConfirmDialog
         isOpen={Boolean(confirmDeleteFood)}
-        onClose={() => setConfirmDeleteFood(null)}
+        onClose={() => {
+          setConfirmFoodError('');
+          setConfirmDeleteFood(null);
+        }}
         onConfirm={confirmRemoveFood}
         isLoading={deletingFood}
+        error={confirmFoodError}
         title="Remove Food Item"
         description={`Unpublish and remove "${confirmDeleteFood?.name || ''}" from the active catalog?`}
         confirmLabel="Remove Food"

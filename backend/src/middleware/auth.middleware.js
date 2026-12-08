@@ -18,12 +18,19 @@ const clerkClient = hasAthleteClerkConfig
 const hasAdminClerkConfig = Boolean(
   config.ADMIN_CLERK_SECRET_KEY && config.ADMIN_CLERK_PUBLISHABLE_KEY
 );
-const adminClerkClient = hasAdminClerkConfig
-  ? createClerkClient({
-      secretKey: config.ADMIN_CLERK_SECRET_KEY,
-      publishableKey: config.ADMIN_CLERK_PUBLISHABLE_KEY,
-    })
-  : null;
+const isSameClerkApp =
+  hasAthleteClerkConfig &&
+  hasAdminClerkConfig &&
+  config.ADMIN_CLERK_SECRET_KEY === config.CLERK_SECRET_KEY &&
+  config.ADMIN_CLERK_PUBLISHABLE_KEY === config.CLERK_PUBLISHABLE_KEY;
+const adminClerkClient = isSameClerkApp
+  ? clerkClient
+  : hasAdminClerkConfig
+    ? createClerkClient({
+        secretKey: config.ADMIN_CLERK_SECRET_KEY,
+        publishableKey: config.ADMIN_CLERK_PUBLISHABLE_KEY,
+      })
+    : null;
 
 const getAuthorizedParties = (origin) => {
   if (!origin) return undefined;

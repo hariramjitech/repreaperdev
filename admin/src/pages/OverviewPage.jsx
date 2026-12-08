@@ -23,7 +23,7 @@ export const OverviewPage = () => {
     try {
       const [statsRes, exRes] = await Promise.allSettled([
         adminApi.getStats(),
-        adminApi.getExercises({ limit: 1 }),
+        adminApi.getAdminExercises({ limit: 1 }),
       ]);
 
       const failures = [];

@@ -326,6 +326,10 @@ export default function KineticGrid({
       }
     };
 
+    const motionQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    let reducedMotion = Boolean(motionQuery?.matches);
+    let pageHidden = document.hidden;
+
     setSize();
     window.addEventListener("resize", setSize);
 
@@ -334,6 +338,7 @@ export default function KineticGrid({
     };
 
     const onClick = (e: MouseEvent) => {
+      if (reducedMotion) return;
       ripplesRef.current.push({
         x: e.clientX,
         y: e.clientY,
@@ -343,7 +348,20 @@ export default function KineticGrid({
       });
     };
 
+    const scheduleNext = () => {
+      if (reducedMotion || pageHidden || rafRef.current) return;
+      rafRef.current = requestAnimationFrame(step);
+    };
+
+    const stopLoop = () => {
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = 0;
+      }
+    };
+
     const step = (now: number) => {
+      rafRef.current = 0;
       const m = mouseRef.current;
       const t = targetMouseRef.current;
 
@@ -351,20 +369,46 @@ export default function KineticGrid({
       m.y = lerpN(m.y, t.y, LERP_SPEED);
 
       draw(now);
-      rafRef.current = requestAnimationFrame(step);
+      scheduleNext();
+    };
+
+    const onVisibilityChange = () => {
+      pageHidden = document.hidden;
+      if (pageHidden) {
+        stopLoop();
+      } else {
+        scheduleNext();
+      }
+    };
+
+    const onMotionChange = (e: MediaQueryListEvent) => {
+      reducedMotion = e.matches;
+      if (reducedMotion) {
+        stopLoop();
+        draw(performance.now());
+      } else {
+        scheduleNext();
+      }
     };
 
     window.addEventListener("mousemove", onMouseMove);
     window.addEventListener("click", onClick);
-    rafRef.current = requestAnimationFrame(step);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    motionQuery?.addEventListener?.("change", onMotionChange);
+
+    if (reducedMotion) {
+      draw(performance.now());
+    } else {
+      scheduleNext();
+    }
 
     return () => {
       window.removeEventListener("resize", setSize);
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("click", onClick);
-      if (rafRef.current) {
-        cancelAnimationFrame(rafRef.current);
-      }
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      motionQuery?.removeEventListener?.("change", onMotionChange);
+      stopLoop();
     };
   }, [draw]);
 

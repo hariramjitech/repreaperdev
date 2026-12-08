@@ -9,6 +9,7 @@ export function EditFoodEntryModal({
   entry,
   mealPhases,
   isSaving,
+  error,
   onClose,
   onSave,
 }) {
@@ -114,6 +115,10 @@ export function EditFoodEntryModal({
         </div>
 
         <form onSubmit={handleSubmit} className="p-4 sm:p-5 overflow-y-auto space-y-4">
+          {error && (
+            <div className="p-3 rounded-lg rr-alert-danger text-xs">{error}</div>
+          )}
+
           <div className="space-y-1.5">
             <label htmlFor="edit-entry-phase" className="text-xs font-semibold text-ink-2 block">
               Meal

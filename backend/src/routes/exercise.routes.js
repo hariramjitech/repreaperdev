@@ -12,6 +12,9 @@ const {
   queryExercisesSchema,
   exerciseIdParamSchema,
   createSubstitutionSchema,
+  smartSearchExercisesSchema,
+  discoverExerciseSchema,
+  bulkImportExercisesSchema,
 } = require('../validators/exercise.validator');
 const exerciseController = require('../controllers/exercise.controller');
 const { publicSearchLimiter } = require('../middleware/rateLimit.middleware');
@@ -24,14 +27,15 @@ const router = express.Router();
 router.get('/', publicSearchLimiter, validate(queryExercisesSchema), exerciseController.listExercises);
 
 // GET & POST /api/v1/exercises/smart-search — AI smart search for exercises (Gemini + Heuristic)
-router.get('/smart-search', publicSearchLimiter, exerciseController.smartSearchExercises);
-router.post('/smart-search', publicSearchLimiter, exerciseController.smartSearchExercises);
+router.get('/smart-search', publicSearchLimiter, validate(smartSearchExercisesSchema), exerciseController.smartSearchExercises);
+router.post('/smart-search', publicSearchLimiter, validate(smartSearchExercisesSchema), exerciseController.smartSearchExercises);
 
 // POST /api/v1/exercises/discover — Gemini AI lookup & save to shared exercise catalogue
 router.post(
   '/discover',
   requireApiAuth,
   authenticateAndSyncUser,
+  validate(discoverExerciseSchema),
   exerciseController.discoverExercise
 );
 
@@ -64,6 +68,7 @@ router.post(
   requireApiAuth,
   authenticateAndSyncUser,
   requireRole(UserRoles.ADMIN, UserRoles.SUPER_ADMIN),
+  validate(bulkImportExercisesSchema),
   exerciseController.bulkImportExercises
 );
 

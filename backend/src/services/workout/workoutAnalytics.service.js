@@ -120,6 +120,7 @@ async function getProgressiveOverloadAnalytics(userId, query = {}) {
       const validSets = [];
 
       wEx.sets.forEach((s) => {
+        if (s.isCompleted === false || s.setType === 'WARMUP') return;
         const wKg = Number(s.weightKg) || 0;
         const reps = Number(s.repsCompleted) || 0;
         sessionVolume += wKg * reps;

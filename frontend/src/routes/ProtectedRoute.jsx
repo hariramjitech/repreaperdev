@@ -15,7 +15,13 @@ export const ProtectedRoute = ({ children, requiredRole = null }) => {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (requiredRole && role !== requiredRole && role !== 'ADMIN' && role !== 'SUPER_ADMIN') {
+  const hasAccess =
+    !requiredRole ||
+    role === 'SUPER_ADMIN' ||
+    role === requiredRole ||
+    (requiredRole !== 'SUPER_ADMIN' && role === 'ADMIN');
+
+  if (!hasAccess) {
     return <Navigate to="/dashboard" replace />;
   }
 

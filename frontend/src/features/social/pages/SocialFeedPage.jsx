@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { socialService } from '../../../services/api';
 import { useAuthContext } from '../../auth/context/useAuthContext';
 import { formatKg, formatDate } from '../../../utils/formatters';
@@ -47,13 +47,16 @@ export const SocialFeedPage = () => {
   const [isPostOpen, setIsPostOpen] = useState(false);
   const [postCaption, setPostCaption] = useState('');
   const [posting, setPosting] = useState(false);
+  const [postError, setPostError] = useState(null);
 
   // New Team Modal
   const [isTeamOpen, setIsTeamOpen] = useState(false);
   const [teamName, setTeamName] = useState('');
   const [teamDesc, setTeamDesc] = useState('');
   const [creatingTeam, setCreatingTeam] = useState(false);
+  const [teamError, setTeamError] = useState(null);
   const [teamActionId, setTeamActionId] = useState(null);
+  const [teamMembershipOverrides, setTeamMembershipOverrides] = useState({});
 
   // Safety Report Modal
   const [reportPostId, setReportPostId] = useState(null);
@@ -61,6 +64,14 @@ export const SocialFeedPage = () => {
   const [reportDetails, setReportDetails] = useState('');
   const [reporting, setReporting] = useState(false);
   const [reportNotice, setReportNotice] = useState(null);
+  const [reportError, setReportError] = useState(null);
+  const reportTimeoutRef = useRef(null);
+
+  useEffect(() => () => {
+    if (reportTimeoutRef.current) {
+      clearTimeout(reportTimeoutRef.current);
+    }
+  }, []);
 
   const fetchTeams = useCallback(async () => {
     try {
@@ -142,6 +153,7 @@ export const SocialFeedPage = () => {
 
     try {
       setPosting(true);
+      setPostError(null);
       await socialService.createPost({ caption: postCaption });
       setIsPostOpen(false);
       setPostCaption('');
@@ -152,7 +164,7 @@ export const SocialFeedPage = () => {
         setError(`Post published, but the feed could not be refreshed: ${err?.message || 'Unknown error'}`);
       }
     } catch (err) {
-      setError(err?.message || 'Unable to publish this post.');
+      setPostError(err?.message || 'Unable to publish this post.');
     } finally {
       setPosting(false);
     }
@@ -164,6 +176,7 @@ export const SocialFeedPage = () => {
 
     try {
       setReporting(true);
+      setReportError(null);
       await socialService.fileReport({
         targetType: 'POST',
         targetId: reportPostId,
@@ -171,13 +184,13 @@ export const SocialFeedPage = () => {
         details: reportDetails
       });
       setReportNotice('Report filed. Moderation team has received notification.');
-      setTimeout(() => {
+      reportTimeoutRef.current = setTimeout(() => {
         setReportNotice(null);
         setReportPostId(null);
         setReportDetails('');
       }, 1500);
     } catch (err) {
-      setError(err?.message || 'Unable to submit this report.');
+      setReportError(err?.message || 'Unable to submit this report.');
     } finally {
       setReporting(false);
     }
@@ -201,17 +214,22 @@ export const SocialFeedPage = () => {
     if (!teamName.trim()) return;
     try {
       setCreatingTeam(true);
+      setTeamError(null);
       setError(null);
-      await socialService.createTeam({
+      const createdRes = await socialService.createTeam({
         name: teamName.trim(),
         description: teamDesc.trim(),
       });
+      const createdTeam = createdRes?.data?.team || createdRes?.team || createdRes?.data;
+      if (createdTeam?._id) {
+        setTeamMembershipOverrides((prev) => ({ ...prev, [createdTeam._id]: true }));
+      }
       setIsTeamOpen(false);
       setTeamName('');
       setTeamDesc('');
       await fetchTeams();
     } catch (err) {
-      setError(err?.message || 'Unable to create team.');
+      setTeamError(err?.message || 'Unable to create team.');
     } finally {
       setCreatingTeam(false);
     }
@@ -222,9 +240,14 @@ export const SocialFeedPage = () => {
       setTeamActionId(teamId);
       setError(null);
       await socialService.joinTeam(teamId);
+      setTeamMembershipOverrides((prev) => ({ ...prev, [teamId]: true }));
       await fetchTeams();
     } catch (err) {
-      setError(err?.message || 'Unable to join team.');
+      const msg = err?.message || 'Unable to join team.';
+      if (/already a member/i.test(msg)) {
+        setTeamMembershipOverrides((prev) => ({ ...prev, [teamId]: true }));
+      }
+      setError(msg);
     } finally {
       setTeamActionId(null);
     }
@@ -235,9 +258,14 @@ export const SocialFeedPage = () => {
       setTeamActionId(teamId);
       setError(null);
       await socialService.leaveTeam(teamId);
+      setTeamMembershipOverrides((prev) => ({ ...prev, [teamId]: false }));
       await fetchTeams();
     } catch (err) {
-      setError(err?.message || 'Unable to leave team.');
+      const msg = err?.message || 'Unable to leave team.';
+      if (/not a member/i.test(msg)) {
+        setTeamMembershipOverrides((prev) => ({ ...prev, [teamId]: false }));
+      }
+      setError(msg);
     } finally {
       setTeamActionId(null);
     }
@@ -315,22 +343,26 @@ export const SocialFeedPage = () => {
                     </div>
                     {!isLeader && (
                       <div className="flex items-center gap-2 shrink-0">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          loading={teamActionId === team._id}
-                          onClick={() => handleJoinTeam(team._id)}
-                        >
-                          Join
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={teamActionId === team._id}
-                          onClick={() => handleLeaveTeam(team._id)}
-                        >
-                          Leave
-                        </Button>
+                        {teamMembershipOverrides[team._id] !== true && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            loading={teamActionId === team._id}
+                            onClick={() => handleJoinTeam(team._id)}
+                          >
+                            Join
+                          </Button>
+                        )}
+                        {teamMembershipOverrides[team._id] !== false && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={teamActionId === team._id}
+                            onClick={() => handleLeaveTeam(team._id)}
+                          >
+                            Leave
+                          </Button>
+                        )}
                       </div>
                     )}
                   </Card>
@@ -478,6 +510,10 @@ export const SocialFeedPage = () => {
             </div>
 
             <form onSubmit={handleCreatePost} className="space-y-4">
+              {postError && (
+                <div className="p-3 rr-alert-danger rounded-lg text-xs">{postError}</div>
+              )}
+
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-ink-2 block">
                   Post content *
@@ -485,6 +521,7 @@ export const SocialFeedPage = () => {
                 <textarea
                   required
                   rows={4}
+                  maxLength={1000}
                   placeholder="Share a milestone, PR, or workout update..."
                   value={postCaption}
                   onChange={(e) => setPostCaption(e.target.value)}
@@ -539,6 +576,10 @@ export const SocialFeedPage = () => {
             </div>
 
             <form onSubmit={handleCreateTeam} className="space-y-4">
+              {teamError && (
+                <div className="p-3 rr-alert-danger rounded-lg text-xs">{teamError}</div>
+              )}
+
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-ink-2 block">Team name *</label>
                 <input
@@ -557,6 +598,7 @@ export const SocialFeedPage = () => {
                 <label className="text-xs font-semibold text-ink-2 block">Description</label>
                 <textarea
                   rows={3}
+                  maxLength={500}
                   placeholder="Describe your training focus..."
                   value={teamDesc}
                   onChange={(e) => setTeamDesc(e.target.value)}
@@ -602,6 +644,10 @@ export const SocialFeedPage = () => {
             </div>
 
             <form onSubmit={handleFileReport} className="space-y-4">
+              {reportError && (
+                <div className="p-3 rr-alert-danger rounded-lg text-xs">{reportError}</div>
+              )}
+
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-ink-2 block">
                   Reason *
@@ -625,6 +671,7 @@ export const SocialFeedPage = () => {
                 </label>
                 <textarea
                   rows={3}
+                  maxLength={1000}
                   placeholder="Describe the issue for review..."
                   value={reportDetails}
                   onChange={(e) => setReportDetails(e.target.value)}

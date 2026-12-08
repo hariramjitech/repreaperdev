@@ -9,6 +9,7 @@ const validate = require('../middleware/validate.middleware');
 const nutritionController = require('../controllers/nutrition.controller');
 const {
   foodsQuerySchema,
+  smartSearchFoodsSchema,
   adminFoodsQuerySchema,
   createFoodSchema,
   updateFoodSchema,
@@ -53,8 +54,8 @@ router.delete(
 );
 
 router.get('/foods', validate(foodsQuerySchema), nutritionController.listFoods);
-router.get('/foods/smart-search', nutritionController.smartSearchFoods);
-router.post('/foods/smart-search', nutritionController.smartSearchFoods);
+router.get('/foods/smart-search', validate(smartSearchFoodsSchema), nutritionController.smartSearchFoods);
+router.post('/foods/smart-search', validate(smartSearchFoodsSchema), nutritionController.smartSearchFoods);
 router.get('/history', validate(historyQuerySchema), nutritionController.getNutritionHistory);
 router.post('/copy-day', validate(copyDaySchema), nutritionController.copyDayEntries);
 router.get('/daily', validate(dailyQuerySchema), nutritionController.getDailyLog);

@@ -10,8 +10,26 @@ export function SetRow({
   onRemoveSet,
   onStartRestTimer,
 }) {
+  const formatNumDraft = (val, isCompleted) =>
+    Number(val) === 0 && !isCompleted ? '' : String(val ?? '');
+
   const [showSteppers, setShowSteppers] = useState(false);
+  const [weightDraft, setWeightDraft] = useState(() => formatNumDraft(set.weightKg, set.isCompleted));
+  const [repsDraft, setRepsDraft] = useState(() => formatNumDraft(set.reps, set.isCompleted));
+  const focusedFieldRef = useRef(null);
   const stepperHideTimeout = useRef(null);
+
+  useEffect(() => {
+    if (focusedFieldRef.current !== 'weight') {
+      setWeightDraft(formatNumDraft(set.weightKg, set.isCompleted));
+    }
+  }, [set.weightKg, set.isCompleted]);
+
+  useEffect(() => {
+    if (focusedFieldRef.current !== 'reps') {
+      setRepsDraft(formatNumDraft(set.reps, set.isCompleted));
+    }
+  }, [set.reps, set.isCompleted]);
 
   useEffect(() => () => {
     if (stepperHideTimeout.current) {
@@ -20,13 +38,29 @@ export function SetRow({
   }, []);
 
   const handleWeightChange = (e) => {
-    const val = parseFloat(e.target.value) || 0;
-    onUpdateSet(exerciseIndex, setIndex, 'weightKg', Math.max(0, val));
+    const raw = e.target.value;
+    setWeightDraft(raw);
+    if (raw === '' || raw === '.' || raw === '-' || raw === '-.') {
+      onUpdateSet(exerciseIndex, setIndex, 'weightKg', 0);
+      return;
+    }
+    const parsed = parseFloat(raw);
+    if (Number.isFinite(parsed)) {
+      onUpdateSet(exerciseIndex, setIndex, 'weightKg', Math.max(0, parsed));
+    }
   };
 
   const handleRepsChange = (e) => {
-    const val = parseInt(e.target.value, 10) || 0;
-    onUpdateSet(exerciseIndex, setIndex, 'reps', Math.max(0, val));
+    const raw = e.target.value;
+    setRepsDraft(raw);
+    if (raw === '' || raw === '-') {
+      onUpdateSet(exerciseIndex, setIndex, 'reps', 0);
+      return;
+    }
+    const parsed = parseInt(raw, 10);
+    if (Number.isFinite(parsed)) {
+      onUpdateSet(exerciseIndex, setIndex, 'reps', Math.max(0, parsed));
+    }
   };
 
   const handleRpeChange = (e) => {
@@ -37,12 +71,14 @@ export function SetRow({
   const adjustWeight = (delta) => {
     const current = Number(set.weightKg) || 0;
     const next = Math.max(0, Math.round((current + delta) * 100) / 100);
+    setWeightDraft(formatNumDraft(next, set.isCompleted));
     onUpdateSet(exerciseIndex, setIndex, 'weightKg', next);
   };
 
   const adjustReps = (delta) => {
     const current = Number(set.reps) || 0;
     const next = Math.max(0, current + delta);
+    setRepsDraft(formatNumDraft(next, set.isCompleted));
     onUpdateSet(exerciseIndex, setIndex, 'reps', next);
   };
 
@@ -60,8 +96,14 @@ export function SetRow({
     if (match) {
       const w = parseFloat(match[1]);
       const r = parseInt(match[2], 10);
-      if (!isNaN(w)) onUpdateSet(exerciseIndex, setIndex, 'weightKg', w);
-      if (!isNaN(r)) onUpdateSet(exerciseIndex, setIndex, 'reps', r);
+      if (!isNaN(w)) {
+        setWeightDraft(formatNumDraft(w, set.isCompleted));
+        onUpdateSet(exerciseIndex, setIndex, 'weightKg', w);
+      }
+      if (!isNaN(r)) {
+        setRepsDraft(formatNumDraft(r, set.isCompleted));
+        onUpdateSet(exerciseIndex, setIndex, 'reps', r);
+      }
     }
   };
 
@@ -126,15 +168,18 @@ export function SetRow({
             step="0.5"
             min="0"
             aria-label="Weight in kilograms"
-            value={set.weightKg === 0 && !set.isCompleted ? '' : set.weightKg}
+            value={weightDraft}
             placeholder="0"
             onChange={handleWeightChange}
             onFocus={(e) => {
+              focusedFieldRef.current = 'weight';
               e.target.select();
               clearTimeout(stepperHideTimeout.current);
               setShowSteppers(true);
             }}
             onBlur={() => {
+              focusedFieldRef.current = null;
+              setWeightDraft(formatNumDraft(set.weightKg, set.isCompleted));
               stepperHideTimeout.current = setTimeout(() => setShowSteppers(false), 350);
             }}
             className="w-full h-11 px-1.5 sm:px-2 text-center text-base sm:text-lg font-bold tabular-nums rounded-lg border bg-input text-ink border-line-strong focus:border-brand focus:outline-none transition-colors"
@@ -148,15 +193,18 @@ export function SetRow({
             step="1"
             min="0"
             aria-label="Repetitions"
-            value={set.reps === 0 && !set.isCompleted ? '' : set.reps}
+            value={repsDraft}
             placeholder="0"
             onChange={handleRepsChange}
             onFocus={(e) => {
+              focusedFieldRef.current = 'reps';
               e.target.select();
               clearTimeout(stepperHideTimeout.current);
               setShowSteppers(true);
             }}
             onBlur={() => {
+              focusedFieldRef.current = null;
+              setRepsDraft(formatNumDraft(set.reps, set.isCompleted));
               stepperHideTimeout.current = setTimeout(() => setShowSteppers(false), 350);
             }}
             className="w-full h-11 px-1.5 sm:px-2 text-center text-base sm:text-lg font-bold tabular-nums rounded-lg border bg-input text-ink border-line-strong focus:border-brand focus:outline-none transition-colors"

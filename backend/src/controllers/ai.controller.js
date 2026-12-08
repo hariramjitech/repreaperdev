@@ -10,7 +10,7 @@ const {
 } = require('../services/gemini.service');
 
 const askReaperCoach = asyncHandler(async (req, res) => {
-  const { message } = req.body;
+  const { message } = req.validated?.body || req.body || {};
   if (!message || typeof message !== 'string' || message.trim().length === 0) {
     throw ApiError.badRequest('A question or message is required for the Reaper AI Coach');
   }
@@ -33,7 +33,7 @@ const askReaperCoach = asyncHandler(async (req, res) => {
 });
 
 const analyzeWorkout = asyncHandler(async (req, res) => {
-  const { session, workoutId } = req.body;
+  const { session, workoutId, forceRefresh } = req.validated?.body || req.body || {};
   if (!session && !workoutId) {
     throw ApiError.badRequest('Session payload or workoutId is required for workout analysis');
   }
@@ -45,7 +45,7 @@ const analyzeWorkout = asyncHandler(async (req, res) => {
       _id: resolvedWorkoutId,
       userId: req.user._id,
     });
-    if (targetWorkout?.aiVerdict) {
+    if (targetWorkout?.aiVerdict && !forceRefresh) {
       return ApiResponse.success(
         res,
         { verdict: targetWorkout.aiVerdict, cached: true },
@@ -54,9 +54,14 @@ const analyzeWorkout = asyncHandler(async (req, res) => {
     }
   }
 
+  const sessionInput = session || (targetWorkout?.toObject ? targetWorkout.toObject() : targetWorkout);
+  if (!sessionInput) {
+    throw ApiError.notFound('Workout session not found');
+  }
+
   const profile = await ProfileModel.findOne({ userId: req.user._id }).lean();
   const verdict = await analyzeWorkoutSession({
-    session: session || (targetWorkout?.toObject ? targetWorkout.toObject() : targetWorkout),
+    session: sessionInput,
     profile: profile || {},
   });
 

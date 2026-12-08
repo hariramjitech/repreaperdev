@@ -105,7 +105,7 @@ export const BattleArenaPage = () => {
     setLoading(true);
     setFetchError('');
     try {
-      const res = await adminApi.getCompetitions({ limit: 50 });
+      const res = await adminApi.getCompetitions({ limit: 50, includePrivate: true });
       if (res?.data) {
         setCompetitions(res.data.competitions || []);
       }
@@ -137,19 +137,31 @@ export const BattleArenaPage = () => {
 
     try {
       const rules = form.rulesInput.split('\n').map((r) => r.trim()).filter(Boolean);
-      const startIso = new Date(form.startAt).toISOString();
-      const endIso = new Date(form.endAt).toISOString();
-      if (new Date(endIso) <= new Date(startIso)) {
+      const startDate = new Date(form.startAt);
+      const endDate = new Date(form.endAt);
+      const regDate = form.registrationDeadline ? new Date(form.registrationDeadline) : endDate;
+      if (
+        !Number.isFinite(startDate.getTime()) ||
+        !Number.isFinite(endDate.getTime()) ||
+        !Number.isFinite(regDate.getTime())
+      ) {
+        setModalError('Please enter valid start, end, and registration deadline dates.');
+        setSubmitting(false);
+        return;
+      }
+      if (endDate <= startDate) {
         setModalError('End date must be after start date.');
         setSubmitting(false);
         return;
       }
-      const regIso = form.registrationDeadline ? new Date(form.registrationDeadline).toISOString() : endIso;
-      if (new Date(regIso) > new Date(endIso)) {
+      if (regDate > endDate) {
         setModalError('Registration deadline must be on or before the end date.');
         setSubmitting(false);
         return;
       }
+      const startIso = startDate.toISOString();
+      const endIso = endDate.toISOString();
+      const regIso = regDate.toISOString();
 
       const payload = {
         title: form.title.trim(),
@@ -175,22 +187,25 @@ export const BattleArenaPage = () => {
   };
 
   const [confirmDeleteComp, setConfirmDeleteComp] = useState(null);
+  const [confirmCompError, setConfirmCompError] = useState('');
   const [deletingComp, setDeletingComp] = useState(false);
 
   const handleDelete = (comp) => {
+    setConfirmCompError('');
     setConfirmDeleteComp(comp);
   };
 
   const confirmDeleteArena = async () => {
     if (!confirmDeleteComp) return;
     setDeletingComp(true);
+    setConfirmCompError('');
     try {
       await adminApi.deleteCompetition(confirmDeleteComp._id);
       showToast('Competition deleted.');
       setConfirmDeleteComp(null);
       fetchCompetitions();
     } catch (err) {
-      setFetchError(err?.message || 'Failed to delete competition.');
+      setConfirmCompError(err?.message || 'Failed to delete competition.');
     } finally {
       setDeletingComp(false);
     }
@@ -651,9 +666,13 @@ export const BattleArenaPage = () => {
 
       <ConfirmDialog
         isOpen={Boolean(confirmDeleteComp)}
-        onClose={() => setConfirmDeleteComp(null)}
+        onClose={() => {
+          setConfirmCompError('');
+          setConfirmDeleteComp(null);
+        }}
         onConfirm={confirmDeleteArena}
         isLoading={deletingComp}
+        error={confirmCompError}
         title="Delete Competition"
         description={`Delete competition "${confirmDeleteComp?.title || ''}"? This action cannot be undone.`}
         confirmLabel="Delete Competition"

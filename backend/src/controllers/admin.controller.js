@@ -119,7 +119,11 @@ const getSystemStatus = asyncHandler(async (req, res) => {
  */
 const exportUserDataDpdp = asyncHandler(async (req, res) => {
   const { userId } = req.params;
-  const result = await adminService.exportUserDataDpdp(userId);
+  const ipAddress = getClientIp(req);
+  const result = await adminService.exportUserDataDpdp(userId, {
+    actorId: req.user._id,
+    ipAddress,
+  });
   return ApiResponse.success(res, result, 'DPDP user archive generated');
 });
 
@@ -167,7 +171,9 @@ const deleteUser = asyncHandler(async (req, res) => {
   const { userId } = req.params;
   const { reason } = req.validated?.body || req.body || {};
   const ipAddress = getClientIp(req);
-  const result = await adminService.deleteUser(req.user._id, userId, reason, ipAddress);
+  const result = await adminService.deleteUser(req.user._id, userId, reason, ipAddress, {
+    actorRole: req.user.role,
+  });
   return ApiResponse.success(res, result, 'User and all associated records permanently deleted');
 });
 

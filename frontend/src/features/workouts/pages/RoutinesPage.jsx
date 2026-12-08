@@ -236,6 +236,7 @@ export const RoutinesPage = () => {
       </div>
 
       <CreateRoutineModal
+        key={c.isCreateOpen ? 'open' : 'closed'}
         isOpen={c.isCreateOpen}
         exercisesList={c.exercisesList}
         loadingExercises={c.loadingExercises}
@@ -250,7 +251,11 @@ export const RoutinesPage = () => {
           c.setSelectedExercises((prev) => prev.filter((item) => item.exerciseId !== exerciseId))
         }
         savingRoutine={c.savingRoutine}
-        onClose={() => c.setIsCreateOpen(false)}
+        error={c.error}
+        onClose={() => {
+          c.setError(null);
+          c.setIsCreateOpen(false);
+        }}
         onSubmitRoutine={c.handleSaveRoutine}
       />
 
@@ -271,7 +276,11 @@ export const RoutinesPage = () => {
         setEditDraft={c.setEditDraft}
         exercisesList={c.exercisesList}
         savingEdit={c.savingEdit}
-        onClose={() => c.setEditDraft(null)}
+        error={c.error}
+        onClose={() => {
+          c.setError(null);
+          c.setEditDraft(null);
+        }}
         onSave={c.handleSaveRoutineEdits}
         onUpdateDay={c.updateEditDay}
         onUpdateExercise={c.updateEditExercise}
