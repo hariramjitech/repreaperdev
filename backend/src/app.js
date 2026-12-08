@@ -43,7 +43,7 @@ app.use(
       // Allow requests with no origin (e.g. mobile apps, curl, server-to-server)
       if (!origin) return callback(null, true);
       if (allowedOrigins.has(origin)) return callback(null, true);
-      if (process.env.ALLOW_VERCEL_PREVIEW_ORIGINS === 'true' && vercelPreviewPattern.test(origin)) {
+      if (config.ALLOW_VERCEL_PREVIEW_ORIGINS && vercelPreviewPattern.test(origin)) {
         return callback(null, true);
       }
       if (config.NODE_ENV === 'development' && devOriginPattern.test(origin)) {
@@ -70,10 +70,24 @@ app.use(
 // Distributed / memory-backed rate limit protection (applies to webhooks too)
 app.use(config.API_PREFIX, apiLimiter);
 
+// Fail cleanly on serverless DB connection outages while keeping /health responsive
+app.use(config.API_PREFIX, (req, _res, next) => {
+  if (req.dbUnavailable && req.path !== '/health') {
+    return next(
+      ApiError.serviceUnavailable(
+        'Database service is temporarily unavailable.',
+        'SERVICE_UNAVAILABLE'
+      )
+    );
+  }
+  return next();
+});
+
 // Request Parsing & Compression
 app.use(compression());
 // Clerk webhooks require the raw request body for Svix signature verification.
 app.use(`${config.API_PREFIX}/webhooks`, webhookRoutes);
+app.use(`${config.API_PREFIX}/media/upload`, express.json({ limit: '15mb' }));
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(cookieParser());
@@ -86,12 +100,15 @@ function sanitizePlainValue(value) {
     }
     return value;
   }
-  if (value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
-    for (const key of Object.keys(value)) {
-      if (key.startsWith('$') || key.includes('.') || key === '__proto__' || key === 'constructor' || key === 'prototype') {
-        delete value[key];
-      } else {
-        value[key] = sanitizePlainValue(value[key]);
+  if (value && typeof value === 'object') {
+    const proto = Object.getPrototypeOf(value);
+    if (proto === Object.prototype || proto === null) {
+      for (const key of Object.keys(value)) {
+        if (key.startsWith('$') || key.includes('.') || key === '__proto__' || key === 'constructor' || key === 'prototype') {
+          delete value[key];
+        } else {
+          value[key] = sanitizePlainValue(value[key]);
+        }
       }
     }
   }
@@ -100,22 +117,17 @@ function sanitizePlainValue(value) {
 
 app.use((req, _res, next) => {
   if (req.body && typeof req.body === 'object') sanitizePlainValue(req.body);
-  if (req.query && typeof req.query === 'object') sanitizePlainValue(req.query);
+  if (req.query && typeof req.query === 'object') {
+    const sanitizedQuery = sanitizePlainValue({ ...req.query });
+    Object.defineProperty(req, 'query', {
+      value: sanitizedQuery,
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    });
+  }
   if (req.params && typeof req.params === 'object') sanitizePlainValue(req.params);
   next();
-});
-
-// Fail cleanly on serverless DB connection outages while keeping /health responsive
-app.use(config.API_PREFIX, (req, _res, next) => {
-  if (req.dbUnavailable && req.path !== '/health') {
-    return next(
-      ApiError.serviceUnavailable(
-        'Database service is temporarily unavailable.',
-        'SERVICE_UNAVAILABLE'
-      )
-    );
-  }
-  return next();
 });
 
 // Verify each portal's Clerk token with that portal's own Clerk application.

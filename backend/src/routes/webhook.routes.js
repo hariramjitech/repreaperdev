@@ -15,16 +15,24 @@ router.post(
   '/clerk',
   express.raw({ type: 'application/json' }),
   asyncHandler(async (req, res) => {
-    if (!config.CLERK_WEBHOOK_SIGNING_SECRET) {
+    const secrets = [
+      config.CLERK_WEBHOOK_SIGNING_SECRET,
+      config.ADMIN_CLERK_WEBHOOK_SIGNING_SECRET,
+    ].filter(Boolean);
+    if (secrets.length === 0) {
       throw ApiError.serviceUnavailable('Clerk webhook signing secret is not configured.');
     }
 
-    let evt;
-    try {
-      evt = await verifyWebhook(req, {
-        signingSecret: config.CLERK_WEBHOOK_SIGNING_SECRET,
-      });
-    } catch {
+    let evt = null;
+    for (const signingSecret of secrets) {
+      try {
+        evt = await verifyWebhook(req, { signingSecret });
+        break;
+      } catch {
+        // Try next configured signing secret (athlete vs admin Clerk app)
+      }
+    }
+    if (!evt) {
       throw ApiError.badRequest('Invalid Clerk webhook signature.');
     }
 
@@ -36,5 +44,9 @@ router.post(
     return res.json({ received: true, type: evt?.type || 'unknown' });
   })
 );
+
+router.use((req, _res, next) => {
+  next(ApiError.notFound(`Webhook route ${req.method} ${req.originalUrl} not found`));
+});
 
 module.exports = router;

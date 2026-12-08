@@ -4,6 +4,7 @@ const { ProfileModel } = require('../models/profile.model');
 const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 const config = require('../config/env');
+const cache = require('../utils/cache');
 
 const hasAthleteClerkConfig = Boolean(
   config.CLERK_SECRET_KEY && config.CLERK_PUBLISHABLE_KEY
@@ -329,18 +330,25 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
       totalXp: 0,
     });
   } else {
-    // Re-resolve Clerk identity details for existing records. Stored emails can
-    // be stale or missing, and bootstrap promotion must follow the live account.
-    try {
-      const clerkUser = await requestClerkClient.users.getUser(clerkId);
-      const primaryEmailAddress =
-        clerkUser.emailAddresses?.find((e) => e.id === clerkUser.primaryEmailAddressId) ||
-        clerkUser.emailAddresses?.[0];
-      if (primaryEmailAddress?.verification?.status === 'verified' && primaryEmailAddress.emailAddress) {
-        verifiedPrimaryEmail = primaryEmailAddress.emailAddress;
+    // Re-resolve Clerk identity details for existing records (cached briefly to avoid
+    // calling Clerk on every request while keeping bootstrap promotion live).
+    const emailCacheKey = `clerk:verified_email:${clerkProvider}:${clerkId}`;
+    const cachedEmail = await cache.getJson(emailCacheKey);
+    if (cachedEmail && typeof cachedEmail.email === 'string') {
+      verifiedPrimaryEmail = cachedEmail.email;
+    } else {
+      try {
+        const clerkUser = await requestClerkClient.users.getUser(clerkId);
+        const primaryEmailAddress =
+          clerkUser.emailAddresses?.find((e) => e.id === clerkUser.primaryEmailAddressId) ||
+          clerkUser.emailAddresses?.[0];
+        if (primaryEmailAddress?.verification?.status === 'verified' && primaryEmailAddress.emailAddress) {
+          verifiedPrimaryEmail = primaryEmailAddress.emailAddress;
+        }
+        await cache.setJson(emailCacheKey, { email: verifiedPrimaryEmail }, 300);
+      } catch (clerkErr) {
+        console.warn('[Auth Middleware] Clerk identity refresh note:', clerkErr.message);
       }
-    } catch (clerkErr) {
-      console.warn('[Auth Middleware] Clerk identity refresh note:', clerkErr.message);
     }
 
     // Update lastLoginAt asynchronously
@@ -349,10 +357,11 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
 
     // Ensure profile exists if somehow missing
     if (!profile) {
+      const fallbackName = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
       profile = await findOrCreateProfile({
         userId: user._id,
         clerkId,
-        displayName: `${user.firstName} ${user.lastName}`.trim() || `Reaper_${clerkId.slice(-6)}`,
+        displayName: fallbackName || `Reaper_${clerkId.slice(-6)}`,
         avatarUrl: user.imageUrl,
         reaperRank: 'TRAINEE',
         currentLevel: 1,
@@ -423,6 +432,7 @@ module.exports = {
   optionalAuthenticateUser,
   requireRole,
   clerkClient,
+  adminClerkClient,
   getClerkClientForRequest,
   findUserByClerkIdentity,
   linkClerkIdentity,

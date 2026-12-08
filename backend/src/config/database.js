@@ -66,6 +66,7 @@ function registerConnectionListeners() {
   });
 
   mongoose.connection.on('disconnected', () => {
+    connectPromise = null;
     console.warn('[Database] Disconnected from MongoDB.');
   });
 }
@@ -139,9 +140,7 @@ async function connectDatabase() {
 
       throw createFriendlyConnectionError(error);
     } finally {
-      if (mongoose.connection.readyState !== 1) {
-        connectPromise = null;
-      }
+      connectPromise = null;
     }
   })();
 
@@ -153,6 +152,7 @@ async function connectDatabase() {
  * @returns {Promise<void>}
  */
 async function disconnectDatabase() {
+  connectPromise = null;
   if (mongoose.connection.readyState === 0) {
     return;
   }

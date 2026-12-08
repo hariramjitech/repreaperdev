@@ -34,11 +34,29 @@ function createRedisRateLimitStore(prefix, windowMs) {
       }
       try {
         const namespacedKey = `rl:${prefix}:${key}`;
-        const hits = await client.incr(namespacedKey);
-        if (hits === 1) {
-          await client.expire(namespacedKey, windowSeconds);
+        let hits;
+        let ttl;
+        if (typeof client.eval === 'function') {
+          const lua = `
+            local c = redis.call('INCR', KEYS[1])
+            local t = redis.call('TTL', KEYS[1])
+            if c == 1 or t == -1 then
+              redis.call('EXPIRE', KEYS[1], ARGV[1])
+              t = tonumber(ARGV[1])
+            end
+            return {c, t}
+          `;
+          const res = await client.eval(lua, 1, namespacedKey, windowSeconds);
+          hits = Number(res?.[0]) || 1;
+          ttl = Number(res?.[1]) || windowSeconds;
+        } else {
+          hits = await client.incr(namespacedKey);
+          ttl = await client.ttl(namespacedKey);
+          if (hits === 1 || ttl === -1) {
+            await client.expire(namespacedKey, windowSeconds);
+            ttl = windowSeconds;
+          }
         }
-        const ttl = await client.ttl(namespacedKey);
         const resetTime = new Date(Date.now() + Math.max(1, ttl) * 1000);
         return { totalHits: hits, resetTime };
       } catch {
