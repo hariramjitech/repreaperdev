@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { adminApi } from '../services/api';
 import { Modal } from '../components/ui/Modal';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 
 const CATEGORIES = [
   { label: 'All Equipment', value: '' },
@@ -225,17 +226,28 @@ export const ExercisesPage = () => {
     }
   };
 
+  const [confirmDeleteEx, setConfirmDeleteEx] = useState(null);
+  const [deletingEx, setDeletingEx] = useState(false);
+
   // Delete Exercise
-  const handleDeleteExercise = async (ex) => {
-    const exName = ex.canonicalName || ex.name || 'this exercise';
-    if (!confirm(`Delete "${exName}" from catalog?`)) return;
+  const handleDeleteExercise = (ex) => {
+    setConfirmDeleteEx(ex);
+  };
+
+  const confirmDeleteExercise = async () => {
+    if (!confirmDeleteEx) return;
+    const exName = confirmDeleteEx.canonicalName || confirmDeleteEx.name || 'this exercise';
+    setDeletingEx(true);
     try {
-      await adminApi.deleteExercise(ex._id);
+      await adminApi.deleteExercise(confirmDeleteEx._id);
       showToast(`Deleted "${exName}"`);
+      setConfirmDeleteEx(null);
       const nextPage = exercises.length === 1 && pagination.page > 1 ? pagination.page - 1 : pagination.page;
       fetchExercises(nextPage);
     } catch (err) {
       setFetchError(err?.message || 'Failed to delete exercise');
+    } finally {
+      setDeletingEx(false);
     }
   };
 
@@ -892,6 +904,16 @@ export const ExercisesPage = () => {
           </div>
         </div>
       </Modal>
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmDeleteEx)}
+        onClose={() => setConfirmDeleteEx(null)}
+        onConfirm={confirmDeleteExercise}
+        isLoading={deletingEx}
+        title="Delete Exercise"
+        description={`Delete "${confirmDeleteEx?.canonicalName || confirmDeleteEx?.name || 'this exercise'}" from catalog?`}
+        confirmLabel="Delete Exercise"
+      />
     </div>
   );
 };

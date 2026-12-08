@@ -1,5 +1,5 @@
 const { z } = require('zod');
-const { ScoringModes, CompetitionStatuses } = require('../models/competition.model');
+const { ScoringModes } = require('../models/competition.model');
 const { safeHttpUrl } = require('../utils/urlValidator');
 
 const createCompetitionSchema = z.object({

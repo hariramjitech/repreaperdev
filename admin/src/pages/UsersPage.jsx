@@ -21,6 +21,7 @@ import { adminApi } from '../services/api';
 import { useAdminAuth } from '../context/useAdminAuth';
 import { RoleBadge, StatusBadge } from '../components/ui/Badge';
 import { Modal } from '../components/ui/Modal';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 
 export const UsersPage = () => {
   const { isSuperAdmin, dbUser } = useAdminAuth();
@@ -187,19 +188,30 @@ export const UsersPage = () => {
     }
   };
 
+  const [confirmStatusUser, setConfirmStatusUser] = useState(null);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+
   // 3. Status Toggle (Suspend / Activate)
-  const handleToggleStatus = async (user) => {
-    const nextStatus = user.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
-    if (!confirm(`Set ${user.email} status to ${nextStatus}?`)) return;
+  const handleToggleStatus = (user) => {
+    setConfirmStatusUser(user);
+  };
+
+  const confirmToggleUserStatus = async () => {
+    if (!confirmStatusUser) return;
+    const nextStatus = confirmStatusUser.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
+    setUpdatingStatus(true);
     try {
-      await adminApi.updateUserStatus(user._id, {
+      await adminApi.updateUserStatus(confirmStatusUser._id, {
         status: nextStatus,
         reason: `Status toggle to ${nextStatus}`,
       });
       showToast(`User set to ${nextStatus}`);
+      setConfirmStatusUser(null);
       fetchUsers(pagination.page);
     } catch (err) {
       setLoadError(err.message || 'Failed to update status');
+    } finally {
+      setUpdatingStatus(false);
     }
   };
 
@@ -992,6 +1004,19 @@ export const UsersPage = () => {
           </div>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmStatusUser)}
+        onClose={() => setConfirmStatusUser(null)}
+        onConfirm={confirmToggleUserStatus}
+        isLoading={updatingStatus}
+        variant={confirmStatusUser?.status === 'ACTIVE' ? 'danger' : 'warning'}
+        title={confirmStatusUser?.status === 'ACTIVE' ? 'Suspend User' : 'Activate User'}
+        description={`Set ${confirmStatusUser?.email || 'this user'} status to ${
+          confirmStatusUser?.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE'
+        }?`}
+        confirmLabel={confirmStatusUser?.status === 'ACTIVE' ? 'Suspend' : 'Activate'}
+      />
     </div>
   );
 };

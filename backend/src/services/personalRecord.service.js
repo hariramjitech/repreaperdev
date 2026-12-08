@@ -69,7 +69,7 @@ async function evaluateSessionPersonalRecords(userId, workoutSessionId, sets, se
       }), session);
 
       if (!existingMaxWeight || data.maxWeight > existingMaxWeight.value) {
-        const pr = await PersonalRecordModel.findOneAndUpdate(
+        await PersonalRecordModel.findOneAndUpdate(
           { userId, exerciseId: data.exerciseId, recordType: 'MAX_WEIGHT' },
           {
             exerciseName: data.exerciseName,

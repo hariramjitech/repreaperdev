@@ -1,5 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { queryKeys } from '../../../lib/queryKeys';
 import { workoutService } from '../../../services/api';
 import { formatKg, formatNumber } from '../../../utils/formatters';
 import OverloadCharts from '../components/OverloadCharts';
@@ -20,60 +22,28 @@ import {
 
 export default function ProgressiveOverloadPage() {
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [data, setData] = useState(null);
   const [selectedExerciseId, setSelectedExerciseId] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const fetchOverloadData = async (exerciseId = '') => {
-    setLoading(true);
-    setError('');
-    try {
+  const overloadQuery = useQuery({
+    queryKey: queryKeys.workouts.overload(selectedExerciseId || 'default'),
+    queryFn: async () => {
       const params = {};
-      if (exerciseId) params.exerciseId = exerciseId;
+      if (selectedExerciseId) params.exerciseId = selectedExerciseId;
       const res = await workoutService.getProgressiveOverload(params);
-      const payload = res?.data || res;
-      setData(payload);
-      if (payload?.selectedExercise?.exerciseId) {
-        setSelectedExerciseId(payload.selectedExercise.exerciseId);
-      }
-    } catch (err) {
-      console.error('[Progressive Overload Error]:', err);
-      setError(err?.message || 'Could not load strength progress.');
-    } finally {
-      setLoading(false);
-    }
-  };
+      return res?.data || res;
+    },
+    staleTime: 60 * 1000,
+    placeholderData: (prev) => prev,
+  });
 
-  useEffect(() => {
-    let active = true;
-    workoutService
-      .getProgressiveOverload({})
-      .then((res) => {
-        if (!active) return;
-        const payload = res?.data || res;
-        setData(payload);
-        if (payload?.selectedExercise?.exerciseId) {
-          setSelectedExerciseId(payload.selectedExercise.exerciseId);
-        }
-      })
-      .catch((err) => {
-        if (!active) return;
-        console.error('[Progressive Overload Error]:', err);
-        setError(err?.message || 'Could not load strength progress.');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+  const data = overloadQuery.data ?? null;
+  const loading = overloadQuery.isLoading;
+  const error = overloadQuery.error?.message || '';
+  const activeExerciseId = selectedExerciseId || data?.selectedExercise?.exerciseId || '';
 
   const handleSelectExercise = (exId) => {
     setSelectedExerciseId(exId);
-    fetchOverloadData(exId);
   };
 
   const filteredExercises = (data?.exercises || []).filter((ex) =>
@@ -177,7 +147,7 @@ export default function ProgressiveOverloadPage() {
               </label>
               <select
                 id="mobile-overload-select"
-                value={selectedExerciseId || selectedEx?.exerciseId || selectedEx?.exerciseName || ''}
+                value={activeExerciseId || selectedEx?.exerciseName || ''}
                 onChange={(e) => handleSelectExercise(e.target.value)}
                 className="w-full min-h-[42px] bg-input border border-line-strong rounded-lg px-3 text-sm text-ink focus:outline-none focus:border-brand"
               >
@@ -226,7 +196,7 @@ export default function ProgressiveOverloadPage() {
             ) : (
               <div className="space-y-1.5 max-h-[480px] overflow-y-auto pr-1">
                 {filteredExercises.map((ex) => {
-                  const isSelected = ex.exerciseId === selectedExerciseId || ex.exerciseName === selectedEx?.exerciseName;
+                  const isSelected = ex.exerciseId === activeExerciseId || ex.exerciseName === selectedEx?.exerciseName;
                   return (
                     <button
                       type="button"

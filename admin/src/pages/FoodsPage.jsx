@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { adminApi } from '../services/api';
 import { Modal } from '../components/ui/Modal';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 
 const FOOD_CATEGORIES = [
   { label: 'All Foods', value: '' },
@@ -188,14 +189,25 @@ export const FoodsPage = () => {
     }
   };
 
-  const handleDeleteFood = async (food) => {
-    if (!window.confirm(`Unpublish / remove "${food.name}" from catalog?`)) return;
+  const [confirmDeleteFood, setConfirmDeleteFood] = useState(null);
+  const [deletingFood, setDeletingFood] = useState(false);
+
+  const handleDeleteFood = (food) => {
+    setConfirmDeleteFood(food);
+  };
+
+  const confirmRemoveFood = async () => {
+    if (!confirmDeleteFood) return;
+    setDeletingFood(true);
     try {
-      await adminApi.deleteFood(food._id);
-      showToast(`Removed "${food.name}" from active catalog`);
+      await adminApi.deleteFood(confirmDeleteFood._id);
+      showToast(`Removed "${confirmDeleteFood.name}" from active catalog`);
+      setConfirmDeleteFood(null);
       fetchFoods();
     } catch (err) {
       setFetchError(err?.message || 'Failed to remove food item');
+    } finally {
+      setDeletingFood(false);
     }
   };
 
@@ -647,6 +659,16 @@ export const FoodsPage = () => {
           </form>
         </Modal>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmDeleteFood)}
+        onClose={() => setConfirmDeleteFood(null)}
+        onConfirm={confirmRemoveFood}
+        isLoading={deletingFood}
+        title="Remove Food Item"
+        description={`Unpublish and remove "${confirmDeleteFood?.name || ''}" from the active catalog?`}
+        confirmLabel="Remove Food"
+      />
     </div>
   );
 };

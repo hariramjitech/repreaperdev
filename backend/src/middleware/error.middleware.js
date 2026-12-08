@@ -1,7 +1,7 @@
 const ApiError = require('../utils/ApiError');
 const config = require('../config/env');
 
-const errorHandler = (err, req, res, next) => {
+const errorHandler = (err, req, res, _next) => {
   const safeErr = err && typeof err === 'object' ? err : {};
   let statusCode = safeErr.statusCode || safeErr.status || 500;
   let code = safeErr.code || 'INTERNAL_SERVER_ERROR';

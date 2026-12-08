@@ -156,9 +156,10 @@ describe('Backend Infrastructure & Security Hardening', () => {
       url: '/api/v1/health',
       headers: { 'X-Request-Id': 'req-test-corr-123' },
     });
-    assert.equal(healthRes.status, 200);
+    assert.equal(healthRes.status, 503);
     assert.equal(healthRes.headers['x-request-id'], 'req-test-corr-123');
-    assert.equal(healthRes.body.status, 'ONLINE');
+    assert.equal(healthRes.body.status, 'DEGRADED');
+    assert.equal(healthRes.body.database.status, 'DISCONNECTED');
     assert.equal(healthRes.body.requestId, 'req-test-corr-123');
 
     const aiRes = await invokeExpressApp(testApp, {

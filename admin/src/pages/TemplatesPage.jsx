@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { adminApi } from '../services/api';
 import { Modal } from '../components/ui/Modal';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 
 const SPLIT_TYPES = [
   'FULL_BODY',
@@ -144,14 +145,25 @@ export const TemplatesPage = () => {
     }
   };
 
-  const handleDeleteTemplate = async (tpl) => {
-    if (!window.confirm(`Unpublish / archive template "${tpl.name}"?`)) return;
+  const [confirmArchiveTpl, setConfirmArchiveTpl] = useState(null);
+  const [archivingTpl, setArchivingTpl] = useState(false);
+
+  const handleDeleteTemplate = (tpl) => {
+    setConfirmArchiveTpl(tpl);
+  };
+
+  const confirmArchiveTemplate = async () => {
+    if (!confirmArchiveTpl) return;
+    setArchivingTpl(true);
     try {
-      await adminApi.archiveTemplate(tpl._id);
-      showToast(`Archived template "${tpl.name}"`);
+      await adminApi.archiveTemplate(confirmArchiveTpl._id);
+      showToast(`Archived template "${confirmArchiveTpl.name}"`);
+      setConfirmArchiveTpl(null);
       fetchTemplates();
     } catch (err) {
       setFetchError(err?.message || 'Failed to archive template');
+    } finally {
+      setArchivingTpl(false);
     }
   };
 
@@ -491,6 +503,16 @@ export const TemplatesPage = () => {
           </form>
         </Modal>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmArchiveTpl)}
+        onClose={() => setConfirmArchiveTpl(null)}
+        onConfirm={confirmArchiveTemplate}
+        isLoading={archivingTpl}
+        title="Archive Template"
+        description={`Unpublish and archive template "${confirmArchiveTpl?.name || ''}"?`}
+        confirmLabel="Archive Template"
+      />
     </div>
   );
 };

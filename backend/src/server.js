@@ -9,6 +9,7 @@ let server;
 
 async function bootstrap() {
   try {
+    config.assertProductionEnv();
     await connectDatabase();
     getRedisClient();
 

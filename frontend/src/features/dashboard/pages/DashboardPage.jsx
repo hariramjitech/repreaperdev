@@ -1,5 +1,7 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../../../lib/queryKeys';
 import { useAuthContext } from '../../auth/context/useAuthContext';
 import { DAILY_BLOOD_CAP, DAILY_XP_CAP } from '../../../constants/progression';
 import {
@@ -15,6 +17,10 @@ import {
   AlertCircle,
   TrendingUp,
   Target,
+  Dumbbell,
+  Utensils,
+  BookOpen,
+  Play,
 } from 'lucide-react';
 import ConfirmModal from '../../../components/shared/ConfirmModal';
 import { StatCard } from '../../../components/ui';
@@ -99,79 +105,60 @@ export const DashboardPage = () => {
 
   const navigate = useNavigate();
   const toast = useToast();
+  const queryClient = useQueryClient();
 
-  const [quests, setQuests] = useState([]);
-  const [personalRecords, setPersonalRecords] = useState([]);
-  const [activeWorkout, setActiveWorkout] = useState(null);
-  const [progressionState, setProgressionState] = useState(null);
   const [rankModalTab, setRankModalTab] = useState(null);
-  const [isLoadingDashboard, setIsLoadingDashboard] = useState(true);
-  const [dashboardError, setDashboardError] = useState('');
-  const [dashboardReloadKey, setDashboardReloadKey] = useState(0);
   const [isClaimingRest, setIsClaimingRest] = useState(false);
   const [claimingQuestId, setClaimingQuestId] = useState(null);
   const [feedbackMessage, setFeedbackMessage] = useState(null);
   const [isDiscardConfirmOpen, setIsDiscardConfirmOpen] = useState(false);
   const [isDiscarding, setIsDiscarding] = useState(false);
-  const [nowMs, setNowMs] = useState(() => Date.now());
 
-  useEffect(() => {
-    let isMounted = true;
+  const dashboardQuery = useQuery({
+    queryKey: queryKeys.dashboard.overview(),
+    queryFn: async () => {
+      const [questRes, prRes, workoutRes, stateRes] = await Promise.allSettled([
+        questService.getDaily(),
+        progressionService.getRecords(),
+        workoutService.getActive(),
+        progressionService.getState(),
+      ]);
 
-    async function loadData() {
-      await Promise.resolve();
-      if (!isMounted) return;
-      setIsLoadingDashboard(true);
-      setDashboardError('');
-      try {
-        const [questRes, prRes, workoutRes, stateRes] = await Promise.allSettled([
-          questService.getDaily(),
-          progressionService.getRecords(),
-          workoutService.getActive(),
-          progressionService.getState(),
-        ]);
+      const failures = [];
+      const qList = questRes.value?.data?.quests || questRes.value?.quests;
+      const quests = questRes.status === 'fulfilled' && Array.isArray(qList) ? qList : [];
+      if (!(questRes.status === 'fulfilled' && Array.isArray(qList))) failures.push('daily goals');
 
-        if (isMounted) {
-          setNowMs(Date.now());
-          const failures = [];
-          const qList = questRes.value?.data?.quests || questRes.value?.quests;
-          if (questRes.status === 'fulfilled' && Array.isArray(qList)) {
-            setQuests(qList);
-          } else {
-            failures.push('daily goals');
-          }
-          const prList = prRes.value?.data?.records || prRes.value?.records;
-          if (prRes.status === 'fulfilled' && Array.isArray(prList)) {
-            setPersonalRecords(prList);
-          } else {
-            failures.push('personal records');
-          }
-          const wObj = workoutRes.value?.data?.workout || workoutRes.value?.workout;
-          if (workoutRes.status === 'fulfilled' && wObj) {
-            setActiveWorkout(wObj);
-          } else if (workoutRes.status === 'fulfilled') {
-            setActiveWorkout(null);
-          } else {
-            failures.push('active workout');
-          }
-          if (stateRes.status === 'fulfilled' && stateRes.value?.data) {
-            setProgressionState(stateRes.value.data);
-          }
-          if (failures.length) setDashboardError(`Some data could not be loaded: ${failures.join(', ')}.`);
-        }
-      } catch (err) {
-        if (isMounted) setDashboardError(err?.message || 'Dashboard data could not be loaded.');
-      } finally {
-        if (isMounted) setIsLoadingDashboard(false);
-      }
-    }
+      const prList = prRes.value?.data?.records || prRes.value?.records;
+      const personalRecords = prRes.status === 'fulfilled' && Array.isArray(prList) ? prList : [];
+      if (!(prRes.status === 'fulfilled' && Array.isArray(prList))) failures.push('personal records');
 
-    loadData();
+      const wObj = workoutRes.value?.data?.workout || workoutRes.value?.workout || null;
+      const activeWorkout = workoutRes.status === 'fulfilled' ? wObj : null;
+      if (workoutRes.status !== 'fulfilled') failures.push('active workout');
 
-    return () => {
-      isMounted = false;
-    };
-  }, [dashboardReloadKey]);
+      const progressionState = stateRes.status === 'fulfilled' && stateRes.value?.data ? stateRes.value.data : null;
+
+      return {
+        quests,
+        personalRecords,
+        activeWorkout,
+        progressionState,
+        errorText: failures.length ? `Some data could not be loaded: ${failures.join(', ')}.` : '',
+        fetchedAt: Date.now(),
+      };
+    },
+    staleTime: 30 * 1000,
+  });
+
+  const quests = dashboardQuery.data?.quests ?? [];
+  const personalRecords = dashboardQuery.data?.personalRecords ?? [];
+  const activeWorkout = dashboardQuery.data?.activeWorkout ?? null;
+  const progressionState = dashboardQuery.data?.progressionState ?? null;
+  const nowMs = dashboardQuery.data?.fetchedAt ?? 0;
+  const isLoadingDashboard = dashboardQuery.isLoading;
+  const dashboardError =
+    dashboardQuery.error?.message || dashboardQuery.data?.errorText || '';
 
   const handleClaimRest = async () => {
     setIsClaimingRest(true);
@@ -184,8 +171,10 @@ export const DashboardPage = () => {
         text: msg,
       });
       toast.success(msg);
-      await refetchProfile();
-      progressionService.getState().then((s) => s?.data && setProgressionState(s.data)).catch(() => {});
+      await Promise.allSettled([
+        refetchProfile(),
+        queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() }),
+      ]);
     } catch (err) {
       setFeedbackMessage({
         type: 'ERROR',
@@ -207,17 +196,10 @@ export const DashboardPage = () => {
         text: msg,
       });
       toast.success(msg);
-      const [updatedQuests, stateRes] = await Promise.allSettled([
-        questService.getDaily(),
-        progressionService.getState(),
+      await Promise.allSettled([
+        refetchProfile(),
+        queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() }),
       ]);
-      if (updatedQuests.status === 'fulfilled' && updatedQuests.value?.data?.quests) {
-        setQuests(updatedQuests.value.data.quests);
-      }
-      if (stateRes.status === 'fulfilled' && stateRes.value?.data) {
-        setProgressionState(stateRes.value.data);
-      }
-      await refetchProfile();
     } catch (err) {
       setFeedbackMessage({
         type: 'ERROR',
@@ -258,7 +240,9 @@ export const DashboardPage = () => {
     setIsDiscarding(true);
     try {
       await workoutService.delete(activeWorkout._id);
-      setActiveWorkout(null);
+      queryClient.setQueryData(queryKeys.dashboard.overview(), (prev) =>
+        prev ? { ...prev, activeWorkout: null } : prev
+      );
       setIsDiscardConfirmOpen(false);
       if (refetchProfile) refetchProfile();
     } catch (err) {
@@ -288,11 +272,11 @@ export const DashboardPage = () => {
             <span>{dashboardError}</span>
             <button
               type="button"
-              onClick={() => setDashboardReloadKey((key) => key + 1)}
-              disabled={isLoadingDashboard}
+              onClick={() => dashboardQuery.refetch()}
+              disabled={dashboardQuery.isFetching}
               className="min-h-[38px] rounded-lg bg-surface border border-line px-4 py-1.5 text-xs font-semibold text-ink hover:bg-surface-2 disabled:opacity-50 cursor-pointer shrink-0"
             >
-              {isLoadingDashboard ? 'Retrying…' : 'Retry'}
+              {dashboardQuery.isFetching ? 'Retrying…' : 'Retry'}
             </button>
           </div>
         )}
@@ -358,6 +342,70 @@ export const DashboardPage = () => {
           onRequestDiscard={() => setIsDiscardConfirmOpen(true)}
           onOpenRankModal={(tab) => setRankModalTab(tab || 'LADDER')}
         />
+
+        {/* Express 1-Tap Quick Actions */}
+        <section aria-label="Quick actions" className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+          <button
+            type="button"
+            onClick={
+              activeWorkout
+                ? () => navigate(`/workouts/active?id=${activeWorkout._id}`)
+                : handleStartWorkout
+            }
+            className="flex items-center gap-3 p-3.5 rounded-xl bg-surface hover:bg-surface-2 border border-line hover:border-brand/50 transition-all text-left cursor-pointer group"
+          >
+            <div className="w-9 h-9 rounded-lg bg-[var(--accent-soft)] text-brand flex items-center justify-center shrink-0">
+              {activeWorkout ? <Play className="w-4 h-4 fill-current" /> : <Dumbbell className="w-4 h-4" />}
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-ink truncate group-hover:text-brand-ink transition-colors">
+                {activeWorkout ? 'Resume Session' : 'Start Workout'}
+              </p>
+              <p className="text-[11px] text-muted truncate">
+                {activeWorkout ? 'Jump back in' : 'Empty or routine'}
+              </p>
+            </div>
+          </button>
+
+          <Link
+            to="/nutrition"
+            className="flex items-center gap-3 p-3.5 rounded-xl bg-surface hover:bg-surface-2 border border-line hover:border-line-strong transition-all group"
+          >
+            <div className="w-9 h-9 rounded-lg bg-surface-2 text-ink-2 group-hover:text-ink flex items-center justify-center shrink-0">
+              <Utensils className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-ink truncate">Log Meal</p>
+              <p className="text-[11px] text-muted truncate">Macros &amp; water</p>
+            </div>
+          </Link>
+
+          <Link
+            to="/overload"
+            className="flex items-center gap-3 p-3.5 rounded-xl bg-surface hover:bg-surface-2 border border-line hover:border-line-strong transition-all group"
+          >
+            <div className="w-9 h-9 rounded-lg bg-surface-2 text-ink-2 group-hover:text-ink flex items-center justify-center shrink-0">
+              <TrendingUp className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-ink truncate">Overload</p>
+              <p className="text-[11px] text-muted truncate">1RM &amp; volume</p>
+            </div>
+          </Link>
+
+          <Link
+            to="/exercises"
+            className="flex items-center gap-3 p-3.5 rounded-xl bg-surface hover:bg-surface-2 border border-line hover:border-line-strong transition-all group"
+          >
+            <div className="w-9 h-9 rounded-lg bg-surface-2 text-ink-2 group-hover:text-ink flex items-center justify-center shrink-0">
+              <BookOpen className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-ink truncate">Exercises</p>
+              <p className="text-[11px] text-muted truncate">Form &amp; muscles</p>
+            </div>
+          </Link>
+        </section>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">
           <button

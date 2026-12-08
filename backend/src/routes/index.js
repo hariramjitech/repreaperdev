@@ -22,12 +22,16 @@ const router = express.Router();
 // Health Check
 router.get('/health', (req, res) => {
   const mongoose = require('mongoose');
-  res.json({
-    status: 'ONLINE',
+  const dbConnected = mongoose.connection.readyState === 1;
+  res.status(dbConnected ? 200 : 503).json({
+    status: dbConnected ? 'ONLINE' : 'DEGRADED',
     uptime: Math.floor(process.uptime()),
     requestId: req.requestId || null,
     database: {
-      status: mongoose.connection.readyState === 1 ? 'CONNECTED' : 'DISCONNECTED',
+      status: dbConnected ? 'CONNECTED' : 'DISCONNECTED',
+    },
+    redis: {
+      status: config.REDIS_URL ? 'CONFIGURED' : 'DISABLED',
     },
   });
 });

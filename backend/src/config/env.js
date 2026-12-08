@@ -125,4 +125,15 @@ if (missingVars.length > 0 && nodeEnv !== 'test') {
   console.warn(`[Config Warning] Missing environment variables: ${missingVars.join(', ')}`);
 }
 
+/**
+ * Throws if critical production environment variables are missing.
+ */
+function assertProductionEnv() {
+  if (config.NODE_ENV === 'production' && missingVars.length > 0) {
+    throw new Error(`Missing required production environment variables: ${missingVars.join(', ')}`);
+  }
+}
+
+config.assertProductionEnv = assertProductionEnv;
+
 module.exports = config;

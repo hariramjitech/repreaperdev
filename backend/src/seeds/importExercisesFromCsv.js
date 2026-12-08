@@ -17,7 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const mongoose = require('mongoose');
 const config = require('../config/env');
-const { ExerciseModel, MovementPatterns, EquipmentTypes, SkillLevels } = require('../models/exercise.model');
+const { ExerciseModel } = require('../models/exercise.model');
 
 // Normalizers
 function normalizeEquipment(raw = '') {

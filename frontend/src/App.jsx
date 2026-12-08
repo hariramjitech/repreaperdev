@@ -1,38 +1,43 @@
-import React from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Navbar from './components/layout/Navbar';
 import MobileBottomNav from './components/layout/MobileBottomNav';
 import ErrorBoundary from './components/shared/ErrorBoundary';
+import BrandLoadingScreen from './components/shared/BrandLoadingScreen';
 import ToastContainer from './components/shared/ToastContainer';
 import { useAuthContext } from './features/auth/context/useAuthContext';
-import LandingPage from './features/landing/pages/LandingPage';
-import LoginPage from './features/auth/pages/LoginPage';
-import RegisterPage from './features/auth/pages/RegisterPage';
-import ForgotPasswordPage from './features/auth/pages/ForgotPasswordPage';
-import OnboardingPage from './features/onboarding/pages/OnboardingPage';
-import DashboardPage from './features/dashboard/pages/DashboardPage';
-import RoutinesPage from './features/workouts/pages/RoutinesPage';
-import ActiveWorkoutPage from './features/workouts/pages/ActiveWorkoutPage';
-import WorkoutSummaryPage from './features/workouts/pages/WorkoutSummaryPage';
-import ExerciseCatalogPage from './features/exercises/pages/ExerciseCatalogPage';
-import NutritionPage from './features/nutrition/pages/NutritionPage';
-import CatalogManagementPage from './features/admin/pages/CatalogManagementPage';
-import CompetitionsPage from './features/competitions/pages/CompetitionsPage';
-import CompetitionDetailsPage from './features/competitions/pages/CompetitionDetailsPage';
-import LeaderboardPage from './features/leaderboard/pages/LeaderboardPage';
-import SocialFeedPage from './features/social/pages/SocialFeedPage';
-import ProfilePage from './features/profile/pages/ProfilePage';
-import ProgressiveOverloadPage from './features/workouts/pages/ProgressiveOverloadPage';
-import NutritionAnalyticsPage from './features/nutrition/pages/NutritionAnalyticsPage';
-import TermsPage from './features/legal/pages/TermsPage';
-import PrivacyPage from './features/legal/pages/PrivacyPage';
-import AboutPage from './features/legal/pages/AboutPage';
 import ProtectedRoute from './routes/ProtectedRoute';
 import PublicOnlyRoute from './routes/PublicOnlyRoute';
+
+const LandingPage = lazy(() => import('./features/landing/pages/LandingPage'));
+const LoginPage = lazy(() => import('./features/auth/pages/LoginPage'));
+const RegisterPage = lazy(() => import('./features/auth/pages/RegisterPage'));
+const ForgotPasswordPage = lazy(() => import('./features/auth/pages/ForgotPasswordPage'));
+const OnboardingPage = lazy(() => import('./features/onboarding/pages/OnboardingPage'));
+const DashboardPage = lazy(() => import('./features/dashboard/pages/DashboardPage'));
+const RoutinesPage = lazy(() => import('./features/workouts/pages/RoutinesPage'));
+const ActiveWorkoutPage = lazy(() => import('./features/workouts/pages/ActiveWorkoutPage'));
+const WorkoutSummaryPage = lazy(() => import('./features/workouts/pages/WorkoutSummaryPage'));
+const ExerciseCatalogPage = lazy(() => import('./features/exercises/pages/ExerciseCatalogPage'));
+const NutritionPage = lazy(() => import('./features/nutrition/pages/NutritionPage'));
+const CatalogManagementPage = lazy(() => import('./features/admin/pages/CatalogManagementPage'));
+const CompetitionsPage = lazy(() => import('./features/competitions/pages/CompetitionsPage'));
+const CompetitionDetailsPage = lazy(() => import('./features/competitions/pages/CompetitionDetailsPage'));
+const SocialFeedPage = lazy(() => import('./features/social/pages/SocialFeedPage'));
+const ProfilePage = lazy(() => import('./features/profile/pages/ProfilePage'));
+const ProgressiveOverloadPage = lazy(() => import('./features/workouts/pages/ProgressiveOverloadPage'));
+const NutritionAnalyticsPage = lazy(() => import('./features/nutrition/pages/NutritionAnalyticsPage'));
+const TermsPage = lazy(() => import('./features/legal/pages/TermsPage'));
+const PrivacyPage = lazy(() => import('./features/legal/pages/PrivacyPage'));
+const AboutPage = lazy(() => import('./features/legal/pages/AboutPage'));
 
 export function App() {
   const { isSignedIn } = useAuthContext();
   const location = useLocation();
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [location.pathname]);
   const noSidebarRoutes = ['/', '/login', '/register', '/forgot-password', '/onboarding', '/terms', '/privacy-policy', '/about'];
   const showSidebar = isSignedIn && !noSidebarRoutes.some((r) => (r === '/' ? location.pathname === '/' : location.pathname.startsWith(r)));
 
@@ -48,7 +53,8 @@ export function App() {
         <Navbar />
         <main id="main-content" tabIndex={-1} className={`flex-1 outline-none w-full min-w-0 ${showSidebar ? 'lg:pl-64' : ''}`}>
           <ErrorBoundary>
-            <Routes>
+            <Suspense fallback={<BrandLoadingScreen />}>
+              <Routes>
           {/* Public Landing Page */}
           <Route path="/" element={<LandingPage />} />
           <Route path="/terms" element={<TermsPage />} />
@@ -193,15 +199,8 @@ export function App() {
             }
           />
 
-          {/* Protected Leaderboard */}
-          <Route
-            path="/leaderboards"
-            element={
-              <ProtectedRoute>
-                <LeaderboardPage />
-              </ProtectedRoute>
-            }
-          />
+          {/* Protected Leaderboard -> unified inside Competitions */}
+          <Route path="/leaderboards" element={<Navigate to="/competitions?tab=leaderboards" replace />} />
 
           {/* Protected Social Feed */}
           <Route
@@ -233,8 +232,9 @@ export function App() {
 
           {/* Catch-all redirect */}
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </ErrorBoundary>
+              </Routes>
+            </Suspense>
+          </ErrorBoundary>
     </main>
     <MobileBottomNav />
     </div>

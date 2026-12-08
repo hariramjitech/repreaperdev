@@ -82,7 +82,7 @@ async function callGeminiApi(prompt, systemInstruction = REAPER_SYSTEM_INSTRUCTI
 /**
  * Grim Reaper AI Coach: Answers questions and form advice
  */
-async function getReaperCoachAdvice({ message, profile = {}, context = {} }) {
+async function getReaperCoachAdvice({ message, profile = {}, context: _context = {} }) {
   const rank = profile.reaperRank || 'TRAINEE';
   const level = profile.currentLevel || 1;
   const isBlood = profile.isXpMaxed || false;

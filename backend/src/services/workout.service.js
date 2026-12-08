@@ -241,7 +241,7 @@ async function completeWorkoutInTransaction(workoutId, userId, data, session) {
 
   if (workout.status === 'COMPLETED') {
     return {
-      ...(workout.completionResult || {}),
+      ...workout.completionResult,
       workout: formatSession(workout),
       isAlreadyCompleted: true,
       message: workout.completionResult?.message || 'Workout already finalized.',
@@ -607,7 +607,6 @@ async function applyCompletedWorkoutEditInTransaction(workout, userId, mongoSess
     } else if (decreaseDiff > 0) {
       const profile = await bindSession(ProfileModel.findOne({ userId }), mongoSession);
       if (profile) {
-        const isProfileMaxed = profile.isXpMaxed || (profile.totalXp || 0) >= MAX_XP;
         let remainingToRevert = decreaseDiff;
 
         let paragonDelta = 0;

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { adminApi } from '../services/api';
 import { Modal } from '../components/ui/Modal';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { StatusBadge } from '../components/ui/Badge';
 
 const SCORING_MODES = [
@@ -173,14 +174,25 @@ export const BattleArenaPage = () => {
     }
   };
 
-  const handleDelete = async (comp) => {
-    if (!confirm(`Delete Battle Arena "${comp.title}"?`)) return;
+  const [confirmDeleteComp, setConfirmDeleteComp] = useState(null);
+  const [deletingComp, setDeletingComp] = useState(false);
+
+  const handleDelete = (comp) => {
+    setConfirmDeleteComp(comp);
+  };
+
+  const confirmDeleteArena = async () => {
+    if (!confirmDeleteComp) return;
+    setDeletingComp(true);
     try {
-      await adminApi.deleteCompetition(comp._id);
-      showToast(`Arena deleted`);
+      await adminApi.deleteCompetition(confirmDeleteComp._id);
+      showToast('Arena deleted');
+      setConfirmDeleteComp(null);
       fetchCompetitions();
     } catch (err) {
       setFetchError(err?.message || 'Failed to delete arena');
+    } finally {
+      setDeletingComp(false);
     }
   };
 
@@ -636,6 +648,16 @@ export const BattleArenaPage = () => {
           )}
         </div>
       </Modal>
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmDeleteComp)}
+        onClose={() => setConfirmDeleteComp(null)}
+        onConfirm={confirmDeleteArena}
+        isLoading={deletingComp}
+        title="Delete Battle Arena"
+        description={`Delete Battle Arena "${confirmDeleteComp?.title || ''}"? This action cannot be undone.`}
+        confirmLabel="Delete Arena"
+      />
     </div>
   );
 };

@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import { UserButton } from '@clerk/react';
 import { useAuthContext } from '../../features/auth/context/useAuthContext';
 import NotificationBell from './NotificationBell';
+import QuickJumpPalette from './QuickJumpPalette';
 import ThemeToggle from '../shared/ThemeToggle';
 import BrandLogo from '../shared/BrandLogo';
 import { formatRankLabel } from '../../constants/progression';
@@ -21,6 +23,7 @@ import {
   ChevronRight,
   Trophy,
   Award,
+  Search,
 } from 'lucide-react';
 
 function SidebarLink({ path, icon: Icon, label, active, onSelect }) {
@@ -28,6 +31,7 @@ function SidebarLink({ path, icon: Icon, label, active, onSelect }) {
     <Link
       to={path}
       onClick={onSelect}
+      aria-current={active ? 'page' : undefined}
       className={`relative flex items-center gap-3 min-h-[40px] px-3 py-2 rounded-lg text-sm transition-all ${
         active
           ? 'bg-[var(--accent-soft)] text-ink font-semibold border border-[var(--accent-border)]'
@@ -58,6 +62,19 @@ export const Navbar = () => {
   const { isSignedIn, rank, level, signOut, profile, role } = useAuthContext();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [quickJumpOpen, setQuickJumpOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isSignedIn) return;
+    const onGlobalKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setQuickJumpOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onGlobalKeyDown);
+    return () => window.removeEventListener('keydown', onGlobalKeyDown);
+  }, [isSignedIn]);
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -80,14 +97,23 @@ export const Navbar = () => {
   const useSidebar = isSignedIn && !isPublicOrLanding;
 
   const trainingLinks = [
-    { label: 'Dashboard',    path: '/dashboard',    icon: Flame },
-    { label: 'Workouts',     path: '/workouts',     icon: Dumbbell },
-    { label: 'Progress',     path: '/overload',     icon: TrendingUp },
-    { label: 'Nutrition',    path: '/nutrition',    icon: Utensils },
-    { label: 'Exercises',    path: '/exercises',    icon: BookOpen },
+    { label: 'Dashboard', path: '/dashboard', icon: Flame },
+    { label: 'Workouts',  path: '/workouts',  icon: Dumbbell },
+    { label: 'Nutrition', path: '/nutrition', icon: Utensils },
+    { label: 'Exercises', path: '/exercises', icon: BookOpen },
+  ];
+
+  const competeLinks = [
     { label: 'Competitions', path: '/competitions', icon: Trophy },
-    { label: 'Leaderboards', path: '/leaderboards', icon: Award },
+    { label: 'Progress',     path: '/overload',     icon: TrendingUp },
     { label: 'Community',    path: '/feed',         icon: MessageSquare },
+  ];
+
+  const mobileMoreLinks = [
+    { label: 'Exercises',    path: '/exercises',                   icon: BookOpen },
+    { label: 'Leaderboards', path: '/competitions?tab=leaderboards', icon: Award },
+    { label: 'Progress',     path: '/overload',                    icon: TrendingUp },
+    { label: 'Community',    path: '/feed',                        icon: MessageSquare },
   ];
 
   const isActive = (path) => {
@@ -132,11 +158,41 @@ export const Navbar = () => {
             </div>
           </div>
 
-          <nav aria-label="Sidebar navigation" className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
+          <div className="px-3 pt-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => setQuickJumpOpen(true)}
+              className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-surface-2/70 hover:bg-surface-2 border border-line text-xs text-muted hover:text-ink transition-colors cursor-pointer"
+            >
+              <span className="flex items-center gap-2">
+                <Search className="w-3.5 h-3.5" />
+                <span>Quick jump…</span>
+              </span>
+              <kbd className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-surface border border-line text-muted">
+                ⌘K
+              </kbd>
+            </button>
+          </div>
+
+          <nav aria-label="Sidebar navigation" className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
             <div>
               <GroupLabel>Training</GroupLabel>
               <div className="space-y-0.5">
                 {trainingLinks.map((l) => (
+                  <SidebarLink
+                    key={l.path}
+                    {...l}
+                    active={isActive(l.path)}
+                    onSelect={closeMobileMenu}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <GroupLabel>Compete &amp; Track</GroupLabel>
+              <div className="space-y-0.5">
+                {competeLinks.map((l) => (
                   <SidebarLink
                     key={l.path}
                     {...l}
@@ -206,6 +262,16 @@ export const Navbar = () => {
             </Link>
 
             <div className="flex items-center gap-2">
+              {isSignedIn && (
+                <button
+                  type="button"
+                  onClick={() => setQuickJumpOpen(true)}
+                  aria-label="Quick jump"
+                  className="p-2 rounded-lg text-ink-2 hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer"
+                >
+                  <Search className="w-4 h-4" />
+                </button>
+              )}
               <ThemeToggle />
               {isSignedIn && <NotificationBell />}
 
@@ -240,77 +306,91 @@ export const Navbar = () => {
             </div>
           </div>
 
-          {isSignedIn && mobileMenuOpen && (
-            <div className="border-t border-line bg-surface px-4 py-4 space-y-1 max-h-[80dvh] overflow-y-auto">
-              <Link
-                to="/profile"
-                onClick={closeMobileMenu}
-                className="min-h-[46px] px-3.5 py-2.5 rounded-lg flex items-center justify-between text-sm font-medium text-ink bg-surface-2 border border-line mb-3"
+          <AnimatePresence>
+            {isSignedIn && mobileMenuOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.16, ease: 'easeOut' }}
+                className="border-t border-line bg-surface px-4 py-4 space-y-3 max-h-[80dvh] overflow-y-auto"
               >
-                <span className="flex items-center gap-3">
-                  <User className="w-4 h-4 text-brand" />
-                  <span>
-                    {displayRank} · <span className="text-muted tabular-nums">{displayLevel}</span>
+                <Link
+                  to="/profile"
+                  onClick={closeMobileMenu}
+                  className="min-h-[46px] px-3.5 py-2.5 rounded-xl flex items-center justify-between text-sm font-medium text-ink bg-surface-2 border border-line"
+                >
+                  <span className="flex items-center gap-3">
+                    <User className="w-4 h-4 text-brand" />
+                    <span>
+                      {displayRank} · <span className="text-muted tabular-nums">{displayLevel}</span>
+                    </span>
                   </span>
-                </span>
-                <ChevronRight className="w-4 h-4 text-muted" />
-              </Link>
+                  <ChevronRight className="w-4 h-4 text-muted" />
+                </Link>
 
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted px-1 mb-1">
-                Training
-              </p>
-              {trainingLinks.map((link) => {
-                const Icon = link.icon;
-                const active = isActive(link.path);
-                return (
-                  <Link
-                    key={link.path}
-                    to={link.path}
-                    onClick={closeMobileMenu}
-                    className={`min-h-[44px] px-3.5 py-2 rounded-lg flex items-center gap-3 text-sm transition-colors ${
-                      active
-                        ? 'bg-surface-2 text-ink font-semibold'
-                        : 'text-ink-2 hover:text-ink hover:bg-surface-2/60'
-                    }`}
-                  >
-                    <Icon className={`w-4 h-4 ${active ? 'text-brand' : 'text-muted'}`} />
-                    <span>{link.label}</span>
-                  </Link>
-                );
-              })}
-
-              {isAdmin && (
-                <>
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted px-1 mt-3 mb-1">
-                    Admin
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted px-1 mb-2">
+                    Explore
                   </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {mobileMoreLinks.map((link) => {
+                      const Icon = link.icon;
+                      const basePath = link.path.split('?')[0];
+                      const active = isActive(basePath) && (!link.path.includes('?') || location.search.includes('leaderboards'));
+                      return (
+                        <Link
+                          key={link.path}
+                          to={link.path}
+                          onClick={closeMobileMenu}
+                          className={`min-h-[44px] px-3 py-2.5 rounded-xl flex items-center gap-2.5 text-sm border transition-colors ${
+                            active
+                              ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-ink font-semibold'
+                              : 'bg-surface-2/60 border-line text-ink-2 hover:text-ink hover:bg-surface-2'
+                          }`}
+                        >
+                          <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-brand' : 'text-muted'}`} />
+                          <span className="truncate">{link.label}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {isAdmin && (
                   <Link
                     to="/admin/catalog"
                     onClick={closeMobileMenu}
-                    className="min-h-[44px] px-3.5 py-2 rounded-lg flex items-center gap-3 text-sm text-ink-2 hover:text-ink hover:bg-surface-2/60"
+                    className="min-h-[44px] px-3.5 py-2 rounded-xl flex items-center gap-3 text-sm text-ink-2 hover:text-ink bg-surface-2/60 border border-line"
                   >
                     <Shield className="w-4 h-4 text-muted" />
-                    <span>Catalogue</span>
+                    <span>Admin Catalogue</span>
                   </Link>
-                </>
-              )}
+                )}
 
-              <div className="pt-2 border-t border-line">
-                <button
-                  type="button"
-                  onClick={() => {
-                    closeMobileMenu();
-                    signOut();
-                  }}
-                  className="w-full min-h-[44px] px-3.5 py-2 rounded-lg flex items-center gap-3 text-sm text-ink-2 hover:text-ink hover:bg-surface-2/60 cursor-pointer"
-                >
-                  <LogOut className="w-4 h-4" />
-                  <span>Sign out</span>
-                </button>
-              </div>
-            </div>
-          )}
+                <div className="pt-2 border-t border-line">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeMobileMenu();
+                      signOut();
+                    }}
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl flex items-center gap-3 text-sm text-ink-2 hover:text-ink hover:bg-surface-2/60 cursor-pointer"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    <span>Sign out</span>
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </header>
+      )}
+      {isSignedIn && (
+        <QuickJumpPalette
+          isOpen={quickJumpOpen}
+          onClose={() => setQuickJumpOpen(false)}
+        />
       )}
     </>
   );

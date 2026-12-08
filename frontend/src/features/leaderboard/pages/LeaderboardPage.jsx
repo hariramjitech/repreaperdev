@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { queryKeys } from '../../../lib/queryKeys';
 import { leaderboardService } from '../../../services/api';
 import { formatNumber } from '../../../utils/formatters';
 import { formatRankLabel } from '../../../constants/progression';
@@ -9,60 +11,52 @@ import {
   Droplets,
 } from 'lucide-react';
 
-export const LeaderboardPage = () => {
+export const LeaderboardPage = ({ embedded = false }) => {
   const [activeBoard, setActiveBoard] = useState('GLOBAL');
-  const [records, setRecords] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
 
-  useEffect(() => {
-    async function fetchLeaderboard() {
-      try {
-        setLoading(true);
-        setError(null);
-        let res;
-        if (activeBoard === 'GLOBAL') {
-          res = await leaderboardService.getGlobal({ limit: 50 });
-        } else if (activeBoard === 'WEEKLY') {
-          res = await leaderboardService.getWeekly({ limit: 50 });
-        } else {
-          res = await leaderboardService.getBlood({ limit: 50 });
-        }
-
-        const rawRankings =
-          res?.data?.data?.rankings ??
-          res?.data?.rankings ??
-          res?.rankings;
-
-        if (!Array.isArray(rawRankings)) {
-          throw new Error('Leaderboard data was not returned in the expected format.');
-        }
-        setRecords(
-          rawRankings.map((r, idx) => ({
-            id: r.userId || `rank-${r.rankPosition || idx + 1}`,
-            rank: r.rankPosition || idx + 1,
-            handle: r.displayName || 'Athlete',
-            level: activeBoard === 'BLOOD' ? r.bloodLevel || 1 : r.currentLevel || 1,
-            reaperRank:
-              activeBoard === 'BLOOD'
-                ? formatRankLabel(r.bloodInfo?.bloodRank || r.bloodRank, 'Sanguine Initiate')
-                : formatRankLabel(r.rankInfo?.name || r.reaperRank, 'Trainee'),
-            xp: Number(r.totalXp ?? 0),
-            weeklyXp: Number(r.weeklyXp ?? 0),
-            blood: Number(r.blood ?? 0),
-            isMinor: Boolean(r.isMinor),
-            isBlood: activeBoard === 'BLOOD',
-          }))
-        );
-      } catch (err) {
-        setRecords([]);
-        setError(err?.message || 'Unable to load leaderboard records.');
-      } finally {
-        setLoading(false);
+  const leaderboardQuery = useQuery({
+    queryKey: queryKeys.leaderboard.board(activeBoard),
+    queryFn: async () => {
+      let res;
+      if (activeBoard === 'GLOBAL') {
+        res = await leaderboardService.getGlobal({ limit: 50 });
+      } else if (activeBoard === 'WEEKLY') {
+        res = await leaderboardService.getWeekly({ limit: 50 });
+      } else {
+        res = await leaderboardService.getBlood({ limit: 50 });
       }
-    }
-    fetchLeaderboard();
-  }, [activeBoard]);
+
+      const rawRankings =
+        res?.data?.data?.rankings ??
+        res?.data?.rankings ??
+        res?.rankings;
+
+      if (!Array.isArray(rawRankings)) {
+        throw new Error('Leaderboard data was not returned in the expected format.');
+      }
+
+      return rawRankings.map((r, idx) => ({
+        id: r.userId || `rank-${r.rankPosition || idx + 1}`,
+        rank: r.rankPosition || idx + 1,
+        handle: r.displayName || 'Athlete',
+        level: activeBoard === 'BLOOD' ? r.bloodLevel || 1 : r.currentLevel || 1,
+        reaperRank:
+          activeBoard === 'BLOOD'
+            ? formatRankLabel(r.bloodInfo?.bloodRank || r.bloodRank, 'Sanguine Initiate')
+            : formatRankLabel(r.rankInfo?.name || r.reaperRank, 'Trainee'),
+        xp: Number(r.totalXp ?? 0),
+        weeklyXp: Number(r.weeklyXp ?? 0),
+        blood: Number(r.blood ?? 0),
+        isMinor: Boolean(r.isMinor),
+        isBlood: activeBoard === 'BLOOD',
+      }));
+    },
+    staleTime: 60 * 1000,
+  });
+
+  const records = leaderboardQuery.data ?? [];
+  const loading = leaderboardQuery.isLoading;
+  const error = leaderboardQuery.error?.message || null;
 
   const getRankBadgeColor = (reaperRank) => {
     switch (reaperRank) {
@@ -114,9 +108,21 @@ export const LeaderboardPage = () => {
     { value: 'BLOOD', label: 'Blood Rank', icon: Droplets },
   ];
 
-  return (
-    <div className="min-h-screen bg-app text-ink py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-28 md:pb-12">
-      <div className="max-w-5xl mx-auto space-y-6">
+  const content = (
+    <div className={embedded ? 'space-y-6' : 'max-w-5xl mx-auto space-y-6'}>
+      {embedded ? (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p className="text-sm text-ink-2">
+            Verified XP, weekly standings, and Blood Ascendance rankings.
+          </p>
+          <Tabs
+            variant="segmented"
+            items={boardTabs}
+            value={activeBoard}
+            onChange={setActiveBoard}
+          />
+        </div>
+      ) : (
         <PageHeader
           icon={Trophy}
           title="Leaderboards"
@@ -130,6 +136,7 @@ export const LeaderboardPage = () => {
             />
           }
         />
+      )}
 
         {error && (
           <div className="p-4 rounded-[10px] rr-alert-danger flex items-center gap-2.5 text-sm">
@@ -289,6 +296,13 @@ export const LeaderboardPage = () => {
           )}
         </Card>
       </div>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <div className="min-h-screen bg-app text-ink py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-28 md:pb-12">
+      {content}
     </div>
   );
 };

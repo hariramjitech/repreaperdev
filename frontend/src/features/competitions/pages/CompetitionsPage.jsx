@@ -1,12 +1,17 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../../../lib/queryKeys';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useAuthContext } from '../../auth/context/useAuthContext';
 import { competitionService } from '../../../services/api';
 import CreateCompetitionModal from '../components/CreateCompetitionModal';
+import LeaderboardPage from '../../leaderboard/pages/LeaderboardPage';
 import { PageHeader, Tabs, Button, Card, EmptyState } from '../../../components/ui';
 import {
   Trophy,
   Shield,
+  Award,
   ArrowRight,
   AlertCircle,
   Lock,
@@ -16,11 +21,11 @@ import {
 
 export const CompetitionsPage = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const queryClient = useQueryClient();
   const { role, profile } = useAuthContext();
-  const [competitions, setCompetitions] = useState([]);
+  const sectionTab = searchParams.get('tab') === 'leaderboards' ? 'LEADERBOARDS' : 'EVENTS';
   const [activeTab, setActiveTab] = useState('ACTIVE');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
   const [nowMs] = useState(() => Date.now());
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -38,26 +43,30 @@ export const CompetitionsPage = () => {
     role === 'ADMIN' ||
     role === 'SUPER_ADMIN';
 
-  useEffect(() => {
-    async function fetchCompetitions() {
-      try {
-        setLoading(true);
-        setError(null);
-        const res = await competitionService.list();
-        const compList = res?.data?.competitions || res?.competitions || res?.data;
-        if (!Array.isArray(compList)) {
-          throw new Error('Tournament data was not returned in the expected format.');
-        }
-        setCompetitions(compList);
-      } catch (err) {
-        setCompetitions([]);
-        setError(err?.message || 'Failed to load competitions.');
-      } finally {
-        setLoading(false);
+  const competitionsQuery = useQuery({
+    queryKey: queryKeys.competitions.list(),
+    queryFn: async () => {
+      const res = await competitionService.list();
+      const compList = res?.data?.competitions || res?.competitions || res?.data;
+      if (!Array.isArray(compList)) {
+        throw new Error('Tournament data was not returned in the expected format.');
       }
+      return compList;
+    },
+    staleTime: 60 * 1000,
+  });
+
+  const competitions = competitionsQuery.data ?? [];
+  const loading = competitionsQuery.isLoading;
+  const error = competitionsQuery.error?.message || null;
+
+  const setSectionTab = (next) => {
+    if (next === 'LEADERBOARDS') {
+      setSearchParams({ tab: 'leaderboards' }, { replace: true });
+    } else {
+      setSearchParams({}, { replace: true });
     }
-    fetchCompetitions();
-  }, []);
+  };
 
   const filteredCompetitions = competitions.filter((comp) => {
     if (activeTab === 'ALL') return true;
@@ -98,25 +107,50 @@ export const CompetitionsPage = () => {
       <div className="max-w-7xl mx-auto space-y-6">
         <PageHeader
           icon={Trophy}
-          title="Competitions"
-          description="Join open strength challenges or private gym events. Compete by DOTS score, reps, consistency, or total volume."
+          title="Competitions & Ranks"
+          description="Join strength challenges, submit verified lifts, and climb global or Blood standings."
           actions={
-            <>
-              {isCoachOrOrganizer && (
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Tabs
+                variant="segmented"
+                items={[
+                  { value: 'EVENTS', label: 'Events', icon: Trophy },
+                  { value: 'LEADERBOARDS', label: 'Leaderboards', icon: Award },
+                ]}
+                value={sectionTab}
+                onChange={setSectionTab}
+              />
+              {sectionTab === 'EVENTS' && isCoachOrOrganizer && (
                 <Button onClick={() => setCreateModalOpen(true)}>
                   <Plus className="w-4 h-4" />
                   <span>Create competition</span>
                 </Button>
               )}
-              <Button variant="secondary" onClick={() => navigate('/leaderboards')}>
-                <Shield className="w-4 h-4 text-brand" />
-                <span>Leaderboards</span>
-              </Button>
-            </>
+            </div>
           }
         />
 
-        <Tabs items={tabItems} value={activeTab} onChange={setActiveTab} />
+        <AnimatePresence mode="wait">
+          {sectionTab === 'LEADERBOARDS' ? (
+            <motion.div
+              key="leaderboards"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.16, ease: 'easeOut' }}
+            >
+              <LeaderboardPage embedded />
+            </motion.div>
+          ) : (
+            <motion.div
+              key="events"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.16, ease: 'easeOut' }}
+              className="space-y-6"
+            >
+              <Tabs items={tabItems} value={activeTab} onChange={setActiveTab} />
 
         {error && (
           <div className="p-4 rounded-[10px] rr-alert-danger flex items-center gap-2 text-sm">
@@ -241,6 +275,9 @@ export const CompetitionsPage = () => {
             })}
           </div>
         )}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       {/* Join Passcode Modal */}
@@ -315,7 +352,9 @@ export const CompetitionsPage = () => {
         defaultGym={profile?.gymAffiliation || ''}
         onSuccess={(newArena) => {
           if (newArena) {
-            setCompetitions((prev) => [newArena, ...prev]);
+            queryClient.setQueryData(queryKeys.competitions.list(), (prev) =>
+              Array.isArray(prev) ? [newArena, ...prev] : [newArena]
+            );
             navigate(`/competitions/${newArena._id}`);
           }
         }}

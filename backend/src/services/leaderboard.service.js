@@ -1,5 +1,4 @@
 const { ProfileModel } = require('../models/profile.model');
-const { UserModel } = require('../models/user.model');
 const { CompetitionParticipantModel } = require('../models/competitionParticipant.model');
 const { ProgressionLedgerModel } = require('../models/progressionLedger.model');
 const {
@@ -7,7 +6,6 @@ const {
   calculateBloodLevelFromBlood,
   MAX_XP,
 } = require('../constants/ranks.constants');
-const ApiError = require('../utils/ApiError');
 const config = require('../config/env');
 const cache = require('../utils/cache');
 const { parsePagination } = require('../utils/pagination');

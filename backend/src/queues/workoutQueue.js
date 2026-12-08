@@ -75,6 +75,16 @@ async function enqueueWorkoutPostProcess(payload) {
     }
   }
 
+  if (process.env.VERCEL === '1') {
+    try {
+      await handleWorkoutJob(payload);
+      return { queued: false, driver: 'serverless-inline' };
+    } catch (err) {
+      logger.warn({ err: err?.message }, '[WorkoutQueue] Serverless inline handler failed');
+      return { queued: false, driver: 'serverless-inline-failed' };
+    }
+  }
+
   setImmediate(() => {
     handleWorkoutJob(payload).catch((err) => {
       logger.warn({ err: err?.message }, '[WorkoutQueue] Fallback handler failed');

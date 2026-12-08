@@ -2,8 +2,6 @@ const { ProgressionLedgerModel } = require('../models/progressionLedger.model');
 const { ProfileModel } = require('../models/profile.model');
 const mongoose = require('mongoose');
 const {
-  REAPER_RANKS,
-  BLOOD_BANDS,
   MAX_XP,
   MAX_BLOOD,
   XP_CONSTANTS,
@@ -11,7 +9,6 @@ const {
   calculateBloodLevelFromBlood,
   calculateParagonFromOverflow,
   getRankForXp,
-  calculateSessionXp,
 } = require('../constants/ranks.constants');
 const ApiError = require('../utils/ApiError');
 const { parsePagination } = require('../utils/pagination');
