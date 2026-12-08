@@ -6,7 +6,7 @@ Strength training, progressive overload analytics, nutrition tracking, and verif
 
 RepReaper is structured as three independent deployables so each service can be built, deployed, and scaled separately with fault isolation:
 
-```text
+```text 
 repreaper/
 ├── backend/    # Express 5 + Mongoose 9 + Zod 4 + Clerk + Redis/BullMQ REST API
 ├── frontend/   # React 19 + Vite 8 + Tailwind CSS v4 + TanStack Query + Zustand Athlete App
