@@ -91,7 +91,7 @@ function buildLimiter({ prefix, windowMs = 60 * 1000, max, message, keyGenerator
     legacyHeaders: false,
     skip: () => config.NODE_ENV === 'test',
     keyGenerator,
-    validate: { forwardedHeader: false },
+    validate: { forwardedHeader: false, xForwardedForHeader: false },
     store: config.REDIS_URL ? createRedisRateLimitStore(prefix, windowMs) : undefined,
     passOnStoreError: true,
     handler: (req, res) => {

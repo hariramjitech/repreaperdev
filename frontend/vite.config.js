@@ -37,6 +37,9 @@ export default defineConfig(({ mode }) => {
             if (id.includes('node_modules')) {
               if (id.includes('@clerk')) return 'clerk';
               if (id.includes('lucide-react')) return 'icons';
+              if (id.includes('three')) return 'three';
+              if (id.includes('gsap') || id.includes('lenis')) return 'gsap';
+              if (id.includes('framer-motion')) return 'motion';
               return 'vendor';
             }
           },

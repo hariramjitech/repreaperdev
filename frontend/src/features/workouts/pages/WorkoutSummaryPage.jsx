@@ -189,7 +189,7 @@ export const WorkoutSummaryPage = () => {
       await workoutService.delete(workout._id);
       queryClient.removeQueries({ queryKey: ['workout-summary', id] });
       queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
-      if (refetchProfile) refetchProfile();
+      if (refetchProfile) await refetchProfile();
       navigate('/workouts', { replace: true });
     } catch (err) {
       setDeleteError(err?.message || 'Failed to delete workout session');
@@ -240,10 +240,11 @@ export const WorkoutSummaryPage = () => {
   const rewardValue = paragonAwarded > 0 ? paragonAwarded : bloodAwarded > 0 ? bloodAwarded : xpAwarded;
   const rewardLabel = paragonAwarded > 0 ? 'Paragon Essence' : isBloodReward ? 'Blood' : 'XP';
 
-  const activeProgress = getLevelProgressInfo(
-    isBloodReward ? (completion.newBlood ?? profile?.blood ?? 0) : (completion.newXp ?? profile?.totalXp ?? 0),
-    isBloodReward
-  );
+  const hasFreshCompletion = Boolean(location.state?.completionResult);
+  const displayXpTotal = isBloodReward
+    ? (hasFreshCompletion ? (completion.newBlood ?? profile?.blood ?? 0) : (profile?.blood ?? completion.newBlood ?? 0))
+    : (hasFreshCompletion ? (completion.newXp ?? profile?.totalXp ?? 0) : (profile?.totalXp ?? completion.newXp ?? 0));
+  const activeProgress = getLevelProgressInfo(displayXpTotal, isBloodReward);
   const isPromoted = Boolean(
     completion.progression?.isLevelUp ||
     completion.progression?.isRankUp ||
@@ -401,6 +402,11 @@ export const WorkoutSummaryPage = () => {
               {xpBreakdown.wasCapped && (
                 <p className="text-[11px] text-muted">
                   Daily session ceiling of {xpBreakdown.cap} {rewardLabel} applied (raw score {xpBreakdown.uncappedTotal}).
+                </p>
+              )}
+              {!xpBreakdown.wasCapped && rewardValue < (xpBreakdown.totalXp ?? 0) && (
+                <p className="text-[11px] text-muted">
+                  Daily {rewardLabel} cap applied ({xpBreakdown.totalXp} session {rewardLabel} capped to +{rewardValue} {rewardLabel} for today).
                 </p>
               )}
               <div className="pt-1 space-y-1">

@@ -15,6 +15,8 @@ function getRedisClient() {
 
   redisClient = new Redis(config.REDIS_URL, {
     lazyConnect: true,
+    connectTimeout: 2000,
+    commandTimeout: 1500,
     maxRetriesPerRequest: null,
     enableOfflineQueue: false,
     retryStrategy(times) {

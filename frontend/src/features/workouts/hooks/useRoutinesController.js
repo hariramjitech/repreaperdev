@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { routineService, workoutService, exerciseService } from '../../../services/api';
+import { queryClient } from '../../../lib/queryClient';
+import { queryKeys } from '../../../lib/queryKeys';
 import useWorkoutStore from '../../../store/useWorkoutStore';
 import { useAuthContext } from '../../auth/context/useAuthContext';
 import {
@@ -164,7 +166,9 @@ export function useRoutinesController() {
         try {
           await workoutService.delete(workoutItem._id);
           setHistory((prev) => prev.filter((item) => item._id !== workoutItem._id));
-          if (refetchProfile) refetchProfile();
+          queryClient.removeQueries({ queryKey: ['workout-summary', workoutItem._id] });
+          queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
+          if (refetchProfile) await refetchProfile();
           setConfirmState(null);
         } catch (err) {
           setError(err?.message || 'Failed to delete workout session');

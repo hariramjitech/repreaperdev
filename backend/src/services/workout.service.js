@@ -47,17 +47,19 @@ const {
 
 async function startWorkout(userId, data) {
   if (data.idempotencyKey) {
-    const existing = await WorkoutSessionModel.findOne({
+    const existingQ = WorkoutSessionModel.findOne({
       userId,
       idempotencyKey: data.idempotencyKey,
     });
+    const existing = typeof existingQ?.lean === 'function' ? await existingQ.lean() : await existingQ;
     if (existing) return formatSession(existing);
   }
 
-  const activeSession = await WorkoutSessionModel.findOne({
+  const activeQ = WorkoutSessionModel.findOne({
     userId,
     status: 'IN_PROGRESS',
   });
+  const activeSession = typeof activeQ?.lean === 'function' ? await activeQ.lean() : await activeQ;
   if (activeSession) return formatSession(activeSession);
 
   let initialSets = [];
@@ -753,6 +755,17 @@ async function deleteWorkoutInTransaction(workoutId, userId, session) {
   const workout = await bindSession(WorkoutSessionModel.findOne({ _id: workoutId, userId }), session);
   if (!workout) throw ApiError.notFound('Workout session not found');
 
+  if (workout.status !== 'COMPLETED') {
+    await WorkoutSessionModel.deleteOne({ _id: workout._id, userId }, { session });
+    return {
+      success: true,
+      message: 'Workout session deleted.',
+      deletedWorkoutId: workout._id,
+      revertedXp: 0,
+      revertedBlood: 0,
+    };
+  }
+
   const ledgerFilter = {
     userId,
     $or: [
@@ -838,22 +851,54 @@ async function deleteWorkoutInTransaction(workoutId, userId, session) {
 
   await CompetitionSubmissionModel.deleteMany({ userId, workoutSessionId: workout._id }, { session });
 
-  const remainingLedger = await ProgressionLedgerModel.find({ userId })
-    .sort({ createdAt: 1 })
-    .session(session);
+  const remainingLedgerQ = bindSession(
+    ProgressionLedgerModel.find({ userId }),
+    session
+  );
+  const sortedLedgerQ = typeof remainingLedgerQ?.sort === 'function'
+    ? remainingLedgerQ.sort({ createdAt: 1 })
+    : remainingLedgerQ;
+  const resolvedLedger = typeof sortedLedgerQ?.lean === 'function'
+    ? await sortedLedgerQ.lean()
+    : await sortedLedgerQ;
+  const remainingLedger = Array.isArray(resolvedLedger) ? resolvedLedger : [];
 
   let runningXp = 0;
   let runningBlood = 0;
   let runningParagon = 0;
+  const bulkOps = [];
   for (const entry of remainingLedger) {
     runningXp = Math.min(MAX_XP, Math.max(0, runningXp + (entry.xpDelta || 0)));
     runningBlood = Math.min(MAX_BLOOD, Math.max(0, runningBlood + (entry.bloodDelta || 0)));
     runningParagon = Math.max(0, runningParagon + (entry.paragonDelta || 0));
-    await ProgressionLedgerModel.updateOne(
-      { _id: entry._id },
-      { $set: { balanceSnapshot: runningXp, bloodSnapshot: runningBlood, paragonSnapshot: runningParagon } },
-      { session }
-    );
+    if (
+      entry.balanceSnapshot !== runningXp ||
+      (entry.bloodSnapshot || 0) !== runningBlood ||
+      (entry.paragonSnapshot || 0) !== runningParagon
+    ) {
+      bulkOps.push({
+        updateOne: {
+          filter: { _id: entry._id },
+          update: {
+            $set: {
+              balanceSnapshot: runningXp,
+              bloodSnapshot: runningBlood,
+              paragonSnapshot: runningParagon,
+            },
+          },
+        },
+      });
+    }
+  }
+
+  if (bulkOps.length > 0) {
+    if (typeof ProgressionLedgerModel.bulkWrite === 'function') {
+      await ProgressionLedgerModel.bulkWrite(bulkOps, { session });
+    } else {
+      for (const op of bulkOps) {
+        await ProgressionLedgerModel.updateOne(op.updateOne.filter, op.updateOne.update, { session });
+      }
+    }
   }
 
   await WorkoutSessionModel.deleteOne({ _id: workout._id, userId }, { session });

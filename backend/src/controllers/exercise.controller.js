@@ -10,6 +10,9 @@ const workoutService = require('../services/workout.service');
  */
 const listExercises = asyncHandler(async (req, res) => {
   const result = await exerciseService.listExercises(req.validated?.query || req.query);
+  if (typeof res.set === 'function') {
+    res.set('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
+  }
   return ApiResponse.success(res, result, 'Exercises retrieved successfully');
 });
 
@@ -26,6 +29,9 @@ const listAdminExercises = asyncHandler(async (req, res) => {
 const getExerciseById = asyncHandler(async (req, res) => {
   const { id } = req.params;
   const exercise = await exerciseService.getExerciseById(id);
+  if (typeof res.set === 'function') {
+    res.set('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
+  }
   return ApiResponse.success(res, { exercise }, 'Exercise retrieved successfully');
 });
 

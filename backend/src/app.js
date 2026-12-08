@@ -15,8 +15,10 @@ const { clerkAuthMiddleware } = require('./middleware/auth.middleware');
 
 const app = express();
 
-if (config.TRUST_PROXY !== false) {
-  app.set('trust proxy', config.TRUST_PROXY);
+const trustProxyValue =
+  process.env.VERCEL && config.TRUST_PROXY === false ? 1 : config.TRUST_PROXY;
+if (trustProxyValue !== false) {
+  app.set('trust proxy', trustProxyValue);
 }
 
 // Correlation IDs and structured Pino request logging

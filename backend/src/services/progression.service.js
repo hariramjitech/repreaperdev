@@ -111,11 +111,18 @@ async function awardProgressionXpInTransaction({
   const prevXp = profile.totalXp || 0;
   const isAlreadyMaxed = prevXp >= MAX_XP || profile.isXpMaxed;
 
-  // 2. Daily cap check
+  // 2. Daily cap check (only scan last 48h to cover any athlete timezone)
   const activeDate = new Date();
   const todayKey = getLocalDateKey(activeDate, timezone);
+  const windowStart = new Date(activeDate.getTime() - 48 * 60 * 60 * 1000);
 
-  const todayTxQuery = bindSession(ProgressionLedgerModel.find({ userId }), session);
+  const todayTxBase = bindSession(
+    ProgressionLedgerModel.find({ userId, createdAt: { $gte: windowStart } }),
+    session
+  );
+  const todayTxQuery = typeof todayTxBase?.select === 'function'
+    ? todayTxBase.select('createdAt xpDelta bloodDelta paragonDelta sourceType metadata.originalSourceType metadata.intensityNumber metadata.effortMultiplier')
+    : todayTxBase;
   const todayTxs = await (todayTxQuery.lean ? todayTxQuery.lean() : todayTxQuery);
 
   let todayWorkout = 0;
@@ -436,6 +443,54 @@ async function claimSanctuaryOfRest(userId, timezone) {
  */
 async function reconcileProfileFromLedger(userId, { profile = null, session = null } = {}) {
   if (!userId) return profile;
+
+  // Fast path: check aggregate sums before loading all ledger entries
+  if (
+    profile &&
+    !session &&
+    mongoose.connection?.readyState === 1 &&
+    typeof ProgressionLedgerModel.aggregate === 'function'
+  ) {
+    const aggResult = await ProgressionLedgerModel.aggregate([
+      { $match: { userId } },
+      {
+        $group: {
+          _id: null,
+          count: { $sum: 1 },
+          xp: { $sum: '$xpDelta' },
+          blood: { $sum: '$bloodDelta' },
+          paragon: { $sum: '$paragonDelta' },
+        },
+      },
+    ]);
+    const summary = Array.isArray(aggResult) ? aggResult[0] : null;
+    if (!summary || summary.count === 0) {
+      return profile;
+    }
+    const aggXp = Math.min(MAX_XP, Math.max(0, Number(summary.xp) || 0));
+    const aggBlood = Math.min(MAX_BLOOD, Math.max(0, Number(summary.blood) || 0));
+    const aggParagon = Math.max(0, Number(summary.paragon) || 0);
+    const aggIsXpMaxed = aggXp >= MAX_XP;
+    const aggLevel = calculateLevelFromXp(aggXp).level;
+    const aggRank = getRankForXp(aggXp).id;
+    const aggBloodData = calculateBloodLevelFromBlood(aggBlood);
+    const aggParagonLevel = calculateParagonFromOverflow(aggParagon).paragonLevel;
+
+    const noDrift =
+      (Number(profile.totalXp) || 0) === aggXp &&
+      (Number(profile.blood) || 0) === aggBlood &&
+      (Number(profile.paragonXp) || 0) === aggParagon &&
+      (Number(profile.currentLevel) || 1) === aggLevel &&
+      (profile.reaperRank || 'TRAINEE') === aggRank &&
+      Boolean(profile.isXpMaxed) === aggIsXpMaxed &&
+      (Number(profile.bloodLevel) || 0) === (aggIsXpMaxed ? aggBloodData.bloodLevel : 0) &&
+      (profile.bloodRank || 'NONE') === (aggIsXpMaxed ? aggBloodData.bloodRankId : 'NONE') &&
+      (Number(profile.paragonLevel) || 0) === aggParagonLevel;
+
+    if (noDrift) {
+      return profile;
+    }
+  }
 
   let query = ProgressionLedgerModel.find({ userId });
   if (!query) return profile;
