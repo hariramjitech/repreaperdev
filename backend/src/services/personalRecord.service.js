@@ -78,7 +78,7 @@ async function evaluateSessionPersonalRecords(userId, workoutSessionId, sets, se
             achievedInSessionId: workoutSessionId,
             achievedAt: new Date(),
           },
-          { upsert: true, new: true, setDefaultsOnInsert: true, session }
+          { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true, session }
         );
 
         newPrsAchieved.push({
@@ -108,7 +108,7 @@ async function evaluateSessionPersonalRecords(userId, workoutSessionId, sets, se
             achievedInSessionId: workoutSessionId,
             achievedAt: new Date(),
           },
-          { upsert: true, new: true, setDefaultsOnInsert: true, session }
+          { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true, session }
         );
 
         newPrsAchieved.push({
@@ -136,7 +136,7 @@ async function evaluateSessionPersonalRecords(userId, workoutSessionId, sets, se
             achievedInSessionId: workoutSessionId,
             achievedAt: new Date(),
           },
-          { upsert: true, new: true, setDefaultsOnInsert: true, session }
+          { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true, session }
         );
 
         newPrsAchieved.push({
@@ -370,7 +370,7 @@ async function recomputeAffectedPersonalRecords(userId, workoutOrId, options = {
           achievedInSessionId: bestMaxWeightSessionId,
           achievedAt: bestMaxWeightAchievedAt,
         },
-        { upsert: true, new: true, setDefaultsOnInsert: true, session }
+        { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true, session }
       );
     } else {
       if (typeof PersonalRecordModel.findOneAndDelete === 'function') {
@@ -401,7 +401,7 @@ async function recomputeAffectedPersonalRecords(userId, workoutOrId, options = {
           achievedInSessionId: best1RMSessionId,
           achievedAt: best1RMAchievedAt,
         },
-        { upsert: true, new: true, setDefaultsOnInsert: true, session }
+        { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true, session }
       );
     } else {
       if (typeof PersonalRecordModel.findOneAndDelete === 'function') {
@@ -432,7 +432,7 @@ async function recomputeAffectedPersonalRecords(userId, workoutOrId, options = {
           achievedInSessionId: bestVolumeSessionId,
           achievedAt: bestVolumeAchievedAt,
         },
-        { upsert: true, new: true, setDefaultsOnInsert: true, session }
+        { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true, session }
       );
     } else {
       if (typeof PersonalRecordModel.findOneAndDelete === 'function') {

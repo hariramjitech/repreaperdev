@@ -206,7 +206,7 @@ async function syncWorkoutSets(workoutId, userId, sets, expectedRevision, update
     {
       $set: patch,
     },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   );
   if (!workout) {
     throw ApiError.conflict('Workout changed on another device. Reload before saving.', 'WORKOUT_REVISION_CONFLICT');

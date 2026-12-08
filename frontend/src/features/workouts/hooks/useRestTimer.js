@@ -1,15 +1,80 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 
+const REST_TIMER_STORAGE_KEY = 'repreaper_rest_timer_v1';
+
+function readPersistedTimer() {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  try {
+    const raw = window.localStorage.getItem(REST_TIMER_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+
+    const totalRest = Math.max(0, Number(parsed.totalRest) || 0);
+    if (parsed.isPaused) {
+      const remaining = Math.max(0, Math.ceil(Number(parsed.pausedRemaining) || 0));
+      if (remaining <= 0) return null;
+      return {
+        restRemaining: remaining,
+        totalRest: totalRest || remaining,
+        isRestActive: true,
+        isPaused: true,
+        endTimeMs: null,
+      };
+    }
+
+    const endTimeMs = Number(parsed.endTimeMs) || 0;
+    const remaining = Math.ceil((endTimeMs - Date.now()) / 1000);
+    if (remaining <= 0) {
+      window.localStorage.removeItem(REST_TIMER_STORAGE_KEY);
+      return null;
+    }
+
+    return {
+      restRemaining: remaining,
+      totalRest: totalRest || remaining,
+      isRestActive: true,
+      isPaused: false,
+      endTimeMs,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writePersistedTimer(payload) {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    if (!payload) {
+      window.localStorage.removeItem(REST_TIMER_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(REST_TIMER_STORAGE_KEY, JSON.stringify(payload));
+    }
+  } catch {
+    // Ignore storage quota/privacy errors
+  }
+}
+
 export function useRestTimer() {
-  const [restRemaining, setRestRemaining] = useState(0);
-  const [totalRest, setTotalRest] = useState(0);
-  const [isRestActive, setIsRestActive] = useState(false);
-  const [isPaused, setIsPaused] = useState(false);
+  const [initial] = useState(() => readPersistedTimer());
+
+  const [restRemaining, setRestRemaining] = useState(() => initial?.restRemaining ?? 0);
+  const [totalRest, setTotalRest] = useState(() => initial?.totalRest ?? 0);
+  const [isRestActive, setIsRestActive] = useState(() => initial?.isRestActive ?? false);
+  const [isPaused, setIsPaused] = useState(() => initial?.isPaused ?? false);
 
   const audioContextRef = useRef(null);
   const restRemainingRef = useRef(0);
+  const totalRestRef = useRef(0);
+  const endTimeMsRef = useRef(null);
 
-  // Initialize AudioContext lazily after user interaction
+  useEffect(() => {
+    if (!initial) return;
+    restRemainingRef.current = initial.restRemaining;
+    totalRestRef.current = initial.totalRest;
+    endTimeMsRef.current = initial.endTimeMs;
+  }, [initial]);
+
   const getAudioContext = useCallback(() => {
     if (typeof window === 'undefined') return null;
     try {
@@ -27,7 +92,6 @@ export function useRestTimer() {
     }
   }, []);
 
-  // Play discrete surgical completion chime (880Hz -> 1174Hz sine tones)
   const playRestCompleteTone = useCallback(() => {
     try {
       const ctx = getAudioContext();
@@ -38,8 +102,8 @@ export function useRestTimer() {
       const gain = ctx.createGain();
 
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(880, now); // A5
-      osc.frequency.setValueAtTime(1174.66, now + 0.12); // D6
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.setValueAtTime(1174.66, now + 0.12);
 
       gain.gain.setValueAtTime(0, now);
       gain.gain.linearRampToValueAtTime(0.18, now + 0.03);
@@ -55,7 +119,6 @@ export function useRestTimer() {
     }
   }, [getAudioContext]);
 
-  // Trigger haptic vibration pulse if supported
   const triggerHaptic = useCallback(() => {
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
       try {
@@ -68,55 +131,134 @@ export function useRestTimer() {
 
   const startRest = useCallback((seconds = 90) => {
     const sec = Math.max(5, Number(seconds) || 90);
-    // Warm up audio context on user action
     getAudioContext();
+    const endTimeMs = Date.now() + sec * 1000;
+    endTimeMsRef.current = endTimeMs;
     restRemainingRef.current = sec;
+    totalRestRef.current = sec;
     setTotalRest(sec);
     setRestRemaining(sec);
     setIsRestActive(true);
     setIsPaused(false);
+    writePersistedTimer({
+      endTimeMs,
+      totalRest: sec,
+      isPaused: false,
+      pausedRemaining: null,
+    });
   }, [getAudioContext]);
 
   const pauseRest = useCallback(() => {
+    const remaining = endTimeMsRef.current
+      ? Math.max(0, Math.ceil((endTimeMsRef.current - Date.now()) / 1000))
+      : restRemainingRef.current;
+    endTimeMsRef.current = null;
+    restRemainingRef.current = remaining;
+    setRestRemaining(remaining);
     setIsPaused(true);
+    writePersistedTimer({
+      endTimeMs: null,
+      totalRest: totalRestRef.current,
+      isPaused: true,
+      pausedRemaining: remaining,
+    });
   }, []);
 
   const resumeRest = useCallback(() => {
+    const remaining = Math.max(1, restRemainingRef.current);
+    const endTimeMs = Date.now() + remaining * 1000;
+    endTimeMsRef.current = endTimeMs;
     setIsPaused(false);
+    setIsRestActive(true);
+    writePersistedTimer({
+      endTimeMs,
+      totalRest: totalRestRef.current || remaining,
+      isPaused: false,
+      pausedRemaining: null,
+    });
   }, []);
 
   const skipRest = useCallback(() => {
+    endTimeMsRef.current = null;
     restRemainingRef.current = 0;
+    totalRestRef.current = 0;
     setIsRestActive(false);
     setRestRemaining(0);
+    setTotalRest(0);
     setIsPaused(false);
+    writePersistedTimer(null);
   }, []);
 
   const addRest = useCallback((seconds = 30) => {
-    restRemainingRef.current += seconds;
-    setRestRemaining((prev) => prev + seconds);
-    setTotalRest((prev) => prev + seconds);
-    if (!isRestActive) {
-      setIsRestActive(true);
-      setIsPaused(false);
-    }
-  }, [isRestActive]);
+    const nextTotal = totalRestRef.current + seconds;
+    totalRestRef.current = nextTotal;
+    setTotalRest(nextTotal);
 
-  // Countdown timer effect (only depends on active/paused state, not restRemaining)
+    if (isPaused || !isRestActive) {
+      const nextRemaining = Math.max(0, restRemainingRef.current + seconds);
+      restRemainingRef.current = nextRemaining;
+      setRestRemaining(nextRemaining);
+      if (!isRestActive) {
+        const endTimeMs = Date.now() + nextRemaining * 1000;
+        endTimeMsRef.current = endTimeMs;
+        setIsRestActive(true);
+        setIsPaused(false);
+        writePersistedTimer({
+          endTimeMs,
+          totalRest: nextTotal,
+          isPaused: false,
+          pausedRemaining: null,
+        });
+      } else {
+        writePersistedTimer({
+          endTimeMs: null,
+          totalRest: nextTotal,
+          isPaused: true,
+          pausedRemaining: nextRemaining,
+        });
+      }
+      return;
+    }
+
+    const baseEnd = endTimeMsRef.current || Date.now() + restRemainingRef.current * 1000;
+    const nextEnd = baseEnd + seconds * 1000;
+    endTimeMsRef.current = nextEnd;
+    const nextRemaining = Math.max(0, Math.ceil((nextEnd - Date.now()) / 1000));
+    restRemainingRef.current = nextRemaining;
+    setRestRemaining(nextRemaining);
+    writePersistedTimer({
+      endTimeMs: nextEnd,
+      totalRest: nextTotal,
+      isPaused: false,
+      pausedRemaining: null,
+    });
+  }, [isRestActive, isPaused]);
+
   useEffect(() => {
     if (!isRestActive || isPaused) return;
+    if (!endTimeMsRef.current) {
+      endTimeMsRef.current = Date.now() + restRemainingRef.current * 1000;
+    }
 
-    const timer = setInterval(() => {
-      const next = Math.max(0, restRemainingRef.current - 1);
+    const tick = () => {
+      const endMs = endTimeMsRef.current;
+      const next = endMs ? Math.max(0, Math.ceil((endMs - Date.now()) / 1000)) : 0;
       restRemainingRef.current = next;
       setRestRemaining(next);
       if (next <= 0) {
-        clearInterval(timer);
+        endTimeMsRef.current = null;
+        writePersistedTimer(null);
         setIsRestActive(false);
         playRestCompleteTone();
         triggerHaptic();
+        return true;
       }
-    }, 1000);
+      return false;
+    };
+
+    const timer = setInterval(() => {
+      if (tick()) clearInterval(timer);
+    }, 500);
 
     return () => clearInterval(timer);
   }, [isRestActive, isPaused, playRestCompleteTone, triggerHaptic]);

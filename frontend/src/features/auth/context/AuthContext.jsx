@@ -3,6 +3,39 @@ import { useUser, useAuth, useClerk } from '@clerk/react';
 import { authService, setTokenProvider, setAuthReady } from '../../../services/api';
 import { AuthContext } from './authContextValue';
 
+const AUTH_CACHE_KEY = 'repreaper_auth_session_v1';
+
+function readCachedAuth(clerkId) {
+  if (!clerkId || typeof window === 'undefined' || !window.sessionStorage) return null;
+  try {
+    const raw = window.sessionStorage.getItem(AUTH_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed?.clerkId === clerkId && parsed.user) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedAuth(clerkId, user, profile) {
+  if (typeof window === 'undefined' || !window.sessionStorage) return;
+  try {
+    if (!clerkId || !user) {
+      window.sessionStorage.removeItem(AUTH_CACHE_KEY);
+    } else {
+      window.sessionStorage.setItem(
+        AUTH_CACHE_KEY,
+        JSON.stringify({ clerkId, user, profile })
+      );
+    }
+  } catch {
+    // Ignore storage quota/privacy errors
+  }
+}
+
 export const AuthProvider = ({ children }) => {
   const { user: clerkUser, isLoaded: isClerkLoaded, isSignedIn } = useUser();
   const { getToken, signOut: clerkSignOut } = useAuth();
@@ -39,6 +72,7 @@ export const AuthProvider = ({ children }) => {
 
     if (!isSignedIn || !clerkUser) {
       lastSyncedClerkIdRef.current = null;
+      writeCachedAuth(null);
       setBackendUser(null);
       setProfile(null);
       setIsLoadingBackend(false);
@@ -47,9 +81,17 @@ export const AuthProvider = ({ children }) => {
 
     const isInitialOrAccountSwitch = lastSyncedClerkIdRef.current !== clerkUser.id;
     if (isInitialOrAccountSwitch) {
-      setBackendUser(null);
-      setProfile(null);
-      setIsLoadingBackend(true);
+      const cached = readCachedAuth(clerkUser.id);
+      if (cached) {
+        lastSyncedClerkIdRef.current = clerkUser.id;
+        setBackendUser(cached.user);
+        setProfile(cached.profile || null);
+        setIsLoadingBackend(false);
+      } else {
+        setBackendUser(null);
+        setProfile(null);
+        setIsLoadingBackend(true);
+      }
     }
     const clientTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
@@ -60,6 +102,7 @@ export const AuthProvider = ({ children }) => {
         lastSyncedClerkIdRef.current = clerkUser.id;
         setBackendUser(res.data.user);
         setProfile(res.data.profile);
+        writeCachedAuth(clerkUser.id, res.data.user, res.data.profile);
 
         // If backend profile is missing a timezone or is on fallback UTC, sync client timezone
         if ((!res.data.profile?.timezone || res.data.profile?.timezone === 'UTC') && clientTimezone !== 'UTC') {
@@ -67,14 +110,22 @@ export const AuthProvider = ({ children }) => {
             .then((syncRes) => {
               if (syncRes?.data?.profile && syncRequestId.current === requestId) {
                 setProfile(syncRes.data.profile);
+                writeCachedAuth(clerkUser.id, res.data.user, syncRes.data.profile);
               }
             })
             .catch(() => {});
         }
       }
     } catch (err) {
-      console.warn('[AuthContext] Backend sync initial fetch failed, attempting explicit sync...', err);
       if (syncRequestId.current !== requestId) return;
+      const shouldAttemptProvisionSync = err?.status === 404 || err?.status === 401;
+      if (!shouldAttemptProvisionSync) {
+        console.warn('[AuthContext] Backend fetch failed:', err?.message || err);
+        setSyncError(err?.message || 'Unable to reach server');
+        return;
+      }
+
+      console.warn('[AuthContext] Backend sync initial fetch failed, attempting explicit sync...', err);
       try {
         const syncRes = await authService.syncUser({
           email: clerkUser.primaryEmailAddress?.emailAddress,
@@ -87,6 +138,7 @@ export const AuthProvider = ({ children }) => {
           lastSyncedClerkIdRef.current = clerkUser.id;
           setBackendUser(syncRes.data.user);
           setProfile(syncRes.data.profile);
+          writeCachedAuth(clerkUser.id, syncRes.data.user, syncRes.data.profile);
         }
       } catch (syncErr) {
         if (syncRequestId.current === requestId) {
@@ -114,6 +166,7 @@ export const AuthProvider = ({ children }) => {
     try {
       await clerkSignOut();
       lastSyncedClerkIdRef.current = null;
+      writeCachedAuth(null);
       setBackendUser(null);
       setProfile(null);
     } catch (err) {

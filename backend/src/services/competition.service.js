@@ -217,7 +217,7 @@ async function joinCompetition(competitionId, userId, passcode) {
   const slotReserved = await CompetitionModel.findOneAndUpdate(
     { _id: competitionId, participantsCount: { $lt: competition.participantLimit } },
     { $inc: { participantsCount: 1 } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!slotReserved) {
     throw ApiError.badRequest('Competition has reached its maximum participant limit.');

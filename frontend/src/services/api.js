@@ -15,6 +15,7 @@ const apiClient = axios.create({
 let tokenProvider = null;
 let authReady = false;
 let resolveAuthReady = null;
+let inFlightTokenPromise = null;
 let authReadyPromise = new Promise((resolve) => {
   resolveAuthReady = resolve;
 });
@@ -81,26 +82,38 @@ async function acquireToken() {
     await waitForAuthReady();
   }
 
-  if (tokenProvider) {
-    try {
-      const token = await tokenProvider();
-      if (token) return token;
-    } catch (err) {
-      console.warn('[API Client] tokenProvider error:', err);
-    }
+  if (inFlightTokenPromise) {
+    return inFlightTokenPromise;
   }
 
-  // Direct fallback to window.Clerk active session
-  if (typeof window !== 'undefined' && window.Clerk?.session) {
-    try {
-      const token = await window.Clerk.session.getToken();
-      if (token) return token;
-    } catch (err) {
-      console.warn('[API Client] window.Clerk session token note:', err);
+  inFlightTokenPromise = (async () => {
+    if (tokenProvider) {
+      try {
+        const token = await tokenProvider();
+        if (token) return token;
+      } catch (err) {
+        console.warn('[API Client] tokenProvider error:', err);
+      }
     }
-  }
 
-  return null;
+    // Direct fallback to window.Clerk active session
+    if (typeof window !== 'undefined' && window.Clerk?.session) {
+      try {
+        const token = await window.Clerk.session.getToken();
+        if (token) return token;
+      } catch (err) {
+        console.warn('[API Client] window.Clerk session token note:', err);
+      }
+    }
+
+    return null;
+  })();
+
+  try {
+    return await inFlightTokenPromise;
+  } finally {
+    inFlightTokenPromise = null;
+  }
 }
 
 // Request Interceptor: Injects Correlation IDs & Clerk Session Bearer Token
@@ -154,7 +167,26 @@ apiClient.interceptors.response.use(
     }
     return body;
   },
-  (error) => {
+  async (error) => {
+    const config = error.config;
+    const status = error.response?.status;
+    const method = (config?.method || 'get').toLowerCase();
+    const isRetryableStatus = status === 429 || status === 502 || status === 503 || status === 504;
+    const isNetworkOrTimeout = !error.response && (error.code === 'ERR_NETWORK' || error.code === 'ECONNABORTED');
+
+    if (config && method === 'get' && (isRetryableStatus || isNetworkOrTimeout)) {
+      const retryCount = config.__retryCount || 0;
+      if (retryCount < 2) {
+        config.__retryCount = retryCount + 1;
+        const retryAfterHeader = Number(error.response?.headers?.['retry-after']);
+        const delayMs = Number.isFinite(retryAfterHeader) && retryAfterHeader > 0
+          ? Math.min(retryAfterHeader * 1000, 3000)
+          : 250 * (2 ** retryCount) + Math.floor(Math.random() * 150);
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        return apiClient(config);
+      }
+    }
+
     let userMsg =
       error.response?.data?.error?.message ||
       error.response?.data?.message;

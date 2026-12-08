@@ -141,7 +141,7 @@ export function SetRow({
           type="button"
           onClick={cycleSetType}
           title="Tap to switch Warmup / Working / Drop set"
-          className="w-8 h-11 rounded-md bg-surface hover:bg-surface-2 border border-line flex items-center justify-center text-xs font-bold tabular-nums transition-colors cursor-pointer shrink-0"
+          className="w-10 h-11 rounded-md bg-surface hover:bg-surface-2 border border-line flex items-center justify-center text-xs font-bold tabular-nums transition-colors cursor-pointer shrink-0"
         >
           {setTypeBadge()}
         </button>

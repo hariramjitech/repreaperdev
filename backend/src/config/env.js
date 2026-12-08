@@ -50,6 +50,8 @@ const corsOrigins = [
 const defaultGeminiModel = process.env.GEMINI_MODEL || 'gemini-flash-lite-latest';
 const fallbackModels = parseCsvList(process.env.GEMINI_FALLBACK_MODELS);
 
+const isVercel = Boolean(process.env.VERCEL || process.env.VERCEL_URL);
+
 const config = {
   PORT: parseIntWithDefault(process.env.PORT, 5000),
   NODE_ENV: nodeEnv,
@@ -59,7 +61,7 @@ const config = {
       ? 1
       : process.env.TRUST_PROXY === 'false'
         ? false
-        : nodeEnv === 'production'
+        : nodeEnv === 'production' || isVercel
           ? 1
           : false,
 
@@ -79,9 +81,9 @@ const config = {
   CACHE_TTL_CATALOG_SECONDS: parseIntWithDefault(process.env.CACHE_TTL_CATALOG_SECONDS, 300),
   CACHE_TTL_LEADERBOARD_SECONDS: parseIntWithDefault(process.env.CACHE_TTL_LEADERBOARD_SECONDS, 60),
 
-  RATE_LIMIT_AUTH_MAX: parseIntWithDefault(process.env.RATE_LIMIT_AUTH_MAX, isDev ? 60 : 5),
+  RATE_LIMIT_AUTH_MAX: parseIntWithDefault(process.env.RATE_LIMIT_AUTH_MAX, isDev ? 60 : 30),
   RATE_LIMIT_WORKOUT_MAX: parseIntWithDefault(process.env.RATE_LIMIT_WORKOUT_MAX, 300),
-  RATE_LIMIT_PUBLIC_MAX: parseIntWithDefault(process.env.RATE_LIMIT_PUBLIC_MAX, 60),
+  RATE_LIMIT_PUBLIC_MAX: parseIntWithDefault(process.env.RATE_LIMIT_PUBLIC_MAX, 120),
   RATE_LIMIT_GLOBAL_MAX: parseIntWithDefault(process.env.RATE_LIMIT_GLOBAL_MAX, 600),
 
   CLERK_PUBLISHABLE_KEY: process.env.CLERK_PUBLISHABLE_KEY || '',

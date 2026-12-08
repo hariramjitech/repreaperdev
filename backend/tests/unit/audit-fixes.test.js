@@ -357,4 +357,79 @@ describe('Audit Bugfix Regression Suite', () => {
       TeamModel.updateOne = origTeamUpdate;
     }
   });
+
+  test('awardProgressionXp passes an array to ProgressionLedgerModel.create when binding a session', async () => {
+    const origProfileFindOne = ProfileModel.findOne;
+    const origLedgerFindOne = ProgressionLedgerModel.findOne;
+    const origLedgerFind = ProgressionLedgerModel.find;
+    const origLedgerCreate = ProgressionLedgerModel.create;
+    const capturedCalls = [];
+
+    try {
+      ProfileModel.findOne = () => ({
+        session: () => ({
+          totalXp: 7440,
+          blood: 100,
+          paragonXp: 0,
+          currentLevel: 7,
+          reaperRank: 'DEATH',
+          isXpMaxed: true,
+          timezone: 'UTC',
+          save: async () => {},
+        }),
+      });
+      ProgressionLedgerModel.findOne = () => ({ session: () => null });
+      ProgressionLedgerModel.find = () => ({
+        session: () => ({ lean: async () => [] }),
+      });
+      ProgressionLedgerModel.create = async (docs, options) => {
+        capturedCalls.push({ docs, options });
+        return docs;
+      };
+
+      const session = { id: 'tx-session-1' };
+      await progressionService.awardProgressionXp({
+        userId: 'user-max-1',
+        sourceType: 'WORKOUT_COMPLETE',
+        sourceId: 'workout-max-1',
+        xpDelta: 8,
+        timezone: 'UTC',
+        session,
+      });
+
+      assert.equal(capturedCalls.length, 1);
+      assert.equal(Array.isArray(capturedCalls[0].docs), true);
+      assert.deepEqual(capturedCalls[0].options, { session });
+    } finally {
+      ProfileModel.findOne = origProfileFindOne;
+      ProgressionLedgerModel.findOne = origLedgerFindOne;
+      ProgressionLedgerModel.find = origLedgerFind;
+      ProgressionLedgerModel.create = origLedgerCreate;
+    }
+  });
+
+  test('env enables TRUST_PROXY on Vercel even when NODE_ENV is development', () => {
+    const envPath = require.resolve('../../src/config/env');
+    const prevVercel = process.env.VERCEL;
+    const prevTrustProxy = process.env.TRUST_PROXY;
+    const prevNodeEnv = process.env.NODE_ENV;
+
+    try {
+      delete require.cache[envPath];
+      process.env.VERCEL = '1';
+      delete process.env.TRUST_PROXY;
+      process.env.NODE_ENV = 'development';
+      const vercelConfig = require('../../src/config/env');
+      assert.equal(vercelConfig.TRUST_PROXY, 1);
+    } finally {
+      delete require.cache[envPath];
+      if (prevVercel === undefined) delete process.env.VERCEL;
+      else process.env.VERCEL = prevVercel;
+      if (prevTrustProxy === undefined) delete process.env.TRUST_PROXY;
+      else process.env.TRUST_PROXY = prevTrustProxy;
+      if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = prevNodeEnv;
+      require('../../src/config/env');
+    }
+  });
 });

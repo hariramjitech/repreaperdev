@@ -89,7 +89,7 @@ async function addSubstitution(sourceExerciseId, data) {
       ...(data.equipmentLimitation !== undefined && { equipmentLimitation: data.equipmentLimitation }),
       ...(data.suitabilityNotes !== undefined && { suitabilityNotes: data.suitabilityNotes }),
     },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
   );
 }
 

@@ -367,7 +367,7 @@ async function getOrCreateLog(userId, dateKey) {
     return await NutritionLogModel.findOneAndUpdate(
       { userId, dateKey },
       { $setOnInsert: { userId, dateKey } },
-      { new: true, upsert: true, setDefaultsOnInsert: true }
+      { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }
     );
   } catch (error) {
     if (error.code !== 11000) throw error;
@@ -507,7 +507,7 @@ async function updateTargets(userId, dateKey, targets) {
     NutritionSettingsModel.findOneAndUpdate(
       { userId },
       { $set: { targets } },
-      { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
+      { returnDocument: 'after', upsert: true, runValidators: true, setDefaultsOnInsert: true }
     ),
   ]);
   return getDailyLog(userId, dateKey);

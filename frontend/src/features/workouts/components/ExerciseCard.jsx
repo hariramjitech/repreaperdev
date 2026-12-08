@@ -135,7 +135,12 @@ export function ExerciseCard({
 
       {/* Column Headers */}
       <div className="flex items-center gap-1.5 sm:gap-3 px-2.5 sm:px-4 py-2 text-[11px] sm:text-xs font-medium text-muted border-b border-line bg-surface-2/40">
-        <div className="w-8 text-center shrink-0">Set</div>
+        <div className="w-10 text-center shrink-0 flex items-center justify-center gap-0.5">
+          <span>Set</span>
+          <InfoTooltip label="Explain set types" align="left">
+            Tap a set badge to cycle: 1 = Working set, W = Warm-up (excluded from XP reward), D = Drop set.
+          </InfoTooltip>
+        </div>
         <div className="w-20 text-center shrink-0 hidden sm:block">Prev</div>
         <div className="flex-1 min-w-[64px] text-center">Weight (kg)</div>
         <div className="flex-1 min-w-[56px] text-center">Reps</div>

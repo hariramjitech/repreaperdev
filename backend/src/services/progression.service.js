@@ -190,24 +190,27 @@ async function awardProgressionXpInTransaction({
     const bloodData = calculateBloodLevelFromBlood(newBlood);
     const paragonData = calculateParagonFromOverflow(newParagon);
 
-    await ProgressionLedgerModel.create({
-      userId,
-      eventKey,
-      sourceType: paragonGained > 0 && bloodGained === 0 ? 'PARAGON_GAIN' : 'BLOOD_GAIN',
-      sourceId,
-      xpDelta: 0,
-      balanceSnapshot: prevXp,
-      bloodDelta: bloodGained,
-      bloodSnapshot: newBlood,
-      paragonDelta: paragonGained,
-      paragonSnapshot: newParagon,
-      metadata: {
-        ...metadata,
-        originalSourceType: sourceType,
-        uncappedRequestedXp: xpDelta,
-        dailyCapReached: finalDelta < xpDelta,
-      },
-    }, { session });
+    await ProgressionLedgerModel.create(
+      [{
+        userId,
+        eventKey,
+        sourceType: paragonGained > 0 && bloodGained === 0 ? 'PARAGON_GAIN' : 'BLOOD_GAIN',
+        sourceId,
+        xpDelta: 0,
+        balanceSnapshot: prevXp,
+        bloodDelta: bloodGained,
+        bloodSnapshot: newBlood,
+        paragonDelta: paragonGained,
+        paragonSnapshot: newParagon,
+        metadata: {
+          ...metadata,
+          originalSourceType: sourceType,
+          uncappedRequestedXp: xpDelta,
+          dailyCapReached: finalDelta < xpDelta,
+        },
+      }],
+      { session }
+    );
 
     profile.blood = newBlood;
     profile.bloodLevel = bloodData.bloodLevel;
@@ -281,22 +284,25 @@ async function awardProgressionXpInTransaction({
   const bloodData = calculateBloodLevelFromBlood(finalBlood);
 
   // Append transaction to ledger
-  await ProgressionLedgerModel.create({
-    userId,
-    eventKey,
-    sourceType,
-    sourceId,
-    xpDelta: actualXpGranted,
-    balanceSnapshot: newTotalXp,
-    bloodDelta: spilledBlood,
-    bloodSnapshot: finalBlood,
-    metadata: {
-      ...metadata,
-      uncappedRequestedXp: xpDelta,
-      dailyCapReached: finalDelta < xpDelta,
-      spilledBlood,
-    },
-  }, { session });
+  await ProgressionLedgerModel.create(
+    [{
+      userId,
+      eventKey,
+      sourceType,
+      sourceId,
+      xpDelta: actualXpGranted,
+      balanceSnapshot: newTotalXp,
+      bloodDelta: spilledBlood,
+      bloodSnapshot: finalBlood,
+      metadata: {
+        ...metadata,
+        uncappedRequestedXp: xpDelta,
+        dailyCapReached: finalDelta < xpDelta,
+        spilledBlood,
+      },
+    }],
+    { session }
+  );
 
   // Update profile
   profile.totalXp = newTotalXp;
@@ -546,7 +552,7 @@ async function reconcileProfileFromLedger(userId, { profile = null, session = nu
 /**
  * Returns today's XP / Blood daily allocation breakdown and remaining capacity.
  */
-async function getDailyProgressionBudget(userId, timezone = 'UTC') {
+async function getDailyProgressionBudget(userId, timezone = null) {
   const profileQuery = ProfileModel.findOne({ userId });
   const selectedQuery =
     profileQuery && typeof profileQuery.select === 'function'
@@ -575,9 +581,8 @@ async function getDailyProgressionBudget(userId, timezone = 'UTC') {
 
   for (const tx of recentLedger) {
     if (!tx.createdAt || getLocalDateKey(tx.createdAt, safeTimezone) !== todayKey) continue;
-    const amount = isXpMaxed
-      ? ((tx.bloodDelta || 0) + (tx.paragonDelta || 0))
-      : (tx.xpDelta || 0);
+    const amount =
+      (tx.xpDelta || 0) + (tx.bloodDelta || 0) + (tx.paragonDelta || 0);
     const effectiveSource = tx.metadata?.originalSourceType || tx.sourceType;
     totalEarned += amount;
     if (

@@ -118,7 +118,7 @@ async function toggleKudos(postId, userId) {
   const removed = await SocialPostModel.findOneAndUpdate(
     { _id: postId, isModerated: { $ne: true }, kudosUsers: userId },
     { $pull: { kudosUsers: userId }, $inc: { kudosCount: -1 } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (removed) {
     if (removed.kudosCount < 0) {
@@ -134,7 +134,7 @@ async function toggleKudos(postId, userId) {
   const added = await SocialPostModel.findOneAndUpdate(
     { _id: postId, isModerated: { $ne: true }, kudosUsers: { $ne: userId } },
     { $addToSet: { kudosUsers: userId }, $inc: { kudosCount: 1 } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (added) {
     return { hasKudos: true, kudosCount: added.kudosCount };
@@ -249,7 +249,7 @@ async function joinTeam(teamId, userId, passcode) {
   const slotReserved = await TeamModel.findOneAndUpdate(
     { _id: teamId, memberCount: { $lt: 30 } },
     { $inc: { memberCount: 1 } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!slotReserved) {
     throw ApiError.badRequest('Team is at maximum capacity (30 members)');
@@ -333,7 +333,7 @@ async function blockUser(userId, targetUserId, isMuted = false) {
   const block = await UserBlockModel.findOneAndUpdate(
     { userId, targetUserId },
     { isMuted },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
   );
 
   return block;
