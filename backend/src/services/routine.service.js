@@ -42,7 +42,7 @@ async function getRoutineById(id, userId) {
   }
 
   // Allow access if owner or if it is a public template
-  if (!routine.isTemplate && routine.userId.toString() !== userId.toString()) {
+  if (!routine.isTemplate && (!routine.userId || routine.userId.toString() !== userId.toString())) {
     throw ApiError.forbidden('You do not have access to view this routine');
   }
 

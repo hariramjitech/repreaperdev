@@ -250,7 +250,7 @@ export const Navbar = () => {
         </aside>
       )}
 
-      {location.pathname !== '/' && (
+      {location.pathname !== '/' && !location.pathname.startsWith('/workouts/active') && (
         <header
           className={`${
             useSidebar ? 'lg:hidden' : ''

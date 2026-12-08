@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Check, Trash2 } from 'lucide-react';
 
 export function SetRow({
@@ -12,6 +12,12 @@ export function SetRow({
 }) {
   const [showSteppers, setShowSteppers] = useState(false);
   const stepperHideTimeout = useRef(null);
+
+  useEffect(() => () => {
+    if (stepperHideTimeout.current) {
+      clearTimeout(stepperHideTimeout.current);
+    }
+  }, []);
 
   const handleWeightChange = (e) => {
     const val = parseFloat(e.target.value) || 0;

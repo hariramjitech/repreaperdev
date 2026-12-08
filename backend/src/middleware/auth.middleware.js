@@ -171,6 +171,19 @@ async function findOrCreateProfile(profileData) {
 }
 
 /**
+ * Throws 403 if the user record is suspended or soft-deleted.
+ */
+function assertActiveUserStatus(user) {
+  if (!user) return;
+  if (user.status === UserStatuses.SUSPENDED) {
+    throw ApiError.forbidden('Your account has been suspended. Please contact support.', 'ACCOUNT_SUSPENDED');
+  }
+  if (user.status === UserStatuses.DELETED) {
+    throw ApiError.forbidden('This account is no longer active.', 'ACCOUNT_DELETED');
+  }
+}
+
+/**
  * Ensures request has valid Clerk credentials, returning 401 JSON if not.
  */
 const requireApiAuth = (req, res, next) => {
@@ -207,14 +220,7 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
   let primaryEmail = user?.email || '';
   let verifiedPrimaryEmail = '';
 
-  if (user) {
-    if (user.status === UserStatuses.SUSPENDED) {
-      throw ApiError.forbidden('Your account has been suspended. Please contact support.', 'ACCOUNT_SUSPENDED');
-    }
-    if (user.status === UserStatuses.DELETED) {
-      throw ApiError.forbidden('This account is no longer active.', 'ACCOUNT_DELETED');
-    }
-  }
+  assertActiveUserStatus(user);
 
   if (!user) {
     let firstName = '';
@@ -275,6 +281,7 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
           status: { $ne: 'PENDING_INVITATION' },
         });
         if (user) {
+          assertActiveUserStatus(user);
           user.lastLoginAt = new Date();
           await linkClerkIdentity(user, clerkId, clerkProvider);
         }
@@ -362,12 +369,7 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
     await user.save();
   }
 
-  if (user.status === UserStatuses.SUSPENDED) {
-    throw ApiError.forbidden('Your account has been suspended. Please contact support.', 'ACCOUNT_SUSPENDED');
-  }
-  if (user.status === UserStatuses.DELETED) {
-    throw ApiError.forbidden('This account is no longer active.', 'ACCOUNT_DELETED');
-  }
+  assertActiveUserStatus(user);
 
   // Attach enriched objects to request
   req.user = user;
@@ -424,6 +426,7 @@ module.exports = {
   getClerkClientForRequest,
   findUserByClerkIdentity,
   linkClerkIdentity,
+  assertActiveUserStatus,
   resolveClerkProvider,
   isConfiguredSuperAdmin,
   findOrCreateProfile,

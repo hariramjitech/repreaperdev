@@ -189,7 +189,10 @@ async function updateProfile(userId, updates, isMinor) {
   if (!isMinor && (updates.role !== undefined || updates.isCoach !== undefined)) {
     const targetRole = updates.role || (updates.isCoach ? UserRoles.COACH : UserRoles.ATHLETE);
     const userDoc = await UserModel.findById(userId);
-    if (userDoc && userDoc.role !== UserRoles.ADMIN && userDoc.role !== UserRoles.SUPER_ADMIN) {
+    const hasElevatedRole =
+      userDoc &&
+      [UserRoles.ADMIN, UserRoles.SUPER_ADMIN, UserRoles.ORGANIZER].includes(userDoc.role);
+    if (userDoc && !hasElevatedRole) {
       if (targetRole === UserRoles.COACH || targetRole === UserRoles.ATHLETE) {
         userDoc.role = targetRole;
         await userDoc.save();

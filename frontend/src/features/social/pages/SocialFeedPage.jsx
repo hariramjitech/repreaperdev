@@ -15,6 +15,8 @@ import {
   Ban,
 } from 'lucide-react';
 
+const getPostAuthorId = (post) => post?.author?.userId || post?.userId?._id || post?.userId || null;
+
 const normalizeFeedPosts = (response) => {
   const feedPosts = response?.data?.posts || response?.posts || response?.data;
   if (!Array.isArray(feedPosts)) {
@@ -23,6 +25,7 @@ const normalizeFeedPosts = (response) => {
 
   return feedPosts.map((post) => ({
     ...post,
+    authorId: getPostAuthorId(post),
     authorHandle: post.author?.displayName || 'Athlete',
     authorRank: formatRankLabel(post.author?.reaperRank, 'Trainee'),
     volumeKg: post.workout?.totalVolumeKg ?? 0,
@@ -185,7 +188,9 @@ export const SocialFeedPage = () => {
     try {
       setError(null);
       await socialService.blockUser(targetUserId);
-      setPosts((prev) => prev.filter((p) => String(p.userId?._id || p.userId) !== String(targetUserId)));
+      setPosts((prev) =>
+        prev.filter((p) => String(p.authorId || getPostAuthorId(p) || '') !== String(targetUserId))
+      );
     } catch (err) {
       setError(err?.message || 'Unable to block this user.');
     }
@@ -379,10 +384,10 @@ export const SocialFeedPage = () => {
                   </div>
 
                   <div className="flex items-center gap-1 shrink-0">
-                    {post.userId && backendUser?._id && String(post.userId?._id || post.userId) !== String(backendUser._id) && (
+                    {post.authorId && backendUser?._id && String(post.authorId) !== String(backendUser._id) && (
                       <button
                         type="button"
-                        onClick={() => handleBlockUser(post.userId?._id || post.userId)}
+                        onClick={() => handleBlockUser(post.authorId)}
                         className="min-h-[44px] min-w-[44px] flex items-center justify-center text-muted hover:text-brand-ink transition-colors cursor-pointer rounded-[8px]"
                         title="Block user"
                         aria-label="Block user"

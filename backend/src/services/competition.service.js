@@ -272,6 +272,23 @@ async function submitEntry(competitionId, userId, data) {
 }
 
 /**
+ * Atomically adjusts a participant's score (rounded to 2 decimals) and approved count.
+ */
+async function adjustParticipantScore(competitionId, userId, scoreDelta, countDelta, session) {
+  const roundedDelta = Math.round((Number(scoreDelta) || 0) * 100) / 100;
+  await CompetitionParticipantModel.updateOne(
+    { competitionId, userId },
+    {
+      $inc: {
+        currentScore: roundedDelta,
+        approvedSubmissionsCount: countDelta,
+      },
+    },
+    { session }
+  );
+}
+
+/**
  * Organizer / Admin reviews and verifies an entry submission.
  */
 async function reviewSubmission(competitionId, submissionId, reviewerId, reviewData, options = {}) {
@@ -308,26 +325,20 @@ async function reviewSubmission(competitionId, submissionId, reviewerId, reviewD
       await submission.save({ session });
 
       if (nextStatus === 'APPROVED' && prevStatus !== 'APPROVED') {
-        await CompetitionParticipantModel.updateOne(
-          { competitionId, userId: submission.userId },
-          {
-            $inc: {
-              currentScore: submission.scoreCalculated,
-              approvedSubmissionsCount: 1,
-            },
-          },
-          { session }
+        await adjustParticipantScore(
+          competitionId,
+          submission.userId,
+          submission.scoreCalculated || 0,
+          1,
+          session
         );
       } else if (prevStatus === 'APPROVED' && nextStatus !== 'APPROVED') {
-        await CompetitionParticipantModel.updateOne(
-          { competitionId, userId: submission.userId },
-          {
-            $inc: {
-              currentScore: -submission.scoreCalculated,
-              approvedSubmissionsCount: -1,
-            },
-          },
-          { session }
+        await adjustParticipantScore(
+          competitionId,
+          submission.userId,
+          -(submission.scoreCalculated || 0),
+          -1,
+          session
         );
       }
 

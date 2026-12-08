@@ -19,7 +19,10 @@ const validate = (schema) => (req, res, next) => {
       return next(ApiError.badRequest('Request payload failed schema validation', details, 'VALIDATION_ERROR'));
     }
 
-    req.validated = result.data;
+    req.validated = {
+      ...(req.validated || {}),
+      ...result.data,
+    };
     next();
   } catch (err) {
     next(err);

@@ -267,6 +267,7 @@ async function awardProgressionXpInTransaction({
     profile.isXpMaxed = true;
   }
 
+  const actualXpGranted = Math.max(0, newTotalXp - prevXp);
   const newLevelData = calculateLevelFromXp(newTotalXp);
   const newRank = getRankForXp(newTotalXp);
 
@@ -283,7 +284,7 @@ async function awardProgressionXpInTransaction({
     eventKey,
     sourceType,
     sourceId,
-    xpDelta: finalDelta,
+    xpDelta: actualXpGranted,
     balanceSnapshot: newTotalXp,
     bloodDelta: spilledBlood,
     bloodSnapshot: finalBlood,
@@ -311,7 +312,7 @@ async function awardProgressionXpInTransaction({
   const justUnlockedBlood = !isAlreadyMaxed && profile.isXpMaxed;
 
   return {
-    xpGranted: finalDelta,
+    xpGranted: actualXpGranted,
     bloodGranted: spilledBlood,
     isDuplicate: false,
     newTotalXp,

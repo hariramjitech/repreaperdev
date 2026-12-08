@@ -9,6 +9,7 @@ import {
   progressionService,
   workoutService,
 } from '../../../services/api';
+import useWorkoutStore from '../../../store/useWorkoutStore';
 import { useToast } from '../../../hooks/useToast';
 import {
   Flame,
@@ -239,7 +240,8 @@ export const DashboardPage = () => {
     if (!activeWorkout?._id) return;
     setIsDiscarding(true);
     try {
-      await workoutService.delete(activeWorkout._id);
+      await workoutService.discard(activeWorkout._id);
+      useWorkoutStore.getState().clearBackup(activeWorkout._id);
       queryClient.setQueryData(queryKeys.dashboard.overview(), (prev) =>
         prev ? { ...prev, activeWorkout: null } : prev
       );

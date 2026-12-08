@@ -7,6 +7,7 @@ const {
   getClerkClientForRequest,
   findUserByClerkIdentity,
   linkClerkIdentity,
+  assertActiveUserStatus,
 } = require('../middleware/auth.middleware');
 const { buildEnrichedProfilePayload } = require('../constants/ranks.constants');
 const progressionService = require('../services/progression.service');
@@ -90,6 +91,7 @@ const syncUser = asyncHandler(async (req, res) => {
   let user = await findUserByClerkIdentity(clerkId, clerkProvider);
   if (!user && primaryEmail) {
     user = await UserModel.findOne({ email: primaryEmail.trim().toLowerCase() });
+    assertActiveUserStatus(user);
     if (user?.status === 'PENDING_INVITATION') {
       user.clerkId = clerkId;
       user.clerkProvider = clerkProvider;
@@ -115,18 +117,14 @@ const syncUser = asyncHandler(async (req, res) => {
       user = await findUserByClerkIdentity(clerkId, clerkProvider);
       if (!user && primaryEmail) {
         user = await UserModel.findOne({ email: primaryEmail.trim().toLowerCase() });
+        assertActiveUserStatus(user);
         if (user) await linkClerkIdentity(user, clerkId, clerkProvider);
       }
       if (!user) throw error;
     }
   }
 
-  if (user.status === UserStatuses.SUSPENDED) {
-    throw ApiError.forbidden('Your account has been suspended. Please contact support.', 'ACCOUNT_SUSPENDED');
-  }
-  if (user.status === UserStatuses.DELETED) {
-    throw ApiError.forbidden('This account is no longer active.', 'ACCOUNT_DELETED');
-  }
+  assertActiveUserStatus(user);
 
   user.email = primaryEmail || user.email;
   user.firstName = firstName || user.firstName;
