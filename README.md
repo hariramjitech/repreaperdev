@@ -36,7 +36,7 @@ npm run dev
 
 # 2. Athlete Web App
 cd frontend
-cp .env.example .env
+cp .env.example 
 npm install
 npm run dev
 
