@@ -4,7 +4,7 @@ Strength training, progressive overload analytics, nutrition tracking, and verif
 
 ## Service Architecture
 
-RepReaper is structured as three independent deployables so each service can be built, deployed, and scaled separately with fault isolation
+RepReaper is structured as three independent deployables so each service can be built, deployed, and scaled separately with fault isolation:
 
 ```text 
 repreaper/
