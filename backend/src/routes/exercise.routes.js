@@ -19,15 +19,20 @@ const {
 const exerciseController = require('../controllers/exercise.controller');
 const { publicSearchLimiter } = require('../middleware/rateLimit.middleware');
 
+const setPublicCache = (maxAge = 60, sMaxAge = 300, swr = 600) => (_req, res, next) => {
+  res.set('Cache-Control', `public, max-age=${maxAge}, s-maxage=${sMaxAge}, stale-while-revalidate=${swr}`);
+  next();
+};
+
 const router = express.Router();
 
 // ───────────── Public Catalog Endpoints ─────────────
 
 // GET /api/v1/exercises — search, filter, paginate
-router.get('/', publicSearchLimiter, validate(queryExercisesSchema), exerciseController.listExercises);
+router.get('/', publicSearchLimiter, validate(queryExercisesSchema), setPublicCache(60, 300, 600), exerciseController.listExercises);
 
 // GET & POST /api/v1/exercises/smart-search — AI smart search for exercises (Gemini + Heuristic)
-router.get('/smart-search', publicSearchLimiter, validate(smartSearchExercisesSchema), exerciseController.smartSearchExercises);
+router.get('/smart-search', publicSearchLimiter, validate(smartSearchExercisesSchema), setPublicCache(30, 120, 300), exerciseController.smartSearchExercises);
 router.post('/smart-search', publicSearchLimiter, validate(smartSearchExercisesSchema), exerciseController.smartSearchExercises);
 
 // POST /api/v1/exercises/discover — Gemini AI lookup & save to shared exercise catalogue
@@ -58,7 +63,7 @@ router.get(
 );
 
 // GET /api/v1/exercises/:id — exercise detail with substitutions
-router.get('/:id', validate(exerciseIdParamSchema), exerciseController.getExerciseById);
+router.get('/:id', validate(exerciseIdParamSchema), setPublicCache(60, 300, 600), exerciseController.getExerciseById);
 
 // ───────────── Admin Management Endpoints ─────────────
 

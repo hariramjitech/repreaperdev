@@ -23,19 +23,42 @@ async function bootstrap() {
         'RepReaper core API started'
       );
     });
+
+    // Align timeouts with reverse proxies/load balancers to avoid premature 502s.
+    server.keepAliveTimeout = 65000;
+    server.headersTimeout = 66000;
+    server.requestTimeout = 30000;
   } catch (error) {
     logger.fatal({ err: error.message }, 'Failed to start RepReaper server');
     process.exit(1);
   }
 }
 
+let isShuttingDown = false;
+
 const handleShutdown = async (signal) => {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+
   logger.info({ signal }, 'Initiating graceful shutdown');
+
+  const forceExitTimer = setTimeout(() => {
+    logger.error({ signal }, 'Graceful shutdown timed out; forcing exit');
+    process.exit(1);
+  }, 10000);
+  forceExitTimer.unref();
+
   const finish = async () => {
-    await closeWorkoutQueue();
-    await closeRedis();
-    await disconnectDatabase();
-    process.exit(0);
+    try {
+      await closeWorkoutQueue();
+      await closeRedis();
+      await disconnectDatabase();
+      clearTimeout(forceExitTimer);
+      process.exit(0);
+    } catch (error) {
+      logger.error({ err: error.message }, 'Error during graceful shutdown');
+      process.exit(1);
+    }
   };
 
   if (server) {

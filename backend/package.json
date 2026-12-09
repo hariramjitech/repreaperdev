@@ -7,6 +7,7 @@
     "node": ">=20.0.0"
   },
   "scripts": {
+    "lint": "node scripts/check-syntax.js",
     "test": "node --test tests/unit/*.test.js",
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",

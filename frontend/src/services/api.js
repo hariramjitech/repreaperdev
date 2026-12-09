@@ -62,7 +62,7 @@ function generateTraceparent() {
   return `00-${generateHex(16)}-${generateHex(8)}-01`;
 }
 
-async function waitForAuthReady(timeoutMs = 2500) {
+async function waitForAuthReady(timeoutMs = 6000) {
   if (authReady) return;
   let timerId = null;
   try {
@@ -77,37 +77,44 @@ async function waitForAuthReady(timeoutMs = 2500) {
   }
 }
 
-async function acquireToken() {
+async function fetchTokenDirect(options = {}) {
+  const tokenOptions = options.skipCache ? { skipCache: true } : undefined;
+  if (tokenProvider) {
+    try {
+      const token = await tokenProvider(tokenOptions);
+      if (token) return token;
+    } catch (err) {
+      console.warn('[API Client] tokenProvider error:', err);
+    }
+  }
+
+  // Direct fallback to window.Clerk active session
+  if (typeof window !== 'undefined' && window.Clerk?.session) {
+    try {
+      const token = await window.Clerk.session.getToken(tokenOptions);
+      if (token) return token;
+    } catch (err) {
+      console.warn('[API Client] window.Clerk session token note:', err);
+    }
+  }
+
+  return null;
+}
+
+async function acquireToken(options = {}) {
   if (!authReady) {
     await waitForAuthReady();
+  }
+
+  if (options.skipCache) {
+    return fetchTokenDirect({ skipCache: true });
   }
 
   if (inFlightTokenPromise) {
     return inFlightTokenPromise;
   }
 
-  inFlightTokenPromise = (async () => {
-    if (tokenProvider) {
-      try {
-        const token = await tokenProvider();
-        if (token) return token;
-      } catch (err) {
-        console.warn('[API Client] tokenProvider error:', err);
-      }
-    }
-
-    // Direct fallback to window.Clerk active session
-    if (typeof window !== 'undefined' && window.Clerk?.session) {
-      try {
-        const token = await window.Clerk.session.getToken();
-        if (token) return token;
-      } catch (err) {
-        console.warn('[API Client] window.Clerk session token note:', err);
-      }
-    }
-
-    return null;
-  })();
+  inFlightTokenPromise = fetchTokenDirect();
 
   try {
     return await inFlightTokenPromise;
@@ -171,17 +178,33 @@ apiClient.interceptors.response.use(
     const config = error.config;
     const status = error.response?.status;
     const method = (config?.method || 'get').toLowerCase();
-    const isRetryableStatus = status === 429 || status === 502 || status === 503 || status === 504;
-    const isNetworkOrTimeout = !error.response && (error.code === 'ERR_NETWORK' || error.code === 'ECONNABORTED');
 
-    if (config && method === 'get' && (isRetryableStatus || isNetworkOrTimeout)) {
+    if (config && status === 401 && !config.__isAuthRetry) {
+      config.__isAuthRetry = true;
+      try {
+        const freshToken = await acquireToken({ skipCache: true });
+        if (freshToken) {
+          if (config.headers && typeof config.headers.set === 'function') {
+            config.headers.set('Authorization', `Bearer ${freshToken}`);
+          } else if (config.headers) {
+            config.headers.Authorization = `Bearer ${freshToken}`;
+            config.headers['Authorization'] = `Bearer ${freshToken}`;
+          }
+          return apiClient(config);
+        }
+      } catch {
+        // Fall through to standard error normalization
+      }
+    }
+
+    if (config && method === 'get' && status === 429 && !isBrowserOffline()) {
       const retryCount = config.__retryCount || 0;
-      if (retryCount < 2) {
+      if (retryCount < 1) {
         config.__retryCount = retryCount + 1;
         const retryAfterHeader = Number(error.response?.headers?.['retry-after']);
         const delayMs = Number.isFinite(retryAfterHeader) && retryAfterHeader > 0
-          ? Math.min(retryAfterHeader * 1000, 3000)
-          : 250 * (2 ** retryCount) + Math.floor(Math.random() * 150);
+          ? Math.min(retryAfterHeader * 1000, 5000)
+          : 1000;
         await new Promise((resolve) => setTimeout(resolve, delayMs));
         return apiClient(config);
       }
@@ -218,9 +241,13 @@ apiClient.interceptors.response.use(
   }
 );
 
-// Single-flight GET coalescing: deduplicate identical concurrent in-flight GETs without caching settled responses
+// Single-flight GET coalescing
 const inFlightGetRequests = new Map();
 const rawApiGet = apiClient.get.bind(apiClient);
+
+function isBrowserOffline() {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
 
 function buildGetRequestKey(url, config = {}) {
   const responseTypePrefix = config?.responseType ? `${config.responseType}:` : '';
@@ -243,11 +270,13 @@ apiClient.get = (url, config) => {
   if (config?.signal || config?.dedupe === false) {
     return rawApiGet(url, config);
   }
+
   const requestKey = buildGetRequestKey(url, config);
   const existing = inFlightGetRequests.get(requestKey);
   if (existing) {
     return existing;
   }
+
   const promise = rawApiGet(url, config).finally(() => {
     inFlightGetRequests.delete(requestKey);
   });
@@ -291,7 +320,7 @@ export const routineService = {
   update: (id, data) => apiClient.put(`/routines/${id}`, data),
   delete: (id) => apiClient.delete(`/routines/${id}`),
   generate: (overrides = {}) => apiClient.post('/routines/generate', overrides),
-  generateAi: (overrides = {}) => apiClient.post('/ai/generate-routine', overrides),
+  generateAi: (overrides = {}) => apiClient.post('/routines/preview', overrides),
   preview: (overrides = {}) => apiClient.post('/routines/preview', overrides),
   adminListTemplates: () => apiClient.get('/routines/admin/templates'),
   adminCreateTemplate: (data) => apiClient.post('/routines/admin/templates', data),

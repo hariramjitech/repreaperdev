@@ -253,14 +253,13 @@ export function useRoutinesController() {
       setError(null);
       const payload = useCustomPreferences
         ? {
-            goal: routinePreferences.goal,
+            primaryGoal: routinePreferences.goal,
             daysPerWeek: routinePreferences.daysPerWeek,
             splitType: routinePreferences.splitType,
-            experience: routinePreferences.experience,
             equipment: routinePreferences.equipment,
           }
         : {};
-      const response = await routineService.generateAi(payload);
+      const response = await routineService.preview(payload);
       const draft = getRoutineDraft(response);
       if (!draft) {
         throw new Error(response?.message || 'The server did not return a valid routine preview.');

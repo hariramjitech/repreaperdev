@@ -23,6 +23,7 @@ const router = express.Router();
 router.get('/health', (req, res) => {
   const mongoose = require('mongoose');
   const dbConnected = mongoose.connection.readyState === 1;
+  res.set('Cache-Control', 'no-store');
   res.status(dbConnected ? 200 : 503).json({
     service: 'repreaper-api',
     status: dbConnected ? 'ONLINE' : 'DEGRADED',

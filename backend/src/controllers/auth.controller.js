@@ -88,7 +88,7 @@ const syncUser = asyncHandler(async (req, res) => {
     console.warn('[Sync User] Clerk getUser note:', clerkErr.message);
   }
 
-  let user = await findUserByClerkIdentity(clerkId, clerkProvider);
+  let user = await findUserByClerkIdentity(clerkId, clerkProvider, { lean: false });
   if (!user && primaryEmail) {
     user = await UserModel.findOne({ email: primaryEmail.trim().toLowerCase() });
     assertActiveUserStatus(user);
@@ -114,7 +114,7 @@ const syncUser = asyncHandler(async (req, res) => {
       });
     } catch (error) {
       if (error.code !== 11000) throw error;
-      user = await findUserByClerkIdentity(clerkId, clerkProvider);
+      user = await findUserByClerkIdentity(clerkId, clerkProvider, { lean: false });
       if (!user && primaryEmail) {
         user = await UserModel.findOne({ email: primaryEmail.trim().toLowerCase() });
         assertActiveUserStatus(user);

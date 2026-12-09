@@ -61,12 +61,30 @@ async function getExerciseLastPerformance(exerciseId, userId) {
 async function getProgressiveOverloadAnalytics(userId, query = {}) {
   const { exerciseId } = query;
 
-  const workouts = await WorkoutSessionModel.find({
+  const filter = {
     userId,
     status: 'COMPLETED',
-  })
-    .sort({ startedAt: 1 })
-    .lean();
+  };
+  if (typeof exerciseId === 'string' && exerciseId.trim() && mongoose.isValidObjectId(exerciseId.trim())) {
+    const trimmedId = exerciseId.trim();
+    filter['sets.exerciseId'] = {
+      $in: [trimmedId, new mongoose.Types.ObjectId(trimmedId)],
+    };
+  }
+
+  let workoutQuery = WorkoutSessionModel.find(filter).sort({ startedAt: -1 });
+  if (typeof workoutQuery?.select === 'function') {
+    workoutQuery = workoutQuery.select(
+      '_id title startedAt endedAt completedAt createdAt totalVolumeKg sets.exerciseId sets.exerciseName sets.weightKg sets.repsCompleted sets.setNumber sets.setType sets.rpe sets.isCompleted'
+    );
+  }
+  if (typeof workoutQuery?.limit === 'function') {
+    workoutQuery = workoutQuery.limit(500);
+  }
+  const rawWorkouts = await workoutQuery.lean();
+  const workouts = Array.isArray(rawWorkouts)
+    ? [...rawWorkouts].sort((a, b) => new Date(a.startedAt || 0) - new Date(b.startedAt || 0))
+    : [];
 
   const exercisesMap = new Map();
   const weeklyVolumeMap = new Map();

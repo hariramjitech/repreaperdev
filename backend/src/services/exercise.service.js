@@ -86,7 +86,16 @@ async function listExercises(query = {}, includeUnpublished = false) {
 
   let result;
   if (search || primaryMuscle) {
-    const allMatches = await ExerciseModel.find(filter).lean();
+    let matchQuery = ExerciseModel.find(filter);
+    if (typeof matchQuery?.select === 'function') {
+      matchQuery = matchQuery.select(
+        'canonicalName name aliases movementPattern primaryMuscle secondaryMuscles targetMuscleGroups equipmentRequired equipment category skillLevel difficultyTier instructions coachingCues contraindications imageDemoUrl videoDemoUrl thumbnailUrl isPublished createdAt updatedAt'
+      );
+    }
+    if (typeof matchQuery?.limit === 'function') {
+      matchQuery = matchQuery.limit(500);
+    }
+    const allMatches = await matchQuery.lean();
     result = rankAndPaginateExercises(allMatches, {
       search,
       primaryMuscle,

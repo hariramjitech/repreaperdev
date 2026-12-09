@@ -13,7 +13,14 @@ const router = express.Router();
 // ───────────── Public Route ─────────────
 
 // GET /api/v1/profile/ranks — 7 Reaper Ranks reference data (no auth required)
-router.get('/ranks', profileController.getReaperRanks);
+router.get(
+  '/ranks',
+  (_req, res, next) => {
+    res.set('Cache-Control', 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400');
+    next();
+  },
+  profileController.getReaperRanks
+);
 
 // ───────────── Protected Routes ─────────────
 

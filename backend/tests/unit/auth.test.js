@@ -261,3 +261,120 @@ test.describe('Auth Middleware Verification', () => {
     assert.equal(nextCalled, true);
   });
 });
+
+test('syncUser hydrates existing user document so user.save() succeeds', async () => {
+  const { syncUser } = require('../../src/controllers/auth.controller');
+  const progressionService = require('../../src/services/progression.service');
+  const originalFindOne = UserModel.findOne;
+  const originalProfileFindOne = ProfileModel.findOne;
+  const originalReconcile = progressionService.reconcileProfileFromLedger;
+
+  let leanCalled = false;
+  let userSaveCalled = false;
+  const userDoc = {
+    _id: '507f1f77bcf86cd799439011',
+    clerkId: 'user_existing_123',
+    clerkProvider: 'athlete',
+    email: 'athlete@example.com',
+    firstName: 'Alex',
+    lastName: 'Reaper',
+    role: 'ATHLETE',
+    status: 'ACTIVE',
+    save: async function () {
+      userSaveCalled = true;
+      return this;
+    },
+  };
+  const profileDoc = {
+    _id: '507f1f77bcf86cd799439012',
+    userId: userDoc._id,
+    displayName: 'Alex Reaper',
+    timezone: 'UTC',
+    totalXp: 0,
+    currentLevel: 1,
+    reaperRank: 'TRAINEE',
+    save: async function () {
+      return this;
+    },
+  };
+
+  UserModel.findOne = () => {
+    const query = Promise.resolve(userDoc);
+    query.lean = () => {
+      leanCalled = true;
+      return Promise.resolve({ ...userDoc, save: undefined });
+    };
+    return query;
+  };
+  ProfileModel.findOne = async () => profileDoc;
+  progressionService.reconcileProfileFromLedger = async (_uid, opts) => opts.profile;
+
+  const req = {
+    auth: { userId: 'user_existing_123' },
+    clerkProvider: 'athlete',
+    clerkClient: {
+      users: {
+        getUser: async () => ({
+          primaryEmailAddressId: 'em_1',
+          emailAddresses: [{ id: 'em_1', emailAddress: 'athlete@example.com', verification: { status: 'verified' } }],
+          firstName: 'Alex',
+          lastName: 'Reaper',
+          imageUrl: null,
+        }),
+      },
+    },
+    body: {},
+  };
+  let statusCode = null;
+  let bodyPayload = null;
+  try {
+    await new Promise((resolve, reject) => {
+      const res = {
+        status(code) {
+          statusCode = code;
+          return this;
+        },
+        json(payload) {
+          bodyPayload = payload;
+          resolve(payload);
+          return payload;
+        },
+      };
+      syncUser(req, res, (err) => {
+        if (err) reject(err);
+      });
+    });
+    assert.equal(leanCalled, false);
+    assert.equal(userSaveCalled, true);
+    assert.equal(statusCode, 200);
+    assert.equal(bodyPayload.success, true);
+  } finally {
+    UserModel.findOne = originalFindOne;
+    ProfileModel.findOne = originalProfileFindOne;
+    progressionService.reconcileProfileFromLedger = originalReconcile;
+  }
+});
+
+test('errorHandler overrides Cache-Control to no-store on error responses', () => {
+  const errorHandler = require('../../src/middleware/error.middleware');
+  const ApiError = require('../../src/utils/ApiError');
+  const headers = { 'Cache-Control': 'public, max-age=60, s-maxage=300' };
+  let statusCode = null;
+  const res = {
+    set(key, val) {
+      headers[key] = val;
+    },
+    status(code) {
+      statusCode = code;
+      return this;
+    },
+    json(payload) {
+      return payload;
+    },
+  };
+  const req = { method: 'GET', originalUrl: '/api/v1/exercises/bad-id' };
+
+  errorHandler(ApiError.badRequest('Invalid id'), req, res, () => {});
+  assert.equal(statusCode, 400);
+  assert.equal(headers['Cache-Control'], 'no-store');
+});

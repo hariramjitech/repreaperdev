@@ -1,14 +1,15 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useUser, useAuth, useClerk } from '@clerk/react';
 import { authService, setTokenProvider, setAuthReady } from '../../../services/api';
+import { hydrateQueryCacheForUser, clearPersistedQueryCache } from '../../../lib/queryClient';
 import { AuthContext } from './authContextValue';
 
 const AUTH_CACHE_KEY = 'repreaper_auth_session_v1';
 
 function readCachedAuth(clerkId) {
-  if (!clerkId || typeof window === 'undefined' || !window.sessionStorage) return null;
+  if (!clerkId || typeof window === 'undefined' || !window.localStorage) return null;
   try {
-    const raw = window.sessionStorage.getItem(AUTH_CACHE_KEY);
+    const raw = window.localStorage.getItem(AUTH_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (parsed?.clerkId === clerkId && parsed.user) {
@@ -21,12 +22,12 @@ function readCachedAuth(clerkId) {
 }
 
 function writeCachedAuth(clerkId, user, profile) {
-  if (typeof window === 'undefined' || !window.sessionStorage) return;
+  if (typeof window === 'undefined' || !window.localStorage) return;
   try {
     if (!clerkId || !user) {
-      window.sessionStorage.removeItem(AUTH_CACHE_KEY);
+      window.localStorage.removeItem(AUTH_CACHE_KEY);
     } else {
-      window.sessionStorage.setItem(
+      window.localStorage.setItem(
         AUTH_CACHE_KEY,
         JSON.stringify({ clerkId, user, profile })
       );
@@ -45,14 +46,15 @@ export const AuthProvider = ({ children }) => {
   const [profile, setProfile] = useState(null);
   const [isLoadingBackend, setIsLoadingBackend] = useState(false);
   const [syncError, setSyncError] = useState(null);
+  const [settledClerkId, setSettledClerkId] = useState(null);
   const syncRequestId = useRef(0);
   const lastSyncedClerkIdRef = useRef(null);
 
   // Register token provider with Axios instance
-  const provideToken = useCallback(async () => {
+  const provideToken = useCallback(async (options) => {
     try {
       if (isSignedIn) {
-        return await getToken();
+        return await getToken(options);
       }
     } catch (e) {
       console.warn('[AuthContext] getToken error:', e);
@@ -72,18 +74,23 @@ export const AuthProvider = ({ children }) => {
 
     if (!isSignedIn || !clerkUser) {
       lastSyncedClerkIdRef.current = null;
+      setSettledClerkId(null);
       writeCachedAuth(null);
+      clearPersistedQueryCache();
       setBackendUser(null);
       setProfile(null);
       setIsLoadingBackend(false);
       return;
     }
 
+    hydrateQueryCacheForUser(clerkUser.id);
+
     const isInitialOrAccountSwitch = lastSyncedClerkIdRef.current !== clerkUser.id;
     if (isInitialOrAccountSwitch) {
       const cached = readCachedAuth(clerkUser.id);
       if (cached) {
         lastSyncedClerkIdRef.current = clerkUser.id;
+        setSettledClerkId(clerkUser.id);
         setBackendUser(cached.user);
         setProfile(cached.profile || null);
         setIsLoadingBackend(false);
@@ -100,6 +107,7 @@ export const AuthProvider = ({ children }) => {
       const res = await authService.getMe();
       if (syncRequestId.current === requestId && res?.data) {
         lastSyncedClerkIdRef.current = clerkUser.id;
+        setSettledClerkId(clerkUser.id);
         setBackendUser(res.data.user);
         setProfile(res.data.profile);
         writeCachedAuth(clerkUser.id, res.data.user, res.data.profile);
@@ -136,6 +144,7 @@ export const AuthProvider = ({ children }) => {
         });
         if (syncRequestId.current === requestId && syncRes?.data) {
           lastSyncedClerkIdRef.current = clerkUser.id;
+          setSettledClerkId(clerkUser.id);
           setBackendUser(syncRes.data.user);
           setProfile(syncRes.data.profile);
           writeCachedAuth(clerkUser.id, syncRes.data.user, syncRes.data.profile);
@@ -166,13 +175,20 @@ export const AuthProvider = ({ children }) => {
     try {
       await clerkSignOut();
       lastSyncedClerkIdRef.current = null;
+      setSettledClerkId(null);
       writeCachedAuth(null);
+      clearPersistedQueryCache();
       setBackendUser(null);
       setProfile(null);
     } catch (err) {
       console.error('[AuthContext] Sign out error:', err);
     }
   };
+
+  const hasSettledCurrentUser =
+    !isSignedIn ||
+    Boolean(clerkUser?.id && settledClerkId === clerkUser.id) ||
+    Boolean(syncError);
 
   const value = {
     clerkUser,
@@ -199,7 +215,7 @@ export const AuthProvider = ({ children }) => {
     bloodLevel: profile?.bloodLevel || 0,
     bloodRank: profile?.bloodRank || 'NONE',
     isXpMaxed: Boolean(profile?.isXpMaxed),
-    isLoaded: isClerkLoaded && !isLoadingBackend,
+    isLoaded: isClerkLoaded && !isLoadingBackend && hasSettledCurrentUser,
     isSignedIn: Boolean(isSignedIn),
     syncError,
     signOut: handleSignOut,

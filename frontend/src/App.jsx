@@ -8,7 +8,7 @@ import ToastContainer from './components/shared/ToastContainer';
 import { useAuthContext } from './features/auth/context/useAuthContext';
 import ProtectedRoute from './routes/ProtectedRoute';
 import PublicOnlyRoute from './routes/PublicOnlyRoute';
-import { routeLoaders } from './routes/routeLoaders';
+import { routeLoaders, preloadCoreRoutes } from './routes/routeLoaders';
 
 const LandingPage = lazy(routeLoaders.LandingPage);
 const LoginPage = lazy(routeLoaders.LoginPage);
@@ -39,6 +39,16 @@ export function App() {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (!isSignedIn) return undefined;
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(() => preloadCoreRoutes(), { timeout: 2500 });
+      return () => window.cancelIdleCallback?.(id);
+    }
+    const timer = setTimeout(() => preloadCoreRoutes(), 1200);
+    return () => clearTimeout(timer);
+  }, [isSignedIn]);
   const noSidebarRoutes = ['/', '/login', '/register', '/forgot-password', '/onboarding', '/terms', '/privacy-policy', '/about'];
   const showSidebar = isSignedIn && !noSidebarRoutes.some((r) => (r === '/' ? location.pathname === '/' : location.pathname.startsWith(r)));
 

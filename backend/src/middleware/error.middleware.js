@@ -70,6 +70,10 @@ const errorHandler = (err, req, res, _next) => {
     }
   }
 
+  if (typeof res.set === 'function') {
+    res.set('Cache-Control', 'no-store');
+  }
+
   return res.status(statusCode).json(response);
 };
 

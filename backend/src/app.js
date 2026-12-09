@@ -4,7 +4,7 @@ const helmet = require('helmet');
 const compression = require('compression');
 const cookieParser = require('cookie-parser');
 const config = require('./config/env');
-const { requestContextMiddleware } = require('./config/logger');
+const { logger, requestContextMiddleware } = require('./config/logger');
 const { apiLimiter } = require('./middleware/rateLimit.middleware');
 const routes = require('./routes');
 const webhookRoutes = require('./routes/webhook.routes');
@@ -14,6 +14,7 @@ const notFoundHandler = require('./middleware/not-found.middleware');
 const { clerkAuthMiddleware } = require('./middleware/auth.middleware');
 
 const app = express();
+app.disable('x-powered-by');
 
 const trustProxyValue =
   process.env.VERCEL && config.TRUST_PROXY === false ? 1 : config.TRUST_PROXY;
@@ -51,6 +52,7 @@ app.use(
       if (config.NODE_ENV === 'development' && devOriginPattern.test(origin)) {
         return callback(null, true);
       }
+      logger.warn({ origin }, 'CORS origin rejected');
       callback(null, false);
     },
     credentials: true,
@@ -65,7 +67,7 @@ app.use(
       'traceparent',
       'Accept',
     ],
-    exposedHeaders: ['X-Request-Id', 'RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset'],
+    exposedHeaders: ['X-Request-Id', 'RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset', 'Retry-After'],
   })
 );
 

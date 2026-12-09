@@ -298,8 +298,12 @@ async function completeWorkoutInTransaction(workoutId, userId, data, session) {
   if (data.notes !== undefined) workout.notes = data.notes;
   if (data.idempotencyKey) workout.idempotencyKey = data.idempotencyKey;
 
-  const profileForTz = await bindSession(ProfileModel.findOne({ userId }).select('timezone'), session).lean();
-  const athleteTimezone = profileForTz?.timezone || 'UTC';
+  let profileForBadges = null;
+  if (typeof ProfileModel.findOne === 'function') {
+    const pq = bindSession(ProfileModel.findOne({ userId }), session);
+    profileForBadges = pq && typeof pq.then === 'function' ? await pq : null;
+  }
+  const athleteTimezone = profileForBadges?.timezone || 'UTC';
 
   const newPrs = await evaluateSessionPersonalRecords(userId, workout._id, workout.sets, session);
   await evaluateQuestsFromWorkout(userId, workout, session, athleteTimezone);
@@ -336,44 +340,59 @@ async function completeWorkoutInTransaction(workoutId, userId, data, session) {
   // Evaluate 42 Warrior Badges & next targets safely (supports mocked unit tests too)
   let badgeResult = { newlyUnlocked: [], sessionBadges: [], nextClosestBadges: [], totalBadgeCount: 42 };
   try {
-    let profileForBadges = null;
-    if (typeof ProfileModel.findOne === 'function') {
-      const pq = bindSession(ProfileModel.findOne({ userId }), session);
-      profileForBadges = pq && typeof pq.then === 'function' ? await pq : null;
-    }
-
     let completedCount = 1;
-    if (typeof WorkoutSessionModel.countDocuments === 'function') {
+    let priorVolume = 0;
+    let maxEffortCount = explicitIntensity >= 2.0 ? 1 : 0;
+
+    if (typeof WorkoutSessionModel.aggregate === 'function') {
+      const aggQ = WorkoutSessionModel.aggregate([
+        { $match: { userId, status: 'COMPLETED', _id: { $ne: workout._id } } },
+        {
+          $group: {
+            _id: null,
+            completedCount: { $sum: 1 },
+            priorVolume: { $sum: '$totalVolumeKg' },
+            maxEffortCount: {
+              $sum: {
+                $cond: [
+                  { $or: [{ $gte: ['$effortMultiplier', 2.0] }, { $gte: ['$intensityNumber', 2.0] }] },
+                  1,
+                  0,
+                ],
+              },
+            },
+          },
+        },
+      ]);
+      if (session && typeof aggQ?.session === 'function') aggQ.session(session);
+      const aggRes = await aggQ;
+      const stats = aggRes?.[0];
+      completedCount = (Number(stats?.completedCount) || 0) + 1;
+      priorVolume = Number(stats?.priorVolume) || 0;
+      if (explicitIntensity >= 2.0) {
+        maxEffortCount = (Number(stats?.maxEffortCount) || 0) + 1;
+      } else {
+        maxEffortCount = Number(stats?.maxEffortCount) || 0;
+      }
+    } else if (typeof WorkoutSessionModel.countDocuments === 'function') {
       const cq = bindSession(
         WorkoutSessionModel.countDocuments({ userId, status: 'COMPLETED', _id: { $ne: workout._id } }),
         session
       );
       completedCount = (Number(await cq) || 0) + 1;
-    }
 
-    let priorVolume = 0;
-    if (typeof WorkoutSessionModel.aggregate === 'function') {
-      const aggQ = WorkoutSessionModel.aggregate([
-        { $match: { userId, status: 'COMPLETED', _id: { $ne: workout._id } } },
-        { $group: { _id: null, total: { $sum: '$totalVolumeKg' } } },
-      ]);
-      if (session && typeof aggQ?.session === 'function') aggQ.session(session);
-      const aggRes = await aggQ;
-      priorVolume = Number(aggRes?.[0]?.total) || 0;
-    }
-
-    let maxEffortCount = explicitIntensity >= 2.0 ? 1 : 0;
-    if (typeof WorkoutSessionModel.countDocuments === 'function' && explicitIntensity >= 2.0) {
-      const mq = bindSession(
-        WorkoutSessionModel.countDocuments({
-          userId,
-          status: 'COMPLETED',
-          _id: { $ne: workout._id },
-          $or: [{ effortMultiplier: { $gte: 2.0 } }, { intensityNumber: { $gte: 2.0 } }],
-        }),
-        session
-      );
-      maxEffortCount = (Number(await mq) || 0) + 1;
+      if (explicitIntensity >= 2.0) {
+        const mq = bindSession(
+          WorkoutSessionModel.countDocuments({
+            userId,
+            status: 'COMPLETED',
+            _id: { $ne: workout._id },
+            $or: [{ effortMultiplier: { $gte: 2.0 } }, { intensityNumber: { $gte: 2.0 } }],
+          }),
+          session
+        );
+        maxEffortCount = (Number(await mq) || 0) + 1;
+      }
     }
 
     let totalPrCount = newPrs.length;
@@ -382,13 +401,22 @@ async function completeWorkoutInTransaction(workoutId, userId, data, session) {
       totalPrCount = Math.max(newPrs.length, Number(await prq) || 0);
     }
 
+    const badgeProfileInput = profileForBadges
+      ? {
+          ...(typeof profileForBadges.toObject === 'function' ? profileForBadges.toObject() : profileForBadges),
+          totalXp: progressionResult.newTotalXp,
+          blood: progressionResult.newTotalBlood,
+          isXpMaxed: progressionResult.isXpMaxed,
+        }
+      : {
+          totalXp: progressionResult.newTotalXp,
+          blood: progressionResult.newTotalBlood,
+          isXpMaxed: progressionResult.isXpMaxed,
+          badges: [],
+        };
+
     badgeResult = evaluateWorkoutBadges({
-      profile: profileForBadges || {
-        totalXp: progressionResult.newTotalXp,
-        blood: progressionResult.newTotalBlood,
-        isXpMaxed: progressionResult.isXpMaxed,
-        badges: [],
-      },
+      profile: badgeProfileInput,
       workout,
       newPrsCount: newPrs.length,
       totalCompletedWorkouts: completedCount,

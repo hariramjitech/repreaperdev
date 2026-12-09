@@ -3,6 +3,9 @@
   "private": true,
   "version": "1.0.0",
   "description": "RepReaper athlete web application.",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",

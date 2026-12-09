@@ -104,7 +104,14 @@ function getClerkClientForRequest(req) {
   return req.clerkClient || clerkClient;
 }
 
-async function findUserByClerkIdentity(clerkId, provider = 'athlete') {
+async function execLean(queryOrPromise) {
+  if (queryOrPromise && typeof queryOrPromise.lean === 'function') {
+    return queryOrPromise.lean();
+  }
+  return queryOrPromise;
+}
+
+async function findUserByClerkIdentity(clerkId, provider = 'athlete', { lean = true } = {}) {
   const identities = [{ clerkIdentities: { $elemMatch: { provider, clerkId } } }];
   if (provider === 'athlete') {
     identities.push(
@@ -115,7 +122,8 @@ async function findUserByClerkIdentity(clerkId, provider = 'athlete') {
     identities.push({ clerkId, clerkProvider: provider });
   }
 
-  return UserModel.findOne({ $or: identities });
+  const query = UserModel.findOne({ $or: identities });
+  return lean ? execLean(query) : query;
 }
 
 async function linkClerkIdentity(user, clerkId, provider = 'athlete') {
@@ -339,7 +347,7 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
       totalXp: 0,
     });
   } else {
-    const profilePromise = ProfileModel.findOne({ userId: user._id });
+    const profilePromise = execLean(ProfileModel.findOne({ userId: user._id }));
 
     // Only check Clerk for super-admin email promotion if allowlist is configured,
     // user is not yet SUPER_ADMIN, and user.email is missing or uncached.
@@ -401,7 +409,11 @@ const authenticateAndSyncUser = asyncHandler(async (req, res, next) => {
   );
   if (isConfiguredAdmin && user.role !== UserRoles.SUPER_ADMIN) {
     user.role = UserRoles.SUPER_ADMIN;
-    await user.save();
+    if (typeof user.save === 'function') {
+      await user.save();
+    } else if (typeof UserModel.updateOne === 'function') {
+      await UserModel.updateOne({ _id: user._id }, { role: UserRoles.SUPER_ADMIN });
+    }
   }
 
   assertActiveUserStatus(user);
