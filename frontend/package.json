@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "RepReaper athlete web application.",
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=20.19.0"
   },
   "type": "module",
   "scripts": {
