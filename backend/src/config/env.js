@@ -104,6 +104,7 @@ const config = {
   DB_SOCKET_TIMEOUT_MS: parseIntWithDefault(process.env.DB_SOCKET_TIMEOUT_MS, 45000),
 
   REDIS_URL: process.env.REDIS_URL || '',
+  ENABLE_EMBEDDED_WORKERS: process.env.ENABLE_EMBEDDED_WORKERS !== 'false',
   CACHE_TTL_CATALOG_SECONDS: parseIntWithDefault(process.env.CACHE_TTL_CATALOG_SECONDS, 300),
   CACHE_TTL_LEADERBOARD_SECONDS: parseIntWithDefault(process.env.CACHE_TTL_LEADERBOARD_SECONDS, 60),
 

@@ -25,12 +25,17 @@ const {
 const config = require('../config/env');
 const ApiError = require('../utils/ApiError');
 
-function isProtectedSuperAdminUser(user) {
+function isConfiguredSuperAdminUser(user) {
   if (!user) return false;
-  if (user.role === UserRoles.SUPER_ADMIN) return true;
   if (isConfiguredSuperAdmin(user.clerkId, user.email)) return true;
   const identities = Array.isArray(user.clerkIdentities) ? user.clerkIdentities : [];
   return identities.some((id) => isConfiguredSuperAdmin(id.clerkId, user.email));
+}
+
+function isProtectedSuperAdminUser(user) {
+  if (!user) return false;
+  if (user.role === UserRoles.SUPER_ADMIN) return true;
+  return isConfiguredSuperAdminUser(user);
 }
 
 function collectClerkUserIds(user) {
@@ -448,6 +453,7 @@ async function cascadeDeleteByClerkId(clerkUserId, options = {}) {
 }
 
 module.exports = {
+  isConfiguredSuperAdminUser,
   isProtectedSuperAdminUser,
   collectClerkUserIds,
   deleteUserDocumentsInTransaction,

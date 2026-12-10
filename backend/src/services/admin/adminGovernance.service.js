@@ -1,0 +1,227 @@
+const mongoose = require('mongoose');
+const { UserModel } = require('../../models/user.model');
+const { ProfileModel } = require('../../models/profile.model');
+const { WorkoutSessionModel } = require('../../models/workoutSession.model');
+const { CompetitionModel } = require('../../models/competition.model');
+const { SafetyReportModel } = require('../../models/safetyReport.model');
+const { SocialPostModel } = require('../../models/socialPost.model');
+const { AuditLogModel } = require('../../models/auditLog.model');
+const { ProgressionLedgerModel } = require('../../models/progressionLedger.model');
+const { PersonalRecordModel } = require('../../models/personalRecord.model');
+const ApiError = require('../../utils/ApiError');
+const { parsePagination } = require('../../utils/pagination');
+
+/**
+ * Retrieves high-level platform analytics for Admin Dashboard.
+ */
+async function getPlatformStats() {
+  const [
+    totalUsers,
+    totalWorkouts,
+    totalCompetitions,
+    pendingReports,
+    volumeAgg,
+  ] = await Promise.all([
+    UserModel.countDocuments(),
+    WorkoutSessionModel.countDocuments({ status: 'COMPLETED' }),
+    CompetitionModel.countDocuments(),
+    SafetyReportModel.countDocuments({ status: 'PENDING' }),
+    WorkoutSessionModel.aggregate([
+      { $match: { status: 'COMPLETED' } },
+      { $group: { _id: null, totalTonnage: { $sum: '$totalVolumeKg' } } },
+    ]),
+  ]);
+
+  return {
+    totalUsers,
+    completedWorkouts: totalWorkouts,
+    totalCompetitions,
+    pendingModerationReports: pendingReports,
+    totalTonnageLiftedKg: volumeAgg[0]?.totalTonnage || 0,
+  };
+}
+
+/**
+ * Lists immutable audit logs for compliance review.
+ */
+async function getAuditLogs(query = {}) {
+  const { action } = query;
+  const { page: normalizedPage, limit: take, skip } = parsePagination(query, {
+    defaultLimit: 50,
+    maxLimit: 100,
+  });
+
+  const filter = {};
+  if (typeof action === 'string' && action) filter.action = action;
+
+  const [logs, total] = await Promise.all([
+    AuditLogModel.find(filter)
+      .populate('actorId', 'firstName lastName email role')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(take)
+      .lean(),
+    AuditLogModel.countDocuments(filter),
+  ]);
+
+  return {
+    logs,
+    pagination: {
+      total,
+      page: normalizedPage,
+      limit: take,
+      totalPages: Math.ceil(total / take),
+      hasMore: skip + logs.length < total,
+    },
+  };
+}
+
+/**
+ * Reviews a safety report and applies sanctions if appropriate.
+ */
+async function resolveReport(adminUserId, reportId, data, ipAddress) {
+  const report = await SafetyReportModel.findById(reportId);
+  if (!report) throw ApiError.notFound('Report not found');
+
+  report.status = data.action;
+  report.reviewedBy = adminUserId;
+  report.actionNotes = data.actionNotes;
+  await report.save();
+
+  if (data.action === 'ACTION_TAKEN' && data.takeDownPost && report.targetType === 'POST') {
+    await SocialPostModel.updateOne({ _id: report.targetId }, { isModerated: true });
+  }
+
+  await AuditLogModel.create({
+    actorId: adminUserId,
+    action: data.action === 'ACTION_TAKEN' ? 'REPORT_ACTION_TAKEN' : 'REPORT_DISMISSED',
+    targetType: report.targetType,
+    targetId: report.targetId,
+    reason: data.actionNotes,
+    ipAddress,
+  });
+
+  return report;
+}
+
+/**
+ * India DPDP: Export all data belonging to an athlete.
+ */
+async function exportUserDataDpdp(targetUserId, { actorId = null, ipAddress = null } = {}) {
+  const [user, profile, workouts, prs, ledger] = await Promise.all([
+    UserModel.findById(targetUserId).lean(),
+    ProfileModel.findOne({ userId: targetUserId }).lean(),
+    WorkoutSessionModel.find({ userId: targetUserId }).lean(),
+    PersonalRecordModel.find({ userId: targetUserId }).lean(),
+    ProgressionLedgerModel.find({ userId: targetUserId }).lean(),
+  ]);
+
+  if (!user) {
+    throw ApiError.notFound('User not found');
+  }
+
+  if (actorId && typeof AuditLogModel.create === 'function') {
+    await AuditLogModel.create({
+      actorId,
+      action: 'DPDP_DATA_EXPORTED',
+      targetType: 'USER',
+      targetId: targetUserId,
+      reason: 'India DPDP statutory data export',
+      ipAddress,
+    });
+  }
+
+  return {
+    complianceNotice: 'India DPDP Act Statutory Data Export',
+    exportedAt: new Date().toISOString(),
+    account: user,
+    profile,
+    workouts,
+    personalRecords: prs,
+    progressionLedger: ledger,
+  };
+}
+
+/**
+ * Lists safety/moderation reports with pagination and filter by status.
+ */
+async function listReports(query = {}) {
+  const { status } = query;
+  const { page: normalizedPage, limit: take, skip } = parsePagination(query, {
+    defaultLimit: 20,
+    maxLimit: 50,
+  });
+
+  const filter = {};
+  if (typeof status === 'string' && status) filter.status = status;
+
+  const [reports, total] = await Promise.all([
+    SafetyReportModel.find(filter)
+      .populate('reporterUserId', 'firstName lastName email')
+      .populate('reviewedBy', 'firstName lastName email')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(take)
+      .lean(),
+    SafetyReportModel.countDocuments(filter),
+  ]);
+
+  return {
+    reports,
+    pagination: {
+      total,
+      page: normalizedPage,
+      limit: take,
+      totalPages: Math.ceil(total / take),
+      hasMore: skip + reports.length < total,
+    },
+  };
+}
+
+/**
+ * Retrieves comprehensive system runtime and database diagnostic information.
+ */
+async function getSystemStatus() {
+  let collectionStats = {};
+  if (mongoose.connection.readyState === 1 && mongoose.connection.db) {
+    try {
+      const collections = await mongoose.connection.db.listCollections().toArray();
+      const entries = await Promise.all(
+        collections.map(async (c) => [
+          c.name,
+          await mongoose.connection.collection(c.name).estimatedDocumentCount(),
+        ])
+      );
+      collectionStats = Object.fromEntries(entries);
+    } catch (err) {
+      console.warn('System status collection check warning:', err.message);
+    }
+  }
+
+  const memory = process.memoryUsage();
+
+  return {
+    uptime: Math.floor(process.uptime()),
+    nodeVersion: process.version,
+    memoryUsage: {
+      rssMb: Math.round(memory.rss / 1024 / 1024),
+      heapTotalMb: Math.round(memory.heapTotal / 1024 / 1024),
+      heapUsedMb: Math.round(memory.heapUsed / 1024 / 1024),
+    },
+    database: {
+      status: mongoose.connection.readyState === 1 ? 'CONNECTED' : 'DISCONNECTED',
+      host: mongoose.connection.host || 'Atlas Cluster',
+      name: mongoose.connection.name || 'repreaper',
+    },
+    collections: collectionStats,
+  };
+}
+
+module.exports = {
+  getPlatformStats,
+  getAuditLogs,
+  resolveReport,
+  exportUserDataDpdp,
+  listReports,
+  getSystemStatus,
+};

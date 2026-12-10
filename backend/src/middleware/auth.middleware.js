@@ -1,5 +1,6 @@
 const { clerkMiddleware, createClerkClient } = require('@clerk/express');
 const { UserModel, UserRoles, UserStatuses } = require('../models/user.model');
+const { hasRoleOrHigher, hasPermission } = require('../constants/roles.constants');
 const { ProfileModel } = require('../models/profile.model');
 const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
@@ -463,12 +464,53 @@ const requireRole = (...allowedRoles) => {
   };
 };
 
+/**
+ * Role-hierarchy middleware: allows users whose role meets or exceeds `minRole`.
+ */
+const requireMinRole = (minRole) => {
+  return (req, res, next) => {
+    if (!req.user) {
+      throw ApiError.unauthorized('Authentication required');
+    }
+
+    if (!hasRoleOrHigher(req.user.role, minRole)) {
+      throw ApiError.forbidden(
+        `Access denied. Minimum required role: [${minRole}]. Current role: [${req.user.role}].`
+      );
+    }
+
+    next();
+  };
+};
+
+/**
+ * Permission-based RBAC middleware: checks declarative capability grants for the user's role.
+ */
+const requirePermission = (...requiredPermissions) => {
+  return (req, res, next) => {
+    if (!req.user) {
+      throw ApiError.unauthorized('Authentication required');
+    }
+
+    const missing = requiredPermissions.filter((perm) => !hasPermission(req.user, perm));
+    if (missing.length > 0) {
+      throw ApiError.forbidden(
+        `Access denied. Missing required permission(s): [${missing.join(', ')}].`
+      );
+    }
+
+    next();
+  };
+};
+
 module.exports = {
   clerkAuthMiddleware,
   requireApiAuth,
   authenticateAndSyncUser,
   optionalAuthenticateUser,
   requireRole,
+  requireMinRole,
+  requirePermission,
   clerkClient,
   adminClerkClient,
   getClerkClientForRequest,

@@ -7,6 +7,8 @@ const QUEUE_NAME = 'workout-post-processing';
 
 let workoutQueue = null;
 let workoutWorker = null;
+let failedQueueUrl = null;
+let failedWorkerUrl = null;
 
 async function handleWorkoutJob(jobData) {
   const { eventType } = jobData || {};
@@ -34,29 +36,64 @@ function buildRedisConnectionOptions(redisUrl) {
   return options;
 }
 
+function startWorkoutWorker() {
+  if (!config.REDIS_URL || config.NODE_ENV === 'test' || process.env.VERCEL === '1') {
+    return null;
+  }
+  if (failedWorkerUrl === config.REDIS_URL) {
+    return null;
+  }
+  if (!workoutWorker) {
+    try {
+      const connection = buildRedisConnectionOptions(config.REDIS_URL);
+      workoutWorker = new Worker(
+        QUEUE_NAME,
+        async (job) => {
+          await handleWorkoutJob(job.data);
+        },
+        { connection, concurrency: 5 }
+      );
+      workoutWorker.on('error', (err) => {
+        logger.warn({ err: err?.message }, '[BullMQ] Workout worker error');
+      });
+      workoutWorker.on('failed', (job, err) => {
+        logger.warn({ jobId: job?.id, err: err?.message }, '[BullMQ] Workout post-process job failed');
+      });
+      failedWorkerUrl = null;
+    } catch (err) {
+      logger.warn({ err: err?.message }, '[BullMQ] Failed to start workout worker');
+      failedWorkerUrl = config.REDIS_URL;
+      workoutWorker = null;
+      return null;
+    }
+  }
+  return workoutWorker;
+}
+
 function getWorkoutQueue() {
   if (!config.REDIS_URL || config.NODE_ENV === 'test' || process.env.VERCEL === '1') {
     return null;
   }
+  if (failedQueueUrl === config.REDIS_URL) {
+    return null;
+  }
   if (!workoutQueue) {
-    const connection = buildRedisConnectionOptions(config.REDIS_URL);
-    workoutQueue = new Queue(QUEUE_NAME, { connection });
-    workoutQueue.on('error', (err) => {
-      logger.warn({ err: err?.message }, '[BullMQ] Workout queue error');
-    });
-    workoutWorker = new Worker(
-      QUEUE_NAME,
-      async (job) => {
-        await handleWorkoutJob(job.data);
-      },
-      { connection, concurrency: 5 }
-    );
-    workoutWorker.on('error', (err) => {
-      logger.warn({ err: err?.message }, '[BullMQ] Workout worker error');
-    });
-    workoutWorker.on('failed', (job, err) => {
-      logger.warn({ jobId: job?.id, err: err?.message }, '[BullMQ] Workout post-process job failed');
-    });
+    try {
+      const connection = buildRedisConnectionOptions(config.REDIS_URL);
+      workoutQueue = new Queue(QUEUE_NAME, { connection });
+      workoutQueue.on('error', (err) => {
+        logger.warn({ err: err?.message }, '[BullMQ] Workout queue error');
+      });
+      failedQueueUrl = null;
+      if (config.ENABLE_EMBEDDED_WORKERS) {
+        startWorkoutWorker();
+      }
+    } catch (err) {
+      logger.warn({ err: err?.message }, '[BullMQ] Failed to initialize workout queue; falling back');
+      failedQueueUrl = config.REDIS_URL;
+      workoutQueue = null;
+      return null;
+    }
   }
   return workoutQueue;
 }
@@ -108,6 +145,7 @@ module.exports = {
   QUEUE_NAME,
   buildRedisConnectionOptions,
   handleWorkoutJob,
+  startWorkoutWorker,
   enqueueWorkoutPostProcess,
   closeWorkoutQueue,
 };

@@ -10,6 +10,8 @@ const {
   assertActiveUserStatus,
 } = require('../middleware/auth.middleware');
 const { buildEnrichedProfilePayload } = require('../constants/ranks.constants');
+const { getPermissionsForRole } = require('../constants/roles.constants');
+const { getUserEntitlements } = require('../constants/features.constants');
 const progressionService = require('../services/progression.service');
 const profileService = require('../services/profile.service');
 const { isSafeHttpUrl } = require('../utils/urlValidator');
@@ -48,6 +50,8 @@ const getMe = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, {
     user,
     profile,
+    permissions: getPermissionsForRole(user?.role),
+    entitlements: getUserEntitlements(user),
   }, 'User profile retrieved successfully');
 });
 

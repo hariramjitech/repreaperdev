@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const { UserRoles, UserStatuses } = require('../constants/roles.constants');
+const { PlanTiers, SubscriptionStatuses } = require('../constants/features.constants');
 
 const UserSchema = new mongoose.Schema(
   {
@@ -80,6 +81,21 @@ const UserSchema = new mongoose.Schema(
     },
     clerkInvitationId: {
       type: String,
+      default: null,
+    },
+    plan: {
+      type: String,
+      enum: Object.values(PlanTiers),
+      default: PlanTiers.FREE,
+      index: true,
+    },
+    subscriptionStatus: {
+      type: String,
+      enum: Object.values(SubscriptionStatuses),
+      default: SubscriptionStatuses.NONE,
+    },
+    planExpiresAt: {
+      type: Date,
       default: null,
     },
   },
