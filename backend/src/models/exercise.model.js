@@ -46,8 +46,42 @@ function inferExerciseLaterality(exercise) {
     : 'BILATERAL';
 }
 
+function buildExerciseCodePrefix(primaryMuscle) {
+  const m = String(primaryMuscle || '').toUpperCase();
+  if (m.includes('CHEST') || m.includes('PEC')) return 'CH';
+  if (m.includes('BACK') || m.includes('LAT') || m.includes('RHOMBOID')) return 'BK';
+  if (m.includes('TRAP')) return 'TR';
+  if (m.includes('SHOULDER') || m.includes('DELT')) return 'SH';
+  if (m.includes('BICEP') || m.includes('BRACHIAL')) return 'BI';
+  if (m.includes('TRICEP')) return 'TI';
+  if (m.includes('FOREARM') || m.includes('WRIST')) return 'FA';
+  if (m.includes('QUAD')) return 'QD';
+  if (m.includes('HAMSTRING')) return 'HM';
+  if (m.includes('GLUTE')) return 'GL';
+  if (m.includes('CALF') || m.includes('CALV')) return 'CF';
+  if (m.includes('CORE') || m.includes('AB') || m.includes('OBLIQUE')) return 'CR';
+  return 'EX';
+}
+
+function generateExerciseCode(primaryMuscle, suffix) {
+  const prefix = buildExerciseCodePrefix(primaryMuscle);
+  const tag =
+    suffix !== undefined && suffix !== null
+      ? String(suffix).toUpperCase()
+      : Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `${prefix}-${tag}`;
+}
+
 const ExerciseSchema = new mongoose.Schema(
   {
+    exerciseCode: {
+      type: String,
+      unique: true,
+      sparse: true,
+      uppercase: true,
+      trim: true,
+      index: true,
+    },
     canonicalName: {
       type: String,
       required: true,
@@ -199,8 +233,12 @@ const ExerciseSchema = new mongoose.Schema(
   }
 );
 
-// Auto-populate targetMuscleGroups and laterality when missing
+// Auto-populate targetMuscleGroups, laterality, and exerciseCode when missing
 ExerciseSchema.pre('save', function () {
+  if (!this.exerciseCode) {
+    const idTail = this._id ? String(this._id).slice(-4).toUpperCase() : null;
+    this.exerciseCode = generateExerciseCode(this.primaryMuscle, idTail);
+  }
   if (!this.laterality || !LateralityTypes.includes(this.laterality)) {
     this.laterality = inferExerciseLaterality(this);
   } else if (this.isNew && this.laterality === 'BILATERAL') {
@@ -244,4 +282,6 @@ module.exports = {
   MechanicsTypes,
   ForceTypes,
   inferExerciseLaterality,
+  buildExerciseCodePrefix,
+  generateExerciseCode,
 };

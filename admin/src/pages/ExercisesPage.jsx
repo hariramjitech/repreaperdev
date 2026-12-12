@@ -598,10 +598,38 @@ export const ExercisesPage = () => {
 
                   {/* AI Analysis Report & Editable Form */}
                   <div className="rounded-xl bg-zinc-900/80 border border-zinc-800 p-4 space-y-3">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-red-400">
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>AI Vision Report & Structured Form</span>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-red-400">
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>AI Vision Report & Structured Form</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                        <span
+                          className={`px-2 py-0.5 rounded border ${
+                            ai.isRealExercise === false
+                              ? 'bg-red-950/70 border-red-700 text-red-300'
+                              : 'bg-emerald-950/60 border-emerald-700 text-emerald-300'
+                          }`}
+                        >
+                          {ai.isRealExercise === false ? 'FLAGGED: FAKE / INVALID' : 'REAL EXERCISE'}
+                        </span>
+                        {ai.mechanics && (
+                          <span className="px-2 py-0.5 rounded bg-zinc-950 border border-zinc-700 text-zinc-300">
+                            {ai.mechanics}
+                          </span>
+                        )}
+                        {ai.force && (
+                          <span className="px-2 py-0.5 rounded bg-zinc-950 border border-zinc-700 text-zinc-300">
+                            {ai.force}
+                          </span>
+                        )}
+                      </div>
                     </div>
+                    {ai.authenticityReason && (
+                      <div className={`text-xs ${ai.isRealExercise === false ? 'text-red-300' : 'text-zinc-400'}`}>
+                        <span className="text-zinc-500">Authenticity:</span> {ai.authenticityReason}
+                      </div>
+                    )}
                     {ai.machineIdentified && (
                       <div className="text-xs text-zinc-300">
                         <span className="text-zinc-500">Machine Identified:</span> {ai.machineIdentified}

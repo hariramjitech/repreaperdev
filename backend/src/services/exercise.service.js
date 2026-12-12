@@ -97,7 +97,7 @@ async function listExercises(query = {}, includeUnpublished = false) {
     let matchQuery = ExerciseModel.find(filter);
     if (typeof matchQuery?.select === 'function') {
       matchQuery = matchQuery.select(
-        'canonicalName name aliases movementPattern primaryMuscle secondaryMuscles targetMuscleGroups equipmentRequired equipment category skillLevel difficultyTier laterality exerciseType mechanics force instructions coachingCues contraindications imageDemoUrl videoDemoUrl thumbnailUrl isPublished createdAt updatedAt'
+        'exerciseCode canonicalName name aliases movementPattern primaryMuscle secondaryMuscles targetMuscleGroups equipmentRequired equipment category skillLevel difficultyTier laterality exerciseType mechanics force instructions coachingCues contraindications imageDemoUrl videoDemoUrl thumbnailUrl isPublished createdAt updatedAt'
       );
     }
     if (typeof matchQuery?.limit === 'function') {

@@ -232,7 +232,7 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
                 setSearch(e.target.value);
                 setDiscoverError('');
               }}
-              placeholder="Search exercise name..."
+              placeholder="Search exercise name or code (e.g. CH-001)..."
               autoFocus
               className="w-full min-h-[42px] bg-input border border-line-strong rounded-lg pl-10 pr-4 text-sm text-ink placeholder:text-muted focus:outline-none focus:border-brand"
             />
@@ -394,8 +394,15 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
                           </div>
                         )}
                         <div className="min-w-0">
-                          <div className="text-sm font-semibold text-ink group-hover:text-brand transition-colors truncate">
-                            {name}
+                          <div className="flex items-center gap-2 min-w-0">
+                            {ex.exerciseCode && (
+                              <span className="px-1.5 py-0.5 rounded bg-surface border border-line text-[10px] font-mono text-muted shrink-0">
+                                {ex.exerciseCode}
+                              </span>
+                            )}
+                            <span className="text-sm font-semibold text-ink group-hover:text-brand transition-colors truncate">
+                              {name}
+                            </span>
                           </div>
                           {ex.aiReason ? (
                             <div className="text-xs text-brand-ink truncate">

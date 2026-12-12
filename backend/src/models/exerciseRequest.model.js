@@ -4,6 +4,9 @@ const {
   EquipmentTypes,
   SkillLevels,
   LateralityTypes,
+  ExerciseTypes,
+  MechanicsTypes,
+  ForceTypes,
 } = require('./exercise.model');
 
 const ExerciseRequestStatuses = ['PENDING', 'APPROVED', 'REJECTED'];
@@ -48,6 +51,11 @@ const ExerciseRequestSchema = new mongoose.Schema(
       equipmentRequired: { type: String, enum: EquipmentTypes, default: 'MACHINES' },
       skillLevel: { type: String, enum: SkillLevels, default: 'BEGINNER' },
       laterality: { type: String, enum: LateralityTypes, default: 'BILATERAL' },
+      exerciseType: { type: String, enum: ExerciseTypes, default: 'STRENGTH' },
+      mechanics: { type: String, enum: MechanicsTypes, default: 'ISOLATION' },
+      force: { type: String, enum: ForceTypes, default: 'OTHER' },
+      isRealExercise: { type: Boolean, default: true },
+      authenticityReason: { type: String, default: '' },
       instructions: { type: [String], default: [] },
       coachingCues: { type: [String], default: [] },
       contraindications: { type: [String], default: [] },

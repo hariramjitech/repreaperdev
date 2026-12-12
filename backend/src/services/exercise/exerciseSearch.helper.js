@@ -73,6 +73,7 @@ const EQUIPMENT_CANONICAL_MAP = {
 };
 
 const SEARCHABLE_FIELDS = [
+  'exerciseCode',
   'canonicalName',
   'aliases',
   'movementPattern',
@@ -228,10 +229,18 @@ function rankAndPaginateExercises(allMatches, { search, primaryMuscle, skip, tak
 
   const scored = allMatches.map((ex) => {
     let score = 0;
+    const codeLower = (ex.exerciseCode || '').toLowerCase();
     const nameLower = (ex.canonicalName || '').toLowerCase();
     const aliasesLower = (ex.aliases || []).map((a) => a.toLowerCase());
     const primaryLower = (ex.primaryMuscle || '').toLowerCase();
     const secondaryJoined = (ex.secondaryMuscles || []).join(' ').toLowerCase();
+
+    if (search && codeLower) {
+      const searchLower = search.trim().toLowerCase();
+      if (codeLower === searchLower) score += 250;
+      else if (codeLower.startsWith(searchLower)) score += 150;
+      else if (codeLower.includes(searchLower)) score += 90;
+    }
 
     if (pmRegex) {
       if (pmRegex.test(ex.primaryMuscle || '')) score += 100;

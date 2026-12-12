@@ -5,6 +5,9 @@ const {
   EquipmentTypes,
   SkillLevels,
   LateralityTypes,
+  ExerciseTypes,
+  MechanicsTypes,
+  ForceTypes,
 } = require('../models/exercise.model');
 
 const inviteMemberSchema = z.object({
@@ -102,6 +105,10 @@ const approveExerciseRequestSchema = z.object({
       equipmentRequired: z.enum(EquipmentTypes).optional(),
       skillLevel: z.enum(SkillLevels).optional(),
       laterality: z.enum(LateralityTypes).optional(),
+      exerciseType: z.enum(ExerciseTypes).optional(),
+      mechanics: z.enum(MechanicsTypes).optional(),
+      force: z.enum(ForceTypes).optional(),
+      exerciseCode: z.string().trim().min(2).max(20).optional(),
       aliases: z.array(z.string().trim().min(1).max(80)).max(10).optional(),
       secondaryMuscles: z.array(z.string().trim().min(1).max(80)).max(10).optional(),
       instructions: z.array(z.string().trim().min(1).max(500)).max(15).optional(),

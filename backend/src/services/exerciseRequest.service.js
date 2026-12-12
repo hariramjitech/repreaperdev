@@ -86,15 +86,30 @@ async function approveExerciseRequest(requestId, adminUserId, overrides = {}, ip
     overrides.laterality ||
     (ai.laterality === 'UNILATERAL' ? 'UNILATERAL' : inferExerciseLaterality({ canonicalName }));
 
+  const movementPattern = overrides.movementPattern || ai.movementPattern || 'ISOLATION';
+  const mechanics =
+    overrides.mechanics ||
+    ai.mechanics ||
+    (movementPattern === 'ISOLATION' ? 'ISOLATION' : 'COMPOUND');
+  const force =
+    overrides.force ||
+    ai.force ||
+    (/PUSH/.test(movementPattern) ? 'PUSH' : /PULL|HINGE/.test(movementPattern) ? 'PULL' : 'OTHER');
+  const exerciseType = overrides.exerciseType || ai.exerciseType || 'STRENGTH';
+
   const exercise = await ExerciseModel.create({
+    ...(overrides.exerciseCode ? { exerciseCode: String(overrides.exerciseCode).trim().toUpperCase() } : {}),
     canonicalName,
     aliases: Array.isArray(overrides.aliases) ? overrides.aliases : (ai.aliases || []),
-    movementPattern: overrides.movementPattern || ai.movementPattern || 'ISOLATION',
+    movementPattern,
     primaryMuscle,
     secondaryMuscles: Array.isArray(overrides.secondaryMuscles) ? overrides.secondaryMuscles : (ai.secondaryMuscles || []),
     equipmentRequired: overrides.equipmentRequired || ai.equipmentRequired || 'MACHINES',
     skillLevel: overrides.skillLevel || ai.skillLevel || 'BEGINNER',
     laterality,
+    exerciseType,
+    mechanics,
+    force,
     instructions: Array.isArray(overrides.instructions) && overrides.instructions.length
       ? overrides.instructions
       : (ai.instructions?.length ? ai.instructions : [requestDoc.howItIsDone]),

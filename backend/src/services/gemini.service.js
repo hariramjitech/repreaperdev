@@ -754,6 +754,11 @@ Analyze the user's description and the attached machine image (if visible) and r
   "equipmentRequired": "One of: ${validEquip.join(', ')}",
   "skillLevel": "One of: ${validLevels.join(', ')}",
   "laterality": "BILATERAL or UNILATERAL (UNILATERAL if single-arm/single-leg/one-side-at-a-time)",
+  "exerciseType": "One of: STRENGTH, CARDIO, MOBILITY, PLYOMETRIC, OLYMPIC",
+  "mechanics": "COMPOUND (multi-joint) or ISOLATION (single-joint)",
+  "force": "One of: PUSH, PULL, STATIC, OTHER",
+  "isRealExercise": true,
+  "authenticityReason": "1 sentence verifying whether this is a real biomechanically valid exercise or fake/spam/nonsense",
   "instructions": ["Step 1", "Step 2", "Step 3", "Step 4"],
   "coachingCues": ["Cue 1", "Cue 2", "Cue 3"],
   "contraindications": ["Any safety warning or joint caution"],
@@ -787,6 +792,17 @@ Analyze the user's description and the attached machine image (if visible) and r
           equipmentRequired: validEquip.includes(parsed.equipmentRequired) ? parsed.equipmentRequired : 'MACHINES',
           skillLevel: validLevels.includes(parsed.skillLevel) ? parsed.skillLevel : 'BEGINNER',
           laterality: validLaterality.includes(parsed.laterality) ? parsed.laterality : 'BILATERAL',
+          exerciseType: ['STRENGTH', 'CARDIO', 'MOBILITY', 'PLYOMETRIC', 'OLYMPIC'].includes(parsed.exerciseType)
+            ? parsed.exerciseType
+            : 'STRENGTH',
+          mechanics: ['COMPOUND', 'ISOLATION'].includes(parsed.mechanics)
+            ? parsed.mechanics
+            : (parsed.movementPattern === 'ISOLATION' ? 'ISOLATION' : 'COMPOUND'),
+          force: ['PUSH', 'PULL', 'STATIC', 'OTHER'].includes(parsed.force)
+            ? parsed.force
+            : (/PUSH/.test(parsed.movementPattern) ? 'PUSH' : /PULL|HINGE/.test(parsed.movementPattern) ? 'PULL' : 'OTHER'),
+          isRealExercise: parsed.isRealExercise !== false,
+          authenticityReason: String(parsed.authenticityReason || '').trim(),
           instructions: Array.isArray(parsed.instructions) ? parsed.instructions.map((s) => String(s).trim()).filter(Boolean).slice(0, 6) : [howItIsDone],
           coachingCues: Array.isArray(parsed.coachingCues) ? parsed.coachingCues.map((c) => String(c).trim()).filter(Boolean).slice(0, 5) : [],
           contraindications: Array.isArray(parsed.contraindications) ? parsed.contraindications.map((c) => String(c).trim()).filter(Boolean).slice(0, 4) : [],
@@ -811,6 +827,11 @@ Analyze the user's description and the attached machine image (if visible) and r
     equipmentRequired: 'MACHINES',
     skillLevel: 'BEGINNER',
     laterality: isUnilateral ? 'UNILATERAL' : 'BILATERAL',
+    exerciseType: 'STRENGTH',
+    mechanics: 'ISOLATION',
+    force: 'OTHER',
+    isRealExercise: true,
+    authenticityReason: 'Pending manual admin verification (AI offline).',
     instructions: String(howItIsDone || '')
       .split(/\n|\.\s+/)
       .map((s) => s.trim())
@@ -824,6 +845,44 @@ Analyze the user's description and the attached machine image (if visible) and r
   };
 }
 
+async function enrichFoodBatch(foods = []) {
+  if (!Array.isArray(foods) || foods.length === 0) return [];
+  const validCategories = ['PROTEIN', 'CARBS', 'FATS', 'DAIRY', 'FRUIT', 'VEGETABLE', 'MEALS', 'DRINKS'];
+  const compact = foods.slice(0, 20).map((f) => ({
+    id: String(f._id || f.slug || f.name),
+    name: f.name,
+    portion: f.portion,
+    calories: f.calories,
+    protein: f.protein,
+    carbs: f.carbs,
+    fat: f.fat,
+    category: f.category,
+    cuisine: f.cuisine,
+  }));
+
+  const prompt = `You are a sports nutritionist auditing a fitness app food database.
+Review these food items and fix any missing/unrealistic macros, generic cuisine ("General"), or wrong category.
+Keep accurate items unchanged. Return ONLY a JSON array of objects with keys:
+id, name, portion, calories, protein, carbs, fat, category (${validCategories.join('|')}), cuisine.
+Items: ${JSON.stringify(compact)}`;
+
+  const raw = await callGeminiApi(prompt, 'Return only valid JSON array.', {
+    temperature: 0.1,
+    maxOutputTokens: 1600,
+    timeoutMs: 12000,
+    totalTimeoutMs: 15000,
+    responseMimeType: 'application/json',
+  });
+  if (!raw) return [];
+  try {
+    const cleaned = raw.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+    const parsed = JSON.parse(cleaned);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 module.exports = {
   callGeminiApi,
   getReaperCoachAdvice,
@@ -834,4 +893,5 @@ module.exports = {
   fallbackHeuristicSearch,
   generateExerciseDefinition,
   analyzeExerciseRequest,
+  enrichFoodBatch,
 };
