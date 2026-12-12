@@ -11,6 +11,8 @@ const AuditActions = [
   'COMPETITION_MODERATED',
   'MEMBER_INVITATION_SENT',
   'USER_DELETED',
+  'EXERCISE_REQUEST_APPROVED',
+  'EXERCISE_REQUEST_REJECTED',
 ];
 
 const AuditLogSchema = new mongoose.Schema(

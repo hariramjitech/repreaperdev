@@ -103,7 +103,9 @@ async function callGeminiApi(prompt, systemInstruction = REAPER_SYSTEM_INSTRUCTI
               contents: [
                 {
                   role: 'user',
-                  parts: [{ text: prompt }],
+                  parts: Array.isArray(options.parts) && options.parts.length > 0
+                    ? options.parts
+                    : [{ text: prompt }],
                 },
               ],
               generationConfig: {
@@ -643,6 +645,185 @@ Required JSON schema:
   return null;
 }
 
+const net = require('node:net');
+const dns = require('node:dns').promises;
+
+function isPrivateOrReservedIp(ip) {
+  if (!ip) return true;
+  const normalized = ip.toLowerCase();
+  if (normalized.startsWith('::ffff:')) {
+    return isPrivateOrReservedIp(normalized.slice(7));
+  }
+  if (net.isIPv4(normalized)) {
+    const parts = normalized.split('.').map(Number);
+    const [a, b] = parts;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    return false;
+  }
+  if (net.isIPv6(normalized)) {
+    if (normalized === '::1' || normalized === '::') return true;
+    if (normalized.startsWith('fc') || normalized.startsWith('fd')) return true; // ULA fc00::/7
+    if (normalized.startsWith('fe8') || normalized.startsWith('fe9') || normalized.startsWith('fea') || normalized.startsWith('feb')) return true; // Link-local fe80::/10
+    return false;
+  }
+  return true;
+}
+
+async function fetchImageAsInlinePart(imageUrl) {
+  if (!imageUrl || typeof imageUrl !== 'string') return null;
+  if (imageUrl.startsWith('data:image/')) {
+    const match = imageUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
+    if (match) {
+      return { inlineData: { mimeType: match[1], data: match[2] } };
+    }
+    return null;
+  }
+  if (!/^https?:\/\//i.test(imageUrl)) return null;
+  try {
+    const parsed = new URL(imageUrl);
+    const host = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+    if (
+      host === 'localhost' ||
+      host.endsWith('.local') ||
+      host.endsWith('.internal')
+    ) {
+      return null;
+    }
+    if (net.isIP(host)) {
+      if (isPrivateOrReservedIp(host)) return null;
+    } else {
+      const resolved = await dns.lookup(host, { all: true }).catch(() => []);
+      if (!resolved.length || resolved.some((entry) => isPrivateOrReservedIp(entry.address))) {
+        return null;
+      }
+    }
+  } catch {
+    return null;
+  }
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(imageUrl, { signal: controller.signal, redirect: 'error' });
+    if (!res.ok) return null;
+    const contentType = res.headers.get('content-type') || 'image/jpeg';
+    if (!contentType.startsWith('image/')) return null;
+    const arrayBuf = await res.arrayBuffer();
+    if (arrayBuf.byteLength > 4 * 1024 * 1024) return null; // Cap at 4MB
+    return {
+      inlineData: {
+        mimeType: contentType.split(';')[0],
+        data: Buffer.from(arrayBuf).toString('base64'),
+      },
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+async function analyzeExerciseRequest({ name, howItIsDone, targetMuscle, machineImageUrl }) {
+  const validPatterns = ['SQUAT', 'HINGE', 'PUSH_HORIZONTAL', 'PUSH_VERTICAL', 'PULL_HORIZONTAL', 'PULL_VERTICAL', 'CARRY', 'CORE', 'ISOLATION'];
+  const validEquip = ['BODYWEIGHT', 'DUMBBELLS', 'BARBELL', 'KETTLEBELL', 'CABLES', 'MACHINES', 'RESISTANCE_BANDS', 'PULL_UP_BAR', 'FULL_GYM'];
+  const validLevels = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'];
+  const validLaterality = ['BILATERAL', 'UNILATERAL'];
+
+  const imagePart = await fetchImageAsInlinePart(machineImageUrl);
+  const photoSummary = imagePart
+    ? 'Attached as inline image'
+    : (machineImageUrl && !String(machineImageUrl).startsWith('data:') ? String(machineImageUrl).slice(0, 300) : 'Not provided');
+
+  const promptText = `You are a biomechanics & gym equipment specialist reviewing a user's request to add a missing exercise to the RepReaper database.
+User-submitted details:
+- Exercise Name: ${name}
+- Target Muscle: ${targetMuscle}
+- How it is done: ${howItIsDone}
+- Machine / Equipment Photo: ${photoSummary}
+
+Analyze the user's description and the attached machine image (if visible) and return ONLY a valid JSON object (no markdown) with these exact fields:
+{
+  "canonicalName": "Clean standardized exercise name (2-5 words)",
+  "aliases": ["1 to 3 common alternative names"],
+  "movementPattern": "One of: ${validPatterns.join(', ')}",
+  "primaryMuscle": "Primary anatomical muscle (e.g. Chest, Lats, Quads, Shoulders, Biceps, Triceps, Hamstrings, Glutes, Core)",
+  "secondaryMuscles": ["1 to 3 secondary muscles"],
+  "equipmentRequired": "One of: ${validEquip.join(', ')}",
+  "skillLevel": "One of: ${validLevels.join(', ')}",
+  "laterality": "BILATERAL or UNILATERAL (UNILATERAL if single-arm/single-leg/one-side-at-a-time)",
+  "instructions": ["Step 1", "Step 2", "Step 3", "Step 4"],
+  "coachingCues": ["Cue 1", "Cue 2", "Cue 3"],
+  "contraindications": ["Any safety warning or joint caution"],
+  "machineIdentified": "Short description of the machine/equipment seen or inferred",
+  "analysisSummary": "2-3 sentence admin review report summarizing biomechanics, safety, and whether this should be approved",
+  "confidence": "HIGH, MEDIUM, or LOW"
+}`;
+
+  const parts = imagePart ? [imagePart, { text: promptText }] : [{ text: promptText }];
+
+  const raw = await callGeminiApi(promptText, 'Return only valid JSON.', {
+    parts,
+    temperature: 0.2,
+    maxOutputTokens: 900,
+    timeoutMs: 9000,
+    totalTimeoutMs: 12000,
+    responseMimeType: 'application/json',
+  });
+
+  if (raw) {
+    try {
+      const cleaned = raw.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+      const parsed = JSON.parse(cleaned);
+      if (parsed && parsed.canonicalName) {
+        return {
+          canonicalName: String(parsed.canonicalName).trim().slice(0, 120),
+          aliases: Array.isArray(parsed.aliases) ? parsed.aliases.map((a) => String(a).trim()).filter(Boolean).slice(0, 4) : [],
+          movementPattern: validPatterns.includes(parsed.movementPattern) ? parsed.movementPattern : 'ISOLATION',
+          primaryMuscle: String(parsed.primaryMuscle || targetMuscle).trim(),
+          secondaryMuscles: Array.isArray(parsed.secondaryMuscles) ? parsed.secondaryMuscles.map((m) => String(m).trim()).filter(Boolean).slice(0, 4) : [],
+          equipmentRequired: validEquip.includes(parsed.equipmentRequired) ? parsed.equipmentRequired : 'MACHINES',
+          skillLevel: validLevels.includes(parsed.skillLevel) ? parsed.skillLevel : 'BEGINNER',
+          laterality: validLaterality.includes(parsed.laterality) ? parsed.laterality : 'BILATERAL',
+          instructions: Array.isArray(parsed.instructions) ? parsed.instructions.map((s) => String(s).trim()).filter(Boolean).slice(0, 6) : [howItIsDone],
+          coachingCues: Array.isArray(parsed.coachingCues) ? parsed.coachingCues.map((c) => String(c).trim()).filter(Boolean).slice(0, 5) : [],
+          contraindications: Array.isArray(parsed.contraindications) ? parsed.contraindications.map((c) => String(c).trim()).filter(Boolean).slice(0, 4) : [],
+          machineIdentified: String(parsed.machineIdentified || 'Gym equipment').trim(),
+          analysisSummary: String(parsed.analysisSummary || 'AI-generated biomechanical report ready for admin review.').trim(),
+          confidence: ['HIGH', 'MEDIUM', 'LOW'].includes(parsed.confidence) ? parsed.confidence : 'MEDIUM',
+        };
+      }
+    } catch (err) {
+      console.warn('[Gemini Service] Failed to parse analyzeExerciseRequest JSON:', err.message);
+    }
+  }
+
+  // Deterministic fallback when AI is unavailable
+  const isUnilateral = /\b(single|one[- ]arm|one[- ]leg|unilateral)\b/i.test(`${name} ${howItIsDone}`);
+  return {
+    canonicalName: String(name || 'Custom Exercise').trim(),
+    aliases: [],
+    movementPattern: 'ISOLATION',
+    primaryMuscle: String(targetMuscle || 'Full Body').trim(),
+    secondaryMuscles: [],
+    equipmentRequired: 'MACHINES',
+    skillLevel: 'BEGINNER',
+    laterality: isUnilateral ? 'UNILATERAL' : 'BILATERAL',
+    instructions: String(howItIsDone || '')
+      .split(/\n|\.\s+/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 6),
+    coachingCues: ['Control the eccentric phase', 'Maintain stable posture throughout the range of motion'],
+    contraindications: ['Stop immediately if sharp joint pain occurs'],
+    machineIdentified: 'User-submitted equipment photo attached for visual inspection',
+    analysisSummary: 'AI vision analysis was unavailable; structured form pre-filled from user submission for admin verification.',
+    confidence: 'LOW',
+  };
+}
+
 module.exports = {
   callGeminiApi,
   getReaperCoachAdvice,
@@ -652,4 +833,5 @@ module.exports = {
   smartSearchFoods,
   fallbackHeuristicSearch,
   generateExerciseDefinition,
+  analyzeExerciseRequest,
 };

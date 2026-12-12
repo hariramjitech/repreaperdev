@@ -25,6 +25,26 @@ const EquipmentTypes = [
 ];
 
 const SkillLevels = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'];
+const LateralityTypes = ['BILATERAL', 'UNILATERAL'];
+const ExerciseTypes = ['STRENGTH', 'BODYWEIGHT', 'CARDIO', 'MOBILITY', 'ISOMETRIC'];
+const MechanicsTypes = ['COMPOUND', 'ISOLATION'];
+const ForceTypes = ['PUSH', 'PULL', 'STATIC', 'OTHER'];
+
+const UNILATERAL_NAME_REGEX =
+  /\b(single[- ]arm|one[- ]arm|1[- ]arm|single[- ]leg|one[- ]leg|1[- ]leg|single[- ]side|unilateral|split squat|bulgarian|lunge|step[- ]up|pistol|concentration curl)\b/i;
+
+function inferExerciseLaterality(exercise) {
+  if (exercise?.laterality === 'UNILATERAL') {
+    return 'UNILATERAL';
+  }
+  const text = `${exercise?.canonicalName || exercise?.name || ''} ${(exercise?.aliases || []).join(' ')}`;
+  if (UNILATERAL_NAME_REGEX.test(text)) {
+    return 'UNILATERAL';
+  }
+  return exercise?.laterality && LateralityTypes.includes(exercise.laterality)
+    ? exercise.laterality
+    : 'BILATERAL';
+}
 
 const ExerciseSchema = new mongoose.Schema(
   {
@@ -66,6 +86,27 @@ const ExerciseSchema = new mongoose.Schema(
       enum: SkillLevels,
       default: 'BEGINNER',
       index: true,
+    },
+    laterality: {
+      type: String,
+      enum: LateralityTypes,
+      default: 'BILATERAL',
+      index: true,
+    },
+    exerciseType: {
+      type: String,
+      enum: ExerciseTypes,
+      default: 'STRENGTH',
+    },
+    mechanics: {
+      type: String,
+      enum: MechanicsTypes,
+      default: 'COMPOUND',
+    },
+    force: {
+      type: String,
+      enum: ForceTypes,
+      default: 'OTHER',
     },
     instructions: {
       type: [String],
@@ -158,8 +199,13 @@ const ExerciseSchema = new mongoose.Schema(
   }
 );
 
-// Auto-populate targetMuscleGroups from primaryMuscle / secondaryMuscles when empty
+// Auto-populate targetMuscleGroups and laterality when missing
 ExerciseSchema.pre('save', function () {
+  if (!this.laterality || !LateralityTypes.includes(this.laterality)) {
+    this.laterality = inferExerciseLaterality(this);
+  } else if (this.isNew && this.laterality === 'BILATERAL') {
+    this.laterality = inferExerciseLaterality(this);
+  }
   if (!this.targetMuscleGroups || this.targetMuscleGroups.length === 0) {
     this.targetMuscleGroups = [];
     if (this.primaryMuscle) {
@@ -193,4 +239,9 @@ module.exports = {
   MovementPatterns,
   EquipmentTypes,
   SkillLevels,
+  LateralityTypes,
+  ExerciseTypes,
+  MechanicsTypes,
+  ForceTypes,
+  inferExerciseLaterality,
 };

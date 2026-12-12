@@ -1,5 +1,13 @@
 const { z } = require('zod');
-const { MovementPatterns, EquipmentTypes, SkillLevels } = require('../models/exercise.model');
+const {
+  MovementPatterns,
+  EquipmentTypes,
+  SkillLevels,
+  LateralityTypes,
+  ExerciseTypes,
+  MechanicsTypes,
+  ForceTypes,
+} = require('../models/exercise.model');
 const { EquivalenceTypes } = require('../models/exerciseSubstitution.model');
 const { safeHttpUrl } = require('../utils/urlValidator');
 const { normalizeEquipment } = require('../services/exercise/exerciseSearch.helper');
@@ -14,6 +22,10 @@ const createExerciseSchema = z.object({
       secondaryMuscles: z.array(z.string().trim()).default([]),
       equipmentRequired: z.enum(EquipmentTypes),
       skillLevel: z.enum(SkillLevels).default('BEGINNER'),
+      laterality: z.enum(LateralityTypes).optional(),
+      exerciseType: z.enum(ExerciseTypes).optional(),
+      mechanics: z.enum(MechanicsTypes).optional(),
+      force: z.enum(ForceTypes).optional(),
       instructions: z.array(z.string()).default([]),
       coachingCues: z.array(z.string()).default([]),
       contraindications: z.array(z.string()).default([]),
@@ -33,6 +45,10 @@ const updateExerciseSchema = z.object({
       secondaryMuscles: z.array(z.string().trim()).optional(),
       equipmentRequired: z.enum(EquipmentTypes).optional(),
       skillLevel: z.enum(SkillLevels).optional(),
+      laterality: z.enum(LateralityTypes).optional(),
+      exerciseType: z.enum(ExerciseTypes).optional(),
+      mechanics: z.enum(MechanicsTypes).optional(),
+      force: z.enum(ForceTypes).optional(),
       instructions: z.array(z.string()).optional(),
       coachingCues: z.array(z.string()).optional(),
       contraindications: z.array(z.string()).optional(),
@@ -54,6 +70,10 @@ const queryExercisesSchema = z.object({
       primaryMuscle: z.string().trim().optional(),
       muscle: z.string().trim().optional(),
       skillLevel: z.enum(SkillLevels).optional(),
+      laterality: z.enum(LateralityTypes).optional(),
+      exerciseType: z.enum(ExerciseTypes).optional(),
+      mechanics: z.enum(MechanicsTypes).optional(),
+      force: z.enum(ForceTypes).optional(),
       limit: z.coerce.number().int().min(1).max(500).default(50),
       page: z.coerce.number().int().min(1).default(1),
     })
@@ -131,6 +151,23 @@ const createSubstitutionSchema = z.object({
     .strict(),
 });
 
+const submitExerciseRequestSchema = z.object({
+  body: z.object({
+    name: z.string().trim().min(2, 'Exercise name is required').max(120),
+    howItIsDone: z.string().trim().min(10, 'Describe how the exercise is performed').max(2000),
+    targetMuscle: z.string().trim().min(2, 'Target muscle is required').max(120),
+    machineImageUrl: z
+      .string()
+      .trim()
+      .min(5, 'Machine or equipment photo is required')
+      .max(500000)
+      .refine(
+        (val) => /^https?:\/\//i.test(val) || /^data:image\/[a-zA-Z0-9+.-]+;base64,/i.test(val),
+        'Machine photo must be a valid http(s) URL or base64 image'
+      ),
+  }),
+});
+
 module.exports = {
   createExerciseSchema,
   updateExerciseSchema,
@@ -140,4 +177,5 @@ module.exports = {
   smartSearchExercisesSchema,
   discoverExerciseSchema,
   bulkImportExercisesSchema,
+  submitExerciseRequestSchema,
 };

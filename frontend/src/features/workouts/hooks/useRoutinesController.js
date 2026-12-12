@@ -210,7 +210,7 @@ export function useRoutinesController() {
     });
   };
 
-  const handleStartWorkout = async (routine = null, specificDayNumber = null) => {
+  const startWorkoutSession = async (routine = null, specificDayNumber = null, replaceActive = false) => {
     try {
       setLoading(true);
       setError(null);
@@ -231,19 +231,42 @@ export function useRoutinesController() {
         dayNum = new Date().getDay() || 7;
       }
 
+      if (replaceActive && activeWorkout?._id) {
+        useWorkoutStore.getState().clearBackup(activeWorkout._id);
+      }
+
       const res = await workoutService.start({
         title: routine ? routine.name : 'Workout',
         routineId: routine?._id,
         routineDayNumber: dayNum,
+        replaceActive,
       });
       const workoutId = res?.data?.workout?._id || res?.workout?._id;
       if (!workoutId) throw new Error('The server did not return a workout session.');
+      queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() });
       navigate(`/workouts/active?id=${workoutId}`);
     } catch (err) {
       setError(err?.message || 'Could not start the workout. Please try again.');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleStartWorkout = async (routine = null, specificDayNumber = null) => {
+    if (activeWorkout?._id && routine?._id && String(activeWorkout.routineId || '') !== String(routine._id)) {
+      setConfirmState({
+        title: 'Switch Active Routine?',
+        message: `You already have "${activeWorkout.title}" in progress. Switch to "${routine.name}" instead?`,
+        confirmLabel: 'Switch Routine',
+        onConfirm: async () => {
+          setConfirmState(null);
+          await startWorkoutSession(routine, specificDayNumber, true);
+        },
+      });
+      return;
+    }
+    await startWorkoutSession(routine, specificDayNumber, false);
   };
 
   const handleGenerateSplit = async (useCustomPreferences = false) => {
@@ -459,6 +482,8 @@ export function useRoutinesController() {
         schedule: normalizedSchedule,
       });
       setEditDraft(null);
+      queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() });
       await fetchRoutinesAndHistory();
     } catch (err) {
       setError(err?.message || 'Could not update this routine.');
@@ -519,8 +544,8 @@ export function useRoutinesController() {
     });
   };
 
-  const addEditExercise = (dayIndex) => {
-    const exercise = exercisesList[0];
+  const addEditExercise = (dayIndex, chosenExercise = null) => {
+    const exercise = chosenExercise || exercisesList[0];
     if (!exercise) {
       setError('No exercises are available in the database catalogue.');
       return;
@@ -530,7 +555,7 @@ export function useRoutinesController() {
       exercises: [
         ...day.exercises,
         {
-          exerciseId: String(exercise._id),
+          exerciseId: String(exercise._id || exercise.id),
           exerciseName: exercise.canonicalName || exercise.name || 'Exercise',
           orderIndex: day.exercises.length,
           targetSets: 3,
@@ -602,6 +627,8 @@ export function useRoutinesController() {
       });
       setIsCreateOpen(false);
       setSelectedExercises([]);
+      queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() });
       await fetchRoutinesAndHistory();
       switchTab('myRoutines');
       return true;

@@ -311,6 +311,8 @@ export const exerciseService = {
   create: (data) => apiClient.post('/exercises', data),
   update: (id, data) => apiClient.put(`/exercises/${id}`, data),
   delete: (id) => apiClient.delete(`/exercises/${id}`),
+  submitRequest: (data) => apiClient.post('/exercises/requests', data),
+  listMyRequests: () => apiClient.get('/exercises/requests/mine'),
 };
 
 export const routineService = {
@@ -330,7 +332,10 @@ export const routineService = {
 
 export const workoutService = {
   getActive: () => apiClient.get('/workouts/active'),
-  start: (data) => apiClient.post('/workouts', data),
+  start: (data) => {
+    const timezone = data?.timezone || (typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'UTC');
+    return apiClient.post('/workouts', { ...data, timezone });
+  },
   pause: (id) => apiClient.post(`/workouts/${id}/pause`),
   resume: (id) => apiClient.post(`/workouts/${id}/resume`),
   syncSets: (id, sets, expectedRevision, meta = {}) =>
@@ -340,7 +345,10 @@ export const workoutService = {
       ...(meta?.title ? { title: meta.title } : {}),
       ...(meta?.notes !== undefined ? { notes: meta.notes } : {}),
     }),
-  complete: (id, data) => apiClient.post(`/workouts/${id}/complete`, data),
+  complete: (id, data) => {
+    const timezone = data?.timezone || (typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'UTC');
+    return apiClient.post(`/workouts/${id}/complete`, { ...data, timezone });
+  },
   discard: (id) => apiClient.post(`/workouts/${id}/discard`),
   update: (id, data) => apiClient.put(`/workouts/${id}`, data),
   delete: (id) => apiClient.delete(`/workouts/${id}`),

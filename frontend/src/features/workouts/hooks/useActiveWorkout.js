@@ -43,8 +43,20 @@ export function getWorkoutSetPayload(exercises = []) {
       rpe: Number(set.rpe) || 8,
       isCompleted: Boolean(set.isCompleted),
       completedAt: set.completedAt || (set.isCompleted ? new Date().toISOString() : null),
+      laterality: set.laterality || exercise.laterality || 'BILATERAL',
+      sidesMultiplier: set.sidesMultiplier === 2 || (exercise.laterality === 'UNILATERAL' && set.sidesMultiplier !== 1) ? 2 : 1,
     }))
   );
+}
+
+export function computeElapsedFromSession(session, nowMs = Date.now()) {
+  if (!session?.startedAt) return Math.max(0, Number(session?.durationSeconds) || 0);
+  const startMs = new Date(session.startedAt).getTime();
+  if (!Number.isFinite(startMs)) return Math.max(0, Number(session?.durationSeconds) || 0);
+  const pauseMs = session.pausedAt ? new Date(session.pausedAt).getTime() : null;
+  const refMs = pauseMs && Number.isFinite(pauseMs) ? pauseMs : nowMs;
+  const pausedSec = Math.max(0, Number(session.totalPausedSeconds) || 0);
+  return Math.max(0, Math.floor((refMs - startMs) / 1000) - pausedSec);
 }
 
 let nextClientSetSeq = 0;
@@ -72,32 +84,47 @@ export function formatWorkoutExercises(session) {
         return groups;
       }, []);
 
-  return groupedExercises.map((exercise) => ({
-    id: String(exercise.exerciseId || exercise.id),
-    name: exercise.exerciseName || exercise.name || 'Exercise',
-    equipment: exercise.equipmentRequired || exercise.equipment || 'BARBELL',
-    movementPattern: exercise.movementPattern || 'COMPOUND',
-    sets: (exercise.sets || []).map((set, index) => ({
-      id: set.setId || set._id || generateClientSetId(`set-${index}`),
-      setNumber: Number(set.setNumber) || index + 1,
-      type: set.setType || set.type || 'WORKING',
-      prev: set.prev || '—',
-      weightKg: Number(set.weightKg) || 0,
-      reps: Number(set.repsCompleted ?? set.reps) || 0,
-      rpe: Number(set.rpe) || 8,
-      isCompleted: Boolean(set.isCompleted),
-      completedAt: set.completedAt || null,
-    })),
-  }));
+  return groupedExercises.map((exercise) => {
+    const laterality = exercise.laterality || exercise.sets?.[0]?.laterality || 'BILATERAL';
+    const defaultSides = laterality === 'UNILATERAL' ? 2 : 1;
+    return {
+      id: String(exercise.exerciseId || exercise.id),
+      name: exercise.exerciseName || exercise.name || 'Exercise',
+      equipment: exercise.equipmentRequired || exercise.equipment || 'BARBELL',
+      movementPattern: exercise.movementPattern || 'COMPOUND',
+      laterality,
+      sidesMultiplier: exercise.sets?.[0]?.sidesMultiplier === 1 || exercise.sets?.[0]?.sidesMultiplier === 2
+        ? exercise.sets[0].sidesMultiplier
+        : defaultSides,
+      sets: (exercise.sets || []).map((set, index) => ({
+        id: set.setId || set._id || generateClientSetId(`set-${index}`),
+        setNumber: Number(set.setNumber) || index + 1,
+        type: set.setType || set.type || 'WORKING',
+        prev: set.prev || '—',
+        weightKg: Number(set.weightKg) || 0,
+        reps: Number(set.repsCompleted ?? set.reps) || 0,
+        rpe: Number(set.rpe) || 8,
+        isCompleted: Boolean(set.isCompleted),
+        completedAt: set.completedAt || null,
+        laterality: set.laterality || laterality,
+        sidesMultiplier: set.sidesMultiplier === 1 || set.sidesMultiplier === 2 ? set.sidesMultiplier : defaultSides,
+      })),
+    };
+  });
 }
 
 const initialState = {
   workoutId: null,
+  routineId: null,
   workoutTitle: 'Workout',
   isEditingTitle: false,
   effortMultiplier: 1.0,
   workoutIntensity: 1.0,
   workoutNotes: '',
+  startedAt: null,
+  pausedAt: null,
+  totalPausedSeconds: 0,
+  timezone: typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'UTC',
   elapsedSeconds: 0,
   isPaused: false,
   exercises: [],
@@ -120,7 +147,9 @@ function activeWorkoutReducer(state, action) {
       let effortMultiplier = Number(session?.effortMultiplier) || state.effortMultiplier;
       let workoutIntensity = Number(session?.intensityNumber) || state.workoutIntensity;
       let workoutNotes = session?.notes || state.workoutNotes;
-      let elapsedSeconds = Number(session?.durationSeconds) || state.elapsedSeconds;
+      let elapsedSeconds = session?.startedAt
+        ? computeElapsedFromSession(session)
+        : Number(session?.elapsedSeconds ?? session?.durationSeconds) || state.elapsedSeconds;
       let revision = session?.revision || 1;
       let isPaused = Boolean(session?.pausedAt);
 
@@ -147,10 +176,16 @@ function activeWorkoutReducer(state, action) {
       return {
         ...state,
         workoutId: session?._id || session?.id || state.workoutId,
+        routineId: session?.routineId || null,
+        routineDayNumber: session?.routineDayNumber || null,
         workoutTitle,
         effortMultiplier,
         workoutIntensity,
         workoutNotes,
+        startedAt: session?.startedAt || null,
+        pausedAt: session?.pausedAt || null,
+        totalPausedSeconds: Number(session?.totalPausedSeconds) || 0,
+        timezone: session?.timezone || state.timezone,
         elapsedSeconds,
         isPaused,
         exercises,
@@ -176,15 +211,53 @@ function activeWorkoutReducer(state, action) {
     case 'SET_INTENSITY':
       return { ...state, workoutIntensity: Number(action.payload) || 1.0 };
 
-    case 'TICK_TIMER':
+    case 'TICK_TIMER': {
       if (state.isPaused) return state;
+      if (state.startedAt) {
+        return {
+          ...state,
+          elapsedSeconds: computeElapsedFromSession({
+            startedAt: state.startedAt,
+            pausedAt: state.pausedAt,
+            totalPausedSeconds: state.totalPausedSeconds,
+          }),
+        };
+      }
       return { ...state, elapsedSeconds: state.elapsedSeconds + 1 };
+    }
 
     case 'TOGGLE_PAUSE':
       return { ...state, isPaused: !state.isPaused };
 
-    case 'SET_PAUSED':
-      return { ...state, isPaused: Boolean(action.payload) };
+    case 'SET_PAUSED': {
+      const nextPaused = Boolean(action.payload);
+      if (nextPaused === state.isPaused) return state;
+      if (nextPaused) {
+        return { ...state, isPaused: true, pausedAt: new Date().toISOString() };
+      }
+      const extraPaused = state.pausedAt
+        ? Math.max(0, Math.floor((Date.now() - new Date(state.pausedAt).getTime()) / 1000))
+        : 0;
+      return {
+        ...state,
+        isPaused: false,
+        pausedAt: null,
+        totalPausedSeconds: (state.totalPausedSeconds || 0) + extraPaused,
+      };
+    }
+
+    case 'SYNC_TIMING_FROM_SERVER': {
+      const s = action.payload;
+      if (!s) return state;
+      return {
+        ...state,
+        startedAt: s.startedAt || state.startedAt,
+        pausedAt: s.pausedAt || null,
+        totalPausedSeconds: Number(s.totalPausedSeconds) || 0,
+        isPaused: Boolean(s.pausedAt),
+        elapsedSeconds: computeElapsedFromSession(s),
+      };
+    }
 
     case 'UPDATE_SET': {
       const { exerciseIndex, setIndex, field, value } = action.payload;
@@ -245,6 +318,11 @@ function activeWorkoutReducer(state, action) {
           weightKg: lastSet?.weightKg || 0,
           reps: lastSet?.reps || 10,
           rpe: lastSet?.rpe || 8,
+          laterality: exercise.laterality || 'BILATERAL',
+          sidesMultiplier:
+            exercise.laterality === 'UNILATERAL'
+              ? (exercise.sidesMultiplier === 1 ? 1 : 2)
+              : 1,
           isCompleted: false,
           completedAt: null,
         };
@@ -287,15 +365,26 @@ function activeWorkoutReducer(state, action) {
         };
       });
 
+      const laterality =
+        exercise.laterality ||
+        (/\b(single[- ]arm|one[- ]arm|single[- ]leg|one[- ]leg|unilateral|split squat|lunge|step[- ]up)\b/i.test(
+          exercise.canonicalName || exercise.name || ''
+        )
+          ? 'UNILATERAL'
+          : 'BILATERAL');
+      const sidesMultiplier = laterality === 'UNILATERAL' ? 2 : 1;
+
       const newExercise = {
         id: newExerciseId,
         name: exercise.canonicalName || exercise.name || 'Exercise',
         equipment: exercise.equipmentRequired || exercise.equipment || 'BARBELL',
         movementPattern: exercise.movementPattern || 'COMPOUND',
+        laterality,
+        sidesMultiplier,
         imageDemoUrl: exercise.imageDemoUrl || null,
         videoDemoUrl: exercise.videoDemoUrl || null,
         coachingCues: Array.isArray(exercise.coachingCues) ? exercise.coachingCues : [],
-        sets: defaultSets,
+        sets: defaultSets.map((s) => ({ ...s, laterality, sidesMultiplier })),
       };
 
       return {
@@ -316,6 +405,21 @@ function activeWorkoutReducer(state, action) {
       const [moved] = exercises.splice(fromIndex, 1);
       exercises.splice(toIndex, 0, moved);
       return { ...state, exercises };
+    }
+
+    case 'TOGGLE_EXERCISE_SIDES': {
+      const { exerciseIndex } = action.payload;
+      const updatedExercises = state.exercises.map((ex, idx) => {
+        if (idx !== exerciseIndex) return ex;
+        const nextSides = ex.sidesMultiplier === 2 ? 1 : 2;
+        return {
+          ...ex,
+          laterality: nextSides === 2 ? 'UNILATERAL' : ex.laterality || 'BILATERAL',
+          sidesMultiplier: nextSides,
+          sets: (ex.sets || []).map((s) => ({ ...s, sidesMultiplier: nextSides })),
+        };
+      });
+      return { ...state, exercises: updatedExercises };
     }
 
     case 'APPLY_GHOST_PERFORMANCE': {
@@ -652,10 +756,12 @@ export function useActiveWorkout(workoutId) {
     dispatch({ type: 'SET_PAUSED', payload: nextPaused });
     if (activeWorkoutId && /^[a-f\d]{24}$/i.test(activeWorkoutId)) {
       try {
-        if (nextPaused) {
-          await workoutService.pause(activeWorkoutId);
-        } else {
-          await workoutService.resume(activeWorkoutId);
+        const res = nextPaused
+          ? await workoutService.pause(activeWorkoutId)
+          : await workoutService.resume(activeWorkoutId);
+        const serverSession = res?.data?.workout || res?.workout;
+        if (serverSession) {
+          dispatch({ type: 'SYNC_TIMING_FROM_SERVER', payload: serverSession });
         }
       } catch (err) {
         console.warn('Pause/resume sync failed:', err);
@@ -696,6 +802,10 @@ export function useActiveWorkout(workoutId) {
     dispatch({ type: 'REORDER_EXERCISES', payload: { fromIndex, toIndex } });
   }, []);
 
+  const toggleExerciseSides = useCallback((exerciseIndex) => {
+    dispatch({ type: 'TOGGLE_EXERCISE_SIDES', payload: { exerciseIndex } });
+  }, []);
+
   const clearSessionBackup = useCallback(() => {
     if (state.workoutId) {
       clearLocalBackup(state.workoutId);
@@ -720,6 +830,7 @@ export function useActiveWorkout(workoutId) {
       applyGhostPerformance,
       removeExercise,
       reorderExercises,
+      toggleExerciseSides,
       clearSessionBackup,
       cancelPendingAutosave,
       resumeAutosave,

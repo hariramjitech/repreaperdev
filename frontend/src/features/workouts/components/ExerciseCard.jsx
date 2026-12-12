@@ -14,6 +14,7 @@ export function ExerciseCard({
   onRemoveExercise,
   onOpenPlates,
   onStartRestTimer,
+  onToggleSides,
 }) {
   const [showDemo, setShowDemo] = useState(false);
 
@@ -34,6 +35,19 @@ export function ExerciseCard({
 
   const equipLabel = (exercise.equipmentRequired || exercise.equipment || 'BARBELL').replaceAll('_', ' ');
   const patternLabel = exercise.movementPattern ? exercise.movementPattern.replaceAll('_', ' ') : '';
+  const isUnilateral = exercise.laterality === 'UNILATERAL' || exercise.sidesMultiplier === 2;
+  const sidesMultiplier = exercise.sidesMultiplier === 2 ? 2 : 1;
+
+  const exerciseVolumeKg = useMemo(() => {
+    let vol = 0;
+    for (const set of exercise.sets || []) {
+      if (set.isCompleted) {
+        const sides = set.sidesMultiplier === 2 || (exercise.laterality === 'UNILATERAL' && set.sidesMultiplier !== 1) ? 2 : 1;
+        vol += (Number(set.weightKg) || 0) * (Number(set.reps) || 0) * sides;
+      }
+    }
+    return Math.round(vol);
+  }, [exercise.sets, exercise.laterality]);
 
   return (
     <div className="bg-surface border border-line rounded-xl overflow-hidden shadow-[var(--shadow-card)]">
@@ -65,11 +79,30 @@ export function ExerciseCard({
             </h3>
             <p className="text-[11px] text-muted uppercase tracking-wide mt-0.5 truncate">
               {equipLabel}{patternLabel ? ` · ${patternLabel}` : ''}
+              {exerciseVolumeKg > 0 ? ` · ${exerciseVolumeKg}kg` : ''}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {onToggleSides && (
+            <button
+              type="button"
+              onClick={() => onToggleSides(exerciseIndex)}
+              title={
+                sidesMultiplier === 2
+                  ? 'Unilateral (2 sides): logged weight × reps × 2. Click to switch to 1 side.'
+                  : 'Single side (1×): logged weight × reps × 1. Click to switch to 2 sides.'
+              }
+              className={`min-h-[38px] px-2.5 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
+                isUnilateral && sidesMultiplier === 2
+                  ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-brand-ink'
+                  : 'bg-surface hover:bg-surface-3 border-line text-ink-2 hover:text-ink'
+              }`}
+            >
+              {sidesMultiplier === 2 ? '2 Sides (×2)' : '1 Side'}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setShowDemo((v) => !v)}

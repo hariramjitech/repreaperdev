@@ -13,6 +13,7 @@ import {
   Download,
   Check,
   X,
+  Sparkles,
 } from 'lucide-react';
 import { adminApi } from '../services/api';
 import { Modal } from '../components/ui/Modal';
@@ -65,6 +66,11 @@ export const ExercisesPage = () => {
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(null);
   const [toast, setToast] = useState(null);
+  const [activeTab, setActiveTab] = useState('catalog'); // 'catalog' | 'requests'
+  const [requests, setRequests] = useState([]);
+  const [loadingRequests, setLoadingRequests] = useState(false);
+  const [processingRequestId, setProcessingRequestId] = useState(null);
+  const [requestEdits, setRequestEdits] = useState({});
 
   // Modals state
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -130,9 +136,58 @@ export const ExercisesPage = () => {
     }
   }, [selectedCategory, selectedSkillLevel, selectedPattern]);
 
+  const fetchRequests = useCallback(async () => {
+    setLoadingRequests(true);
+    try {
+      const res = await adminApi.getExerciseRequests({ limit: 50 });
+      const list = res?.data?.requests || res?.requests || [];
+      setRequests(Array.isArray(list) ? list : []);
+    } catch {
+      // Non-fatal
+    } finally {
+      setLoadingRequests(false);
+    }
+  }, []);
+
   useEffect(() => {
-    Promise.resolve().then(() => fetchExercises(1));
+    Promise.resolve().then(() => {
+      fetchExercises(1);
+    });
   }, [fetchExercises]);
+
+  useEffect(() => {
+    Promise.resolve().then(() => {
+      fetchRequests();
+    });
+  }, [fetchRequests]);
+
+  const handleApproveRequest = async (reqItem) => {
+    setProcessingRequestId(reqItem._id);
+    try {
+      const overrides = requestEdits[reqItem._id] || {};
+      await adminApi.approveExerciseRequest(reqItem._id, overrides);
+      setToast({ type: 'success', text: `Approved and published "${overrides.canonicalName || reqItem.aiAnalysis?.canonicalName || reqItem.name}"!` });
+      await Promise.all([fetchRequests(), fetchExercises(1)]);
+    } catch (err) {
+      setToast({ type: 'error', text: err?.message || 'Failed to approve exercise request' });
+    } finally {
+      setProcessingRequestId(null);
+    }
+  };
+
+  const handleRejectRequest = async (reqItem) => {
+    setProcessingRequestId(reqItem._id);
+    try {
+      const notes = requestEdits[reqItem._id]?.adminNotes || '';
+      await adminApi.rejectExerciseRequest(reqItem._id, { adminNotes: notes });
+      setToast({ type: 'success', text: `Rejected "${reqItem.name}".` });
+      await fetchRequests();
+    } catch (err) {
+      setToast({ type: 'error', text: err?.message || 'Failed to reject exercise request' });
+    } finally {
+      setProcessingRequestId(null);
+    }
+  };
 
   useEffect(() => () => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -447,6 +502,217 @@ export const ExercisesPage = () => {
         </div>
       </div>
 
+      {/* Tab Switcher */}
+      <div className="flex items-center gap-2 border-b border-zinc-800/80 pb-3">
+        <button
+          type="button"
+          onClick={() => setActiveTab('catalog')}
+          className={`px-4 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+            activeTab === 'catalog'
+              ? 'bg-red-600 text-white'
+              : 'bg-zinc-900 text-zinc-400 hover:text-white border border-zinc-800'
+          }`}
+        >
+          Catalogue ({pagination.total ?? 0})
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab('requests');
+            fetchRequests();
+          }}
+          className={`px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+            activeTab === 'requests'
+              ? 'bg-red-600 text-white'
+              : 'bg-zinc-900 text-zinc-400 hover:text-white border border-zinc-800'
+          }`}
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>AI Exercise Requests</span>
+          {requests.filter((r) => r.status === 'PENDING').length > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-white/20 text-white font-bold">
+              {requests.filter((r) => r.status === 'PENDING').length}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {activeTab === 'requests' ? (
+        <div className="space-y-4">
+          {loadingRequests ? (
+            <div className="p-8 text-center text-xs text-zinc-400">Loading exercise requests...</div>
+          ) : requests.length === 0 ? (
+            <div className="p-8 text-center bg-obsidian-panel rounded-xl border border-zinc-800 text-xs text-zinc-400">
+              No user exercise requests yet.
+            </div>
+          ) : (
+            requests.map((reqItem) => {
+              const ai = reqItem.aiAnalysis || {};
+              const edits = requestEdits[reqItem._id] || {};
+              const updateEdit = (field, val) =>
+                setRequestEdits((prev) => ({
+                  ...prev,
+                  [reqItem._id]: { ...(prev[reqItem._id] || {}), [field]: val },
+                }));
+              return (
+                <div key={reqItem._id} className="bg-obsidian-panel border border-zinc-800 rounded-xl p-5 space-y-4">
+                  <div className="flex flex-col md:flex-row gap-4 justify-between">
+                    <div className="flex gap-4">
+                      {reqItem.machineImageUrl && (
+                        <img
+                          src={reqItem.machineImageUrl}
+                          alt={reqItem.name}
+                          className="w-28 h-28 rounded-lg object-cover border border-zinc-700 shrink-0 bg-zinc-900"
+                        />
+                      )}
+                      <div className="space-y-1.5">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="text-base font-bold text-white">{reqItem.name}</h3>
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                              reqItem.status === 'PENDING'
+                                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                                : reqItem.status === 'APPROVED'
+                                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                                  : 'bg-zinc-800 text-zinc-400'
+                            }`}
+                          >
+                            {reqItem.status}
+                          </span>
+                          {ai.confidence && (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-zinc-800 text-zinc-300">
+                              AI Confidence: {ai.confidence}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-zinc-400">
+                          Target Muscle: <span className="text-zinc-200">{reqItem.targetMuscle}</span> · Submitted by:{' '}
+                          <span className="text-zinc-200">{reqItem.userId?.email || 'Athlete'}</span>
+                        </p>
+                        <p className="text-xs text-zinc-300 bg-zinc-900/70 p-2.5 rounded-lg border border-zinc-800">
+                          {reqItem.howItIsDone}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* AI Analysis Report & Editable Form */}
+                  <div className="rounded-xl bg-zinc-900/80 border border-zinc-800 p-4 space-y-3">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-red-400">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>AI Vision Report & Structured Form</span>
+                    </div>
+                    {ai.machineIdentified && (
+                      <div className="text-xs text-zinc-300">
+                        <span className="text-zinc-500">Machine Identified:</span> {ai.machineIdentified}
+                      </div>
+                    )}
+                    {ai.analysisSummary && (
+                      <p className="text-xs text-zinc-300 leading-relaxed">{ai.analysisSummary}</p>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                      <label className="text-[11px] text-zinc-400 space-y-1">
+                        Canonical Name
+                        <input
+                          disabled={reqItem.status !== 'PENDING'}
+                          value={edits.canonicalName ?? ai.canonicalName ?? reqItem.name}
+                          onChange={(e) => updateEdit('canonicalName', e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded bg-zinc-950 border border-zinc-700 text-xs text-white"
+                        />
+                      </label>
+                      <label className="text-[11px] text-zinc-400 space-y-1">
+                        Primary Muscle
+                        <input
+                          disabled={reqItem.status !== 'PENDING'}
+                          value={edits.primaryMuscle ?? ai.primaryMuscle ?? reqItem.targetMuscle}
+                          onChange={(e) => updateEdit('primaryMuscle', e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded bg-zinc-950 border border-zinc-700 text-xs text-white"
+                        />
+                      </label>
+                      <label className="text-[11px] text-zinc-400 space-y-1">
+                        Equipment
+                        <select
+                          disabled={reqItem.status !== 'PENDING'}
+                          value={edits.equipmentRequired ?? ai.equipmentRequired ?? 'MACHINES'}
+                          onChange={(e) => updateEdit('equipmentRequired', e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded bg-zinc-950 border border-zinc-700 text-xs text-white"
+                        >
+                          {EQUIPMENT_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>{opt.label}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="text-[11px] text-zinc-400 space-y-1">
+                        Movement Pattern
+                        <select
+                          disabled={reqItem.status !== 'PENDING'}
+                          value={edits.movementPattern ?? ai.movementPattern ?? 'ISOLATION'}
+                          onChange={(e) => updateEdit('movementPattern', e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded bg-zinc-950 border border-zinc-700 text-xs text-white"
+                        >
+                          {MOVEMENT_PATTERNS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>{opt.label}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="text-[11px] text-zinc-400 space-y-1">
+                        Laterality
+                        <select
+                          disabled={reqItem.status !== 'PENDING'}
+                          value={edits.laterality ?? ai.laterality ?? 'BILATERAL'}
+                          onChange={(e) => updateEdit('laterality', e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded bg-zinc-950 border border-zinc-700 text-xs text-white"
+                        >
+                          <option value="BILATERAL">Bilateral (Both Sides)</option>
+                          <option value="UNILATERAL">Unilateral (Single Side)</option>
+                        </select>
+                      </label>
+                      <label className="text-[11px] text-zinc-400 space-y-1">
+                        Skill Level
+                        <select
+                          disabled={reqItem.status !== 'PENDING'}
+                          value={edits.skillLevel ?? ai.skillLevel ?? 'BEGINNER'}
+                          onChange={(e) => updateEdit('skillLevel', e.target.value)}
+                          className="w-full px-2.5 py-1.5 rounded bg-zinc-950 border border-zinc-700 text-xs text-white"
+                        >
+                          <option value="BEGINNER">Beginner</option>
+                          <option value="INTERMEDIATE">Intermediate</option>
+                          <option value="ADVANCED">Advanced</option>
+                        </select>
+                      </label>
+                    </div>
+
+                    {reqItem.status === 'PENDING' && (
+                      <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-zinc-800">
+                        <button
+                          type="button"
+                          disabled={processingRequestId === reqItem._id}
+                          onClick={() => handleRejectRequest(reqItem)}
+                          className="px-3.5 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                          <span>Reject</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={processingRequestId === reqItem._id}
+                          onClick={() => handleApproveRequest(reqItem)}
+                          className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>{processingRequestId === reqItem._id ? 'Processing...' : 'Approve & Publish'}</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      ) : (
+      <>
       {/* Search and Filters */}
       <div className="space-y-3">
         <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
@@ -682,6 +948,8 @@ export const ExercisesPage = () => {
           </button>
         </div>
       </div>
+      </>
+      )}
 
       {/* Modal 1: Add / Edit Single Exercise */}
       <Modal

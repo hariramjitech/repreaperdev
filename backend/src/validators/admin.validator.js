@@ -1,5 +1,11 @@
 const { z } = require('zod');
 const { UserRoles, UserStatuses } = require('../constants/roles.constants');
+const {
+  MovementPatterns,
+  EquipmentTypes,
+  SkillLevels,
+  LateralityTypes,
+} = require('../models/exercise.model');
 
 const inviteMemberSchema = z.object({
   body: z
@@ -73,6 +79,54 @@ const deleteUserSchema = z.object({
     .default({}),
 });
 
+const listExerciseRequestsSchema = z.object({
+  query: z
+    .object({
+      status: z.enum(['PENDING', 'APPROVED', 'REJECTED']).optional(),
+      page: z.coerce.number().int().min(1).default(1),
+      limit: z.coerce.number().int().min(1).max(100).default(25),
+    })
+    .optional()
+    .default({}),
+});
+
+const approveExerciseRequestSchema = z.object({
+  params: z.object({
+    id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid exercise request ID format'),
+  }),
+  body: z
+    .object({
+      canonicalName: z.string().trim().min(2).max(100).optional(),
+      primaryMuscle: z.string().trim().min(2).max(80).optional(),
+      movementPattern: z.enum(MovementPatterns).optional(),
+      equipmentRequired: z.enum(EquipmentTypes).optional(),
+      skillLevel: z.enum(SkillLevels).optional(),
+      laterality: z.enum(LateralityTypes).optional(),
+      aliases: z.array(z.string().trim().min(1).max(80)).max(10).optional(),
+      secondaryMuscles: z.array(z.string().trim().min(1).max(80)).max(10).optional(),
+      instructions: z.array(z.string().trim().min(1).max(500)).max(15).optional(),
+      coachingCues: z.array(z.string().trim().min(1).max(300)).max(15).optional(),
+      contraindications: z.array(z.string().trim().min(1).max(300)).max(15).optional(),
+      adminNotes: z.string().trim().max(500).optional(),
+    })
+    .strict()
+    .optional()
+    .default({}),
+});
+
+const rejectExerciseRequestSchema = z.object({
+  params: z.object({
+    id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid exercise request ID format'),
+  }),
+  body: z
+    .object({
+      adminNotes: z.string().trim().max(500).optional().default(''),
+    })
+    .strict()
+    .optional()
+    .default({}),
+});
+
 module.exports = {
   inviteMemberSchema,
   updateUserRoleSchema,
@@ -82,4 +136,7 @@ module.exports = {
   userIdParamSchema,
   reportIdParamSchema,
   deleteUserSchema,
+  listExerciseRequestsSchema,
+  approveExerciseRequestSchema,
+  rejectExerciseRequestSchema,
 };

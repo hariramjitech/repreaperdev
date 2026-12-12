@@ -30,6 +30,8 @@ const { enqueueWorkoutPostProcess } = require('../queues/workoutQueue');
 const ApiError = require('../utils/ApiError');
 const {
   formatSession,
+  resolveTimezone,
+  formatLocalTimestamp,
   getRoutineExercisesForToday,
   createInitialWorkoutSets,
   normalizeSet,
@@ -38,6 +40,7 @@ const {
   validateExerciseReferences,
   getCompletionTiming,
   computeCompletedMetrics,
+  computeDetailedSessionMetrics,
   mergeConflictingSets,
 } = require('./workout/workoutSession.helper');
 const {
@@ -55,16 +58,36 @@ async function startWorkout(userId, data) {
     if (existing) return formatSession(existing);
   }
 
-  const activeQ = WorkoutSessionModel.findOne({
-    userId,
-    status: 'IN_PROGRESS',
-  });
-  const activeSession = typeof activeQ?.lean === 'function' ? await activeQ.lean() : await activeQ;
-  if (activeSession) return formatSession(activeSession);
+  if (data.replaceActive) {
+    await WorkoutSessionModel.updateMany(
+      { userId, status: 'IN_PROGRESS' },
+      { $set: { status: 'DISCARDED', endedAt: new Date() } }
+    );
+  } else {
+    const activeQ = WorkoutSessionModel.findOne({
+      userId,
+      status: 'IN_PROGRESS',
+    });
+    const activeSession = typeof activeQ?.lean === 'function' ? await activeQ.lean() : await activeQ;
+    if (activeSession) return formatSession(activeSession);
+  }
 
   let initialSets = [];
   let resolvedRoutineId = null;
   let routine = null;
+
+  const profileForTz =
+    mongoose.isValidObjectId(userId) && typeof ProfileModel.findOne === 'function'
+      ? await ProfileModel.findOne({ userId }).select('timezone').lean().catch(() => null)
+      : null;
+  const athleteTimezone = resolveTimezone(data.timezone, profileForTz?.timezone || 'UTC');
+  if (
+    athleteTimezone !== 'UTC' &&
+    profileForTz?.timezone === 'UTC' &&
+    typeof ProfileModel.updateOne === 'function'
+  ) {
+    await ProfileModel.updateOne({ userId }, { $set: { timezone: athleteTimezone } }).catch(() => {});
+  }
 
   if (data.routineId) {
     if (mongoose.isValidObjectId(data.routineId)) {
@@ -85,8 +108,6 @@ async function startWorkout(userId, data) {
       throw ApiError.notFound('Workout routine not found. Refresh your routine list and try again.');
     }
 
-    const profileForTz = await ProfileModel.findOne({ userId }).select('timezone').lean();
-    const athleteTimezone = profileForTz?.timezone || 'UTC';
     initialSets = createInitialWorkoutSets(routine, new Date(), data.routineDayNumber, athleteTimezone);
     if (routine._id && mongoose.isValidObjectId(routine._id)) {
       resolvedRoutineId = routine._id;
@@ -105,6 +126,7 @@ async function startWorkout(userId, data) {
       routineId: resolvedRoutineId,
       title: data.title,
       notes: data.notes || '',
+      timezone: athleteTimezone,
       idempotencyKey: data.idempotencyKey || undefined,
       status: 'IN_PROGRESS',
       startedAt: new Date(),
@@ -173,7 +195,8 @@ async function syncWorkoutSets(workoutId, userId, sets, expectedRevision, update
 
   const currentRevision = existingWorkout.revision || 1;
   let targetRevision = expectedRevision;
-  let normalizedSets = await validateExerciseReferences((sets || []).map(normalizeSet));
+  const exerciseMetaMap = new Map();
+  let normalizedSets = await validateExerciseReferences((sets || []).map(normalizeSet), exerciseMetaMap);
 
   if (currentRevision > expectedRevision) {
     normalizedSets = mergeConflictingSets(existingWorkout.sets, normalizedSets);
@@ -183,12 +206,17 @@ async function syncWorkoutSets(workoutId, userId, sets, expectedRevision, update
   }
 
   validateSetCountLimits(normalizedSets);
-  const { totalVolumeKg, workingSetsCount } = computeCompletedMetrics(normalizedSets);
+  const { totalVolumeKg, workingSetsCount, totalReps, totalExercises, musclesWorked, equipmentUsed } =
+    computeDetailedSessionMetrics(normalizedSets, exerciseMetaMap);
 
   const patch = {
     sets: normalizedSets,
     totalVolumeKg,
     totalSetsCount: workingSetsCount,
+    totalReps,
+    totalExercises,
+    musclesWorked,
+    equipmentUsed,
     revision: targetRevision + 1,
   };
   if (typeof updates?.title === 'string' && updates.title.trim()) {
@@ -257,11 +285,13 @@ async function completeWorkoutInTransaction(workoutId, userId, data, session) {
     workout.sets = data.sets.map(normalizeSet);
   }
   workout.sets = Array.isArray(workout.sets) ? workout.sets : [];
-  await validateExerciseReferences(workout.sets, session);
+  const exerciseMetaMap = new Map();
+  await validateExerciseReferences(workout.sets, session, exerciseMetaMap);
   validateSetCountLimits(workout.sets);
 
   const { endedAt, durationSeconds } = getCompletionTiming(workout, data.endedAt);
-  const { totalVolumeKg, workingSetsCount } = computeCompletedMetrics(workout.sets);
+  const detailedMetrics = computeDetailedSessionMetrics(workout.sets, exerciseMetaMap);
+  const { totalVolumeKg, workingSetsCount } = detailedMetrics;
 
   if (
     durationSeconds < GUARDRAIL_CONSTANTS.MIN_SESSION_DURATION_SECONDS &&
@@ -280,6 +310,10 @@ async function completeWorkoutInTransaction(workoutId, userId, data, session) {
   workout.pausedAt = null;
   workout.totalVolumeKg = totalVolumeKg;
   workout.totalSetsCount = workingSetsCount;
+  workout.totalReps = detailedMetrics.totalReps;
+  workout.totalExercises = detailedMetrics.totalExercises;
+  workout.musclesWorked = detailedMetrics.musclesWorked;
+  workout.equipmentUsed = detailedMetrics.equipmentUsed;
 
   const clientIntensity = typeof data.intensityNumber === 'number' && data.intensityNumber > 0
     ? Math.min(2.0, data.intensityNumber)
@@ -303,13 +337,28 @@ async function completeWorkoutInTransaction(workoutId, userId, data, session) {
     const pq = bindSession(ProfileModel.findOne({ userId }), session);
     profileForBadges = pq && typeof pq.then === 'function' ? await pq : null;
   }
-  const athleteTimezone = profileForBadges?.timezone || 'UTC';
+  const athleteTimezone = resolveTimezone(
+    data.timezone,
+    resolveTimezone(workout.timezone, profileForBadges?.timezone || 'UTC')
+  );
+  workout.timezone = athleteTimezone;
+  if (
+    profileForBadges &&
+    (!profileForBadges.timezone || profileForBadges.timezone === 'UTC') &&
+    athleteTimezone !== 'UTC'
+  ) {
+    profileForBadges.timezone = athleteTimezone;
+    if (typeof profileForBadges.save === 'function') {
+      await profileForBadges.save({ session }).catch(() => {});
+    }
+  }
 
   const newPrs = await evaluateSessionPersonalRecords(userId, workout._id, workout.sets, session);
   await evaluateQuestsFromWorkout(userId, workout, session, athleteTimezone);
 
   const xpBreakdown = calculateSessionXpBreakdown({
     completedWorkingSets: workingSetsCount,
+    totalReps: detailedMetrics.totalReps,
     avgRpe: workout.perceivedRpe || 8,
     newPrCount: newPrs.length,
     effortMultiplier: data.effortMultiplier,
@@ -450,9 +499,24 @@ async function completeWorkoutInTransaction(workoutId, userId, data, session) {
     console.warn('[Badges] Non-fatal badge evaluation warning:', badgeErr?.message);
   }
 
+  const xpCapReached = sessionXp > 0 && progressionResult.xpGranted < sessionXp;
   workout.status = 'COMPLETED';
   workout.xpAwarded = progressionResult.xpGranted;
   workout.bloodAwarded = progressionResult.bloodGranted || 0;
+  workout.sessionMeta = {
+    timezone: athleteTimezone,
+    startedAtLocal: formatLocalTimestamp(workout.startedAt, athleteTimezone),
+    endedAtLocal: formatLocalTimestamp(endedAt, athleteTimezone),
+    workingSetsCount,
+    warmupSetsCount: detailedMetrics.warmupSetsCount,
+    totalReps: detailedMetrics.totalReps,
+    unilateralSetsCount: detailedMetrics.unilateralSetsCount,
+    totalExercises: detailedMetrics.totalExercises,
+    musclesWorked: detailedMetrics.musclesWorked,
+    equipmentUsed: detailedMetrics.equipmentUsed,
+    xpBreakdown,
+    xpCapReached,
+  };
   workout.completionResult = {
     newPersonalRecords: newPrs,
     progression: progressionResult,
@@ -460,6 +524,12 @@ async function completeWorkoutInTransaction(workoutId, userId, data, session) {
     xpAwarded: progressionResult.xpGranted,
     bloodAwarded: progressionResult.bloodGranted,
     paragonAwarded: progressionResult.paragonGranted || 0,
+    xpCapReached,
+    totalReps: detailedMetrics.totalReps,
+    totalExercises: detailedMetrics.totalExercises,
+    musclesWorked: detailedMetrics.musclesWorked,
+    equipmentUsed: detailedMetrics.equipmentUsed,
+    timezone: athleteTimezone,
     newXp: progressionResult.newTotalXp,
     newBlood: progressionResult.newTotalBlood,
     newParagon: progressionResult.newTotalParagon || 0,
@@ -475,7 +545,9 @@ async function completeWorkoutInTransaction(workoutId, userId, data, session) {
     sessionBadges: badgeResult.sessionBadges,
     nextBadges: badgeResult.nextClosestBadges,
     totalBadgeCount: badgeResult.totalBadgeCount,
-    message: 'Workout completed, PRs checked, badges evaluated, and XP awarded successfully.',
+    message: xpCapReached
+      ? 'Workout completed! Daily workout XP cap was reached for today.'
+      : 'Workout completed, PRs checked, badges evaluated, and XP awarded successfully.',
   };
   await workout.save({ session });
 
@@ -560,12 +632,17 @@ async function updateWorkout(workoutId, userId, data) {
       }
     }
     setsChanged = true;
-    const normalizedSets = await validateExerciseReferences(data.sets.map(normalizeSet));
+    const exerciseMetaMap = new Map();
+    const normalizedSets = await validateExerciseReferences(data.sets.map(normalizeSet), null, exerciseMetaMap);
     validateSetCountLimits(normalizedSets);
-    const { totalVolumeKg, workingSetsCount } = computeCompletedMetrics(normalizedSets);
+    const detailedMetrics = computeDetailedSessionMetrics(normalizedSets, exerciseMetaMap);
     workout.sets = normalizedSets;
-    workout.totalVolumeKg = totalVolumeKg;
-    workout.totalSetsCount = workingSetsCount;
+    workout.totalVolumeKg = detailedMetrics.totalVolumeKg;
+    workout.totalSetsCount = detailedMetrics.workingSetsCount;
+    workout.totalReps = detailedMetrics.totalReps;
+    workout.totalExercises = detailedMetrics.totalExercises;
+    workout.musclesWorked = detailedMetrics.musclesWorked;
+    workout.equipmentUsed = detailedMetrics.equipmentUsed;
   }
 
   workout.revision = (workout.revision || 1) + 1;

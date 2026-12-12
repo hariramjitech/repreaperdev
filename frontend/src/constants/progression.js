@@ -149,13 +149,15 @@ export function formatRankLabel(rankValue, fallback = 'Trainee') {
 
 export function calculateSessionXpBreakdown({
   completedWorkingSets = 0,
+  totalReps = null,
   effortMultiplier = 1.0,
   intensityNumber = 1.0,
   newPrCount = 0,
 } = {}) {
   const multiplier = Math.max(Number(effortMultiplier) || 1.0, Number(intensityNumber) || 1.0);
   const cap = multiplier > 1.0 ? 22 : DAILY_WORKOUT_CAP;
-  if (completedWorkingSets < 3) {
+  const hasZeroReps = totalReps !== null && Number(totalReps) <= 0;
+  if (completedWorkingSets <= 0 || hasZeroReps) {
     return {
       totalXp: 0,
       baseXp: 0,
@@ -166,6 +168,25 @@ export function calculateSessionXpBreakdown({
       uncappedTotal: 0,
       cap,
       wasCapped: false,
+      metMinSets: false,
+    };
+  }
+  if (completedWorkingSets < 3) {
+    const baseXp = Math.max(2, completedWorkingSets * 2);
+    const prBonus = Math.min(1, Number(newPrCount) || 0) * 2;
+    const rawXp = baseXp + prBonus;
+    const uncappedTotal = Math.floor(rawXp * multiplier);
+    const totalXp = Math.min(uncappedTotal, cap);
+    return {
+      totalXp,
+      baseXp,
+      setsBonus: 0,
+      prBonus,
+      rawXp,
+      multiplier,
+      uncappedTotal,
+      cap,
+      wasCapped: uncappedTotal > cap,
       metMinSets: false,
     };
   }

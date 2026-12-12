@@ -15,6 +15,9 @@ const {
   userIdParamSchema,
   reportIdParamSchema,
   deleteUserSchema,
+  listExerciseRequestsSchema,
+  approveExerciseRequestSchema,
+  rejectExerciseRequestSchema,
 } = require('../validators/admin.validator');
 const adminController = require('../controllers/admin.controller');
 
@@ -85,5 +88,10 @@ router.get(
   validate(userIdParamSchema),
   adminController.exportUserDataDpdp
 );
+
+// Exercise requests (AI-analyzed user submissions)
+router.get('/exercise-requests', validate(listExerciseRequestsSchema), adminController.listExerciseRequests);
+router.post('/exercise-requests/:id/approve', validate(approveExerciseRequestSchema), adminController.approveExerciseRequest);
+router.post('/exercise-requests/:id/reject', validate(rejectExerciseRequestSchema), adminController.rejectExerciseRequest);
 
 module.exports = router;

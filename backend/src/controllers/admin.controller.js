@@ -1,6 +1,7 @@
 const asyncHandler = require('../utils/asyncHandler');
 const ApiResponse = require('../utils/ApiResponse');
 const adminService = require('../services/admin.service');
+const exerciseRequestService = require('../services/exerciseRequest.service');
 const { getClientIp } = require('../utils/requestIp');
 
 /**
@@ -177,6 +178,33 @@ const deleteUser = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, result, 'User and all associated records permanently deleted');
 });
 
+const listExerciseRequests = asyncHandler(async (req, res) => {
+  const query = req.validated?.query || req.query;
+  const result = await exerciseRequestService.listAdminExerciseRequests(query);
+  return ApiResponse.success(res, result, 'Exercise requests retrieved');
+});
+
+const approveExerciseRequest = asyncHandler(async (req, res) => {
+  const { id } = req.validated?.params || req.params;
+  const overrides = req.validated?.body || req.body || {};
+  const ipAddress = getClientIp(req);
+  const result = await exerciseRequestService.approveExerciseRequest(id, req.user._id, overrides, ipAddress);
+  return ApiResponse.success(res, result, 'Exercise request approved and published to catalog');
+});
+
+const rejectExerciseRequest = asyncHandler(async (req, res) => {
+  const { id } = req.validated?.params || req.params;
+  const { adminNotes = '' } = req.validated?.body || req.body || {};
+  const ipAddress = getClientIp(req);
+  const result = await exerciseRequestService.rejectExerciseRequest(
+    id,
+    req.user._id,
+    adminNotes,
+    ipAddress
+  );
+  return ApiResponse.success(res, result, 'Exercise request rejected');
+});
+
 module.exports = {
   getPlatformStats,
   listUsers,
@@ -192,4 +220,7 @@ module.exports = {
   listReports,
   getSystemStatus,
   exportUserDataDpdp,
+  listExerciseRequests,
+  approveExerciseRequest,
+  rejectExerciseRequest,
 };

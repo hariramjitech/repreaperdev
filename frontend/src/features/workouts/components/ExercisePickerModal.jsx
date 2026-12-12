@@ -7,6 +7,7 @@ import { matchesExerciseSearch } from '../../../utils/exerciseSearch';
 import { getTargetMuscleNames } from '../../../utils/exerciseFormatters';
 import InteractiveMuscleMap from '../../../components/shared/InteractiveMuscleMap';
 import { getMuscleRegionById } from '../../../components/shared/muscleRegions';
+import RequestExerciseModal from './RequestExerciseModal';
 
 const CATEGORY_CHIPS = ['ALL', 'CHEST', 'BACK', 'LEGS', 'SHOULDERS', 'ARMS', 'CORE'];
 const EQUIPMENT_CHIPS = ['ALL', 'BARBELL', 'DUMBBELL', 'KETTLEBELL', 'CABLE', 'MACHINE', 'BODYWEIGHT'];
@@ -22,6 +23,7 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
   const [selectedDiagramMuscle, setSelectedDiagramMuscle] = useState(null);
   const [discovering, setDiscovering] = useState(false);
   const [discoverError, setDiscoverError] = useState('');
+  const [isRequestOpen, setIsRequestOpen] = useState(false);
   const listParentRef = useRef(null);
 
   useEffect(() => {
@@ -326,17 +328,27 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
                   ? `"${search.trim()}" wasn't found in the library.`
                   : 'No exercises match your search.'}
               </p>
-              {search.trim().length >= 2 && (
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {search.trim().length >= 2 && (
+                  <button
+                    type="button"
+                    disabled={discovering}
+                    onClick={handleDiscoverAndSelect}
+                    className="min-h-[40px] px-4 py-2 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    {discovering ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+                    <span>{discovering ? 'Adding...' : `Add "${search.trim()}" and use`}</span>
+                  </button>
+                )}
                 <button
                   type="button"
-                  disabled={discovering}
-                  onClick={handleDiscoverAndSelect}
-                  className="min-h-[40px] px-4 py-2 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  onClick={() => setIsRequestOpen(true)}
+                  className="min-h-[40px] px-4 py-2 rounded-lg bg-surface-2 hover:bg-surface-3 border border-line text-ink text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
                 >
-                  {discovering ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-                  <span>{discovering ? 'Adding...' : `Add "${search.trim()}" and use`}</span>
+                  <Sparkles className="w-4 h-4 text-brand" />
+                  <span>Request with Machine Photo (AI)</span>
                 </button>
-              )}
+              </div>
               {discoverError && <p className="text-xs text-brand-ink">{discoverError}</p>}
             </div>
           ) : (
@@ -398,6 +410,12 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
                             <span className="uppercase truncate">{muscle}</span>
                             <span>·</span>
                             <span className="uppercase text-muted shrink-0">{equip.replaceAll('_', ' ')}</span>
+                            {ex.laterality === 'UNILATERAL' && (
+                              <>
+                                <span>·</span>
+                                <span className="text-brand-ink font-semibold shrink-0">1-Side</span>
+                              </>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -412,7 +430,27 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
             </div>
           )}
         </div>
+
+        <div className="px-4 py-2.5 border-t border-line bg-surface-2/60 flex items-center justify-between gap-2 text-xs">
+          <span className="text-muted">Can&apos;t find a gym machine or exercise?</span>
+          <button
+            type="button"
+            onClick={() => setIsRequestOpen(true)}
+            className="text-brand-ink hover:underline font-semibold inline-flex items-center gap-1 cursor-pointer"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Request Exercise</span>
+          </button>
+        </div>
       </div>
+
+      {isRequestOpen && (
+        <RequestExerciseModal
+          isOpen={isRequestOpen}
+          initialName={search.trim()}
+          onClose={() => setIsRequestOpen(false)}
+        />
+      )}
     </div>
   );
 }

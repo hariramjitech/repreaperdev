@@ -30,6 +30,8 @@ const workoutSetInputSchema = z.object({
   rir: z.number().min(0).max(10).nullable().optional(),
   isCompleted: z.boolean().default(true),
   completedAt: z.union([z.string(), z.date()]).nullable().optional(),
+  laterality: z.enum(['BILATERAL', 'UNILATERAL']).optional(),
+  sidesMultiplier: z.union([z.literal(1), z.literal(2)]).optional(),
 });
 
 const startWorkoutSchema = z.object({
@@ -41,6 +43,8 @@ const startWorkoutSchema = z.object({
       notes: z.string().trim().max(1000).optional().default(''),
       intensityNumber: z.number().min(0.5).max(2.0).optional(),
       idempotencyKey: z.string().trim().max(100).optional(),
+      timezone: z.string().trim().max(80).optional(),
+      replaceActive: z.boolean().optional(),
     })
     .passthrough(),
 });
@@ -69,6 +73,7 @@ const completeWorkoutSchema = z.object({
       totalVolumeKg: z.number().optional(),
       notes: z.string().trim().max(1000).optional(),
       idempotencyKey: z.string().trim().max(100).optional(),
+      timezone: z.string().trim().max(80).optional(),
       sets: z.array(workoutSetInputSchema).optional(),
     })
     .passthrough()

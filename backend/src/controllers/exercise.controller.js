@@ -1,6 +1,7 @@
 const asyncHandler = require('../utils/asyncHandler');
 const ApiResponse = require('../utils/ApiResponse');
 const exerciseService = require('../services/exercise.service');
+const exerciseRequestService = require('../services/exerciseRequest.service');
 const workoutService = require('../services/workout.service');
 
 /**
@@ -132,6 +133,17 @@ const getLastPerformance = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, data, 'Last exercise performance retrieved successfully');
 });
 
+const submitExerciseRequest = asyncHandler(async (req, res) => {
+  const payload = req.validated?.body || req.body;
+  const request = await exerciseRequestService.submitExerciseRequest(req.user._id, payload);
+  return ApiResponse.created(res, { request }, 'Exercise request submitted and analyzed by AI for admin review.');
+});
+
+const listMyExerciseRequests = asyncHandler(async (req, res) => {
+  const requests = await exerciseRequestService.listUserExerciseRequests(req.user._id);
+  return ApiResponse.success(res, { requests }, 'Your exercise requests retrieved');
+});
+
 module.exports = {
   listExercises,
   listAdminExercises,
@@ -144,4 +156,6 @@ module.exports = {
   deleteExercise,
   bulkImportExercises,
   addSubstitution,
+  submitExerciseRequest,
+  listMyExerciseRequests,
 };

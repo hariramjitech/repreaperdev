@@ -15,6 +15,7 @@ const {
   smartSearchExercisesSchema,
   discoverExerciseSchema,
   bulkImportExercisesSchema,
+  submitExerciseRequestSchema,
 } = require('../validators/exercise.validator');
 const exerciseController = require('../controllers/exercise.controller');
 const { publicSearchLimiter } = require('../middleware/rateLimit.middleware');
@@ -42,6 +43,22 @@ router.post(
   authenticateAndSyncUser,
   validate(discoverExerciseSchema),
   exerciseController.discoverExercise
+);
+
+// POST & GET /api/v1/exercises/requests — user missing-exercise request with AI vision analysis
+router.post(
+  '/requests',
+  requireApiAuth,
+  authenticateAndSyncUser,
+  validate(submitExerciseRequestSchema),
+  exerciseController.submitExerciseRequest
+);
+
+router.get(
+  '/requests/mine',
+  requireApiAuth,
+  authenticateAndSyncUser,
+  exerciseController.listMyExerciseRequests
 );
 
 router.get(

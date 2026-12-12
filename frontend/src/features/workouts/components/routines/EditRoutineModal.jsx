@@ -1,5 +1,6 @@
-import React from 'react';
-import { Plus, Trash2, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { Plus, Trash2, X, Search } from 'lucide-react';
+import ExercisePickerModal from '../ExercisePickerModal';
 
 export function EditRoutineModal({
   editDraft,
@@ -15,6 +16,7 @@ export function EditRoutineModal({
   onRemoveDay,
   onAddExercise,
 }) {
+  const [pickerTarget, setPickerTarget] = useState(null); // { dayIndex, exerciseIndex?: number }
   if (!editDraft) return null;
 
   return (
@@ -90,29 +92,19 @@ export function EditRoutineModal({
                 <div className="space-y-2">
                   {day.exercises.map((exercise, exerciseIndex) => (
                     <div key={`${day.dayNumber}-${exerciseIndex}`} className="grid grid-cols-2 sm:grid-cols-6 gap-2 items-center">
-                      <select
-                        aria-label="Exercise"
-                        value={exercise.exerciseId}
-                        onChange={(event) => {
-                          const selected = exercisesList.find((item) => String(item._id) === event.target.value);
-                          if (selected) {
-                            onUpdateExercise(dayIndex, exerciseIndex, {
-                              exerciseId: String(selected._id),
-                              exerciseName: selected.canonicalName || selected.name || 'Exercise',
-                            });
-                          }
-                        }}
-                        className="col-span-2 sm:col-span-2 min-h-[40px] bg-input border border-line-strong rounded-lg px-2 text-xs text-ink"
+                      <button
+                        type="button"
+                        onClick={() => setPickerTarget({ dayIndex, exerciseIndex })}
+                        title="Click to change exercise"
+                        className="col-span-2 sm:col-span-2 min-h-[40px] bg-input border border-line-strong hover:border-brand rounded-lg px-2.5 text-xs text-ink text-left flex items-center justify-between gap-2 cursor-pointer"
                       >
-                        {!exercisesList.some((item) => String(item._id) === exercise.exerciseId) && (
-                          <option value={exercise.exerciseId}>{exercise.exerciseName} (unavailable)</option>
-                        )}
-                        {exercisesList.map((item) => (
-                          <option key={item._id} value={String(item._id)}>
-                            {item.canonicalName || item.name || 'Exercise'}
-                          </option>
-                        ))}
-                      </select>
+                        <span className="truncate font-medium">
+                          {exercise.exerciseName ||
+                            exercisesList.find((item) => String(item._id) === exercise.exerciseId)?.canonicalName ||
+                            'Select Exercise'}
+                        </span>
+                        <Search className="w-3.5 h-3.5 text-muted shrink-0" />
+                      </button>
                       <input
                         aria-label="Sets"
                         type="number"
@@ -191,7 +183,7 @@ export function EditRoutineModal({
 
                   <button
                     type="button"
-                    onClick={() => onAddExercise(dayIndex)}
+                    onClick={() => setPickerTarget({ dayIndex })}
                     className="min-h-[38px] px-3 rounded-lg border border-line bg-surface text-xs font-medium text-ink-2 hover:text-ink flex items-center gap-2 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -231,6 +223,23 @@ export function EditRoutineModal({
           </div>
         </form>
       </div>
+
+      <ExercisePickerModal
+        isOpen={Boolean(pickerTarget)}
+        onClose={() => setPickerTarget(null)}
+        onSelectExercise={(selected) => {
+          if (!pickerTarget) return;
+          if (typeof pickerTarget.exerciseIndex === 'number') {
+            onUpdateExercise(pickerTarget.dayIndex, pickerTarget.exerciseIndex, {
+              exerciseId: String(selected._id || selected.id),
+              exerciseName: selected.canonicalName || selected.name || 'Exercise',
+            });
+          } else {
+            onAddExercise(pickerTarget.dayIndex, selected);
+          }
+          setPickerTarget(null);
+        }}
+      />
     </div>
   );
 }

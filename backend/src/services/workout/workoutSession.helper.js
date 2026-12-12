@@ -1,11 +1,84 @@
 const mongoose = require('mongoose');
-const { ExerciseModel } = require('../../models/exercise.model');
+const { ExerciseModel, inferExerciseLaterality } = require('../../models/exercise.model');
 const { GUARDRAIL_CONSTANTS } = require('../../constants/ranks.constants');
 const ApiError = require('../../utils/ApiError');
+
+function isValidTimezone(tz) {
+  if (!tz || typeof tz !== 'string') return false;
+  try {
+    Intl.DateTimeFormat(undefined, { timeZone: tz.trim() });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function resolveTimezone(preferredTz, fallbackTz = 'UTC') {
+  if (isValidTimezone(preferredTz) && preferredTz.trim() !== 'UTC') {
+    return preferredTz.trim();
+  }
+  if (isValidTimezone(fallbackTz)) {
+    return fallbackTz.trim();
+  }
+  if (isValidTimezone(preferredTz)) {
+    return preferredTz.trim();
+  }
+  return 'UTC';
+}
+
+function computeElapsedSeconds(session, now = new Date()) {
+  if (!session) return 0;
+  if (session.status === 'COMPLETED') {
+    return Math.max(0, Number(session.durationSeconds) || 0);
+  }
+  if (!session.startedAt) return Math.max(0, Number(session.durationSeconds) || 0);
+  const startMs = new Date(session.startedAt).getTime();
+  if (!Number.isFinite(startMs)) return 0;
+  const pauseMs = session.pausedAt ? new Date(session.pausedAt).getTime() : null;
+  const refMs = pauseMs && Number.isFinite(pauseMs) ? pauseMs : now.getTime();
+  const totalPaused = Math.max(0, Number(session.totalPausedSeconds) || 0);
+  return Math.max(0, Math.floor((refMs - startMs) / 1000) - totalPaused);
+}
+
+function formatLocalTimestamp(date, timezone = 'UTC') {
+  if (!date) return null;
+  const d = date instanceof Date ? date : new Date(date);
+  if (Number.isNaN(d.getTime())) return null;
+  const safeTz = isValidTimezone(timezone) ? timezone.trim() : 'UTC';
+  try {
+    const localDateKey = new Intl.DateTimeFormat('en-CA', {
+      timeZone: safeTz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(d);
+    const localTime = new Intl.DateTimeFormat('en-US', {
+      timeZone: safeTz,
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    }).format(d);
+    return {
+      iso: d.toISOString(),
+      timezone: safeTz,
+      localDateKey,
+      localTime,
+    };
+  } catch {
+    return {
+      iso: d.toISOString(),
+      timezone: 'UTC',
+      localDateKey: d.toISOString().slice(0, 10),
+      localTime: d.toISOString().slice(11, 16),
+    };
+  }
+}
 
 function formatSession(session) {
   if (!session) return null;
   const s = session.toObject ? session.toObject({ virtuals: true }) : { ...session };
+  s.elapsedSeconds = computeElapsedSeconds(s);
+  s.timezone = s.timezone || 'UTC';
   if (!s.exercises && s.sets) {
     const exerciseMap = new Map();
     s.sets.forEach((set) => {
@@ -14,6 +87,7 @@ function formatSession(session) {
         exerciseMap.set(key, {
           exerciseId: set.exerciseId,
           exerciseName: set.exerciseName,
+          laterality: set.laterality || 'BILATERAL',
           sets: [],
         });
       }
@@ -23,9 +97,12 @@ function formatSession(session) {
   }
   s.exercises = (s.exercises || []).map((exercise) => ({
     ...exercise,
+    laterality: exercise.laterality || exercise.sets?.[0]?.laterality || 'BILATERAL',
     sets: (exercise.sets || []).map((set) => ({
       ...set,
       reps: set.repsCompleted ?? set.reps ?? 0,
+      laterality: set.laterality || exercise.laterality || 'BILATERAL',
+      sidesMultiplier: set.sidesMultiplier === 2 ? 2 : 1,
     })),
   }));
   return s;
@@ -80,6 +157,13 @@ function normalizeSet(set, idx) {
   const rawType = set.setType || set.type || 'WORKING';
   const normalizedSetType = rawType === 'DROP' ? 'DROPSET' : rawType;
   const isCompleted = set.isCompleted !== false;
+  const laterality = set.laterality === 'UNILATERAL' ? 'UNILATERAL' : 'BILATERAL';
+  const sidesMultiplier =
+    set.sidesMultiplier === 2 || set.sidesMultiplier === 1
+      ? set.sidesMultiplier
+      : laterality === 'UNILATERAL'
+        ? 2
+        : 1;
   return {
     setId: set.setId || set.id || `set-${Date.now()}-${idx}`,
     exerciseId: set.exerciseId,
@@ -92,6 +176,8 @@ function normalizeSet(set, idx) {
     rir: set.rir !== undefined && set.rir !== null ? Number(set.rir) : null,
     isCompleted,
     completedAt: isCompleted ? (set.completedAt ? new Date(set.completedAt) : new Date()) : null,
+    laterality,
+    sidesMultiplier,
   };
 }
 
@@ -117,7 +203,7 @@ function bindSession(query, session) {
     : query;
 }
 
-async function validateExerciseReferences(sets, session) {
+async function validateExerciseReferences(sets, session, exerciseMetaMap = null) {
   const normalizedSets = Array.isArray(sets) ? sets : [];
   const exerciseIds = [...new Set(normalizedSets.map((set) => String(set?.exerciseId ?? '')))].filter(Boolean);
   if (exerciseIds.length === 0) return normalizedSets;
@@ -129,17 +215,27 @@ async function validateExerciseReferences(sets, session) {
   let query = ExerciseModel.find({
     _id: { $in: exerciseIds },
     isPublished: { $ne: false },
-  }).select('_id canonicalName');
+  }).select('_id canonicalName aliases primaryMuscle secondaryMuscles equipmentRequired movementPattern laterality');
   query = bindSession(query, session);
   const exercises = await query.lean();
-  const canonicalNames = new Map(exercises.map((exercise) => [String(exercise._id), exercise.canonicalName]));
+  const byId = new Map(exercises.map((exercise) => [String(exercise._id), exercise]));
 
   for (const set of normalizedSets) {
-    const canonicalName = canonicalNames.get(String(set?.exerciseId ?? ''));
-    if (!canonicalName) {
+    const exercise = byId.get(String(set?.exerciseId ?? ''));
+    if (!exercise || !exercise.canonicalName) {
       throw ApiError.badRequest('Workout sets contain an unavailable exercise.');
     }
-    set.exerciseName = canonicalName;
+    const laterality = inferExerciseLaterality(exercise);
+    set.exerciseName = exercise.canonicalName;
+    set.laterality = laterality;
+    if (laterality === 'UNILATERAL' && set.sidesMultiplier !== 1) {
+      set.sidesMultiplier = 2;
+    } else if (laterality !== 'UNILATERAL') {
+      set.sidesMultiplier = 1;
+    }
+    if (exerciseMetaMap instanceof Map) {
+      exerciseMetaMap.set(String(exercise._id), { ...exercise, laterality });
+    }
   }
 
   return normalizedSets;
@@ -181,9 +277,10 @@ function computeCompletedMetrics(sets) {
   for (const set of sets || []) {
     if (set?.isCompleted) {
       const weight = Number(set.weightKg);
-      const reps = Number(set.repsCompleted);
+      const reps = Number(set.repsCompleted ?? set.reps);
+      const sides = set.sidesMultiplier === 2 || (set.laterality === 'UNILATERAL' && set.sidesMultiplier !== 1) ? 2 : 1;
       if (Number.isFinite(weight) && weight > 0 && Number.isFinite(reps) && reps > 0) {
-        volume += weight * reps;
+        volume += weight * reps * sides;
       }
       if (set.setType !== 'WARMUP') {
         workingSets += 1;
@@ -193,6 +290,58 @@ function computeCompletedMetrics(sets) {
   return {
     totalVolumeKg: Math.round(volume),
     workingSetsCount: workingSets,
+  };
+}
+
+function computeDetailedSessionMetrics(sets, exerciseMetaMap = null) {
+  let volume = 0;
+  let workingSetsCount = 0;
+  let warmupSetsCount = 0;
+  let totalReps = 0;
+  let unilateralSetsCount = 0;
+  const exerciseIds = new Set();
+  const muscles = new Set();
+  const equipment = new Set();
+
+  for (const set of sets || []) {
+    if (!set?.isCompleted) continue;
+    const weight = Number(set.weightKg);
+    const reps = Number(set.repsCompleted ?? set.reps);
+    const safeReps = Number.isFinite(reps) && reps > 0 ? reps : 0;
+    const sides = set.sidesMultiplier === 2 || (set.laterality === 'UNILATERAL' && set.sidesMultiplier !== 1) ? 2 : 1;
+
+    totalReps += safeReps * sides;
+    if (sides === 2) unilateralSetsCount += 1;
+    if (Number.isFinite(weight) && weight > 0 && safeReps > 0) {
+      volume += weight * safeReps * sides;
+    }
+    if (set.setType === 'WARMUP') {
+      warmupSetsCount += 1;
+    } else {
+      workingSetsCount += 1;
+    }
+
+    const exId = String(set.exerciseId || '');
+    if (exId) {
+      exerciseIds.add(exId);
+      const meta = exerciseMetaMap instanceof Map ? exerciseMetaMap.get(exId) : null;
+      if (meta) {
+        if (meta.primaryMuscle) muscles.add(meta.primaryMuscle);
+        (meta.secondaryMuscles || []).forEach((m) => m && muscles.add(m));
+        if (meta.equipmentRequired) equipment.add(meta.equipmentRequired);
+      }
+    }
+  }
+
+  return {
+    totalVolumeKg: Math.round(volume),
+    workingSetsCount,
+    warmupSetsCount,
+    totalReps,
+    unilateralSetsCount,
+    totalExercises: exerciseIds.size,
+    musclesWorked: Array.from(muscles),
+    equipmentUsed: Array.from(equipment),
   };
 }
 
@@ -227,6 +376,10 @@ function mergeConflictingSets(existingSets, incomingSets) {
 }
 
 module.exports = {
+  isValidTimezone,
+  resolveTimezone,
+  computeElapsedSeconds,
+  formatLocalTimestamp,
   formatSession,
   getLocalWeekday,
   getRoutineExercisesForToday,
@@ -237,5 +390,6 @@ module.exports = {
   validateExerciseReferences,
   getCompletionTiming,
   computeCompletedMetrics,
+  computeDetailedSessionMetrics,
   mergeConflictingSets,
 };

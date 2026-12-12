@@ -415,6 +415,7 @@ function getEffortMultiplier(rpe) {
  */
 function calculateSessionXpBreakdown({
   completedWorkingSets = 0,
+  totalReps = null,
   avgRpe = 8,
   newPrCount = 0,
   effortMultiplier = null,
@@ -434,7 +435,8 @@ function calculateSessionXpBreakdown({
     ? 22
     : XP_CONSTANTS.DAILY_WORKOUT_XP_CAP;
 
-  if (completedWorkingSets < XP_CONSTANTS.MIN_WORKING_SETS_FOR_BASE) {
+  const hasZeroReps = totalReps !== null && Number(totalReps) <= 0;
+  if (completedWorkingSets <= 0 || hasZeroReps) {
     return {
       totalXp: 0,
       baseXp: 0,
@@ -445,6 +447,28 @@ function calculateSessionXpBreakdown({
       uncappedTotal: 0,
       cap,
       wasCapped: false,
+      minSetsRequired: XP_CONSTANTS.MIN_WORKING_SETS_FOR_BASE,
+      metMinSets: false,
+    };
+  }
+
+  // Proportional XP for 1–2 working sets so short workouts never silently yield 0 XP
+  if (completedWorkingSets < XP_CONSTANTS.MIN_WORKING_SETS_FOR_BASE) {
+    const baseXp = Math.max(2, completedWorkingSets * 2);
+    const prBonus = Math.min(1, newPrCount) * XP_CONSTANTS.PR_BONUS_XP;
+    const rawXp = baseXp + prBonus;
+    const uncappedTotal = Math.floor(rawXp * multiplier);
+    const totalXp = Math.min(uncappedTotal, cap);
+    return {
+      totalXp,
+      baseXp,
+      setsBonus: 0,
+      prBonus,
+      rawXp,
+      multiplier,
+      uncappedTotal,
+      cap,
+      wasCapped: uncappedTotal > cap,
       minSetsRequired: XP_CONSTANTS.MIN_WORKING_SETS_FOR_BASE,
       metMinSets: false,
     };

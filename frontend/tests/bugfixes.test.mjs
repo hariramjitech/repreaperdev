@@ -84,7 +84,8 @@ describe('Frontend Bugfix Regressions', () => {
     assert.equal(formatRankLabel('OBSIDIAN_OVERLORD'), 'Obsidian Overlord');
     assert.equal(formatRankLabel('NONE', 'Trainee'), 'Trainee');
 
-    assert.equal(calculateSessionXpEstimate({ completedWorkingSets: 2, effortMultiplier: 2.0 }), 0);
+    assert.equal(calculateSessionXpEstimate({ completedWorkingSets: 0, effortMultiplier: 2.0 }), 0);
+    assert.equal(calculateSessionXpEstimate({ completedWorkingSets: 2, effortMultiplier: 2.0 }), 8);
     assert.equal(calculateSessionXpEstimate({ completedWorkingSets: 3, effortMultiplier: 1.0 }), 7);
     assert.equal(calculateSessionXpEstimate({ completedWorkingSets: 6, effortMultiplier: 1.5 }), 12);
     assert.equal(calculateSessionXpEstimate({ completedWorkingSets: 6, effortMultiplier: 2.0 }), 16);

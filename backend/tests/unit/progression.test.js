@@ -86,8 +86,9 @@ describe('7-Level Blood Ascendance Engine', () => {
 
 describe('Calibrated Session XP & Daily Pacing (~10 XP/day max)', () => {
   test('Session XP respects base requirements, set tiers, and daily caps', () => {
-    // Less than 3 working sets gets 0 base XP
-    assert.equal(calculateSessionXp({ completedWorkingSets: 2, avgRpe: 8 }), 0);
+    // 0 working sets gets 0 XP; 1-2 working sets get proportional XP
+    assert.equal(calculateSessionXp({ completedWorkingSets: 0, avgRpe: 8 }), 0);
+    assert.equal(calculateSessionXp({ completedWorkingSets: 2, avgRpe: 8 }), 6);
 
     // 3 sets, RPE 8 (1.2x) -> (6 base + 1 set bonus) * 1.2 = 8.4 -> 8 XP (capped at 8)
     assert.equal(calculateSessionXp({ completedWorkingSets: 3, avgRpe: 8, newPrCount: 0 }), 8);

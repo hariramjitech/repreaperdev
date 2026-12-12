@@ -10,8 +10,9 @@ import {
   Loader2,
   AlertTriangle,
   ArrowLeft,
+  BookmarkPlus,
 } from 'lucide-react';
-import { workoutService, exerciseService } from '../../../services/api';
+import { workoutService, exerciseService, routineService } from '../../../services/api';
 import { queryClient } from '../../../lib/queryClient';
 import { queryKeys } from '../../../lib/queryKeys';
 import { useAuthContext } from '../../auth/context/useAuthContext';
@@ -44,33 +45,109 @@ export const ActiveWorkoutPage = () => {
   const [finishError, setFinishError] = useState('');
   const [isDiscardConfirmOpen, setIsDiscardConfirmOpen] = useState(false);
   const [isDiscarding, setIsDiscarding] = useState(false);
+  const [isSavingRoutine, setIsSavingRoutine] = useState(false);
 
-  // Calculate live total volume and completed working sets
-  const { totalVolumeKg, completedSetsCount } = useMemo(() => {
+  // Calculate live total volume (respecting unilateral 2-side multiplier), completed working sets, and total reps
+  const { totalVolumeKg, completedSetsCount, totalReps } = useMemo(() => {
     let volume = 0;
     let sets = 0;
+    let reps = 0;
     for (const ex of state.exercises) {
       for (const s of ex.sets || []) {
         if (s.isCompleted) {
-          volume += (Number(s.weightKg) || 0) * (Number(s.reps) || 0);
+          const sides =
+            s.sidesMultiplier === 2 || (ex.laterality === 'UNILATERAL' && s.sidesMultiplier !== 1) ? 2 : 1;
+          const setReps = Number(s.reps) || 0;
+          volume += (Number(s.weightKg) || 0) * setReps * sides;
+          reps += setReps * sides;
           if (s.type !== 'WARMUP') {
             sets += 1;
           }
         }
       }
     }
-    return { totalVolumeKg: Math.round(volume), completedSetsCount: sets };
+    return { totalVolumeKg: Math.round(volume), completedSetsCount: sets, totalReps: reps };
   }, [state.exercises]);
 
   const estimatedXp = useMemo(
     () =>
       calculateSessionXpEstimate({
         completedWorkingSets: completedSetsCount,
+        totalReps,
         effortMultiplier: state.effortMultiplier,
         intensityNumber: state.workoutIntensity,
       }),
-    [completedSetsCount, state.effortMultiplier, state.workoutIntensity]
+    [completedSetsCount, totalReps, state.effortMultiplier, state.workoutIntensity]
   );
+
+  const handleSaveAsRoutine = async (updateExisting = false) => {
+    const validExercises = state.exercises
+      .filter((ex) => /^[a-f\d]{24}$/i.test(String(ex.id || '')))
+      .map((ex, idx) => {
+        const workingSets = (ex.sets || []).filter((s) => s.type !== 'WARMUP');
+        const sampleSet = workingSets[0] || ex.sets?.[0];
+        return {
+          exerciseId: String(ex.id),
+          exerciseName: ex.name || 'Exercise',
+          orderIndex: idx,
+          targetSets: Math.max(1, Math.min(12, workingSets.length || ex.sets?.length || 3)),
+          targetRepsMin: Math.max(1, Math.min(100, Number(sampleSet?.reps) || 8)),
+          targetRepsMax: Math.max(1, Math.min(100, (Number(sampleSet?.reps) || 8) + 2)),
+          targetRpe: Math.max(1, Math.min(10, Number(sampleSet?.rpe) || 8)),
+          restSeconds: 90,
+        };
+      });
+
+    if (validExercises.length === 0) {
+      toast.error('Add at least one exercise before saving as a routine.');
+      return;
+    }
+
+    setIsSavingRoutine(true);
+    try {
+      if (updateExisting && state.routineId) {
+        const res = await routineService.getById(state.routineId);
+        const existingRoutine = res?.data?.routine || res?.routine || res?.data;
+        if (existingRoutine && !existingRoutine.isTemplate) {
+          const targetIdx = state.routineDayNumber
+            ? existingRoutine.schedule?.findIndex((d) => d.dayNumber === state.routineDayNumber)
+            : 0;
+          const resolvedIdx = targetIdx >= 0 ? targetIdx : 0;
+          const schedule = Array.isArray(existingRoutine.schedule) && existingRoutine.schedule.length > 0
+            ? existingRoutine.schedule.map((d, idx) =>
+                idx === resolvedIdx ? { ...d, exercises: validExercises } : d
+              )
+            : [{ dayNumber: 1, dayName: state.workoutTitle || 'Day 1', isRestDay: false, exercises: validExercises }];
+          await routineService.update(state.routineId, { schedule });
+          queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
+          toast.success(`Updated routine "${existingRoutine.name}" with current exercises!`);
+          return;
+        }
+      }
+
+      const routineName = (state.workoutTitle || 'Custom Workout').trim().slice(0, 80);
+      await routineService.create({
+        name: routineName,
+        description: `Saved from workout session (${validExercises.length} exercises)`,
+        splitType: 'CUSTOM',
+        daysPerWeek: 1,
+        schedule: [
+          {
+            dayNumber: 1,
+            dayName: routineName,
+            isRestDay: false,
+            exercises: validExercises,
+          },
+        ],
+      });
+      queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
+      toast.success(`Saved "${routineName}" to My Routines!`);
+    } catch (err) {
+      toast.error(err?.message || 'Could not save routine.');
+    } finally {
+      setIsSavingRoutine(false);
+    }
+  };
 
   const handleOpenPlates = useCallback((weight) => {
     setPlateInitialWeight(Number(weight) || 100);
@@ -254,6 +331,18 @@ export const ActiveWorkoutPage = () => {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {state.exercises.length > 0 && (
+              <button
+                type="button"
+                onClick={() => handleSaveAsRoutine(Boolean(state.routineId))}
+                disabled={isSavingRoutine}
+                title={state.routineId ? 'Update linked routine or save changes' : 'Save current workout as a routine'}
+                className="min-h-[42px] px-3 rounded-lg bg-surface-2 hover:bg-surface-3 border border-line text-ink-2 hover:text-ink flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <BookmarkPlus className="w-3.5 h-3.5 text-brand" />
+                <span className="hidden sm:inline">{state.routineId ? 'Update Routine' : 'Save Routine'}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={actions.togglePause}
@@ -281,9 +370,9 @@ export const ActiveWorkoutPage = () => {
           </div>
 
           <div className="bg-surface border border-line rounded-xl p-3.5 text-center">
-            <div className="text-xs font-medium text-muted">Sets done</div>
+            <div className="text-xs font-medium text-muted">Sets · Reps</div>
             <div className="text-base sm:text-lg font-bold text-ink mt-0.5 tabular-nums">
-              {completedSetsCount}
+              {completedSetsCount} <span className="text-xs font-medium text-muted">({totalReps} reps)</span>
             </div>
           </div>
 
@@ -316,9 +405,11 @@ export const ActiveWorkoutPage = () => {
             </div>
             <div className="flex items-center justify-between px-1 text-[11px] text-muted tabular-nums">
               <span>
-                {completedSetsCount < 3
-                  ? `Complete ${3 - completedSetsCount} more working set${3 - completedSetsCount === 1 ? '' : 's'} to unlock reward`
-                  : 'PRs add +2 base XP'}
+                {completedSetsCount === 0
+                  ? 'Check off at least 1 set to earn XP'
+                  : completedSetsCount < 3
+                    ? `Proportional XP · ${3 - completedSetsCount} more set${3 - completedSetsCount === 1 ? '' : 's'} for full base`
+                    : 'PRs add +2 base XP'}
               </span>
               <span className="font-semibold text-ink">
                 Est. +{estimatedXp} {isXpMaxed ? 'Blood' : 'XP'}
@@ -348,6 +439,7 @@ export const ActiveWorkoutPage = () => {
               onRemoveExercise={actions.removeExercise}
               onOpenPlates={handleOpenPlates}
               onStartRestTimer={() => restTimer.startRest(90)}
+              onToggleSides={actions.toggleExerciseSides}
             />
           ))}
 

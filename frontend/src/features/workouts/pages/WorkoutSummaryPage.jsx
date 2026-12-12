@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { useParams, useNavigate, useLocation, useSearchParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { workoutService } from '../../../services/api';
+import { workoutService, routineService } from '../../../services/api';
 import { queryClient } from '../../../lib/queryClient';
 import { queryKeys } from '../../../lib/queryKeys';
 import { useAuthContext } from '../../auth/context/useAuthContext';
+import { useToast } from '../../../hooks/useToast';
 import { formatKg, formatDate, formatNumber } from '../../../utils/formatters';
 import { getLevelProgressInfo, formatRankLabel } from '../../../constants/progression';
 import WorkoutFeedbackCard from '../components/WorkoutFeedbackCard';
@@ -22,6 +23,8 @@ import {
   Play,
   Shield,
   Zap,
+  BookmarkPlus,
+  Clock,
 } from 'lucide-react';
 
 export const WorkoutSummaryPage = () => {
@@ -30,8 +33,10 @@ export const WorkoutSummaryPage = () => {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { profile, refetchProfile } = useAuthContext();
+  const toast = useToast();
   const isJustCompleted =
     searchParams.get('completed') === '1' || Boolean(location.state?.justCompleted);
+  const [savingRoutine, setSavingRoutine] = useState(false);
 
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
@@ -201,6 +206,65 @@ export const WorkoutSummaryPage = () => {
     }
   };
 
+  const handleSaveAsRoutine = async (updateExisting = false) => {
+    if (!workout?.exercises?.length) return;
+    const validExercises = (workout.exercises || [])
+      .filter((ex) => /^[a-f\d]{24}$/i.test(String(ex.exerciseId || ex.id || '')))
+      .map((ex, idx) => {
+        const workingSets = (ex.sets || []).filter((s) => (s.setType || s.type) !== 'WARMUP');
+        const sample = workingSets[0] || ex.sets?.[0];
+        const reps = Number(sample?.repsCompleted ?? sample?.reps) || 8;
+        return {
+          exerciseId: String(ex.exerciseId || ex.id),
+          exerciseName: ex.exerciseName || ex.name || 'Exercise',
+          orderIndex: idx,
+          targetSets: Math.max(1, Math.min(12, workingSets.length || ex.sets?.length || 3)),
+          targetRepsMin: Math.max(1, Math.min(100, reps)),
+          targetRepsMax: Math.max(1, Math.min(100, reps + 2)),
+          targetRpe: Math.max(1, Math.min(10, Number(sample?.rpe) || 8)),
+          restSeconds: 90,
+        };
+      });
+    if (validExercises.length === 0) {
+      toast.error('No catalogue exercises found in this workout.');
+      return;
+    }
+    setSavingRoutine(true);
+    try {
+      if (updateExisting && workout.routineId) {
+        const res = await routineService.getById(workout.routineId);
+        const existingRoutine = res?.data?.routine || res?.routine || res?.data;
+        if (existingRoutine && !existingRoutine.isTemplate) {
+          const targetIdx = workout.routineDayNumber
+            ? existingRoutine.schedule?.findIndex((d) => d.dayNumber === workout.routineDayNumber)
+            : 0;
+          const resolvedIdx = targetIdx >= 0 ? targetIdx : 0;
+          const schedule = Array.isArray(existingRoutine.schedule) && existingRoutine.schedule.length > 0
+            ? existingRoutine.schedule.map((d, idx) => (idx === resolvedIdx ? { ...d, exercises: validExercises } : d))
+            : [{ dayNumber: 1, dayName: workout.title || 'Day 1', isRestDay: false, exercises: validExercises }];
+          await routineService.update(workout.routineId, { schedule });
+          queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
+          toast.success(`Updated routine "${existingRoutine.name}"!`);
+          return;
+        }
+      }
+      const name = (workout.title || 'Saved Workout').trim().slice(0, 80);
+      await routineService.create({
+        name,
+        description: `Saved from workout (${validExercises.length} exercises)`,
+        splitType: 'CUSTOM',
+        daysPerWeek: 1,
+        schedule: [{ dayNumber: 1, dayName: name, isRestDay: false, exercises: validExercises }],
+      });
+      queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
+      toast.success(`Saved "${name}" as a new routine!`);
+    } catch (err) {
+      toast.error(err?.message || 'Could not save routine.');
+    } finally {
+      setSavingRoutine(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-app text-ink py-12 px-4 max-w-4xl mx-auto space-y-6">
@@ -286,13 +350,33 @@ export const WorkoutSummaryPage = () => {
             )}
 
             {!isDiscarded && (
-              <button
-                onClick={handleOpenEditModal}
-                className="min-h-[40px] px-3.5 py-1.5 bg-surface-2 hover:bg-surface-3 border border-line text-ink rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <Edit3 className="w-3.5 h-3.5 text-ink-2" />
-                <span>Edit</span>
-              </button>
+              <>
+                <button
+                  onClick={() => handleSaveAsRoutine(false)}
+                  disabled={savingRoutine}
+                  className="min-h-[40px] px-3.5 py-1.5 bg-surface-2 hover:bg-surface-3 border border-line text-ink rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <BookmarkPlus className="w-3.5 h-3.5 text-brand" />
+                  <span>Save as Routine</span>
+                </button>
+                {workout.routineId && (
+                  <button
+                    onClick={() => handleSaveAsRoutine(true)}
+                    disabled={savingRoutine}
+                    className="min-h-[40px] px-3.5 py-1.5 bg-surface-2 hover:bg-surface-3 border border-line text-ink rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <BookmarkPlus className="w-3.5 h-3.5 text-ink-2" />
+                    <span>Update Routine</span>
+                  </button>
+                )}
+                <button
+                  onClick={handleOpenEditModal}
+                  className="min-h-[40px] px-3.5 py-1.5 bg-surface-2 hover:bg-surface-3 border border-line text-ink rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Edit3 className="w-3.5 h-3.5 text-ink-2" />
+                  <span>Edit</span>
+                </button>
+              </>
             )}
 
             <button
@@ -398,9 +482,9 @@ export const WorkoutSummaryPage = () => {
                   <span>XP Calculation Breakdown</span>
                 </span>
                 <span className="font-mono text-muted tabular-nums">
-                  {xpBreakdown.metMinSets
+                  {xpBreakdown.totalXp > 0
                     ? `(${xpBreakdown.baseXp} base + ${xpBreakdown.setsBonus} sets + ${xpBreakdown.prBonus} PR) × ${xpBreakdown.multiplier}x = +${rewardValue} ${rewardLabel}`
-                    : 'Minimum 3 working sets required for base session XP'}
+                    : 'Complete at least 1 working set with reps > 0 to earn XP'}
                 </span>
               </div>
               {xpBreakdown.wasCapped && (
@@ -446,9 +530,9 @@ export const WorkoutSummaryPage = () => {
             </div>
 
             <div className="bg-surface-2 border border-line rounded-lg p-3.5">
-              <div className="text-xs text-muted">Exercises</div>
+              <div className="text-xs text-muted">Exercises · Reps</div>
               <div className="text-base sm:text-lg font-bold font-mono text-ink mt-1 tabular-nums">
-                {workout.exercises?.length || 0}
+                {workout.exercises?.length || 0} <span className="text-xs font-normal text-muted">({workout.totalReps ?? completion.totalReps ?? 0} reps)</span>
               </div>
             </div>
 
@@ -458,6 +542,28 @@ export const WorkoutSummaryPage = () => {
                 {workout.perceivedRpe ? `RPE ${workout.perceivedRpe}` : '—'}
               </div>
             </div>
+          </div>
+
+          {/* Rich Session Metadata */}
+          <div className="pt-3 border-t border-line flex flex-wrap items-center gap-2 text-[11px] text-ink-2">
+            {(workout.sessionMeta?.startedAtLocal || workout.startedAt) && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface-2 border border-line font-mono">
+                <Clock className="w-3 h-3 text-muted" />
+                {workout.sessionMeta?.startedAtLocal?.localTime || new Date(workout.startedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                {workout.sessionMeta?.endedAtLocal?.localTime ? ` – ${workout.sessionMeta.endedAtLocal.localTime}` : ''}
+                {workout.timezone && workout.timezone !== 'UTC' ? ` (${workout.timezone})` : ''}
+              </span>
+            )}
+            {(workout.musclesWorked || completion.musclesWorked || []).slice(0, 6).map((m) => (
+              <span key={m} className="px-2 py-1 rounded-md bg-[var(--accent-soft)] border border-[var(--accent-border)] text-brand-ink font-medium">
+                {m}
+              </span>
+            ))}
+            {(workout.equipmentUsed || completion.equipmentUsed || []).slice(0, 4).map((eq) => (
+              <span key={eq} className="px-2 py-1 rounded-md bg-surface-2 border border-line text-muted uppercase">
+                {String(eq).replaceAll('_', ' ')}
+              </span>
+            ))}
           </div>
         </div>
 

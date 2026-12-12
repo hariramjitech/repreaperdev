@@ -32,6 +32,10 @@ async function listExercises(query = {}, includeUnpublished = false) {
     equipmentRequired,
     primaryMuscle,
     skillLevel,
+    laterality,
+    exerciseType,
+    mechanics,
+    force,
   } = query;
 
   const { page: normalizedPage, limit: take, skip } = parsePagination(query, {
@@ -40,7 +44,7 @@ async function listExercises(query = {}, includeUnpublished = false) {
   });
 
   const cacheKey = `exercise:list:${includeUnpublished}:${JSON.stringify({
-    search, movementPattern, equipmentRequired, primaryMuscle, skillLevel, page: normalizedPage, limit: take,
+    search, movementPattern, equipmentRequired, primaryMuscle, skillLevel, laterality, exerciseType, mechanics, force, page: normalizedPage, limit: take,
   })}`;
   const cached = await cache.getJson(cacheKey);
   if (cached) return cached;
@@ -76,6 +80,10 @@ async function listExercises(query = {}, includeUnpublished = false) {
     }
   }
   if (skillLevel) filter.skillLevel = skillLevel;
+  if (laterality) filter.laterality = laterality;
+  if (exerciseType) filter.exerciseType = exerciseType;
+  if (mechanics) filter.mechanics = mechanics;
+  if (force) filter.force = force;
 
   const catalogueEntry = includeUnpublished || await ExerciseModel.exists({ isPublished: { $ne: false } });
   if (!catalogueEntry) {
@@ -89,7 +97,7 @@ async function listExercises(query = {}, includeUnpublished = false) {
     let matchQuery = ExerciseModel.find(filter);
     if (typeof matchQuery?.select === 'function') {
       matchQuery = matchQuery.select(
-        'canonicalName name aliases movementPattern primaryMuscle secondaryMuscles targetMuscleGroups equipmentRequired equipment category skillLevel difficultyTier instructions coachingCues contraindications imageDemoUrl videoDemoUrl thumbnailUrl isPublished createdAt updatedAt'
+        'canonicalName name aliases movementPattern primaryMuscle secondaryMuscles targetMuscleGroups equipmentRequired equipment category skillLevel difficultyTier laterality exerciseType mechanics force instructions coachingCues contraindications imageDemoUrl videoDemoUrl thumbnailUrl isPublished createdAt updatedAt'
       );
     }
     if (typeof matchQuery?.limit === 'function') {

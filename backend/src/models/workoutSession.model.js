@@ -61,6 +61,16 @@ const WorkoutSetSchema = new mongoose.Schema(
       type: Date,
       default: Date.now,
     },
+    laterality: {
+      type: String,
+      enum: ['BILATERAL', 'UNILATERAL'],
+      default: 'BILATERAL',
+    },
+    sidesMultiplier: {
+      type: Number,
+      enum: [1, 2],
+      default: 1,
+    },
   },
   { _id: true }
 );
@@ -126,6 +136,33 @@ const WorkoutSessionSchema = new mongoose.Schema(
     totalSetsCount: {
       type: Number,
       default: 0,
+    },
+    totalReps: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    totalExercises: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    musclesWorked: {
+      type: [String],
+      default: [],
+    },
+    equipmentUsed: {
+      type: [String],
+      default: [],
+    },
+    timezone: {
+      type: String,
+      default: 'UTC',
+      trim: true,
+    },
+    sessionMeta: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
     },
     xpAwarded: {
       type: Number,

@@ -115,6 +115,9 @@ export const adminApi = {
   updateExercise: (id, data) => apiClient.put(`/exercises/${id}`, data),
   deleteExercise: (id) => apiClient.delete(`/exercises/${id}`),
   bulkImportExercises: (exercises) => apiClient.post('/exercises/bulk', { exercises }),
+  getExerciseRequests: (params = {}) => apiClient.get('/admin/exercise-requests', { params }),
+  approveExerciseRequest: (id, data = {}) => apiClient.post(`/admin/exercise-requests/${id}/approve`, data),
+  rejectExerciseRequest: (id, data = {}) => apiClient.post(`/admin/exercise-requests/${id}/reject`, data),
 
   // Foods & Nutrition Catalogue
   getAdminFoods: (params = {}) => apiClient.get('/nutrition/admin/foods', { params }),
