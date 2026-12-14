@@ -1,7 +1,10 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Skull, Sparkles, Loader2, RefreshCw } from 'lucide-react';
 import { workoutService } from '../../../services/api';
-import { buildDeterministicSessionFeedback } from '../utils/sessionFeedback';
+import {
+  buildDeterministicSessionFeedback,
+  resolveAiVerdictError,
+} from '../utils/sessionFeedback';
 
 function renderInlineMarkdown(text) {
   return text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g).map((part, index) => {
@@ -80,13 +83,15 @@ export function WorkoutFeedbackCard({ workout, autoAnalyze = false }) {
   const [generatedVerdict, setGeneratedVerdict] = useState('');
   const [loadingAi, setLoadingAi] = useState(false);
   const [aiError, setAiError] = useState('');
+  const [aiUnavailable, setAiUnavailable] = useState(false);
+  const [aiUnavailableNotice, setAiUnavailableNotice] = useState(false);
   const autoTriggeredForRef = useRef(null);
 
   const aiVerdict = generatedVerdict || workout?.aiVerdict || '';
   const deterministicFeedback = buildDeterministicSessionFeedback(workout);
 
   const requestAiVerdict = useCallback(async ({ forceRefresh = false, silent = false } = {}) => {
-    if (!workout || workout.status !== 'COMPLETED' || loadingAi) return;
+    if (!workout || workout.status !== 'COMPLETED' || loadingAi || aiUnavailable) return;
     setLoadingAi(true);
     setAiError('');
     try {
@@ -111,13 +116,16 @@ export function WorkoutFeedbackCard({ workout, autoAnalyze = false }) {
         setGeneratedVerdict(verdict);
       }
     } catch (err) {
-      if (!(silent && (err?.status === 410 || err?.code === 'FEATURE_DEPRECATED'))) {
-        setAiError(err?.message || 'AI Coach unavailable; showing local breakdown.');
+      const nextState = resolveAiVerdictError(err, { silent });
+      if (nextState.aiUnavailable) {
+        setAiUnavailable(true);
+        setAiUnavailableNotice(nextState.aiUnavailableNotice);
       }
+      setAiError(nextState.aiError);
     } finally {
       setLoadingAi(false);
     }
-  }, [workout, loadingAi]);
+  }, [workout, loadingAi, aiUnavailable]);
 
   useEffect(() => {
     if (!autoAnalyze || workout?.status !== 'COMPLETED' || aiVerdict) return;
@@ -146,22 +154,22 @@ export function WorkoutFeedbackCard({ workout, autoAnalyze = false }) {
           </div>
           <div>
             <h3 className="font-semibold text-ink text-sm sm:text-base flex items-center gap-2">
-              <span>{aiVerdict ? "Reaper's AI Coach Verdict" : 'Workout feedback'}</span>
+              <span>{aiVerdict ? 'Session Coach Analysis' : 'Session Breakdown'}</span>
               {aiVerdict && (
                 <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-[var(--accent-soft)] border border-[var(--accent-border)] text-brand-ink">
-                  Gemini AI
+                  Coach
                 </span>
               )}
             </h3>
             <p className="text-xs text-muted">
               {aiVerdict
-                ? 'Personalized intensity critique, next-push target, and recovery plan'
-                : 'Automated summary based on your sets and volume'}
+                ? 'Intensity review, next-session target, and recovery guidance'
+                : 'Automated metrics summary from your logged sets and volume'}
             </p>
           </div>
         </div>
 
-        {workout?.status === 'COMPLETED' && !aiVerdict && (
+        {workout?.status === 'COMPLETED' && !aiVerdict && !aiUnavailable && (
           <button
             type="button"
             onClick={() => requestAiVerdict()}
@@ -173,7 +181,7 @@ export function WorkoutFeedbackCard({ workout, autoAnalyze = false }) {
           </button>
         )}
 
-        {workout?.status === 'COMPLETED' && aiVerdict && (
+        {workout?.status === 'COMPLETED' && aiVerdict && !aiUnavailable && (
           <button
             type="button"
             onClick={() => requestAiVerdict({ forceRefresh: true })}
@@ -185,16 +193,27 @@ export function WorkoutFeedbackCard({ workout, autoAnalyze = false }) {
             <span className="hidden sm:inline">Refresh</span>
           </button>
         )}
+
+        {workout?.status === 'COMPLETED' && aiUnavailable && (
+          <span className="text-[11px] font-medium px-2.5 py-1 rounded-md bg-surface-2 border border-line text-muted">
+            Local breakdown only
+          </span>
+        )}
       </div>
 
       {loadingAi && !aiVerdict ? (
         <div className="py-4 flex items-center gap-2.5 text-xs sm:text-sm text-ink-2">
           <Loader2 className="w-4 h-4 animate-spin text-brand shrink-0" />
-          <span>Analyzing your sets, RPE, and progressive overload targets with Gemini AI...</span>
+          <span>Analyzing logged sets, RPE, and overload targets...</span>
         </div>
       ) : activeContent ? (
         <div className="space-y-3">
-          {aiError && (
+          {aiUnavailableNotice && (
+            <p className="text-xs text-ink-2 bg-surface-2 border border-line rounded-lg px-3 py-2">
+              AI Coach analysis is not enabled on this server; showing your automated local breakdown below.
+            </p>
+          )}
+          {aiError && !aiUnavailableNotice && (
             <p className="text-[11px] text-muted">{aiError}</p>
           )}
           <div className="text-ink-2 text-xs sm:text-sm">

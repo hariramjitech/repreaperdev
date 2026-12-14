@@ -16,8 +16,21 @@ export const queryKeys = {
     all: ['leaderboard'],
     board: (boardType) => [...queryKeys.leaderboard.all, boardType],
   },
+  exercises: {
+    all: ['exercises'],
+    metadata: () => [...queryKeys.exercises.all, 'metadata'],
+    list: (params = {}) => [...queryKeys.exercises.all, 'list', params],
+    myRequests: () => [...queryKeys.exercises.all, 'my-requests'],
+  },
+  routines: {
+    all: ['routines'],
+    list: () => [...queryKeys.routines.all, 'list'],
+    detail: (id) => [...queryKeys.routines.all, 'detail', id],
+  },
   workouts: {
     all: ['workouts'],
+    active: () => [...queryKeys.workouts.all, 'active'],
+    history: (params = {}) => [...queryKeys.workouts.all, 'history', params],
     overload: (exerciseId = 'default') => [...queryKeys.workouts.all, 'overload', exerciseId],
     summary: (id) => [...queryKeys.workouts.all, 'summary', id],
   },

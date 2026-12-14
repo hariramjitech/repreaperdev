@@ -1,23 +1,11 @@
 const { ProfileModel } = require('../models/profile.model');
+const { EquipmentTypes } = require('../models/exercise.model');
 const { UserModel, UserRoles } = require('../models/user.model');
 const { buildEnrichedProfilePayload } = require('../constants/ranks.constants');
 const progressionService = require('./progression.service');
 const { cascadeDeleteUser, isClerkUserDeleted } = require('./userDeletion.service');
+const { escapeRegex } = require('./exercise/exerciseSearch.helper');
 const ApiError = require('../utils/ApiError');
-
-// ───────────────── Equipment Access Values ─────────────────
-
-const VALID_EQUIPMENT = [
-  'BODYWEIGHT',
-  'DUMBBELLS',
-  'BARBELL',
-  'KETTLEBELL',
-  'CABLES',
-  'MACHINES',
-  'RESISTANCE_BANDS',
-  'PULL_UP_BAR',
-  'FULL_GYM',
-];
 
 /**
  * Ensures a display name is unique (case-insensitive). If the conflicting profile
@@ -75,7 +63,7 @@ async function getMyProfile(userId) {
   const reconciled = await progressionService
     .reconcileProfileFromLedger(userId, { profile: rawProfile })
     .catch(() => rawProfile);
-  const enriched = enrichProfileWithRankData(reconciled || rawProfile);
+  const enriched = buildEnrichedProfilePayload(reconciled || rawProfile);
   return {
     ...enriched,
     user,
@@ -97,7 +85,7 @@ async function getPublicProfile(targetUserId, requestingUserId) {
 
   // Owner always gets full profile
   if (profile.userId.toString() === requestingUserId?.toString()) {
-    return enrichProfileWithRankData(profile);
+    return buildEnrichedProfilePayload(profile);
   }
 
   // Friends-only profiles stay hidden until friend relationships are implemented.
@@ -112,7 +100,7 @@ async function getPublicProfile(targetUserId, requestingUserId) {
     };
   }
 
-  return enrichProfileWithRankData(profile);
+  return buildEnrichedProfilePayload(profile);
 }
 
 /**
@@ -154,7 +142,7 @@ async function updateProfile(userId, updates, isMinor) {
     if (!Array.isArray(updates.equipmentAccess)) {
       throw ApiError.badRequest('equipmentAccess must be an array.');
     }
-    const invalid = updates.equipmentAccess.filter((e) => !VALID_EQUIPMENT.includes(e));
+    const invalid = updates.equipmentAccess.filter((e) => !EquipmentTypes.includes(e));
     if (invalid.length > 0) {
       throw ApiError.badRequest(`Invalid equipment type(s): ${invalid.join(', ')}`);
     }
@@ -230,7 +218,7 @@ async function updateProfile(userId, updates, isMinor) {
   }
 
   await profile.save();
-  const enriched = enrichProfileWithRankData(profile.toObject());
+  const enriched = buildEnrichedProfilePayload(profile.toObject());
   const currentUser = await UserModel.findById(userId).select('role email firstName lastName imageUrl isMinor').lean();
   return {
     ...enriched,
@@ -268,7 +256,7 @@ async function completeOnboarding(userId, data, isMinor) {
 
   // Optional with defaults
   if (data.equipmentAccess && Array.isArray(data.equipmentAccess) && data.equipmentAccess.length > 0) {
-    const invalid = data.equipmentAccess.filter((e) => !VALID_EQUIPMENT.includes(e));
+    const invalid = data.equipmentAccess.filter((e) => !EquipmentTypes.includes(e));
     if (invalid.length > 0) {
       throw ApiError.badRequest(`Invalid equipment type(s): ${invalid.join(', ')}`);
     }
@@ -296,28 +284,7 @@ async function completeOnboarding(userId, data, isMinor) {
   profile.isOnboardingCompleted = true;
   await profile.save();
 
-  return enrichProfileWithRankData(profile.toObject());
-}
-
-/**
- * Admin: get profile by any userId for management.
- */
-async function getProfileByUserIdAdmin(targetUserId) {
-  const profile = await ProfileModel.findOne({ userId: targetUserId }).lean();
-  if (!profile) {
-    throw ApiError.notFound('Profile not found for this user.');
-  }
-  return enrichProfileWithRankData(profile);
-}
-
-// ───────────────────── Helpers ─────────────────────
-
-/**
- * Enriches a profile document with computed rank metadata:
- * level progress, rank info, next rank threshold, and Blood Ascendance gating.
- */
-function enrichProfileWithRankData(profile) {
-  return buildEnrichedProfilePayload(profile);
+  return buildEnrichedProfilePayload(profile.toObject());
 }
 
 /**
@@ -334,20 +301,10 @@ async function deleteMyAccount(userId, ipAddress = null) {
   });
 }
 
-/**
- * Escapes special regex characters in a string.
- */
-function escapeRegex(str) {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 module.exports = {
   getMyProfile,
   getPublicProfile,
   updateProfile,
   completeOnboarding,
   deleteMyAccount,
-  getProfileByUserIdAdmin,
-  enrichProfileWithRankData,
-  VALID_EQUIPMENT,
 };

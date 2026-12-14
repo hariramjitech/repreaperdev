@@ -15,6 +15,7 @@ const { normalizeEquipment } = require('../services/exercise/exerciseSearch.help
 const createExerciseSchema = z.object({
   body: z
     .object({
+      exerciseCode: z.string().trim().min(2).max(20).optional(),
       canonicalName: z.string().trim().min(2, 'Name must be at least 2 characters').max(100),
       aliases: z.array(z.string().trim()).default([]),
       movementPattern: z.enum(MovementPatterns),
@@ -29,6 +30,7 @@ const createExerciseSchema = z.object({
       instructions: z.array(z.string()).default([]),
       coachingCues: z.array(z.string()).default([]),
       contraindications: z.array(z.string()).default([]),
+      imageDemoUrl: safeHttpUrl('Image demo must be a valid http(s) URL').nullable().optional().or(z.literal('')),
       videoDemoUrl: safeHttpUrl('Video demo must be a valid http(s) URL').nullable().optional().or(z.literal('')),
       isPublished: z.boolean().default(true),
     })
@@ -38,6 +40,7 @@ const createExerciseSchema = z.object({
 const updateExerciseSchema = z.object({
   body: z
     .object({
+      exerciseCode: z.string().trim().min(2).max(20).optional(),
       canonicalName: z.string().trim().min(2).max(100).optional(),
       aliases: z.array(z.string().trim()).optional(),
       movementPattern: z.enum(MovementPatterns).optional(),
@@ -52,6 +55,7 @@ const updateExerciseSchema = z.object({
       instructions: z.array(z.string()).optional(),
       coachingCues: z.array(z.string()).optional(),
       contraindications: z.array(z.string()).optional(),
+      imageDemoUrl: safeHttpUrl('Image demo must be a valid http(s) URL').nullable().optional().or(z.literal('')),
       videoDemoUrl: safeHttpUrl('Video demo must be a valid http(s) URL').nullable().optional().or(z.literal('')),
       isPublished: z.boolean().optional(),
     })
@@ -154,15 +158,15 @@ const createSubstitutionSchema = z.object({
 const submitExerciseRequestSchema = z.object({
   body: z.object({
     name: z.string().trim().min(2, 'Exercise name is required').max(120),
-    howItIsDone: z.string().trim().min(10, 'Describe how the exercise is performed').max(2000),
+    howItIsDone: z.string().trim().min(5, 'Describe how the exercise is performed').max(2000),
     targetMuscle: z.string().trim().min(2, 'Target muscle is required').max(120),
     machineImageUrl: z
       .string()
       .trim()
       .min(5, 'Machine or equipment photo is required')
-      .max(500000)
+      .max(2000000)
       .refine(
-        (val) => /^https?:\/\//i.test(val) || /^data:image\/[a-zA-Z0-9+.-]+;base64,/i.test(val),
+        (val) => /^https?:\/\//i.test(val) || /^data:image\/[a-zA-Z0-9+.-]+(?:;[^;,]+)*;base64,/i.test(val),
         'Machine photo must be a valid http(s) URL or base64 image'
       ),
   }),

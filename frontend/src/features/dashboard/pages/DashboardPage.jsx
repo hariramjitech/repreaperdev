@@ -243,6 +243,8 @@ export const DashboardPage = () => {
       const res = await workoutService.start({
         title: 'Training Session',
       });
+      queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() });
       const wId = res?.data?.workout?._id || res?.workout?._id || res?._id;
       if (wId) {
         navigate(`/workouts/active?id=${wId}`);
@@ -250,7 +252,6 @@ export const DashboardPage = () => {
         navigate('/workouts/active');
       }
     } catch (err) {
-      console.error('[Start Workout Failed]:', err);
       setFeedbackMessage({
         type: 'ERROR',
         text: err?.message || 'Unable to start a new workout right now.',
@@ -267,10 +268,11 @@ export const DashboardPage = () => {
       queryClient.setQueryData(queryKeys.dashboard.overview(), (prev) =>
         prev ? { ...prev, activeWorkout: null } : prev
       );
+      queryClient.setQueryData(queryKeys.workouts.active(), null);
+      queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
       setIsDiscardConfirmOpen(false);
       if (refetchProfile) refetchProfile();
     } catch (err) {
-      console.error('[Discard Workout Failed]:', err);
       setFeedbackMessage({ type: 'ERROR', text: err?.message || 'Failed to discard session' });
       setIsDiscardConfirmOpen(false);
     } finally {
@@ -370,7 +372,16 @@ export const DashboardPage = () => {
 
         <AthleteOverviewCard
           athleteName={athleteName}
-          profile={profile}
+          profile={
+            progressionState
+              ? {
+                  ...profile,
+                  totalWorkouts: progressionState.totalWorkouts ?? profile?.totalWorkouts,
+                  totalReps: progressionState.totalReps ?? profile?.totalReps,
+                  totalVolumeKg: progressionState.totalVolumeKg ?? profile?.totalVolumeKg,
+                }
+              : profile
+          }
           clerkUser={clerkUser}
           rankInfo={liveRankInfo}
           rank={liveRank}

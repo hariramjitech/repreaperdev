@@ -37,8 +37,8 @@ const workoutSetInputSchema = z.object({
 const startWorkoutSchema = z.object({
   body: z
     .object({
-      routineId: z.string().nullable().optional(),
-      routineDayNumber: z.number().int().min(1).max(7).optional(),
+      routineId: z.string().trim().nullable().optional(),
+      routineDayNumber: z.number().int().min(1).max(7).nullable().optional(),
       title: z.string().trim().min(1, 'Workout title is required').max(80),
       notes: z.string().trim().max(1000).optional().default(''),
       intensityNumber: z.number().min(0.5).max(2.0).optional(),
@@ -63,17 +63,21 @@ const syncSetsSchema = z.object({
 const completeWorkoutSchema = z.object({
   body: z
     .object({
-      title: z.string().trim().min(1).max(80).optional(),
-      endedAt: z.string().datetime({ offset: true }).optional(),
-      durationSeconds: z.number().int().min(0).max(86400).optional(),
-      perceivedRpe: z.number().min(1).max(10).optional(),
-      effortMultiplier: z.number().min(0.5).max(2.0).optional(),
-      intensityNumber: z.number().min(0.5).max(2.0).optional(),
-      effortRating: z.number().optional(),
-      totalVolumeKg: z.number().optional(),
-      notes: z.string().trim().max(1000).optional(),
-      idempotencyKey: z.string().trim().max(100).optional(),
-      timezone: z.string().trim().max(80).optional(),
+      title: z.string().trim().min(1).max(80).nullable().optional(),
+      endedAt: z
+        .string()
+        .refine((v) => !Number.isNaN(Date.parse(v)), 'Invalid endedAt timestamp')
+        .nullable()
+        .optional(),
+      durationSeconds: z.number().int().min(0).max(86400).nullable().optional(),
+      perceivedRpe: z.number().min(1).max(10).nullable().optional(),
+      effortMultiplier: z.number().min(0.5).max(2.0).nullable().optional(),
+      intensityNumber: z.number().min(0.5).max(2.0).nullable().optional(),
+      effortRating: z.number().nullable().optional(),
+      totalVolumeKg: z.number().nullable().optional(),
+      notes: z.string().trim().max(1000).nullable().optional(),
+      idempotencyKey: z.string().trim().max(100).nullable().optional(),
+      timezone: z.string().trim().max(80).nullable().optional(),
       sets: z.array(workoutSetInputSchema).optional(),
     })
     .passthrough()

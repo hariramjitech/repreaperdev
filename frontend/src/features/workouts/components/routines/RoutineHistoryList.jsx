@@ -1,8 +1,18 @@
 import React from 'react';
 import { Calendar, ChevronRight, Edit3, Play, Trash2 } from 'lucide-react';
-import { formatDate, formatKg, formatNumber } from '../../../../utils/formatters';
+import {
+  formatDate,
+  formatDuration,
+  formatNumber,
+  formatVolume,
+} from '../../../../utils/formatters';
+import { useAuthContext } from '../../../auth/context/useAuthContext';
+import { getWorkoutRewardDisplay } from '../../utils/workoutCalculations';
 
 export function RoutineHistoryList({ history, onNavigate, onStartEmpty, onDeleteWorkout }) {
+  const { profile } = useAuthContext();
+  const preferredUnits = profile?.preferredUnits || 'METRIC_KG';
+
   if (history.length === 0) {
     return (
       <div className="text-center py-14 bg-surface border border-line rounded-xl p-8 max-w-lg mx-auto">
@@ -26,6 +36,16 @@ export function RoutineHistoryList({ history, onNavigate, onStartEmpty, onDelete
     <div className="space-y-3">
       {history.map((item) => {
         const isInProgress = item.status === 'IN_PROGRESS';
+        const reward = getWorkoutRewardDisplay(item);
+        const totalExercises = item.totalExercises ?? item.exercises?.length ?? 0;
+        const totalSets =
+          item.totalSetsCount ??
+          item.completedSetsCount ??
+          (item.exercises?.reduce((acc, e) => acc + (e.sets?.length || 0), 0) || 0);
+        const totalReps = item.totalReps ?? item.sessionMeta?.totalReps ?? 0;
+        const muscles = Array.isArray(item.musclesWorked) ? item.musclesWorked : [];
+        const equipment = Array.isArray(item.equipmentUsed) ? item.equipmentUsed : [];
+
         return (
           <div
             key={item._id}
@@ -34,7 +54,7 @@ export function RoutineHistoryList({ history, onNavigate, onStartEmpty, onDelete
             }
             className="bg-surface border border-line hover:border-line-strong rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer transition-colors shadow-[var(--shadow-card)]"
           >
-            <div className="space-y-1.5">
+            <div className="space-y-2 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-sm sm:text-base font-semibold text-ink">
                   {item.title || 'Workout'}
@@ -45,33 +65,64 @@ export function RoutineHistoryList({ history, onNavigate, onStartEmpty, onDelete
                   </span>
                 ) : (
                   <span className="text-[11px] px-2 py-0.5 rounded bg-surface-2 border border-line text-ink-2 font-medium tabular-nums">
-                    +{formatNumber(item.xpAwarded ?? item.xpEarned ?? 0)} XP
+                    {reward.xpCapReached && reward.value === 0
+                      ? 'Cap reached'
+                      : `+${formatNumber(reward.value)} ${reward.shortLabel}`}
                   </span>
                 )}
               </div>
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs text-ink-2 tabular-nums">
+
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-ink-2 tabular-nums">
                 <span>{formatDate(item.createdAt || item.startedAt)}</span>
                 <span className="text-muted">·</span>
-                <span>Volume: <strong className="text-ink font-semibold">{formatKg(item.totalVolumeKg)}</strong></span>
+                <span>
+                  Volume: <strong className="text-ink font-semibold">{formatVolume(item.totalVolumeKg, preferredUnits)}</strong>
+                </span>
                 <span className="text-muted">·</span>
                 <span>
-                  Sets:{' '}
-                  <strong className="text-ink font-semibold">
-                    {item.totalSetsCount ??
-                      item.completedSetsCount ??
-                      (item.exercises?.reduce((acc, e) => acc + (e.sets?.length || 0), 0) || 0)}
-                  </strong>
+                  Exercises: <strong className="text-ink font-semibold">{totalExercises}</strong>
+                </span>
+                <span className="text-muted">·</span>
+                <span>
+                  Sets: <strong className="text-ink font-semibold">{totalSets}</strong>
+                  {totalReps > 0 && (
+                    <span className="text-muted"> ({formatNumber(totalReps)} reps)</span>
+                  )}
                 </span>
                 <span className="text-muted">·</span>
                 <span>
                   Duration:{' '}
                   <strong className="text-ink font-semibold">
                     {Number.isFinite(item.durationSeconds)
-                      ? `${Math.round(item.durationSeconds / 60)}m`
+                      ? formatDuration(item.durationSeconds)
                       : '—'}
                   </strong>
                 </span>
               </div>
+
+              {(muscles.length > 0 || equipment.length > 0) && (
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  {muscles.slice(0, 3).map((m) => (
+                    <span
+                      key={m}
+                      className="px-2 py-0.5 rounded bg-[var(--accent-soft)] border border-[var(--accent-border)] text-brand-ink font-medium"
+                    >
+                      {m}
+                    </span>
+                  ))}
+                  {muscles.length > 3 && (
+                    <span className="text-muted">+{muscles.length - 3}</span>
+                  )}
+                  {equipment.slice(0, 2).map((eq) => (
+                    <span
+                      key={eq}
+                      className="px-2 py-0.5 rounded bg-surface-2 border border-line text-muted uppercase"
+                    >
+                      {String(eq).replaceAll('_', ' ')}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">

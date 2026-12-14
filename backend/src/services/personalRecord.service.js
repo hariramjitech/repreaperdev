@@ -1,5 +1,6 @@
 const { PersonalRecordModel } = require('../models/personalRecord.model');
 const { WorkoutSessionModel } = require('../models/workoutSession.model');
+const { resolveSidesMultiplier } = require('./workout/workoutSession.helper');
 
 function bindSession(query, session) {
   return session && query && typeof query.session === 'function'
@@ -40,8 +41,9 @@ async function evaluateSessionPersonalRecords(userId, workoutSessionId, sets, se
       };
     }
 
-    const weight = set.weightKg || 0;
-    const reps = set.repsCompleted || 0;
+    const weight = Math.max(0, Number(set.weightKg) || 0);
+    const reps = Math.max(0, Number(set.repsCompleted ?? set.reps) || 0);
+    const sides = resolveSidesMultiplier(set);
     const e1rm = calculateEstimated1RM(weight, reps);
 
     if (reps > 0 && weight > byExercise[exId].maxWeight) {
@@ -53,7 +55,7 @@ async function evaluateSessionPersonalRecords(userId, workoutSessionId, sets, se
       byExercise[exId].maxEstimated1RM = e1rm;
     }
 
-    byExercise[exId].totalVolume += weight * reps;
+    byExercise[exId].totalVolume += weight * reps * sides;
   }
 
   // Compare against historical records in database
@@ -327,8 +329,9 @@ async function recomputeAffectedPersonalRecords(userId, workoutOrId, options = {
         if (!set || !set.isCompleted || set.setType === 'WARMUP') continue;
         if (!set.exerciseId || set.exerciseId.toString() !== affected.exerciseId.toString()) continue;
 
-        const weight = Number(set.weightKg) || 0;
-        const reps = Number(set.repsCompleted ?? set.reps) || 0;
+        const weight = Math.max(0, Number(set.weightKg) || 0);
+        const reps = Math.max(0, Number(set.repsCompleted ?? set.reps) || 0);
+        const sides = resolveSidesMultiplier(set);
         const exName = set.exerciseName || bestMaxWeightExerciseName;
 
         if (reps > 0 && weight > bestMaxWeight) {
@@ -348,7 +351,7 @@ async function recomputeAffectedPersonalRecords(userId, workoutOrId, options = {
           best1RMExerciseName = exName;
         }
 
-        sessionExerciseVolume += weight * reps;
+        sessionExerciseVolume += weight * reps * sides;
       }
 
       if (sessionExerciseVolume > bestVolume) {

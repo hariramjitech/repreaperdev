@@ -1,5 +1,20 @@
 const env = require('../config/env');
 const { ROUTINE_TARGET_MUSCLES } = require('../constants/routine.constants');
+const {
+  MovementPatterns,
+  EquipmentTypes,
+  SkillLevels,
+  LateralityTypes,
+  ExerciseTypes,
+  MechanicsTypes,
+  ForceTypes,
+  inferExerciseLaterality,
+  inferMechanics,
+  inferForce,
+  inferExerciseType,
+} = require('../models/exercise.model');
+const { NutritionFoodCategories } = require('../models/nutritionFood.model');
+const { exerciseSearchSynonyms } = require('./exercise/exerciseSearch.helper');
 
 const GEMINI_API_ENDPOINT = env.GEMINI_API_BASE_URL;
 const MODEL_COOLDOWN_UNTIL = new Map();
@@ -347,9 +362,11 @@ async function smartSearchExercises({ query, availableExercises = [], limit = 10
   const catalogItems = availableExercises
     .map((e) =>
       typeof e === 'string'
-        ? { canonicalName: e, primaryMuscle: '', equipmentRequired: '' }
+        ? { canonicalName: e, exerciseCode: '', aliases: [], primaryMuscle: '', equipmentRequired: '' }
         : {
             canonicalName: e.canonicalName || e.name,
+            exerciseCode: e.exerciseCode || '',
+            aliases: Array.isArray(e.aliases) ? e.aliases : [],
             primaryMuscle: e.primaryMuscle || '',
             equipmentRequired: e.equipmentRequired || e.equipment || '',
           }
@@ -358,6 +375,16 @@ async function smartSearchExercises({ query, availableExercises = [], limit = 10
 
   const catalogNames = catalogItems.map((e) => e.canonicalName);
   const heuristicTop = fallbackHeuristicSearch(cleanQuery, catalogItems, 45);
+  const lowerQuery = cleanQuery.toLowerCase();
+  const hasExactCodeMatch = catalogItems.some(
+    (e) => e.exerciseCode && e.exerciseCode.toLowerCase() === lowerQuery
+  );
+  if (hasExactCodeMatch && heuristicTop.length > 0) {
+    return {
+      matches: heuristicTop.slice(0, safeLimit),
+      interpretedBy: 'HEURISTIC_AI',
+    };
+  }
   const candidateSlice =
     heuristicTop.length > 0
       ? heuristicTop.map((h) => h.canonicalName)
@@ -403,66 +430,88 @@ Return JSON array only: [{"canonicalName":"exact name","reason":"short 6-word re
 }
 
 function fallbackHeuristicSearch(query, catalogItemsOrNames, limit = 10) {
-  const q = query.toLowerCase();
-  const STOP_WORDS = new Set([
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return [];
+  const HEURISTIC_STOP_WORDS = new Set([
     'and', 'with', 'for', 'the', 'a', 'an', 'to', 'in', 'of',
     'workout', 'workouts', 'exercise', 'exercises', 'movement', 'day',
     'normal', 'simple', 'plain', 'regular', 'basic', 'easy', 'best',
   ]);
-  const tokens = q.split(/[\s,+/&_-]+/).filter((t) => t.length > 0 && !STOP_WORDS.has(t));
-  const activeTokens = tokens.length > 0 ? tokens : q.split(/[\s,+/&_-]+/).filter(Boolean);
-
-  const SYNONYMS = {
-    tri: ['tricep', 'triceps', 'skull crusher', 'pushdown', 'dip'],
-    tris: ['tricep', 'triceps', 'skull crusher', 'pushdown', 'dip'],
-    trice: ['tricep', 'triceps', 'skull crusher', 'pushdown', 'dip'],
-    tricep: ['tricep', 'triceps', 'dip', 'pushdown'],
-    triceps: ['tricep', 'triceps', 'dip', 'pushdown'],
-    bi: ['bicep', 'biceps', 'curl', 'chin-up'],
-    bis: ['bicep', 'biceps', 'curl', 'chin-up'],
-    bice: ['bicep', 'biceps', 'curl', 'chin-up'],
-    bicep: ['bicep', 'biceps', 'curl', 'chin-up'],
-    biceps: ['bicep', 'biceps', 'curl', 'chin-up'],
-    back: ['lat', 'row', 'pull', 'deadlift', 'rhomboid'],
-    wing: ['lat', 'pulldown', 'pull-up', 'row'],
-    wings: ['lat', 'pulldown', 'pull-up', 'row'],
-    chest: ['bench', 'fly', 'press', 'push-up', 'pushup', 'pectoral'],
-    tight: ['stretch', 'mobility', 'face pull', 'fly', 'foam roll'],
-    delts: ['shoulder', 'overhead', 'lateral raise', 'face pull', 'deltoid'],
-    shoulder: ['deltoid', 'overhead', 'lateral raise', 'shoulder press'],
-    shoulders: ['deltoid', 'overhead', 'lateral raise', 'shoulder press'],
-    quads: ['squat', 'leg extension', 'lunge', 'leg press', 'quadriceps'],
-    hams: ['deadlift', 'leg curl', 'rdl', 'good morning', 'hamstring'],
-    abs: ['plank', 'crunch', 'leg raise', 'ab wheel', 'abdominis'],
-    pushup: ['push-up', 'push up'],
-    pushups: ['push-up', 'push up'],
-    pullup: ['pull-up', 'pull up'],
-    pullups: ['pull-up', 'pull up'],
-    sqaut: ['squat'],
-    benc: ['bench'],
-  };
+  // Split on whitespace/delimiters without breaking hyphenated codes like CH-001
+  const rawTokens = q.split(/[\s,+/&_]+/).filter(Boolean);
+  const tokens = rawTokens.filter((t) => !HEURISTIC_STOP_WORDS.has(t));
+  const activeTokens = tokens.length > 0 ? tokens : rawTokens;
 
   const results = [];
   for (const item of catalogItemsOrNames) {
     const name = typeof item === 'string' ? item : (item.canonicalName || item.name || '');
     if (!name) continue;
     const lowerName = name.toLowerCase();
+    const code = typeof item === 'string' ? '' : String(item.exerciseCode || '').trim();
+    const codeLower = code.toLowerCase();
+    const aliasesLower =
+      typeof item === 'string' || !Array.isArray(item.aliases)
+        ? []
+        : item.aliases.map((a) => String(a || '').toLowerCase());
     const muscle = typeof item === 'string' ? '' : (item.primaryMuscle || '').toLowerCase();
     const equip = typeof item === 'string' ? '' : (item.equipmentRequired || '').toLowerCase();
     let score = 0;
     const reasons = [];
 
+    if (codeLower) {
+      if (codeLower === q) {
+        score += 250;
+        reasons.push(`Exact exercise code match (${code})`);
+      } else if (codeLower.startsWith(q)) {
+        score += 150;
+        reasons.push(`Exercise code prefix match (${code})`);
+      } else if (q.length >= 2 && codeLower.includes(q)) {
+        score += 90;
+        reasons.push(`Exercise code match (${code})`);
+      }
+    }
+
     for (const token of activeTokens) {
-      if (lowerName.includes(token)) {
+      const isCodeLikeToken = /^[a-z]{1,4}-([a-z0-9]*\d[a-z0-9]*)?$/i.test(token);
+      if (codeLower && token !== q) {
+        if (codeLower === token) {
+          score += 200;
+          reasons.push(`Exact exercise code match (${code})`);
+          continue;
+        } else if (codeLower.startsWith(token)) {
+          score += 120;
+          reasons.push(`Exercise code prefix match (${code})`);
+          continue;
+        } else if (token.length >= 2 && codeLower.includes(token)) {
+          score += 70;
+          reasons.push(`Exercise code match (${code})`);
+        }
+      }
+
+      if (isCodeLikeToken) {
+        if (lowerName.includes(token)) {
+          score += 20;
+          reasons.push(`Direct match for "${token}"`);
+        }
+        continue;
+      }
+
+      const spaceNormalized = token.includes('-') ? token.replace(/-/g, ' ') : token;
+      const compactToken = token.includes('-') ? token.replace(/-/g, '') : token;
+
+      if (lowerName.includes(token) || (spaceNormalized !== token && lowerName.includes(spaceNormalized))) {
         score += 20;
         reasons.push(`Direct match for "${token}"`);
+      } else if (aliasesLower.some((a) => a.includes(token) || (spaceNormalized !== token && a.includes(spaceNormalized)))) {
+        score += 16;
+        reasons.push(`Alias match for "${token}"`);
       } else if (muscle.includes(token) || equip.includes(token)) {
         score += 12;
         reasons.push(`Matches ${muscle || equip}`);
       }
-      const syns = SYNONYMS[token] || [];
+      const syns = exerciseSearchSynonyms[token] || exerciseSearchSynonyms[compactToken] || [];
       for (const s of syns) {
-        if (lowerName.includes(s) || muscle.includes(s)) {
+        if (lowerName.includes(s) || muscle.includes(s) || aliasesLower.some((a) => a.includes(s))) {
           score += 10;
           reasons.push(`Related to ${s}`);
           break;
@@ -544,18 +593,6 @@ Return JSON array of strings only: ["Exact Food Name 1","Exact Food Name 2"]`;
   };
 }
 
-const VALID_MOVEMENT_PATTERNS = new Set([
-  'SQUAT', 'HINGE', 'PUSH_HORIZONTAL', 'PUSH_VERTICAL',
-  'PULL_HORIZONTAL', 'PULL_VERTICAL', 'CARRY', 'CORE', 'ISOLATION',
-]);
-
-const VALID_EQUIPMENT_TYPES = new Set([
-  'BODYWEIGHT', 'DUMBBELLS', 'BARBELL', 'KETTLEBELL',
-  'CABLES', 'MACHINES', 'RESISTANCE_BANDS', 'PULL_UP_BAR', 'FULL_GYM',
-]);
-
-const VALID_SKILL_LEVELS = new Set(['BEGINNER', 'INTERMEDIATE', 'ADVANCED']);
-
 /**
  * Generates a structured, beginner-friendly Exercise definition from a user query using Gemini.
  */
@@ -572,19 +609,25 @@ Required JSON schema:
   "aliases": ["2 to 4 common or beginner names for this exercise, NOT including canonicalName"],
   "primaryMuscle": "Primary muscle name (e.g. 'Biceps Brachii', 'Gluteus Maximus', 'Pectoralis Major', 'Latissimus Dorsi', 'Quadriceps')",
   "secondaryMuscles": ["1 to 3 supporting muscles"],
-  "movementPattern": "One of: SQUAT, HINGE, PUSH_HORIZONTAL, PUSH_VERTICAL, PULL_HORIZONTAL, PULL_VERTICAL, CARRY, CORE, ISOLATION",
-  "equipmentRequired": "One of: BODYWEIGHT, DUMBBELLS, BARBELL, KETTLEBELL, CABLES, MACHINES, RESISTANCE_BANDS, PULL_UP_BAR, FULL_GYM",
-  "skillLevel": "One of: BEGINNER, INTERMEDIATE, ADVANCED",
+  "movementPattern": "One of: ${MovementPatterns.join(', ')}",
+  "equipmentRequired": "One of: ${EquipmentTypes.join(', ')}",
+  "skillLevel": "One of: ${SkillLevels.join(', ')}",
+  "laterality": "One of: ${LateralityTypes.join(', ')}",
+  "exerciseType": "One of: ${ExerciseTypes.join(', ')}",
+  "mechanics": "One of: ${MechanicsTypes.join(', ')}",
+  "force": "One of: ${ForceTypes.join(', ')}",
   "coachingCues": ["3 short, actionable form cues a beginner can understand"],
-  "instructions": ["3 clear step-by-step setup and execution steps"]
+  "instructions": ["3 clear step-by-step setup and execution steps"],
+  "contraindications": ["1 to 2 safety cautions if any"]
 }`;
 
   const rawText = await callGeminiApi(
     prompt,
     'You are an exercise physiology database assistant. Output strictly valid JSON matching the requested schema.',
     {
+      model: env.GEMINI_MODEL,
       temperature: 0.2,
-      maxOutputTokens: 700,
+      maxOutputTokens: 750,
       responseMimeType: 'application/json',
       timeoutMs: 9000,
     }
@@ -608,15 +651,17 @@ Required JSON schema:
           })
           .slice(0, 5);
 
-        const movementPattern = VALID_MOVEMENT_PATTERNS.has(String(parsed.movementPattern || '').toUpperCase())
-          ? String(parsed.movementPattern).toUpperCase()
-          : 'ISOLATION';
-        const equipmentRequired = VALID_EQUIPMENT_TYPES.has(String(parsed.equipmentRequired || '').toUpperCase())
-          ? String(parsed.equipmentRequired).toUpperCase()
-          : 'BODYWEIGHT';
-        const skillLevel = VALID_SKILL_LEVELS.has(String(parsed.skillLevel || '').toUpperCase())
-          ? String(parsed.skillLevel).toUpperCase()
-          : 'BEGINNER';
+        const rawPattern = String(parsed.movementPattern || '').toUpperCase();
+        const rawEquipment = String(parsed.equipmentRequired || '').toUpperCase();
+        const rawSkill = String(parsed.skillLevel || '').toUpperCase();
+        const rawLat = String(parsed.laterality || '').toUpperCase();
+        const rawType = String(parsed.exerciseType || '').toUpperCase();
+        const rawMech = String(parsed.mechanics || '').toUpperCase();
+        const rawForce = String(parsed.force || '').toUpperCase();
+        const movementPattern = MovementPatterns.includes(rawPattern) ? rawPattern : 'ISOLATION';
+        const equipmentRequired = EquipmentTypes.includes(rawEquipment) ? rawEquipment : 'BODYWEIGHT';
+        const skillLevel = SkillLevels.includes(rawSkill) ? rawSkill : 'BEGINNER';
+        const baseMeta = { canonicalName, aliases, movementPattern, equipmentRequired };
 
         return {
           canonicalName,
@@ -628,11 +673,18 @@ Required JSON schema:
           movementPattern,
           equipmentRequired,
           skillLevel,
+          laterality: LateralityTypes.includes(rawLat) ? rawLat : inferExerciseLaterality(baseMeta),
+          exerciseType: ExerciseTypes.includes(rawType) ? rawType : inferExerciseType(baseMeta),
+          mechanics: MechanicsTypes.includes(rawMech) ? rawMech : inferMechanics(baseMeta),
+          force: ForceTypes.includes(rawForce) ? rawForce : inferForce(baseMeta),
           coachingCues: Array.isArray(parsed.coachingCues)
             ? parsed.coachingCues.map((c) => String(c).trim()).filter(Boolean).slice(0, 5)
             : [],
           instructions: Array.isArray(parsed.instructions)
             ? parsed.instructions.map((s) => String(s).trim()).filter(Boolean).slice(0, 6)
+            : [],
+          contraindications: Array.isArray(parsed.contraindications)
+            ? parsed.contraindications.map((c) => String(c).trim()).filter(Boolean).slice(0, 4)
             : [],
           source: 'GEMINI_AI',
         };
@@ -676,9 +728,9 @@ function isPrivateOrReservedIp(ip) {
 async function fetchImageAsInlinePart(imageUrl) {
   if (!imageUrl || typeof imageUrl !== 'string') return null;
   if (imageUrl.startsWith('data:image/')) {
-    const match = imageUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
+    const match = imageUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+)(?:;[^;,]+)*;base64,([\s\S]+)$/i);
     if (match) {
-      return { inlineData: { mimeType: match[1], data: match[2] } };
+      return { inlineData: { mimeType: match[1], data: match[2].replace(/\s+/g, '') } };
     }
     return null;
   }
@@ -727,11 +779,6 @@ async function fetchImageAsInlinePart(imageUrl) {
 }
 
 async function analyzeExerciseRequest({ name, howItIsDone, targetMuscle, machineImageUrl }) {
-  const validPatterns = ['SQUAT', 'HINGE', 'PUSH_HORIZONTAL', 'PUSH_VERTICAL', 'PULL_HORIZONTAL', 'PULL_VERTICAL', 'CARRY', 'CORE', 'ISOLATION'];
-  const validEquip = ['BODYWEIGHT', 'DUMBBELLS', 'BARBELL', 'KETTLEBELL', 'CABLES', 'MACHINES', 'RESISTANCE_BANDS', 'PULL_UP_BAR', 'FULL_GYM'];
-  const validLevels = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'];
-  const validLaterality = ['BILATERAL', 'UNILATERAL'];
-
   const imagePart = await fetchImageAsInlinePart(machineImageUrl);
   const photoSummary = imagePart
     ? 'Attached as inline image'
@@ -748,15 +795,15 @@ Analyze the user's description and the attached machine image (if visible) and r
 {
   "canonicalName": "Clean standardized exercise name (2-5 words)",
   "aliases": ["1 to 3 common alternative names"],
-  "movementPattern": "One of: ${validPatterns.join(', ')}",
+  "movementPattern": "One of: ${MovementPatterns.join(', ')}",
   "primaryMuscle": "Primary anatomical muscle (e.g. Chest, Lats, Quads, Shoulders, Biceps, Triceps, Hamstrings, Glutes, Core)",
   "secondaryMuscles": ["1 to 3 secondary muscles"],
-  "equipmentRequired": "One of: ${validEquip.join(', ')}",
-  "skillLevel": "One of: ${validLevels.join(', ')}",
-  "laterality": "BILATERAL or UNILATERAL (UNILATERAL if single-arm/single-leg/one-side-at-a-time)",
-  "exerciseType": "One of: STRENGTH, CARDIO, MOBILITY, PLYOMETRIC, OLYMPIC",
-  "mechanics": "COMPOUND (multi-joint) or ISOLATION (single-joint)",
-  "force": "One of: PUSH, PULL, STATIC, OTHER",
+  "equipmentRequired": "One of: ${EquipmentTypes.join(', ')}",
+  "skillLevel": "One of: ${SkillLevels.join(', ')}",
+  "laterality": "One of: ${LateralityTypes.join(', ')} (UNILATERAL if single-arm/single-leg/one-side-at-a-time)",
+  "exerciseType": "One of: ${ExerciseTypes.join(', ')}",
+  "mechanics": "One of: ${MechanicsTypes.join(', ')} (COMPOUND multi-joint or ISOLATION single-joint)",
+  "force": "One of: ${ForceTypes.join(', ')}",
   "isRealExercise": true,
   "authenticityReason": "1 sentence verifying whether this is a real biomechanically valid exercise or fake/spam/nonsense",
   "instructions": ["Step 1", "Step 2", "Step 3", "Step 4"],
@@ -770,6 +817,7 @@ Analyze the user's description and the attached machine image (if visible) and r
   const parts = imagePart ? [imagePart, { text: promptText }] : [{ text: promptText }];
 
   const raw = await callGeminiApi(promptText, 'Return only valid JSON.', {
+    model: env.GEMINI_MODEL,
     parts,
     temperature: 0.2,
     maxOutputTokens: 900,
@@ -783,24 +831,40 @@ Analyze the user's description and the attached machine image (if visible) and r
       const cleaned = raw.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
       const parsed = JSON.parse(cleaned);
       if (parsed && parsed.canonicalName) {
+        const rawPattern = String(parsed.movementPattern || '').trim().toUpperCase();
+        const movementPattern = MovementPatterns.includes(rawPattern) ? rawPattern : 'ISOLATION';
+        const rawEquip = String(parsed.equipmentRequired || '').trim().toUpperCase();
+        const equipmentRequired = EquipmentTypes.includes(rawEquip) ? rawEquip : 'MACHINES';
+        const rawSkill = String(parsed.skillLevel || '').trim().toUpperCase();
+        const rawLat = String(parsed.laterality || '').trim().toUpperCase();
+        const rawType = String(parsed.exerciseType || '').trim().toUpperCase();
+        const rawMech = String(parsed.mechanics || '').trim().toUpperCase();
+        const rawForce = String(parsed.force || '').trim().toUpperCase();
+        const rawConf = String(parsed.confidence || '').trim().toUpperCase();
+        const baseMeta = {
+          canonicalName: parsed.canonicalName,
+          aliases: Array.isArray(parsed.aliases) ? parsed.aliases : [],
+          movementPattern,
+          equipmentRequired,
+          laterality: LateralityTypes.includes(rawLat) ? rawLat : undefined,
+        };
+
         return {
           canonicalName: String(parsed.canonicalName).trim().slice(0, 120),
           aliases: Array.isArray(parsed.aliases) ? parsed.aliases.map((a) => String(a).trim()).filter(Boolean).slice(0, 4) : [],
-          movementPattern: validPatterns.includes(parsed.movementPattern) ? parsed.movementPattern : 'ISOLATION',
+          movementPattern,
           primaryMuscle: String(parsed.primaryMuscle || targetMuscle).trim(),
           secondaryMuscles: Array.isArray(parsed.secondaryMuscles) ? parsed.secondaryMuscles.map((m) => String(m).trim()).filter(Boolean).slice(0, 4) : [],
-          equipmentRequired: validEquip.includes(parsed.equipmentRequired) ? parsed.equipmentRequired : 'MACHINES',
-          skillLevel: validLevels.includes(parsed.skillLevel) ? parsed.skillLevel : 'BEGINNER',
-          laterality: validLaterality.includes(parsed.laterality) ? parsed.laterality : 'BILATERAL',
-          exerciseType: ['STRENGTH', 'CARDIO', 'MOBILITY', 'PLYOMETRIC', 'OLYMPIC'].includes(parsed.exerciseType)
-            ? parsed.exerciseType
-            : 'STRENGTH',
-          mechanics: ['COMPOUND', 'ISOLATION'].includes(parsed.mechanics)
-            ? parsed.mechanics
-            : (parsed.movementPattern === 'ISOLATION' ? 'ISOLATION' : 'COMPOUND'),
-          force: ['PUSH', 'PULL', 'STATIC', 'OTHER'].includes(parsed.force)
-            ? parsed.force
-            : (/PUSH/.test(parsed.movementPattern) ? 'PUSH' : /PULL|HINGE/.test(parsed.movementPattern) ? 'PULL' : 'OTHER'),
+          equipmentRequired,
+          skillLevel: SkillLevels.includes(rawSkill) ? rawSkill : 'BEGINNER',
+          laterality: inferExerciseLaterality(baseMeta),
+          exerciseType: ExerciseTypes.includes(rawType) ? rawType : 'STRENGTH',
+          mechanics: MechanicsTypes.includes(rawMech)
+            ? rawMech
+            : inferMechanics(baseMeta),
+          force: ForceTypes.includes(rawForce)
+            ? rawForce
+            : inferForce(baseMeta),
           isRealExercise: parsed.isRealExercise !== false,
           authenticityReason: String(parsed.authenticityReason || '').trim(),
           instructions: Array.isArray(parsed.instructions) ? parsed.instructions.map((s) => String(s).trim()).filter(Boolean).slice(0, 6) : [howItIsDone],
@@ -808,7 +872,7 @@ Analyze the user's description and the attached machine image (if visible) and r
           contraindications: Array.isArray(parsed.contraindications) ? parsed.contraindications.map((c) => String(c).trim()).filter(Boolean).slice(0, 4) : [],
           machineIdentified: String(parsed.machineIdentified || 'Gym equipment').trim(),
           analysisSummary: String(parsed.analysisSummary || 'AI-generated biomechanical report ready for admin review.').trim(),
-          confidence: ['HIGH', 'MEDIUM', 'LOW'].includes(parsed.confidence) ? parsed.confidence : 'MEDIUM',
+          confidence: ['HIGH', 'MEDIUM', 'LOW'].includes(rawConf) ? rawConf : 'MEDIUM',
         };
       }
     } catch (err) {
@@ -817,19 +881,33 @@ Analyze the user's description and the attached machine image (if visible) and r
   }
 
   // Deterministic fallback when AI is unavailable
-  const isUnilateral = /\b(single|one[- ]arm|one[- ]leg|unilateral)\b/i.test(`${name} ${howItIsDone}`);
-  return {
+  const combinedText = `${name || ''} ${howItIsDone || ''}`.toLowerCase();
+  let inferredEquipment = 'MACHINES';
+  if (/\b(dumbbell|db)\b/i.test(combinedText)) inferredEquipment = 'DUMBBELLS';
+  else if (/\b(barbell|ez[- ]bar|smith)\b/i.test(combinedText)) inferredEquipment = /\bsmith\b/i.test(combinedText) ? 'MACHINES' : 'BARBELL';
+  else if (/\b(cable|pulley|rope)\b/i.test(combinedText)) inferredEquipment = 'CABLES';
+  else if (/\b(kettlebell|kb)\b/i.test(combinedText)) inferredEquipment = 'KETTLEBELL';
+  else if (/\b(band|resistance band)\b/i.test(combinedText)) inferredEquipment = 'RESISTANCE_BANDS';
+  else if (/\b(pull[- ]up bar|chin[- ]up bar)\b/i.test(combinedText)) inferredEquipment = 'PULL_UP_BAR';
+  else if (/\b(bodyweight|calisthenics|push[- ]up|plank)\b/i.test(combinedText)) inferredEquipment = 'BODYWEIGHT';
+
+  const fallbackMeta = {
     canonicalName: String(name || 'Custom Exercise').trim(),
-    aliases: [],
     movementPattern: 'ISOLATION',
+    equipmentRequired: inferredEquipment,
+  };
+  return {
+    canonicalName: fallbackMeta.canonicalName,
+    aliases: [],
+    movementPattern: fallbackMeta.movementPattern,
     primaryMuscle: String(targetMuscle || 'Full Body').trim(),
     secondaryMuscles: [],
-    equipmentRequired: 'MACHINES',
+    equipmentRequired: inferredEquipment,
     skillLevel: 'BEGINNER',
-    laterality: isUnilateral ? 'UNILATERAL' : 'BILATERAL',
-    exerciseType: 'STRENGTH',
-    mechanics: 'ISOLATION',
-    force: 'OTHER',
+    laterality: inferExerciseLaterality({ canonicalName: `${name} ${howItIsDone}` }),
+    exerciseType: inferExerciseType(fallbackMeta),
+    mechanics: inferMechanics(fallbackMeta),
+    force: inferForce(fallbackMeta),
     isRealExercise: true,
     authenticityReason: 'Pending manual admin verification (AI offline).',
     instructions: String(howItIsDone || '')
@@ -847,7 +925,6 @@ Analyze the user's description and the attached machine image (if visible) and r
 
 async function enrichFoodBatch(foods = []) {
   if (!Array.isArray(foods) || foods.length === 0) return [];
-  const validCategories = ['PROTEIN', 'CARBS', 'FATS', 'DAIRY', 'FRUIT', 'VEGETABLE', 'MEALS', 'DRINKS'];
   const compact = foods.slice(0, 20).map((f) => ({
     id: String(f._id || f.slug || f.name),
     name: f.name,
@@ -863,28 +940,58 @@ async function enrichFoodBatch(foods = []) {
   const prompt = `You are a sports nutritionist auditing a fitness app food database.
 Review these food items and fix any missing/unrealistic macros, generic cuisine ("General"), or wrong category.
 Keep accurate items unchanged. Return ONLY a JSON array of objects with keys:
-id, name, portion, calories, protein, carbs, fat, category (${validCategories.join('|')}), cuisine.
+id, name, portion, calories, protein, carbs, fat, category (${NutritionFoodCategories.join('|')}), cuisine.
 Items: ${JSON.stringify(compact)}`;
 
   const raw = await callGeminiApi(prompt, 'Return only valid JSON array.', {
+    model: env.GEMINI_MODEL,
     temperature: 0.1,
     maxOutputTokens: 1600,
     timeoutMs: 12000,
-    totalTimeoutMs: 15000,
+    totalTimeoutMs: 30000,
     responseMimeType: 'application/json',
   });
   if (!raw) return [];
   try {
-    const cleaned = raw.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
-    const parsed = JSON.parse(cleaned);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
+    const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+    let parsed;
+    try {
+      parsed = JSON.parse(cleaned);
+    } catch {
+      const arrayStart = cleaned.indexOf('[');
+      const arrayEnd = cleaned.lastIndexOf(']');
+      if (arrayStart === -1 || arrayEnd <= arrayStart) {
+        throw new Error('Response did not contain a JSON array');
+      }
+      parsed = JSON.parse(cleaned.slice(arrayStart, arrayEnd + 1));
+    }
+    const items = Array.isArray(parsed)
+      ? parsed
+      : Array.isArray(parsed?.items)
+        ? parsed.items
+        : Array.isArray(parsed?.foods)
+          ? parsed.foods
+          : [];
+    return items
+      .filter((item) => item && (item.id !== undefined && item.id !== null))
+      .map((item) => {
+        const normalizedCategory = item.category ? String(item.category).trim().toUpperCase() : undefined;
+        return {
+          ...item,
+          id: String(item.id),
+          ...(normalizedCategory && NutritionFoodCategories.includes(normalizedCategory)
+            ? { category: normalizedCategory }
+            : {}),
+          ...(typeof item.cuisine === 'string' ? { cuisine: item.cuisine.trim() } : {}),
+        };
+      });
+  } catch (err) {
+    console.warn('[Gemini Service] Failed to parse enrichFoodBatch JSON:', err.message);
     return [];
   }
 }
 
 module.exports = {
-  callGeminiApi,
   getReaperCoachAdvice,
   analyzeWorkoutSession,
   generateAiRoutine,

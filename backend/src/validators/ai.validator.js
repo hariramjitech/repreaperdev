@@ -1,14 +1,16 @@
 const { z } = require('zod');
-const { EquipmentTypes } = require('../models/exercise.model');
+const { EquipmentTypes, SkillLevels } = require('../models/exercise.model');
+const { PrimaryGoals } = require('../models/profile.model');
+const { AiRoutineSplitTypes } = require('../models/workoutRoutine.model');
 const { ROUTINE_TARGET_MUSCLES } = require('../constants/routine.constants');
 
 const generateAiRoutineSchema = z.object({
   body: z.object({
-    goal: z.enum(['STRENGTH', 'HYPERTROPHY', 'ENDURANCE', 'HEALTH']).optional(),
+    goal: z.enum(PrimaryGoals).optional(),
     daysPerWeek: z.number().int().min(2).max(6).optional(),
-    splitType: z.enum(['FULL_BODY', 'UPPER_LOWER', 'PUSH_PULL_LEGS']).optional(),
+    splitType: z.enum(AiRoutineSplitTypes).optional(),
     equipment: z.array(z.enum(EquipmentTypes)).max(EquipmentTypes.length).optional(),
-    experience: z.enum(['BEGINNER', 'INTERMEDIATE', 'ADVANCED']).optional(),
+    experience: z.enum(SkillLevels).optional(),
     targetMuscles: z.array(z.enum(ROUTINE_TARGET_MUSCLES)).max(ROUTINE_TARGET_MUSCLES.length).optional(),
   }).strict().optional(),
 });

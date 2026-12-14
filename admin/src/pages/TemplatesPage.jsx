@@ -5,24 +5,17 @@ import {
   Trash2,
   Edit2,
   RefreshCw,
-  Check,
   Layers,
+  Zap,
   X,
 } from 'lucide-react';
 import { adminApi } from '../services/api';
 import { Modal } from '../components/ui/Modal';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
-
-const SPLIT_TYPES = [
-  'FULL_BODY',
-  'UPPER_LOWER',
-  'PUSH_PULL_LEGS',
-  'ARNOLD_SPLIT',
-  'BRO_SPLIT',
-  'POWERLIFTING',
-  'CALISTHENICS',
-  'CUSTOM',
-];
+import { PageHeader } from '../components/ui/PageHeader';
+import { Toast } from '../components/ui/Toast';
+import { useToast } from '../hooks/useToast';
+import { SPLIT_TYPES, formatEnumLabel } from '../constants/adminOptions';
 
 const DEFAULT_SCHEDULE = [
   { dayNumber: 1, dayName: 'Day 1 - Push Focus', exercises: [] },
@@ -46,18 +39,13 @@ export const TemplatesPage = () => {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(null);
-  const [toast, setToast] = useState(null);
+  const { toast, showToast, dismissToast } = useToast();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
   const [modalError, setModalError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState(DEFAULT_FORM);
-
-  const showToast = (msg) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 3500);
-  };
 
   const fetchTemplates = useCallback(async () => {
     setLoading(true);
@@ -68,8 +56,7 @@ export const TemplatesPage = () => {
       const list = payload?.routines || (Array.isArray(payload) ? payload : []);
       setTemplates(list);
     } catch (err) {
-      console.error('[TemplatesPage] Fetch error:', err);
-      setFetchError('Failed to load routine templates. Please check your network connection and try again.');
+      setFetchError(err?.message || 'Failed to load routine templates. Check your connection and try again.');
       setTemplates([]);
     } finally {
       setLoading(false);
@@ -131,7 +118,7 @@ export const TemplatesPage = () => {
 
       if (editingItem) {
         await adminApi.updateTemplate(editingItem._id, payload);
-        showToast(`Updated "${payload.name}" successfully`);
+        showToast(`Updated "${payload.name}"`);
       } else {
         await adminApi.createTemplate(payload);
         showToast(`Created template "${payload.name}"`);
@@ -171,6 +158,14 @@ export const TemplatesPage = () => {
     }
   };
 
+  const resetFilters = () => {
+    setSearch('');
+    setSplitFilter('');
+    setStatusFilter('ALL');
+  };
+
+  const hasActiveFilters = Boolean(search || splitFilter || statusFilter !== 'ALL');
+
   const filteredTemplates = templates.filter((tpl) => {
     const matchesSplit = !splitFilter || tpl.splitType === splitFilter;
     const isArchived = tpl.isPublished === false;
@@ -188,59 +183,38 @@ export const TemplatesPage = () => {
 
   return (
     <div className="space-y-6">
-      {/* Toast */}
-      {toast && (
-        <div className="fixed bottom-20 lg:bottom-6 right-6 z-50 bg-zinc-900 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold flex items-center gap-2 border border-zinc-700 animate-fade">
-          <Check className="w-4 h-4 text-red-500" />
-          <span>{toast}</span>
-        </div>
-      )}
+      <Toast toast={toast} onDismiss={dismissToast} />
 
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-800">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <Layers className="w-4 h-4 text-red-500" />
-            <span className="text-[10px] font-mono font-bold tracking-widest text-red-500 uppercase">
-              System Blueprints
-            </span>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-xl sm:text-2xl font-display font-bold text-white tracking-tight">
-              Routine Split Templates
-            </h1>
-            {templates.length > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-zinc-900 text-zinc-300 border border-zinc-700">
-                {templates.length} Blueprints
-              </span>
-            )}
-          </div>
-          <p className="text-xs text-zinc-400 mt-0.5">
-            Manage system routine splits (PPL, Upper-Lower, Arnold Split) deployed to athletes.
-          </p>
-        </div>
+      <PageHeader
+        eyebrow="System blueprints"
+        icon={Layers}
+        title="Routine Split Templates"
+        count={templates.length}
+        countLabel="Blueprints"
+        description="Manage system routine splits (PPL, Upper-Lower, Arnold Split) deployed to athletes."
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => fetchTemplates()}
+              disabled={loading}
+              className="flex h-9 items-center gap-1.5 px-3 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-red-500' : ''}`} />
+              <span>Refresh</span>
+            </button>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => fetchTemplates()}
-            disabled={loading}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-red-500' : ''}`} />
-            <span>Refresh</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition-all shadow-md shadow-red-600/20 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Create Template</span>
-          </button>
-        </div>
-      </div>
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="flex h-9 items-center gap-1.5 px-4 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition-all shadow-md shadow-red-600/20 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Create Template</span>
+            </button>
+          </>
+        }
+      />
 
       {/* Search & Split Filter */}
       <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
@@ -265,7 +239,7 @@ export const TemplatesPage = () => {
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <select
             aria-label="Filter by publish status"
             value={statusFilter}
@@ -285,18 +259,16 @@ export const TemplatesPage = () => {
           >
             <option value="">All Split Types</option>
             {SPLIT_TYPES.map((t) => (
-              <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>
+              <option key={t} value={t}>
+                {formatEnumLabel(t)}
+              </option>
             ))}
           </select>
 
-          {(search || splitFilter || statusFilter !== 'ALL') && (
+          {hasActiveFilters && (
             <button
               type="button"
-              onClick={() => {
-                setSearch('');
-                setSplitFilter('');
-                setStatusFilter('ALL');
-              }}
+              onClick={resetFilters}
               className="px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-400 hover:text-white transition-colors cursor-pointer"
             >
               Reset
@@ -316,6 +288,7 @@ export const TemplatesPage = () => {
           <div className="col-span-full p-8 text-center rounded-2xl bg-red-950/20 border border-red-500/30 text-red-300 text-xs space-y-3">
             <p className="font-semibold">{fetchError}</p>
             <button
+              type="button"
               onClick={fetchTemplates}
               className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold text-xs transition-colors cursor-pointer"
             >
@@ -326,17 +299,14 @@ export const TemplatesPage = () => {
           <div className="col-span-full p-12 text-center rounded-2xl bg-obsidian-panel border border-zinc-800 text-zinc-400 text-xs space-y-3">
             <Layers className="w-8 h-8 text-zinc-600 mx-auto" />
             <div>
-              {search.trim() || splitFilter
+              {hasActiveFilters
                 ? 'No routine templates match the current filters.'
                 : 'No routine templates found.'}
             </div>
-            {(search || splitFilter) && (
+            {hasActiveFilters && (
               <button
                 type="button"
-                onClick={() => {
-                  setSearch('');
-                  setSplitFilter('');
-                }}
+                onClick={resetFilters}
                 className="px-3.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold transition-colors cursor-pointer"
               >
                 Reset Filters
@@ -365,8 +335,8 @@ export const TemplatesPage = () => {
                       {tpl.isPublished !== false ? 'PUBLISHED' : 'ARCHIVED'}
                     </span>
                   </div>
-                  <span className="text-[10px] font-mono text-zinc-500">
-                    {tpl.daysPerWeek || 1} DAYS / WEEK
+                  <span className="text-[10px] font-mono text-zinc-500 tabular-nums">
+                    {tpl.daysPerWeek || 1} DAYS / WK
                   </span>
                 </div>
 
@@ -374,14 +344,15 @@ export const TemplatesPage = () => {
                 <p className="text-xs text-zinc-400 mt-1 line-clamp-2">{tpl.description || 'No description provided.'}</p>
 
                 <div className="mt-3 pt-3 border-t border-zinc-800/60 flex items-center justify-between text-[11px] font-mono text-zinc-400">
-                  <span>{(tpl.schedule || []).length} scheduled training days</span>
-                  <span className="px-2 py-0.5 rounded bg-red-950/50 border border-red-500/30 text-red-400 font-bold">
-                    ⚡ INTENSITY: {tpl.intensityNumber ?? 1.0}x
+                  <span className="tabular-nums">{(tpl.schedule || []).length} scheduled days</span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-950/50 border border-red-500/30 text-red-400 font-bold tabular-nums">
+                    <Zap className="w-3 h-3" />
+                    INTENSITY {tpl.intensityNumber ?? 1.0}x
                   </span>
                 </div>
               </div>
 
-              <div className="mt-3 pt-3 border-t border-zinc-800/60 flex items-center justify-end gap-1.5">
+              <div className="mt-3 pt-3 border-t border-zinc-800/60 flex items-center justify-end gap-1.5 opacity-80 group-hover:opacity-100 transition-opacity">
                 <button
                   type="button"
                   onClick={() => openEditModal(tpl)}
@@ -407,7 +378,6 @@ export const TemplatesPage = () => {
         )}
       </div>
 
-      {/* Modal */}
       {isModalOpen && (
         <Modal
           isOpen={isModalOpen}
@@ -453,7 +423,9 @@ export const TemplatesPage = () => {
                   className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-white focus:outline-none focus:border-red-500 font-mono"
                 >
                   {SPLIT_TYPES.map((t) => (
-                    <option key={t} value={t}>{t}</option>
+                    <option key={t} value={t}>
+                      {formatEnumLabel(t)}
+                    </option>
                   ))}
                 </select>
               </div>
@@ -476,9 +448,10 @@ export const TemplatesPage = () => {
             <div className="p-3 rounded-lg bg-zinc-950/60 border border-zinc-800/80 space-y-1.5">
               <div className="flex items-center justify-between">
                 <label className="text-zinc-200 font-semibold text-xs flex items-center gap-1.5">
-                  <span className="text-red-400">⚡</span> Intensity Number (Admin Only)
+                  <Zap className="w-3.5 h-3.5 text-red-400" />
+                  <span>Intensity Multiplier (Admin Only)</span>
                 </label>
-                <span className="font-mono text-red-400 font-bold text-xs bg-red-950/50 px-2 py-0.5 rounded border border-red-500/30">
+                <span className="font-mono text-red-400 font-bold text-xs bg-red-950/50 px-2 py-0.5 rounded border border-red-500/30 tabular-nums">
                   {Number(form.intensityNumber || 1.0).toFixed(1)}x XP Multiplier
                 </span>
               </div>
@@ -492,7 +465,7 @@ export const TemplatesPage = () => {
                 className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-white focus:outline-none focus:border-red-500 font-mono"
               />
               <p className="text-[10px] text-zinc-400 leading-relaxed">
-                Hidden from regular web app. Calibrated so ~2.0x intense workouts award up to 22 XP, taking ~2 months of intense training to reach 990 XP (1 rank tier).
+                Internal progression tuning parameter (not exposed in athlete-facing UI).
               </p>
             </div>
 

@@ -1,8 +1,12 @@
 require('dotenv').config();
+const env = require('../config/env');
 const { connectDatabase, disconnectDatabase } = require('../config/database');
 const {
   ExerciseModel,
   inferExerciseLaterality,
+  inferMechanics,
+  inferForce,
+  inferExerciseType,
   buildExerciseCodePrefix,
 } = require('../models/exercise.model');
 const { WorkoutSessionModel } = require('../models/workoutSession.model');
@@ -11,30 +15,10 @@ const { computeDetailedSessionMetrics } = require('../services/workout/workoutSe
 const { enrichFoodBatch } = require('../services/gemini.service');
 
 const DRY_RUN = process.argv.includes('--dry-run');
-const USE_AI = !process.argv.includes('--no-ai') && Boolean(process.env.GEMINI_API_KEY);
+const USE_AI = !process.argv.includes('--no-ai') && Boolean(env.GEMINI_API_KEYS?.length || env.GEMINI_API_KEY);
 
-function inferMechanics(ex) {
-  if (ex.movementPattern === 'ISOLATION') return 'ISOLATION';
-  const name = `${ex.canonicalName || ''} ${(ex.aliases || []).join(' ')}`.toLowerCase();
-  if (/\b(curl|extension|raise|fly|flye|kickback|shrug|calf|crunch|plank|pullover)\b/.test(name)) {
-    return 'ISOLATION';
-  }
-  return 'COMPOUND';
-}
-
-function inferForce(ex) {
-  if (/PUSH/.test(ex.movementPattern)) return 'PUSH';
-  if (/PULL|HINGE/.test(ex.movementPattern)) return 'PULL';
-  if (ex.movementPattern === 'SQUAT') return 'PUSH';
-  if (ex.movementPattern === 'CORE') return 'STATIC';
-  const name = (ex.canonicalName || '').toLowerCase();
-  if (/\b(plank|hold|hang|carry)\b/.test(name)) return 'STATIC';
-  if (/\b(curl|row|pull|pulldown|deadlift|rdl)\b/.test(name)) return 'PULL';
-  if (/\b(press|push|dip|extension|fly|raise|squat|lunge)\b/.test(name)) return 'PUSH';
-  return 'OTHER';
-}
-
-async function backfillExercises() {
+async function backfillExercises(options = {}) {
+  const dryRun = options.dryRun !== undefined ? Boolean(options.dryRun) : DRY_RUN;
   const exercises = await ExerciseModel.find({}).sort({ canonicalName: 1 }).lean();
   const usedCodes = new Set(exercises.map((e) => e.exerciseCode).filter(Boolean));
   const prefixCounters = new Map();
@@ -80,8 +64,9 @@ async function backfillExercises() {
       if (ex.force !== force) updates.force = force;
     }
 
-    if (!ex.exerciseType) {
-      updates.exerciseType = 'STRENGTH';
+    const inferredType = inferExerciseType(ex);
+    if (!ex.exerciseType || (ex.exerciseType === 'STRENGTH' && inferredType !== 'STRENGTH')) {
+      if (ex.exerciseType !== inferredType) updates.exerciseType = inferredType;
     }
 
     if (!Array.isArray(ex.targetMuscleGroups) || ex.targetMuscleGroups.length === 0) {
@@ -101,15 +86,17 @@ async function backfillExercises() {
     }
   }
 
-  if (!DRY_RUN && ops.length > 0) {
+  if (!dryRun && ops.length > 0) {
     await ExerciseModel.bulkWrite(ops);
   }
   console.log(`[Backfill] Exercises scanned: ${exercises.length}, updated: ${ops.length}`);
+  return { scanned: exercises.length, updated: ops.length };
 }
 
-async function backfillWorkouts() {
+async function backfillWorkouts(options = {}) {
+  const dryRun = options.dryRun !== undefined ? Boolean(options.dryRun) : DRY_RUN;
   const exercises = await ExerciseModel.find({})
-    .select('canonicalName primaryMuscle equipmentRequired laterality')
+    .select('exerciseCode canonicalName primaryMuscle secondaryMuscles equipmentRequired movementPattern laterality mechanics force exerciseType')
     .lean();
   const exerciseMetaMap = new Map(
     exercises.map((ex) => [
@@ -133,10 +120,20 @@ async function backfillWorkouts() {
       const laterality = meta?.laterality || s.laterality || 'BILATERAL';
       const sidesMultiplier =
         laterality === 'UNILATERAL' ? (s.sidesMultiplier === 1 ? 1 : 2) : 1;
-      if (s.laterality !== laterality || s.sidesMultiplier !== sidesMultiplier) {
+      const exerciseCode = meta?.exerciseCode || s.exerciseCode || '';
+      if (
+        s.laterality !== laterality ||
+        s.sidesMultiplier !== sidesMultiplier ||
+        (exerciseCode && s.exerciseCode !== exerciseCode)
+      ) {
         setsChanged = true;
       }
-      return { ...s, laterality, sidesMultiplier };
+      return {
+        ...s,
+        ...(exerciseCode ? { exerciseCode } : {}),
+        laterality,
+        sidesMultiplier,
+      };
     });
 
     const metrics = computeDetailedSessionMetrics(normalizedSets, exerciseMetaMap);
@@ -172,18 +169,22 @@ async function backfillWorkouts() {
     }
 
     if (batch.length >= 200) {
-      if (!DRY_RUN) await WorkoutSessionModel.bulkWrite(batch);
+      if (!dryRun) await WorkoutSessionModel.bulkWrite(batch);
       batch = [];
     }
   }
 
-  if (!DRY_RUN && batch.length > 0) {
+  if (!dryRun && batch.length > 0) {
     await WorkoutSessionModel.bulkWrite(batch);
   }
   console.log(`[Backfill] Workouts scanned: ${scanned}, updated: ${updated}`);
+  return { scanned, updated };
 }
 
-async function backfillFoods() {
+async function backfillFoods(options = {}) {
+  const dryRun = options.dryRun !== undefined ? Boolean(options.dryRun) : DRY_RUN;
+  const aiEnabled = options.useAi !== undefined ? Boolean(options.useAi) : USE_AI;
+  const enrichBatch = typeof options.enrichBatch === 'function' ? options.enrichBatch : enrichFoodBatch;
   const foods = await NutritionFoodModel.find({}).lean();
   const deterministicOps = [];
   const aiCandidates = [];
@@ -202,38 +203,54 @@ async function backfillFoods() {
       });
     }
 
-    const needsAi = (Number(f.calories) || 0) === 0 && macroSum === 0;
+    const hasMissingMacros = (Number(f.calories) || 0) === 0 && macroSum === 0;
+    const cuisineTrimmed = String(f.cuisine || '').trim();
+    const hasGenericCuisine = !cuisineTrimmed || /^general$/i.test(cuisineTrimmed);
+    const hasMissingOrInvalidCategory = !f.category || !NutritionFoodCategories.includes(f.category);
+    const needsAi = hasMissingMacros || hasGenericCuisine || hasMissingOrInvalidCategory;
     if (needsAi) {
       aiCandidates.push(f);
     }
   }
 
-  if (!DRY_RUN && deterministicOps.length > 0) {
+  if (!dryRun && deterministicOps.length > 0) {
     await NutritionFoodModel.bulkWrite(deterministicOps);
   }
 
   let aiUpdated = 0;
-  if (USE_AI && aiCandidates.length > 0) {
+  if (aiEnabled && aiCandidates.length > 0) {
     const byId = new Map(aiCandidates.map((f) => [String(f._id), f]));
     for (let i = 0; i < aiCandidates.length; i += 20) {
       const chunk = aiCandidates.slice(i, i + 20);
-      const enriched = await enrichFoodBatch(chunk);
-      if (!enriched.length) {
-        console.warn('[Backfill] Gemini food enrichment returned empty/unavailable; skipping remaining AI batches.');
-        break;
+      let enriched = [];
+      try {
+        enriched = await enrichBatch(chunk);
+      } catch (err) {
+        console.warn(`[Backfill] Gemini food enrichment failed for batch at index ${i}; continuing:`, err.message);
+        continue;
+      }
+      if (!Array.isArray(enriched) || !enriched.length) {
+        console.warn(`[Backfill] Gemini food enrichment returned empty/unavailable for batch at index ${i}; continuing.`);
+        continue;
       }
       const aiOps = [];
       for (const item of enriched) {
         const orig = byId.get(String(item.id));
         if (!orig) continue;
         const patch = {};
-        if (item.cuisine && typeof item.cuisine === 'string' && item.cuisine.trim() && item.cuisine !== orig.cuisine) {
+        if (item.cuisine && typeof item.cuisine === 'string' && item.cuisine.trim() && item.cuisine.trim() !== orig.cuisine) {
           patch.cuisine = item.cuisine.trim().slice(0, 60);
         }
         if (NutritionFoodCategories.includes(item.category) && item.category !== orig.category) {
           patch.category = item.category;
         }
-        if ((Number(orig.calories) || 0) === 0 && Number.isFinite(Number(item.calories)) && Number(item.calories) > 0) {
+        const origMacroSum = (Number(orig.protein) || 0) + (Number(orig.carbs) || 0) + (Number(orig.fat) || 0);
+        if (
+          (Number(orig.calories) || 0) === 0 &&
+          origMacroSum === 0 &&
+          Number.isFinite(Number(item.calories)) &&
+          Number(item.calories) > 0
+        ) {
           patch.calories = Math.round(Number(item.calories));
           patch.protein = Math.max(0, Number(item.protein) || 0);
           patch.carbs = Math.max(0, Number(item.carbs) || 0);
@@ -244,15 +261,21 @@ async function backfillFoods() {
           aiOps.push({ updateOne: { filter: { _id: orig._id }, update: { $set: patch } } });
         }
       }
-      if (!DRY_RUN && aiOps.length > 0) {
+      if (!dryRun && aiOps.length > 0) {
         await NutritionFoodModel.bulkWrite(aiOps);
       }
     }
   }
 
   console.log(
-    `[Backfill] Foods scanned: ${foods.length}, deterministic updates: ${deterministicOps.length}, AI updates: ${aiUpdated} (AI enabled: ${USE_AI})`
+    `[Backfill] Foods scanned: ${foods.length}, deterministic updates: ${deterministicOps.length}, AI updates: ${aiUpdated} (AI enabled: ${aiEnabled})`
   );
+  return {
+    scanned: foods.length,
+    deterministicUpdated: deterministicOps.length,
+    aiUpdated,
+    aiCandidates: aiCandidates.length,
+  };
 }
 
 async function main() {
@@ -275,4 +298,11 @@ if (require.main === module) {
   });
 }
 
-module.exports = { backfillExercises, backfillWorkouts, backfillFoods, inferMechanics, inferForce };
+module.exports = {
+  backfillExercises,
+  backfillWorkouts,
+  backfillFoods,
+  inferMechanics,
+  inferForce,
+  inferExerciseType,
+};

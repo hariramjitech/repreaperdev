@@ -1,17 +1,26 @@
 import React, { useState } from 'react';
 import { useParams, useNavigate, useLocation, useSearchParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { workoutService, routineService } from '../../../services/api';
+import { workoutService } from '../../../services/api';
 import { queryClient } from '../../../lib/queryClient';
 import { queryKeys } from '../../../lib/queryKeys';
 import { useAuthContext } from '../../auth/context/useAuthContext';
 import { useToast } from '../../../hooks/useToast';
-import { formatKg, formatDate, formatNumber } from '../../../utils/formatters';
+import {
+  formatVolume,
+  formatWeight,
+  formatDuration,
+  formatDate,
+  formatNumber,
+} from '../../../utils/formatters';
+import { getExerciseMetadata } from '../../../utils/exerciseFormatters';
 import { getLevelProgressInfo, formatRankLabel } from '../../../constants/progression';
+import { getWorkoutRewardDisplay } from '../utils/workoutCalculations';
 import WorkoutFeedbackCard from '../components/WorkoutFeedbackCard';
 import WarriorBadgesSection from '../components/WarriorBadgesSection';
 import EditWorkoutModal from '../components/EditWorkoutModal';
 import DeleteWorkoutModal from '../components/DeleteWorkoutModal';
+import SaveWorkoutRoutineModal from '../components/routines/SaveWorkoutRoutineModal';
 import {
   Flame,
   CheckCircle2,
@@ -33,10 +42,11 @@ export const WorkoutSummaryPage = () => {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { profile, refetchProfile } = useAuthContext();
+  const preferredUnits = profile?.preferredUnits || 'METRIC_KG';
   const toast = useToast();
   const isJustCompleted =
     searchParams.get('completed') === '1' || Boolean(location.state?.justCompleted);
-  const [savingRoutine, setSavingRoutine] = useState(false);
+  const [isSaveRoutineOpen, setIsSaveRoutineOpen] = useState(false);
 
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
@@ -81,7 +91,8 @@ export const WorkoutSummaryPage = () => {
       durationMinutes: Math.max(1, Math.round((workout.durationSeconds || 0) / 60)),
       exercises: (workout.exercises || []).map((ex) => ({
         exerciseId: ex.exerciseId || ex.id,
-        exerciseName: ex.exerciseName || ex.name || 'Exercise',
+        exerciseName: ex.exerciseName || ex.canonicalName || ex.name || 'Exercise',
+        laterality: ex.laterality || 'BILATERAL',
         sets: (ex.sets || []).map((s, idx) => ({
           setId: s.setId || s.id || `set-${Date.now()}-${idx}`,
           setNumber: s.setNumber || idx + 1,
@@ -90,6 +101,8 @@ export const WorkoutSummaryPage = () => {
           repsCompleted: Number(s.repsCompleted ?? s.reps ?? 0),
           rpe: s.rpe ?? 8,
           isCompleted: s.isCompleted !== false,
+          laterality: s.laterality || ex.laterality || 'BILATERAL',
+          sidesMultiplier: s.sidesMultiplier === 2 ? 2 : 1,
         })),
       })),
     });
@@ -112,7 +125,7 @@ export const WorkoutSummaryPage = () => {
       const copy = { ...prev, exercises: [...prev.exercises] };
       const ex = { ...copy.exercises[exIdx], sets: [...copy.exercises[exIdx].sets] };
       const lastSet = ex.sets[ex.sets.length - 1];
-      ex.sets.push({
+        ex.sets.push({
         setId: `set-${Date.now()}-${ex.sets.length}`,
         setNumber: ex.sets.length + 1,
         setType: 'WORKING',
@@ -120,6 +133,8 @@ export const WorkoutSummaryPage = () => {
         repsCompleted: lastSet ? lastSet.repsCompleted : 10,
         rpe: 8,
         isCompleted: true,
+        laterality: ex.laterality || 'BILATERAL',
+        sidesMultiplier: ex.laterality === 'UNILATERAL' ? (lastSet?.sidesMultiplier === 1 ? 1 : 2) : 1,
       });
       copy.exercises[exIdx] = ex;
       return copy;
@@ -161,6 +176,8 @@ export const WorkoutSummaryPage = () => {
           repsCompleted: Number(s.repsCompleted) || 0,
           rpe: s.rpe !== '' && s.rpe !== null && s.rpe !== undefined ? Number(s.rpe) : null,
           isCompleted: Boolean(s.isCompleted),
+          laterality: s.laterality || ex.laterality || 'BILATERAL',
+          sidesMultiplier: s.sidesMultiplier === 2 ? 2 : 1,
         }))
       );
 
@@ -178,6 +195,7 @@ export const WorkoutSummaryPage = () => {
         queryClient.setQueryData(queryKeys.workouts.summary(id), updated);
       }
       queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.routines.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() });
       queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard.all });
       if (refetchProfile) refetchProfile();
@@ -196,6 +214,7 @@ export const WorkoutSummaryPage = () => {
       await workoutService.delete(workout._id);
       queryClient.removeQueries({ queryKey: queryKeys.workouts.summary(id) });
       queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.routines.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() });
       queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard.all });
       if (refetchProfile) await refetchProfile();
@@ -203,65 +222,6 @@ export const WorkoutSummaryPage = () => {
     } catch (err) {
       setDeleteError(err?.message || 'Failed to delete workout session');
       setDeleting(false);
-    }
-  };
-
-  const handleSaveAsRoutine = async (updateExisting = false) => {
-    if (!workout?.exercises?.length) return;
-    const validExercises = (workout.exercises || [])
-      .filter((ex) => /^[a-f\d]{24}$/i.test(String(ex.exerciseId || ex.id || '')))
-      .map((ex, idx) => {
-        const workingSets = (ex.sets || []).filter((s) => (s.setType || s.type) !== 'WARMUP');
-        const sample = workingSets[0] || ex.sets?.[0];
-        const reps = Number(sample?.repsCompleted ?? sample?.reps) || 8;
-        return {
-          exerciseId: String(ex.exerciseId || ex.id),
-          exerciseName: ex.exerciseName || ex.name || 'Exercise',
-          orderIndex: idx,
-          targetSets: Math.max(1, Math.min(12, workingSets.length || ex.sets?.length || 3)),
-          targetRepsMin: Math.max(1, Math.min(100, reps)),
-          targetRepsMax: Math.max(1, Math.min(100, reps + 2)),
-          targetRpe: Math.max(1, Math.min(10, Number(sample?.rpe) || 8)),
-          restSeconds: 90,
-        };
-      });
-    if (validExercises.length === 0) {
-      toast.error('No catalogue exercises found in this workout.');
-      return;
-    }
-    setSavingRoutine(true);
-    try {
-      if (updateExisting && workout.routineId) {
-        const res = await routineService.getById(workout.routineId);
-        const existingRoutine = res?.data?.routine || res?.routine || res?.data;
-        if (existingRoutine && !existingRoutine.isTemplate) {
-          const targetIdx = workout.routineDayNumber
-            ? existingRoutine.schedule?.findIndex((d) => d.dayNumber === workout.routineDayNumber)
-            : 0;
-          const resolvedIdx = targetIdx >= 0 ? targetIdx : 0;
-          const schedule = Array.isArray(existingRoutine.schedule) && existingRoutine.schedule.length > 0
-            ? existingRoutine.schedule.map((d, idx) => (idx === resolvedIdx ? { ...d, exercises: validExercises } : d))
-            : [{ dayNumber: 1, dayName: workout.title || 'Day 1', isRestDay: false, exercises: validExercises }];
-          await routineService.update(workout.routineId, { schedule });
-          queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
-          toast.success(`Updated routine "${existingRoutine.name}"!`);
-          return;
-        }
-      }
-      const name = (workout.title || 'Saved Workout').trim().slice(0, 80);
-      await routineService.create({
-        name,
-        description: `Saved from workout (${validExercises.length} exercises)`,
-        splitType: 'CUSTOM',
-        daysPerWeek: 1,
-        schedule: [{ dayNumber: 1, dayName: name, isRestDay: false, exercises: validExercises }],
-      });
-      queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
-      toast.success(`Saved "${name}" as a new routine!`);
-    } catch (err) {
-      toast.error(err?.message || 'Could not save routine.');
-    } finally {
-      setSavingRoutine(false);
     }
   };
 
@@ -295,18 +255,37 @@ export const WorkoutSummaryPage = () => {
     );
   }
 
-  const durationMin = Math.round((workout.durationSeconds || 0) / 60);
+  const durationLabel = formatDuration(workout.durationSeconds || 0);
   const isInProgress = workout.status === 'IN_PROGRESS';
   const isDiscarded = workout.status === 'DISCARDED';
 
   const completion = location.state?.completionResult || workout.completionResult || {};
-  const xpBreakdown = completion.xpBreakdown || null;
-  const paragonAwarded = Number(completion.paragonAwarded ?? completion.progression?.paragonGranted ?? 0);
-  const bloodAwarded = Number(workout.bloodAwarded || completion.bloodAwarded || completion.progression?.bloodGranted || 0);
-  const xpAwarded = Number(workout.xpAwarded ?? completion.xpAwarded ?? 0);
-  const isBloodReward = paragonAwarded === 0 && (bloodAwarded > 0 || Boolean(completion.isXpMaxed));
-  const rewardValue = paragonAwarded > 0 ? paragonAwarded : bloodAwarded > 0 ? bloodAwarded : xpAwarded;
-  const rewardLabel = paragonAwarded > 0 ? 'Paragon Essence' : isBloodReward ? 'Blood' : 'XP';
+  const xpBreakdown = completion.xpBreakdown || workout.sessionMeta?.xpBreakdown || null;
+  const reward = getWorkoutRewardDisplay(workout, completion);
+  const rewardValue = reward.value;
+  const rewardLabel = reward.label;
+  const isBloodReward = reward.isBlood;
+
+  const totalExercisesCount =
+    workout.totalExercises ??
+    completion.totalExercises ??
+    workout.sessionMeta?.totalExercises ??
+    workout.exercises?.length ??
+    0;
+  const totalSetsCount =
+    workout.totalSetsCount ??
+    workout.sessionMeta?.workingSetsCount ??
+    (workout.exercises || []).reduce(
+      (sum, ex) => sum + (ex.sets || []).filter((s) => s.isCompleted !== false && s.setType !== 'WARMUP').length,
+      0
+    );
+  const totalRepsCount =
+    workout.totalReps ??
+    completion.totalReps ??
+    workout.sessionMeta?.totalReps ??
+    0;
+  const warmupSetsCount = workout.sessionMeta?.warmupSetsCount ?? 0;
+  const warmupVolumeKg = workout.sessionMeta?.warmupVolumeKg ?? 0;
 
   const hasFreshCompletion = Boolean(location.state?.completionResult);
   const displayXpTotal = isBloodReward
@@ -352,23 +331,12 @@ export const WorkoutSummaryPage = () => {
             {!isDiscarded && (
               <>
                 <button
-                  onClick={() => handleSaveAsRoutine(false)}
-                  disabled={savingRoutine}
-                  className="min-h-[40px] px-3.5 py-1.5 bg-surface-2 hover:bg-surface-3 border border-line text-ink rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                  onClick={() => setIsSaveRoutineOpen(true)}
+                  className="min-h-[40px] px-3.5 py-1.5 bg-surface-2 hover:bg-surface-3 border border-line text-ink rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <BookmarkPlus className="w-3.5 h-3.5 text-brand" />
-                  <span>Save as Routine</span>
+                  <span>{workout.routineId ? 'Save / Update Routine' : 'Save as Routine'}</span>
                 </button>
-                {workout.routineId && (
-                  <button
-                    onClick={() => handleSaveAsRoutine(true)}
-                    disabled={savingRoutine}
-                    className="min-h-[40px] px-3.5 py-1.5 bg-surface-2 hover:bg-surface-3 border border-line text-ink rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
-                  >
-                    <BookmarkPlus className="w-3.5 h-3.5 text-ink-2" />
-                    <span>Update Routine</span>
-                  </button>
-                )}
                 <button
                   onClick={handleOpenEditModal}
                   className="min-h-[40px] px-3.5 py-1.5 bg-surface-2 hover:bg-surface-3 border border-line text-ink rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
@@ -483,8 +451,10 @@ export const WorkoutSummaryPage = () => {
                 </span>
                 <span className="font-mono text-muted tabular-nums">
                   {xpBreakdown.totalXp > 0
-                    ? `(${xpBreakdown.baseXp} base + ${xpBreakdown.setsBonus} sets + ${xpBreakdown.prBonus} PR) × ${xpBreakdown.multiplier}x = +${rewardValue} ${rewardLabel}`
-                    : 'Complete at least 1 working set with reps > 0 to earn XP'}
+                    ? reward.xpCapReached && rewardValue === 0
+                      ? `(${xpBreakdown.baseXp} base + ${xpBreakdown.setsBonus} sets + ${xpBreakdown.prBonus} PR) × ${xpBreakdown.multiplier}x · Daily ${rewardLabel} cap reached`
+                      : `(${xpBreakdown.baseXp} base + ${xpBreakdown.setsBonus} sets + ${xpBreakdown.prBonus} PR) × ${xpBreakdown.multiplier}x = +${rewardValue} ${rewardLabel}`
+                    : 'Complete at least 1 working set with reps > 0 or 60s+ duration to earn XP'}
                 </span>
               </div>
               {xpBreakdown.wasCapped && (
@@ -516,24 +486,35 @@ export const WorkoutSummaryPage = () => {
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-line">
             <div className="bg-surface-2 border border-line rounded-lg p-3.5">
-              <div className="text-xs text-muted">Volume</div>
+              <div className="text-xs text-muted">Working Volume</div>
               <div className="text-base sm:text-lg font-bold font-mono text-ink mt-1 tabular-nums">
-                {formatKg(workout.totalVolumeKg)}
+                {formatVolume(workout.totalVolumeKg, preferredUnits)}
               </div>
+              {warmupVolumeKg > 0 && (
+                <div className="text-[11px] text-muted mt-0.5 tabular-nums">
+                  +{formatVolume(warmupVolumeKg, preferredUnits)} warmup
+                </div>
+              )}
             </div>
 
             <div className="bg-surface-2 border border-line rounded-lg p-3.5">
               <div className="text-xs text-muted">Duration</div>
               <div className="text-base sm:text-lg font-bold font-mono text-ink mt-1 tabular-nums">
-                {durationMin}m
+                {durationLabel}
               </div>
             </div>
 
             <div className="bg-surface-2 border border-line rounded-lg p-3.5">
-              <div className="text-xs text-muted">Exercises · Reps</div>
+              <div className="text-xs text-muted">Exercises · Sets · Reps</div>
               <div className="text-base sm:text-lg font-bold font-mono text-ink mt-1 tabular-nums">
-                {workout.exercises?.length || 0} <span className="text-xs font-normal text-muted">({workout.totalReps ?? completion.totalReps ?? 0} reps)</span>
+                {totalExercisesCount} · {totalSetsCount}s{' '}
+                <span className="text-xs font-normal text-muted">({totalRepsCount} reps)</span>
               </div>
+              {warmupSetsCount > 0 && (
+                <div className="text-[11px] text-muted mt-0.5 tabular-nums">
+                  +{warmupSetsCount} warmup {warmupSetsCount === 1 ? 'set' : 'sets'}
+                </div>
+              )}
             </div>
 
             <div className="bg-surface-2 border border-line rounded-lg p-3.5">
@@ -567,7 +548,7 @@ export const WorkoutSummaryPage = () => {
           </div>
         </div>
 
-        <WorkoutFeedbackCard workout={workout} autoAnalyze={isJustCompleted} />
+        <WorkoutFeedbackCard key={workout._id} workout={workout} autoAnalyze={isJustCompleted} />
 
         {!isInProgress && (
           <WarriorBadgesSection
@@ -595,44 +576,98 @@ export const WorkoutSummaryPage = () => {
 
           <div className="space-y-3">
             {workout.exercises?.length ? (
-              workout.exercises.map((ex, idx) => (
-                <div
-                  key={idx}
-                  className="bg-surface border border-line rounded-xl p-4 sm:p-5 space-y-3 shadow-[var(--shadow-card)]"
-                >
-                  <div className="flex items-center justify-between border-b border-line pb-2.5">
-                    <div className="font-semibold text-ink text-sm sm:text-base">{ex.exerciseName}</div>
-                    <div className="text-xs font-mono text-muted">
-                      {ex.sets?.length || 0} sets
-                    </div>
-                  </div>
+              workout.exercises.map((ex, idx) => {
+                const exMeta = getExerciseMetadata(ex);
+                const isUnilateral = String(ex.laterality || '').toUpperCase() === 'UNILATERAL';
+                const hasSingleSideSet = (ex.sets || []).some((s) => s.sidesMultiplier === 1);
+                const metaTags = [
+                  exMeta.exerciseType,
+                  exMeta.mechanics,
+                  exMeta.force,
+                  ex.primaryMuscle,
+                  exMeta.equipment !== 'Bodyweight' || ex.equipmentRequired ? exMeta.equipment : '',
+                ].filter(Boolean);
 
-                  <div className="divide-y divide-line">
-                    {ex.sets?.map((set, sIdx) => (
-                      <div
-                        key={sIdx}
-                        className="py-2.5 flex items-center justify-between text-xs font-mono"
-                      >
-                        <div className="flex items-center gap-3">
-                          <span className="w-6 h-6 rounded-md bg-surface-2 border border-line inline-flex items-center justify-center text-[11px] text-ink">
-                            {set.setNumber || sIdx + 1}
+                return (
+                  <div
+                    key={idx}
+                    className="bg-surface border border-line rounded-xl p-4 sm:p-5 space-y-3 shadow-[var(--shadow-card)]"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2 border-b border-line pb-2.5">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {exMeta.exerciseCode && (
+                            <span className="px-1.5 py-0.5 rounded bg-surface-2 border border-line text-[11px] font-mono text-muted">
+                              {exMeta.exerciseCode}
+                            </span>
+                          )}
+                          <span className="font-semibold text-ink text-sm sm:text-base">
+                            {ex.exerciseName || ex.canonicalName || ex.name}
                           </span>
-                          <span className="text-ink font-semibold tabular-nums">
-                            {set.weightKg} kg × {set.repsCompleted ?? set.reps ?? 0} reps
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-3 text-muted">
-                          {set.rpe && <span>RPE {set.rpe}</span>}
-                          {set.isCompleted && (
-                            <CheckCircle2 className="w-4 h-4 text-[var(--success-ink)]" />
+                          {isUnilateral && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[var(--accent-soft)] border border-[var(--accent-border)] text-brand-ink">
+                              {hasSingleSideSet ? '1-Side / Unilateral' : 'Unilateral (×2)'}
+                            </span>
                           )}
                         </div>
+                        {metaTags.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {metaTags.map((tag, tagIdx) => (
+                              <span
+                                key={`${tag}-${tagIdx}`}
+                                className="text-[10px] px-1.5 py-0.5 rounded bg-surface-2 border border-line text-muted font-medium"
+                              >
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                    ))}
+                      <div className="text-xs font-mono text-muted shrink-0">
+                        {ex.sets?.length || 0} sets
+                      </div>
+                    </div>
+
+                    <div className="divide-y divide-line">
+                      {ex.sets?.map((set, sIdx) => {
+                        const isWarmup = set.setType === 'WARMUP';
+                        const isDrop = set.setType === 'DROPSET' || set.setType === 'DROP';
+                        return (
+                          <div
+                            key={sIdx}
+                            className="py-2.5 flex items-center justify-between text-xs font-mono"
+                          >
+                            <div className="flex items-center gap-3">
+                              <span
+                                className={`w-6 h-6 rounded-md bg-surface-2 border border-line inline-flex items-center justify-center text-[11px] font-bold ${
+                                  isWarmup ? 'text-[var(--warn-ink)]' : isDrop ? 'text-brand-ink' : 'text-ink'
+                                }`}
+                              >
+                                {isWarmup ? 'W' : isDrop ? 'D' : set.setNumber || sIdx + 1}
+                              </span>
+                              <span className="text-ink font-semibold tabular-nums">
+                                {formatWeight(set.weightKg, preferredUnits)} × {set.repsCompleted ?? set.reps ?? 0} reps
+                              </span>
+                              {set.sidesMultiplier === 2 && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-surface-2 border border-line text-ink-2">
+                                  ×2 sides
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-3 text-muted">
+                              {set.rpe && <span>RPE {set.rpe}</span>}
+                              {set.isCompleted && (
+                                <CheckCircle2 className="w-4 h-4 text-[var(--success-ink)]" />
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              ))
+                );
+              })
             ) : (
               <p className="rounded-xl border border-line bg-surface p-5 text-sm text-ink-2">
                 No sets were saved for this workout.
@@ -662,6 +697,17 @@ export const WorkoutSummaryPage = () => {
         deleteError={deleteError}
         onCancel={() => setIsDeleteModalOpen(false)}
         onConfirm={handleDeleteWorkout}
+      />
+
+      <SaveWorkoutRoutineModal
+        isOpen={isSaveRoutineOpen}
+        onClose={() => setIsSaveRoutineOpen(false)}
+        workoutId={workout._id}
+        workoutTitle={workout.title}
+        sourceRoutineId={workout.routineId}
+        sourceDayNumber={workout.routineDayNumber}
+        exercises={workout.exercises || []}
+        onSaved={({ message }) => toast.success(message)}
       />
     </div>
   );

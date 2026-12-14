@@ -6,7 +6,7 @@ import {
   Droplets,
   ChevronRight,
 } from 'lucide-react';
-import { formatNumber, formatXp, formatBlood } from '../../../utils/formatters';
+import { formatNumber, formatXp, formatBlood, formatVolume } from '../../../utils/formatters';
 import {
   MAX_XP,
   MAX_BLOOD,
@@ -88,6 +88,34 @@ export function AthleteOverviewCard({
               <span>
                 <strong className="text-ink font-semibold">{formatXp(xp)}</strong> total
               </span>
+              {Number(profile?.totalWorkouts || 0) > 0 && (
+                <>
+                  <span className="text-muted">·</span>
+                  <span>
+                    <strong className="text-ink font-semibold">{formatNumber(profile.totalWorkouts)}</strong>{' '}
+                    {Number(profile.totalWorkouts) === 1 ? 'workout' : 'workouts'}
+                  </span>
+                </>
+              )}
+              {Number(profile?.totalReps || 0) > 0 && (
+                <>
+                  <span className="text-muted">·</span>
+                  <span>
+                    <strong className="text-ink font-semibold">{formatNumber(profile.totalReps)}</strong> reps
+                  </span>
+                </>
+              )}
+              {Number(profile?.totalVolumeKg || 0) > 0 && (
+                <>
+                  <span className="text-muted">·</span>
+                  <span>
+                    <strong className="text-ink font-semibold">
+                      {formatVolume(profile.totalVolumeKg, profile?.preferredUnits)}
+                    </strong>{' '}
+                    lifted
+                  </span>
+                </>
+              )}
               {Boolean(profile?.isXpMaxed || xp >= MAX_XP) && (
                 <>
                   <span className="text-muted">·</span>

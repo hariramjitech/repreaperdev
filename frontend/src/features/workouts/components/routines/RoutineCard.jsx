@@ -1,5 +1,5 @@
 import React from 'react';
-import { Clock, Edit3, Play, Save, Trash2 } from 'lucide-react';
+import { Clock, Edit3, Play, Save, Trash2, CheckCircle2 } from 'lucide-react';
 import { getRoutineExercises } from '../../utils/routineSessionDate';
 
 export function RoutineCard({
@@ -7,9 +7,11 @@ export function RoutineCard({
   variant = 'owned',
   loadingExercises,
   deletingRoutineId,
+  togglingRoutineId,
   savingDraft,
   onEdit,
   onDelete,
+  onToggleActive,
   onSaveTemplate,
   onStart,
 }) {
@@ -56,10 +58,28 @@ export function RoutineCard({
               Template
             </span>
           ) : (
-            <span className="text-xs px-2 py-0.5 rounded bg-surface-2 border border-line text-muted shrink-0 flex items-center gap-1 tabular-nums">
-              <Clock className="w-3 h-3 text-muted" />
-              {routine.estimatedDurationMinutes ? `${routine.estimatedDurationMinutes}m` : '45m'}
-            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {onToggleActive && (
+                <button
+                  type="button"
+                  onClick={() => onToggleActive(routine)}
+                  disabled={togglingRoutineId === routine._id}
+                  title={routine.isActive ? 'Active routine (click to deactivate)' : 'Set as active routine'}
+                  className={`text-[11px] px-2 py-0.5 rounded border flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50 ${
+                    routine.isActive
+                      ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-brand-ink font-semibold'
+                      : 'bg-surface-2 border-line text-muted hover:text-ink'
+                  }`}
+                >
+                  {routine.isActive && <CheckCircle2 className="w-3 h-3" />}
+                  <span>{routine.isActive ? 'Active' : 'Set active'}</span>
+                </button>
+              )}
+              <span className="text-xs px-2 py-0.5 rounded bg-surface-2 border border-line text-muted shrink-0 flex items-center gap-1 tabular-nums">
+                <Clock className="w-3 h-3 text-muted" />
+                {routine.estimatedDurationMinutes ? `${routine.estimatedDurationMinutes}m` : '45m'}
+              </span>
+            </div>
           )}
         </div>
 
@@ -76,9 +96,19 @@ export function RoutineCard({
             {exercises.slice(0, 4).map((ex, i) => (
               <div
                 key={i}
-                className="text-xs text-ink flex items-center justify-between py-1.5"
+                className="text-xs text-ink flex items-center justify-between gap-2 py-1.5"
               >
-                <span className="truncate pr-2">{ex.exerciseName || ex.canonicalName || 'Exercise'}</span>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  {ex.exerciseCode && (
+                    <span className="px-1.5 py-0.5 rounded bg-surface-2 border border-line text-[10px] font-mono text-muted shrink-0">
+                      {ex.exerciseCode}
+                    </span>
+                  )}
+                  <span className="truncate">{ex.exerciseName || ex.canonicalName || 'Exercise'}</span>
+                  {ex.laterality === 'UNILATERAL' && (
+                    <span className="text-[10px] font-semibold text-brand-ink shrink-0">1-Side</span>
+                  )}
+                </div>
                 <span className="text-[11px] text-muted shrink-0 tabular-nums">
                   {ex.targetSets}×{ex.targetRepsMin || 8}
                 </span>

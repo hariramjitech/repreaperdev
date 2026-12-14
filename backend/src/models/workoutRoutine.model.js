@@ -1,9 +1,9 @@
 const mongoose = require('mongoose');
 
+const AiRoutineSplitTypes = ['FULL_BODY', 'UPPER_LOWER', 'PUSH_PULL_LEGS'];
+
 const SplitTypes = [
-  'FULL_BODY',
-  'UPPER_LOWER',
-  'PUSH_PULL_LEGS',
+  ...AiRoutineSplitTypes,
   'ARNOLD_SPLIT',
   'BRO_SPLIT',
   'POWERLIFTING',
@@ -144,10 +144,21 @@ const WorkoutRoutineSchema = new mongoose.Schema(
       default: false,
       index: true,
     },
+    isActive: {
+      type: Boolean,
+      default: true,
+      index: true,
+    },
     isArchived: {
       type: Boolean,
       default: false,
       index: true,
+    },
+    estimatedDurationMinutes: {
+      type: Number,
+      min: 1,
+      max: 600,
+      default: null,
     },
     schedule: {
       type: [RoutineDaySchema],
@@ -184,4 +195,5 @@ const WorkoutRoutineModel =
 module.exports = {
   WorkoutRoutineModel,
   SplitTypes,
+  AiRoutineSplitTypes,
 };

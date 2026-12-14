@@ -3,14 +3,18 @@ import { useQuery } from '@tanstack/react-query';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { X, Search, Dumbbell, Plus, Loader2, Activity, Sparkles } from 'lucide-react';
 import { exerciseService } from '../../../services/api';
-import { matchesExerciseSearch } from '../../../utils/exerciseSearch';
-import { getTargetMuscleNames } from '../../../utils/exerciseFormatters';
+import { queryClient } from '../../../lib/queryClient';
+import { queryKeys } from '../../../lib/queryKeys';
+import { useExerciseMetadata } from '../../exercises/hooks/useExerciseMetadata';
+import { getExerciseMetadata } from '../../../utils/exerciseFormatters';
+import { withAllOption } from '../../../utils/exerciseMetadata';
+import {
+  buildExercisePickerListParams,
+  filterPickerExercises,
+} from '../utils/exercisePickerFilter';
 import InteractiveMuscleMap from '../../../components/shared/InteractiveMuscleMap';
 import { getMuscleRegionById } from '../../../components/shared/muscleRegions';
 import RequestExerciseModal from './RequestExerciseModal';
-
-const CATEGORY_CHIPS = ['ALL', 'CHEST', 'BACK', 'LEGS', 'SHOULDERS', 'ARMS', 'CORE'];
-const EQUIPMENT_CHIPS = ['ALL', 'BARBELL', 'DUMBBELL', 'KETTLEBELL', 'CABLE', 'MACHINE', 'BODYWEIGHT'];
 
 export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
   'use no memo';
@@ -26,46 +30,61 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
   const [isRequestOpen, setIsRequestOpen] = useState(false);
   const listParentRef = useRef(null);
 
+  const {
+    primaryMuscleRegions,
+    equipmentTypes,
+    isLoading: metadataLoading,
+  } = useExerciseMetadata({ enabled: isOpen });
+
+  const categoryOptions = useMemo(
+    () => withAllOption(primaryMuscleRegions, 'All'),
+    [primaryMuscleRegions]
+  );
+
+  const equipmentOptions = useMemo(
+    () => withAllOption(equipmentTypes, 'All Gear', { useShortLabel: true }),
+    [equipmentTypes]
+  );
+
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search.trim()), search ? 300 : 0);
     return () => clearTimeout(timer);
   }, [search]);
+
+  useEffect(() => {
+    if (!isOpen || isRequestOpen) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, isRequestOpen, onClose]);
 
   const activeRegion = selectedDiagramMuscle ? getMuscleRegionById(selectedDiagramMuscle) : null;
 
   const {
     data: fetchedExercises = [],
     isLoading: loading,
+    isFetching: fetchingList,
     error: queryError,
   } = useQuery({
     queryKey: [
       'exercise-picker',
+      debouncedSearch,
       selectedDiagramMuscle || 'ALL',
       selectedCategory,
       selectedEquipment,
     ],
     enabled: isOpen,
     staleTime: 5 * 60 * 1000,
+    placeholderData: (previousData) => previousData,
     queryFn: async () => {
-      const params = { limit: 200 };
-      const region = selectedDiagramMuscle ? getMuscleRegionById(selectedDiagramMuscle) : null;
-      if (region?.query?.primaryMuscle) {
-        params.primaryMuscle = region.query.primaryMuscle;
-      } else if (region?.query?.search) {
-        params.search = region.query.search;
-      } else if (selectedCategory !== 'ALL') {
-        params.primaryMuscle = selectedCategory;
-      }
-      if (selectedEquipment !== 'ALL') {
-        params.equipmentRequired =
-          selectedEquipment === 'DUMBBELL'
-            ? 'DUMBBELLS'
-            : selectedEquipment === 'CABLE'
-              ? 'CABLES'
-              : selectedEquipment === 'MACHINE'
-                ? 'MACHINES'
-                : selectedEquipment;
-      }
+      const params = buildExercisePickerListParams({
+        debouncedSearch,
+        selectedDiagramMuscle,
+        selectedCategory,
+        selectedEquipment,
+      });
       const res = await exerciseService.list(params);
       const list = res?.data?.exercises || res?.exercises || [];
       return Array.isArray(list) ? list : [];
@@ -91,66 +110,18 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
     return [...addedExercises, ...fetchedExercises.filter((ex) => !seen.has(ex._id || ex.id || ex.canonicalName || ex.name))];
   }, [addedExercises, fetchedExercises]);
 
-  const { filteredExercises, usingAiMatches } = useMemo(() => {
-    const direct = exercises.filter((ex) => {
-      const name = ex.canonicalName || ex.name || '';
-      const aliases = (ex.aliases || []).join(' ');
-      const equip = (ex.equipmentRequired || ex.equipment || '').toUpperCase();
-      const category = (ex.category || '').toUpperCase();
-      const primaryMuscle = (ex.primaryMuscle || '').toUpperCase();
-      const muscles = getTargetMuscleNames(ex).join(' ').toUpperCase();
-
-      if (search.trim()) {
-        const q = search.toLowerCase();
-        const matchesQuery =
-          matchesExerciseSearch(ex, search) ||
-          name.toLowerCase().includes(q) ||
-          aliases.toLowerCase().includes(q) ||
-          equip.toLowerCase().includes(q) ||
-          primaryMuscle.toLowerCase().includes(q) ||
-          muscles.toLowerCase().includes(q);
-        if (!matchesQuery) return false;
-      }
-
-      if (selectedCategory !== 'ALL' && !selectedDiagramMuscle) {
-        const regions = (ex.anatomicalRegions || []).map((r) => String(r).toUpperCase());
-        const inCat =
-          regions.includes(selectedCategory) ||
-          category.includes(selectedCategory) ||
-          primaryMuscle.includes(selectedCategory) ||
-          muscles.includes(selectedCategory);
-        if (!inCat) return false;
-      }
-
-      if (selectedEquipment !== 'ALL') {
-        if (!equip.includes(selectedEquipment)) return false;
-      }
-
-      return true;
-    });
-
-    if (!search.trim() || direct.length >= 5) {
-      return { filteredExercises: direct, usingAiMatches: false };
-    }
-
-    const aiMatches = Array.isArray(smartSearchQuery.data) ? smartSearchQuery.data : [];
-    const seen = new Set(direct.map((ex) => String(ex._id || ex.id || ex.canonicalName || ex.name)));
-    const mergedExtras = aiMatches.filter((ex) => {
-      const key = String(ex._id || ex.id || ex.canonicalName || ex.name);
-      if (seen.has(key)) return false;
-      if (selectedEquipment !== 'ALL') {
-        const equip = (ex.equipmentRequired || ex.equipment || '').toUpperCase();
-        if (!equip.includes(selectedEquipment)) return false;
-      }
-      seen.add(key);
-      return true;
-    });
-
-    return {
-      filteredExercises: [...direct, ...mergedExtras],
-      usingAiMatches: direct.length === 0 && mergedExtras.length > 0,
-    };
-  }, [exercises, search, selectedCategory, selectedEquipment, selectedDiagramMuscle, smartSearchQuery.data]);
+  const { filteredExercises, usingAiMatches } = useMemo(
+    () =>
+      filterPickerExercises({
+        exercises,
+        search,
+        selectedCategory,
+        selectedEquipment,
+        selectedDiagramMuscle,
+        smartMatches: smartSearchQuery.data,
+      }),
+    [exercises, search, selectedCategory, selectedEquipment, selectedDiagramMuscle, smartSearchQuery.data]
+  );
 
   // oxlint-disable-next-line react/incompatible-library
   const virtualizer = useVirtualizer({
@@ -159,6 +130,12 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
     estimateSize: () => 84,
     overscan: 8,
   });
+
+  useEffect(() => {
+    if (listParentRef.current) {
+      listParentRef.current.scrollTop = 0;
+    }
+  }, [debouncedSearch, selectedCategory, selectedEquipment, selectedDiagramMuscle]);
 
   const handleDiscoverAndSelect = async () => {
     const q = search.trim();
@@ -170,6 +147,8 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
       const saved = res?.data?.exercise || res?.exercise;
       if (!saved) throw new Error('Could not create exercise.');
       setAddedExercises((prev) => [saved, ...prev]);
+      queryClient.invalidateQueries({ queryKey: queryKeys.exercises.all });
+      queryClient.invalidateQueries({ queryKey: ['exercise-picker'] });
       onSelectExercise(saved);
       onClose();
     } catch (err) {
@@ -182,19 +161,29 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 rr-modal-backdrop">
-      <div className="rr-modal w-full max-w-2xl overflow-hidden flex flex-col h-[92dvh] sm:h-[88vh] rounded-t-2xl sm:rounded-xl">
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 rr-modal-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="exercise-picker-title"
+        className="rr-modal w-full max-w-2xl overflow-hidden flex flex-col h-[92dvh] sm:h-[88vh] rounded-t-2xl sm:rounded-xl"
+      >
         <div className="p-4 sm:p-5 border-b border-line flex items-center justify-between shrink-0 gap-2">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-lg bg-surface-2 border border-line flex items-center justify-center text-ink-2">
               <Dumbbell className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-base sm:text-lg font-semibold text-ink">
+              <h3 id="exercise-picker-title" className="text-base sm:text-lg font-semibold text-ink">
                 Add exercise
               </h3>
               <p className="text-xs text-muted">
-                Search or filter by muscle group
+                Search by name, code, or muscle group
               </p>
             </div>
           </div>
@@ -215,6 +204,7 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
             <button
               type="button"
               onClick={onClose}
+              aria-label="Close exercise picker"
               className="w-9 h-9 flex items-center justify-center rounded-lg text-muted hover:text-ink hover:bg-surface-2 transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
@@ -222,9 +212,9 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
           </div>
         </div>
 
-        <div className="p-4 border-b border-line space-y-3 bg-surface-2 shrink-0">
+        <div className="p-4 border-b border-line space-y-2.5 bg-surface-2 shrink-0">
           <div className="relative">
-            <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={search}
@@ -234,43 +224,59 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
               }}
               placeholder="Search exercise name or code (e.g. CH-001)..."
               autoFocus
-              className="w-full min-h-[42px] bg-input border border-line-strong rounded-lg pl-10 pr-4 text-sm text-ink placeholder:text-muted focus:outline-none focus:border-brand"
+              className="w-full min-h-[42px] bg-input border border-line-strong rounded-lg pl-10 pr-10 text-sm text-ink placeholder:text-muted focus:outline-none focus:border-brand"
             />
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            {CATEGORY_CHIPS.map((cat) => (
+            {search && (
               <button
-                key={cat}
                 type="button"
                 onClick={() => {
-                  setSelectedCategory(cat);
+                  setSearch('');
+                  setDiscoverError('');
+                }}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink p-1 rounded-md hover:bg-surface-2 transition-colors cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+            {categoryOptions.map((cat) => (
+              <button
+                key={cat.value}
+                type="button"
+                onClick={() => {
+                  setSelectedCategory(cat.value);
                   setSelectedDiagramMuscle(null);
                 }}
-                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                  selectedCategory === cat && !selectedDiagramMuscle
+                className={`px-3 py-1.5 rounded-md text-xs font-medium shrink-0 transition-colors cursor-pointer ${
+                  selectedCategory === cat.value && !selectedDiagramMuscle
                     ? 'bg-brand text-white'
                     : 'bg-surface border border-line text-ink-2 hover:text-ink'
                 }`}
               >
-                {cat}
+                {cat.label}
               </button>
             ))}
+            {metadataLoading && categoryOptions.length <= 1 && (
+              <span className="h-7 w-20 skeleton rounded-md shrink-0" aria-hidden="true" />
+            )}
           </div>
 
-          <div className="flex flex-wrap gap-1.5">
-            {EQUIPMENT_CHIPS.map((eq) => (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+            {equipmentOptions.map((eq) => (
               <button
-                key={eq}
+                key={eq.value}
                 type="button"
-                onClick={() => setSelectedEquipment(eq)}
-                className={`px-2.5 py-1 rounded text-xs font-mono transition-colors cursor-pointer ${
-                  selectedEquipment === eq
+                onClick={() => setSelectedEquipment(eq.value)}
+                className={`px-2.5 py-1 rounded-md text-xs font-medium shrink-0 transition-colors cursor-pointer ${
+                  selectedEquipment === eq.value
                     ? 'bg-surface-3 text-ink border border-line-strong font-semibold'
                     : 'bg-transparent text-muted hover:text-ink border border-transparent'
                 }`}
               >
-                {eq}
+                {eq.label}
               </button>
             ))}
           </div>
@@ -307,12 +313,12 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
         {usingAiMatches && filteredExercises.length > 0 && (
           <div className="px-4 py-2 border-b border-line bg-[var(--accent-soft)] flex items-center gap-2 text-xs text-brand-ink shrink-0">
             <Sparkles className="w-3.5 h-3.5 shrink-0" />
-            <span>Showing closest related exercises from database (AI matched)</span>
+            <span>Showing closest related exercises from catalog</span>
           </div>
         )}
 
         <div ref={listParentRef} className="flex-1 overflow-y-auto p-3 sm:p-4">
-          {loading || (smartSearchQuery.isFetching && filteredExercises.length === 0) ? (
+          {loading || ((fetchingList || smartSearchQuery.isFetching) && filteredExercises.length === 0) ? (
             <div className="flex flex-col items-center justify-center py-12 text-muted gap-2">
               <Loader2 className="w-6 h-6 animate-spin text-brand" />
               <span className="text-xs">Loading exercises...</span>
@@ -346,7 +352,7 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
                   className="min-h-[40px] px-4 py-2 rounded-lg bg-surface-2 hover:bg-surface-3 border border-line text-ink text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
                 >
                   <Sparkles className="w-4 h-4 text-brand" />
-                  <span>Request with Machine Photo (AI)</span>
+                  <span>Request missing exercise</span>
                 </button>
               </div>
               {discoverError && <p className="text-xs text-brand-ink">{discoverError}</p>}
@@ -360,8 +366,9 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
                 const ex = filteredExercises[virtualRow.index];
                 if (!ex) return null;
                 const name = ex.canonicalName || ex.name;
-                const equip = ex.equipmentRequired || ex.equipment || 'BARBELL';
+                const meta = getExerciseMetadata(ex);
                 const muscle = ex.primaryMuscle || ex.category || 'STRENGTH';
+                const extraTags = [meta.exerciseType, meta.mechanics, meta.force].filter(Boolean);
 
                 return (
                   <div
@@ -413,16 +420,24 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
                               Also: {ex.aliases.slice(0, 2).join(', ')}
                             </div>
                           ) : null}
-                          <div className="flex items-center gap-2 text-xs font-mono text-ink-2 mt-0.5">
+                          <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 text-xs font-mono text-ink-2 mt-0.5">
                             <span className="uppercase truncate">{muscle}</span>
                             <span>·</span>
-                            <span className="uppercase text-muted shrink-0">{equip.replaceAll('_', ' ')}</span>
+                            <span className="uppercase text-muted shrink-0">{meta.equipment}</span>
                             {ex.laterality === 'UNILATERAL' && (
                               <>
                                 <span>·</span>
                                 <span className="text-brand-ink font-semibold shrink-0">1-Side</span>
                               </>
                             )}
+                            {extraTags.map((tag, tagIdx) => (
+                              <span
+                                key={`${tag}-${tagIdx}`}
+                                className="text-[10px] font-sans px-1.5 py-0.2 rounded bg-surface border border-line text-muted"
+                              >
+                                {tag}
+                              </span>
+                            ))}
                           </div>
                         </div>
                       </div>

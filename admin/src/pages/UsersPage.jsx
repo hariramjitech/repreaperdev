@@ -9,9 +9,6 @@ import {
   Shield,
   UserPlus,
   RefreshCw,
-  ChevronLeft,
-  ChevronRight,
-  Check,
   Eye,
   Download,
   Trash2,
@@ -22,6 +19,17 @@ import { useAdminAuth } from '../context/useAdminAuth';
 import { RoleBadge, StatusBadge } from '../components/ui/Badge';
 import { Modal } from '../components/ui/Modal';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { PageHeader } from '../components/ui/PageHeader';
+import { PaginationBar } from '../components/ui/PaginationBar';
+import { Toast } from '../components/ui/Toast';
+import { useToast } from '../hooks/useToast';
+import {
+  ROLE_OPTIONS,
+  ENROLLABLE_ROLE_OPTIONS,
+  USER_STATUS_OPTIONS,
+} from '../constants/adminOptions';
+
+const XP_PRESETS = [50, 100, 500, 1000, -100];
 
 export const UsersPage = () => {
   const { isSuperAdmin, dbUser } = useAdminAuth();
@@ -33,10 +41,9 @@ export const UsersPage = () => {
   const [statusFilter, setStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [toast, setToast] = useState(null);
+  const { toast, showToast, dismissToast } = useToast();
   const fetchRequestId = useRef(0);
 
-  // Modals state
   const [enrollModalOpen, setEnrollModalOpen] = useState(false);
   const [enrollForm, setEnrollForm] = useState({
     firstName: '',
@@ -62,11 +69,6 @@ export const UsersPage = () => {
   const [modalError, setModalError] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
-
-  const showToast = (msg) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 3500);
-  };
 
   const searchRef = useRef('');
   const debounceRef = useRef(null);
@@ -143,7 +145,6 @@ export const UsersPage = () => {
     }
   };
 
-  // 1. Direct Member Enrollment
   const handleEnroll = async (e) => {
     e.preventDefault();
     setSubmitting(true);
@@ -161,7 +162,6 @@ export const UsersPage = () => {
     }
   };
 
-  // 2. Role Elevation
   const handleUpdateRole = async (e) => {
     e.preventDefault();
     if (!roleModalUser) return;
@@ -192,7 +192,6 @@ export const UsersPage = () => {
   const [confirmStatusError, setConfirmStatusError] = useState('');
   const [updatingStatus, setUpdatingStatus] = useState(false);
 
-  // 3. Status Toggle (Suspend / Activate)
   const handleToggleStatus = (user) => {
     setConfirmStatusError('');
     setConfirmStatusUser(user);
@@ -218,7 +217,6 @@ export const UsersPage = () => {
     }
   };
 
-  // 4. Adjust XP
   const handleAdjustXp = async (e) => {
     e.preventDefault();
     if (!xpModalUser) return;
@@ -318,56 +316,41 @@ export const UsersPage = () => {
 
   return (
     <div className="space-y-6">
-      {toast && (
-        <div className="fixed bottom-20 lg:bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-xs font-semibold shadow-2xl animate-fade">
-          <Check className="w-4 h-4 text-red-500" />
-          <span>{toast}</span>
-        </div>
-      )}
+      <Toast toast={toast} onDismiss={dismissToast} />
 
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-800/80">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-xl sm:text-2xl font-display font-bold text-white tracking-tight flex items-center gap-2">
-              <Users className="w-5 h-5 text-red-500" />
-              Users &amp; Athletes
-            </h1>
-            {pagination.total > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-zinc-900 text-zinc-300 border border-zinc-700">
-                {pagination.total} Accounts
-              </span>
-            )}
-          </div>
-          <p className="text-xs sm:text-sm text-zinc-400 mt-0.5">
-            Manage athlete accounts, elevate roles, and calibrate XP.
-          </p>
-        </div>
+      <PageHeader
+        eyebrow="Identity & access"
+        icon={Users}
+        title="Users & Athletes"
+        count={pagination.total}
+        countLabel="Accounts"
+        description="Manage athlete accounts, elevate roles, and calibrate progression XP."
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => fetchUsers(pagination.page)}
+              disabled={loading}
+              className="flex h-9 items-center gap-1.5 px-3 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-red-500' : ''}`} />
+              <span>Refresh</span>
+            </button>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={() => fetchUsers(pagination.page)}
-            disabled={loading}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-red-500' : ''}`} />
-            <span>Refresh</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setModalError('');
-              setEnrollModalOpen(true);
-            }}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition-all shadow-md shadow-red-600/20 cursor-pointer"
-          >
-            <UserPlus className="w-4 h-4" />
-            <span>Enroll Member</span>
-          </button>
-        </div>
-      </div>
+            <button
+              type="button"
+              onClick={() => {
+                setModalError('');
+                setEnrollModalOpen(true);
+              }}
+              className="flex h-9 items-center gap-1.5 px-4 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition-all shadow-md shadow-red-600/20 cursor-pointer"
+            >
+              <UserPlus className="w-4 h-4" />
+              <span>Enroll Member</span>
+            </button>
+          </>
+        }
+      />
 
       {/* Search and Filters */}
       <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
@@ -401,12 +384,11 @@ export const UsersPage = () => {
             className="px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-300 focus:outline-none focus:border-red-500"
           >
             <option value="">All Roles</option>
-            <option value="SUPER_ADMIN">SUPER_ADMIN</option>
-            <option value="ADMIN">ADMIN</option>
-            <option value="ORGANIZER">ORGANIZER</option>
-            <option value="COACH">COACH</option>
-            <option value="ATHLETE">ATHLETE</option>
-            <option value="MINOR_ATHLETE">MINOR_ATHLETE</option>
+            {ROLE_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
           </select>
 
           <select
@@ -416,11 +398,11 @@ export const UsersPage = () => {
             className="px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-300 focus:outline-none focus:border-red-500"
           >
             <option value="">All Statuses</option>
-            <option value="ACTIVE">Active</option>
-            <option value="SUSPENDED">Suspended</option>
-            <option value="PENDING_INVITATION">Pending Invitation</option>
-            <option value="PENDING_VERIFICATION">Pending Verification</option>
-            <option value="DELETED">Deleted</option>
+            {USER_STATUS_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
           </select>
 
           {(search || roleFilter || statusFilter) && (
@@ -441,9 +423,10 @@ export const UsersPage = () => {
           <div className="flex items-center justify-between gap-4 border-b border-red-500/30 bg-red-950/30 px-4 py-3 text-sm text-red-200" role="alert">
             <span>{loadError}</span>
             <button
+              type="button"
               onClick={() => fetchUsers(pagination.page)}
               disabled={loading}
-              className="shrink-0 rounded-lg bg-zinc-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-700 disabled:opacity-50"
+              className="shrink-0 rounded-lg bg-zinc-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-700 disabled:opacity-50 cursor-pointer"
             >
               Retry
             </button>
@@ -513,11 +496,11 @@ export const UsersPage = () => {
                         <StatusBadge status={u.status} />
                       </td>
 
-                      <td className="py-3 px-4 font-mono text-xs text-zinc-300">
+                      <td className="py-3 px-4 font-mono text-xs text-zinc-300 tabular-nums">
                         <strong className="text-white">LVL {level}</strong> · {rank}
                       </td>
 
-                      <td className="py-3 px-4 font-mono text-xs font-semibold text-zinc-200">
+                      <td className="py-3 px-4 font-mono text-xs font-semibold text-zinc-200 tabular-nums">
                         {xp.toLocaleString()} XP
                       </td>
 
@@ -606,35 +589,16 @@ export const UsersPage = () => {
           </table>
         </div>
 
-        {/* Pagination Bar */}
-        <div className="py-3 px-4 bg-zinc-900/60 border-t border-zinc-800 flex items-center justify-between text-xs text-zinc-400">
-          <div>
-            Showing {users.length} of {pagination.total} registered accounts
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => fetchUsers(pagination.page - 1)}
-              disabled={pagination.page <= 1 || loading}
-              aria-label="Previous page"
-              className="p-1 rounded bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-zinc-300 cursor-pointer"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <span className="font-mono text-zinc-300">
-              Page {pagination.page} / {pagination.totalPages || 1}
-            </span>
-            <button
-              type="button"
-              onClick={() => fetchUsers(pagination.page + 1)}
-              disabled={pagination.page >= pagination.totalPages || loading}
-              aria-label="Next page"
-              className="p-1 rounded bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-zinc-300 cursor-pointer"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
+        <PaginationBar
+          page={pagination.page}
+          totalPages={pagination.totalPages}
+          total={pagination.total}
+          shownCount={users.length}
+          itemLabel="registered accounts"
+          loading={loading}
+          onPageChange={fetchUsers}
+          embedded
+        />
       </div>
 
       {/* Modal 1: Enroll Member */}
@@ -696,10 +660,11 @@ export const UsersPage = () => {
               onChange={(e) => setEnrollForm({ ...enrollForm, role: e.target.value })}
               className="w-full px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-lg text-xs text-zinc-100 focus:outline-none focus:border-red-500"
             >
-              <option value="ATHLETE">ATHLETE</option>
-              <option value="COACH">COACH</option>
-              <option value="ORGANIZER">ORGANIZER</option>
-              <option value="ADMIN">ADMIN</option>
+              {ENROLLABLE_ROLE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -730,7 +695,7 @@ export const UsersPage = () => {
 
       {/* Modal 2: Update Role */}
       <Modal
-        isOpen={!!roleModalUser}
+        isOpen={Boolean(roleModalUser)}
         onClose={() => setRoleModalUser(null)}
         title="Update Role"
         maxWidth="max-w-md"
@@ -749,12 +714,11 @@ export const UsersPage = () => {
               onChange={(e) => setNewRole(e.target.value)}
               className="w-full px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-lg text-xs text-zinc-100"
             >
-              <option value="SUPER_ADMIN">SUPER_ADMIN</option>
-              <option value="ADMIN">ADMIN</option>
-              <option value="ORGANIZER">ORGANIZER</option>
-              <option value="COACH">COACH</option>
-              <option value="ATHLETE">ATHLETE</option>
-              <option value="MINOR_ATHLETE">MINOR_ATHLETE</option>
+              {ROLE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -798,7 +762,7 @@ export const UsersPage = () => {
 
       {/* Modal 3: Adjust XP */}
       <Modal
-        isOpen={!!xpModalUser}
+        isOpen={Boolean(xpModalUser)}
         onClose={() => setXpModalUser(null)}
         title="Adjust Athlete XP"
         maxWidth="max-w-md"
@@ -806,7 +770,7 @@ export const UsersPage = () => {
         <form onSubmit={handleAdjustXp} className="space-y-4">
           <div className="text-xs text-zinc-400">
             Athlete: <strong className="text-white">{xpModalUser?.email}</strong>
-            <div className="font-mono mt-0.5">Current XP: {xpModalUser?.profile?.totalXp || 0}</div>
+            <div className="font-mono mt-0.5 tabular-nums">Current XP: {xpModalUser?.profile?.totalXp || 0}</div>
           </div>
 
           <div>
@@ -822,12 +786,12 @@ export const UsersPage = () => {
               className="w-full px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-lg text-xs text-zinc-100 font-mono"
             />
             <div className="flex gap-2 mt-2">
-              {[+50, +100, +500, +1000, -100].map((preset) => (
+              {XP_PRESETS.map((preset) => (
                 <button
                   key={preset}
                   type="button"
                   onClick={() => setXpDelta(preset)}
-                  className="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-[11px] font-mono text-zinc-300 cursor-pointer"
+                  className="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-[11px] font-mono text-zinc-300 cursor-pointer tabular-nums"
                 >
                   {preset > 0 ? `+${preset}` : preset}
                 </button>
@@ -875,7 +839,7 @@ export const UsersPage = () => {
 
       {/* Modal 4: User Details & DPDP Export */}
       <Modal
-        isOpen={!!detailModalUser}
+        isOpen={Boolean(detailModalUser)}
         onClose={() => setDetailModalUser(null)}
         title="Athlete Dossier & DPDP Compliance"
         maxWidth="max-w-lg"
@@ -908,19 +872,19 @@ export const UsersPage = () => {
               <div className="grid grid-cols-3 gap-2">
                 <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-800">
                   <div className="text-zinc-500">Workouts</div>
-                  <div className="text-base font-bold text-white font-mono">
+                  <div className="text-base font-bold text-white font-mono tabular-nums">
                     {detailData.performance?.completedWorkouts ?? 0}
                   </div>
                 </div>
                 <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-800">
                   <div className="text-zinc-500">Total Tonnage</div>
-                  <div className="text-base font-bold text-white font-mono">
+                  <div className="text-base font-bold text-white font-mono tabular-nums">
                     {Math.round(detailData.performance?.totalTonnageKg || 0).toLocaleString()} kg
                   </div>
                 </div>
                 <div className="p-3 rounded-lg bg-zinc-900 border border-zinc-800">
                   <div className="text-zinc-500">PRs</div>
-                  <div className="text-base font-bold text-white font-mono">
+                  <div className="text-base font-bold text-white font-mono tabular-nums">
                     {detailData.performance?.personalRecordsCount ?? 0}
                   </div>
                 </div>
@@ -932,7 +896,7 @@ export const UsersPage = () => {
                   {detailData.recentWorkouts.map((wk) => (
                     <div key={wk._id} className="p-2.5 rounded-lg bg-zinc-900/70 border border-zinc-800/80 flex items-center justify-between">
                       <span className="text-zinc-200 font-medium">{wk.title || 'Workout'}</span>
-                      <span className="font-mono text-zinc-400">
+                      <span className="font-mono text-zinc-400 tabular-nums">
                         {Math.round(wk.totalVolumeKg || 0)} kg · {wk.endedAt ? new Date(wk.endedAt).toLocaleDateString() : '—'}
                       </span>
                     </div>
@@ -965,7 +929,7 @@ export const UsersPage = () => {
 
       {/* Modal 5: Delete User */}
       <Modal
-        isOpen={!!deleteModalUser}
+        isOpen={Boolean(deleteModalUser)}
         onClose={() => setDeleteModalUser(null)}
         title="Permanently Delete User"
         maxWidth="max-w-md"

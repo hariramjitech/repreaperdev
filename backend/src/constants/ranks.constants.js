@@ -416,6 +416,7 @@ function getEffortMultiplier(rpe) {
 function calculateSessionXpBreakdown({
   completedWorkingSets = 0,
   totalReps = null,
+  durationSeconds = 0,
   avgRpe = 8,
   newPrCount = 0,
   effortMultiplier = null,
@@ -435,7 +436,8 @@ function calculateSessionXpBreakdown({
     ? 22
     : XP_CONSTANTS.DAILY_WORKOUT_XP_CAP;
 
-  const hasZeroReps = totalReps !== null && Number(totalReps) <= 0;
+  const hasTimedEffort = Number(durationSeconds) >= 60;
+  const hasZeroReps = totalReps !== null && Number(totalReps) <= 0 && !hasTimedEffort;
   if (completedWorkingSets <= 0 || hasZeroReps) {
     return {
       totalXp: 0,
@@ -532,6 +534,9 @@ function buildEnrichedProfilePayload(profile) {
   return {
     ...profileObj,
     totalXp,
+    totalWorkouts: Math.max(0, Number(profileObj.totalWorkouts) || 0),
+    totalReps: Math.max(0, Number(profileObj.totalReps) || 0),
+    totalVolumeKg: Math.max(0, Number(profileObj.totalVolumeKg) || 0),
     currentLevel: xpData.level,
     reaperRank: xpData.rankId,
     rankInfo: {

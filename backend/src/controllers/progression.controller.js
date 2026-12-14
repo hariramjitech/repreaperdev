@@ -52,6 +52,9 @@ const getMyProgression = asyncHandler(async (req, res) => {
     res,
     {
       totalXp: profile.totalXp || 0,
+      totalWorkouts: profile.totalWorkouts || 0,
+      totalReps: profile.totalReps || 0,
+      totalVolumeKg: profile.totalVolumeKg || 0,
       currentLevel: xpData.level,
       reaperRank: xpData.rankId,
       rankInfo: enriched.rankInfo || xpData,

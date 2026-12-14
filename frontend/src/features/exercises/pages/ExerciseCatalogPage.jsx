@@ -1,6 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { exerciseService, workoutService } from '../../../services/api';
+import { queryClient } from '../../../lib/queryClient';
+import { queryKeys } from '../../../lib/queryKeys';
 import { PageHeader, Button } from '../../../components/ui';
 import InteractiveMuscleMap from '../../../components/shared/InteractiveMuscleMap';
 import { getMuscleRegionById } from '../../../components/shared/muscleRegions';
@@ -8,40 +10,48 @@ import {
   getTargetMuscleNames,
   normalizeTargetMuscleGroups,
 } from '../../../utils/exerciseFormatters';
+import { resolveMetadataLabel, withAllOption } from '../../../utils/exerciseMetadata';
+import { useExerciseMetadata } from '../hooks/useExerciseMetadata';
 import ExerciseFilterBar from '../components/ExerciseFilterBar';
 import ExerciseCardGrid from '../components/ExerciseCardGrid';
 import ExerciseDetailModal from '../components/ExerciseDetailModal';
 import AddToRoutineModal from '../components/AddToRoutineModal';
+import RequestExerciseModal from '../../workouts/components/RequestExerciseModal';
 import {
   AlertCircle,
   Info,
   Play,
   ChevronDown,
   ChevronUp,
+  Sparkles,
   X,
 } from 'lucide-react';
 
-const EQUIPMENT_OPTIONS = [
-  { value: 'ALL', label: 'All Gear' },
-  { value: 'BARBELL', label: 'Barbell' },
-  { value: 'DUMBBELLS', label: 'Dumbbells' },
-  { value: 'CABLES', label: 'Cables' },
-  { value: 'MACHINES', label: 'Machines' },
-  { value: 'BODYWEIGHT', label: 'Bodyweight' },
-  { value: 'KETTLEBELL', label: 'Kettlebell' },
-  { value: 'PULL_UP_BAR', label: 'Pull-Up Bar' },
-  { value: 'RESISTANCE_BANDS', label: 'Bands' },
-];
-
-const SKILL_OPTIONS = [
-  { value: 'ALL', label: 'All Levels' },
-  { value: 'BEGINNER', label: 'Beginner' },
-  { value: 'INTERMEDIATE', label: 'Intermediate' },
-  { value: 'ADVANCED', label: 'Advanced' },
-];
-
-const REGION_OPTIONS = ['ALL', 'CHEST', 'BACK', 'LEGS', 'SHOULDERS', 'ARMS', 'CORE'];
-const MOVEMENT_OPTIONS = ['ALL', 'SQUAT', 'HINGE', 'PUSH_HORIZONTAL', 'PUSH_VERTICAL', 'PULL_HORIZONTAL', 'PULL_VERTICAL', 'CARRY', 'CORE', 'ISOLATION'];
+function formatLoadedExercise(exercise) {
+  const normalizedMuscles = normalizeTargetMuscleGroups(exercise);
+  const muscleGroups = getTargetMuscleNames(exercise);
+  const muscleText = muscleGroups.join(' ').toUpperCase();
+  const category = exercise.category || (muscleText.includes('CHEST') || muscleText.includes('PECTOR')
+    ? 'CHEST'
+    : muscleText.includes('BACK') || muscleText.includes('LAT') || muscleText.includes('TRAPEZ')
+      ? 'BACK'
+      : muscleText.includes('QUAD') || muscleText.includes('HAMSTRING') || muscleText.includes('GLUTE') || muscleText.includes('CALF')
+        ? 'LEGS'
+        : muscleText.includes('DELTOID') || muscleText.includes('SHOULDER')
+          ? 'SHOULDERS'
+          : muscleText.includes('BICEP') || muscleText.includes('TRICEP') || muscleText.includes('FOREARM')
+            ? 'ARMS'
+            : muscleText.includes('ABDOM') || muscleText.includes('CORE')
+              ? 'CORE'
+              : 'OTHER');
+  return {
+    ...exercise,
+    name: exercise.canonicalName || exercise.name || 'Exercise',
+    equipment: exercise.equipmentRequired || exercise.equipment || '—',
+    category,
+    targetMuscleGroups: normalizedMuscles,
+  };
+}
 
 export const ExerciseCatalogPage = () => {
   const navigate = useNavigate();
@@ -49,6 +59,47 @@ export const ExerciseCatalogPage = () => {
   const [catalogTotal, setCatalogTotal] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  const {
+    isLoading: metadataLoading,
+    isError: metadataError,
+    equipmentTypes,
+    skillLevels,
+    movementPatterns,
+    exerciseTypes,
+    mechanicsTypes,
+    forceTypes,
+    primaryMuscleRegions,
+  } = useExerciseMetadata();
+
+  const equipmentOptions = useMemo(
+    () => withAllOption(equipmentTypes, 'All Gear', { useShortLabel: true }),
+    [equipmentTypes]
+  );
+  const skillOptions = useMemo(
+    () => withAllOption(skillLevels, 'All Levels'),
+    [skillLevels]
+  );
+  const regionOptions = useMemo(
+    () => withAllOption(primaryMuscleRegions, 'All Regions'),
+    [primaryMuscleRegions]
+  );
+  const movementOptions = useMemo(
+    () => withAllOption(movementPatterns, 'All Patterns', { useShortLabel: true }),
+    [movementPatterns]
+  );
+  const exerciseTypeOptions = useMemo(
+    () => withAllOption(exerciseTypes, 'All Types'),
+    [exerciseTypes]
+  );
+  const mechanicsOptions = useMemo(
+    () => withAllOption(mechanicsTypes, 'All Mechanics'),
+    [mechanicsTypes]
+  );
+  const forceOptions = useMemo(
+    () => withAllOption(forceTypes, 'All Forces'),
+    [forceTypes]
+  );
 
   // Interactive Body Map state
   const [showBodyMap, setShowBodyMap] = useState(true);
@@ -60,15 +111,20 @@ export const ExerciseCatalogPage = () => {
   const [selectedEquipment, setSelectedEquipment] = useState('ALL');
   const [selectedMovement, setSelectedMovement] = useState('ALL');
   const [selectedSkillLevel, setSelectedSkillLevel] = useState('ALL');
+  const [selectedExerciseType, setSelectedExerciseType] = useState('ALL');
+  const [selectedMechanics, setSelectedMechanics] = useState('ALL');
+  const [selectedForce, setSelectedForce] = useState('ALL');
   const [showMoreFilters, setShowMoreFilters] = useState(false);
 
-  // Gemini AI Discovery state
+  // Exercise Discovery state
   const [discovering, setDiscovering] = useState(false);
   const [discoverMessage, setDiscoverMessage] = useState(null);
 
-  // Selected exercise for detail/substitution modal & Add-to-Routine modal
+  // Selected exercise for detail/substitution modal & Add-to-Routine / Request modal
   const [activeExercise, setActiveExercise] = useState(null);
   const [routineModalExercise, setRoutineModalExercise] = useState(null);
+  const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
+  const [requestInitialTab, setRequestInitialTab] = useState('SUBMIT');
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState(null);
   const [startingSession, setStartingSession] = useState(false);
@@ -102,32 +158,9 @@ export const ExerciseCatalogPage = () => {
   const handleEquipmentChange = (val) => { setSelectedEquipment(val); setPage(1); };
   const handleMovementChange = (val) => { setSelectedMovement(val); setPage(1); };
   const handleSkillLevelChange = (val) => { setSelectedSkillLevel(val); setPage(1); };
-
-  const formatLoadedExercise = (exercise) => {
-    const normalizedMuscles = normalizeTargetMuscleGroups(exercise);
-    const muscleGroups = getTargetMuscleNames(exercise);
-    const muscleText = muscleGroups.join(' ').toUpperCase();
-    const category = exercise.category || (muscleText.includes('CHEST') || muscleText.includes('PECTOR')
-      ? 'CHEST'
-      : muscleText.includes('BACK') || muscleText.includes('LAT') || muscleText.includes('TRAPEZ')
-        ? 'BACK'
-        : muscleText.includes('QUAD') || muscleText.includes('HAMSTRING') || muscleText.includes('GLUTE') || muscleText.includes('CALF')
-          ? 'LEGS'
-          : muscleText.includes('DELTOID') || muscleText.includes('SHOULDER')
-            ? 'SHOULDERS'
-            : muscleText.includes('BICEP') || muscleText.includes('TRICEP') || muscleText.includes('FOREARM')
-              ? 'ARMS'
-              : muscleText.includes('ABDOM') || muscleText.includes('CORE')
-                ? 'CORE'
-                : 'OTHER');
-    return {
-      ...exercise,
-      name: exercise.canonicalName || exercise.name || 'Exercise',
-      equipment: exercise.equipmentRequired || exercise.equipment || '—',
-      category,
-      targetMuscleGroups: normalizedMuscles,
-    };
-  };
+  const handleExerciseTypeChange = (val) => { setSelectedExerciseType(val); setPage(1); };
+  const handleMechanicsChange = (val) => { setSelectedMechanics(val); setPage(1); };
+  const handleForceChange = (val) => { setSelectedForce(val); setPage(1); };
 
   // Server-side paginated & relevance-ranked search
   useEffect(() => {
@@ -158,6 +191,9 @@ export const ExerciseCatalogPage = () => {
         if (selectedEquipment !== 'ALL') params.equipmentRequired = selectedEquipment;
         if (selectedMovement !== 'ALL') params.movementPattern = selectedMovement;
         if (selectedSkillLevel !== 'ALL') params.skillLevel = selectedSkillLevel;
+        if (selectedExerciseType !== 'ALL') params.exerciseType = selectedExerciseType;
+        if (selectedMechanics !== 'ALL') params.mechanics = selectedMechanics;
+        if (selectedForce !== 'ALL') params.force = selectedForce;
 
         const res = await exerciseService.list(params);
         const payload = res?.data || res;
@@ -210,10 +246,20 @@ export const ExerciseCatalogPage = () => {
     return () => {
       isCurrent = false;
     };
-  }, [debouncedSearch, selectedDiagramMuscle, selectedMuscle, selectedEquipment, selectedMovement, selectedSkillLevel, page]);
+  }, [
+    debouncedSearch,
+    selectedDiagramMuscle,
+    selectedMuscle,
+    selectedEquipment,
+    selectedMovement,
+    selectedSkillLevel,
+    selectedExerciseType,
+    selectedMechanics,
+    selectedForce,
+    page,
+  ]);
 
-  // Discover new exercise via Gemini AI & save to MongoDB for everyone
-  const handleDiscoverWithGemini = async () => {
+  const handleDiscoverExercise = async () => {
     const q = searchQuery.trim();
     if (q.length < 2 || discovering) return;
 
@@ -225,17 +271,18 @@ export const ExerciseCatalogPage = () => {
       const data = res?.data || res;
       const savedExercise = data?.exercise;
       if (!savedExercise) {
-        throw new Error('No exercise was returned by AI.');
+        throw new Error('No exercise was returned by the server.');
       }
       const formatted = formatLoadedExercise(savedExercise);
       setExercises((prev) => {
         const exists = prev.some((item) => item._id === formatted._id);
         return exists ? prev : [formatted, ...prev];
       });
+      queryClient.invalidateQueries({ queryKey: queryKeys.exercises.all });
       setDiscoverMessage({
         type: 'SUCCESS',
         text: data.created
-          ? `Added "${formatted.name}" to the shared database for everyone.`
+          ? `Added "${formatted.name}" to the shared database.`
           : `Found "${formatted.name}" in the database.`,
       });
       setActiveExercise(formatted);
@@ -305,19 +352,75 @@ export const ExerciseCatalogPage = () => {
     setSelectedEquipment('ALL');
     setSelectedMovement('ALL');
     setSelectedSkillLevel('ALL');
+    setSelectedExerciseType('ALL');
+    setSelectedMechanics('ALL');
+    setSelectedForce('ALL');
     setDiscoverMessage(null);
     setPage(1);
   };
 
-  const filteredExercises = exercises;
   const activeDiagramRegion = selectedDiagramMuscle ? getMuscleRegionById(selectedDiagramMuscle) : null;
-  const hasAnyFilter =
-    Boolean(selectedDiagramMuscle) ||
-    selectedMuscle !== 'ALL' ||
-    selectedEquipment !== 'ALL' ||
-    selectedMovement !== 'ALL' ||
-    selectedSkillLevel !== 'ALL' ||
-    Boolean(searchQuery.trim());
+  const activeFilterPills = [
+    activeDiagramRegion
+      ? {
+          key: 'diagram',
+          label: activeDiagramRegion.label,
+          accent: true,
+          onClear: () => handleDiagramMuscleSelect(null),
+        }
+      : null,
+    selectedMuscle !== 'ALL' && !selectedDiagramMuscle
+      ? {
+          key: 'muscle',
+          label: resolveMetadataLabel(regionOptions, selectedMuscle),
+          onClear: () => handleMuscleChange('ALL'),
+        }
+      : null,
+    selectedEquipment !== 'ALL'
+      ? {
+          key: 'equipment',
+          label: resolveMetadataLabel(equipmentOptions, selectedEquipment),
+          onClear: () => handleEquipmentChange('ALL'),
+        }
+      : null,
+    selectedSkillLevel !== 'ALL'
+      ? {
+          key: 'skill',
+          label: resolveMetadataLabel(skillOptions, selectedSkillLevel),
+          onClear: () => handleSkillLevelChange('ALL'),
+        }
+      : null,
+    selectedMovement !== 'ALL'
+      ? {
+          key: 'movement',
+          label: resolveMetadataLabel(movementOptions, selectedMovement),
+          onClear: () => handleMovementChange('ALL'),
+        }
+      : null,
+    selectedExerciseType !== 'ALL'
+      ? {
+          key: 'type',
+          label: resolveMetadataLabel(exerciseTypeOptions, selectedExerciseType),
+          onClear: () => handleExerciseTypeChange('ALL'),
+        }
+      : null,
+    selectedMechanics !== 'ALL'
+      ? {
+          key: 'mechanics',
+          label: resolveMetadataLabel(mechanicsOptions, selectedMechanics),
+          onClear: () => handleMechanicsChange('ALL'),
+        }
+      : null,
+    selectedForce !== 'ALL'
+      ? {
+          key: 'force',
+          label: resolveMetadataLabel(forceOptions, selectedForce),
+          onClear: () => handleForceChange('ALL'),
+        }
+      : null,
+  ].filter(Boolean);
+
+  const hasAnyFilter = activeFilterPills.length > 0 || Boolean(searchQuery.trim());
 
   return (
     <div className="min-h-screen bg-app text-ink py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-32 font-sans">
@@ -325,10 +428,21 @@ export const ExerciseCatalogPage = () => {
         <PageHeader
           eyebrow="Exercise Library"
           title="Exercises"
-          description="Pick a muscle on the realistic anatomy map, or filter by equipment, skill level, and movement pattern."
+          description="Inspect biomechanics, form cues, and substitutions, or target muscles on the interactive anatomy map."
           actions={
-            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2.5 w-full md:w-auto">
-              <Button variant="secondary" onClick={() => setShowBodyMap((v) => !v)} className="w-full sm:w-auto">
+            <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setRequestInitialTab('SUBMIT');
+                  setIsRequestModalOpen(true);
+                }}
+                className="flex-1 sm:flex-initial"
+              >
+                <Sparkles className="w-4 h-4 text-brand" />
+                <span>Request exercise</span>
+              </Button>
+              <Button variant="secondary" onClick={() => setShowBodyMap((v) => !v)} className="flex-1 sm:flex-initial">
                 {showBodyMap ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                 <span>{showBodyMap ? 'Hide map' : 'Anatomy map'}</span>
               </Button>
@@ -361,23 +475,40 @@ export const ExerciseCatalogPage = () => {
             setDiscoverMessage(null);
           }}
           discovering={discovering}
-          onDiscoverExercise={handleDiscoverWithGemini}
-          equipmentOptions={EQUIPMENT_OPTIONS}
+          onDiscoverExercise={handleDiscoverExercise}
+          metadataLoading={metadataLoading}
+          equipmentOptions={equipmentOptions}
           selectedEquipment={selectedEquipment}
           onEquipmentChange={handleEquipmentChange}
-          skillOptions={SKILL_OPTIONS}
+          skillOptions={skillOptions}
           selectedSkillLevel={selectedSkillLevel}
           onSkillLevelChange={handleSkillLevelChange}
-          regionOptions={REGION_OPTIONS}
+          regionOptions={regionOptions}
           selectedMuscle={selectedMuscle}
           selectedDiagramMuscle={selectedDiagramMuscle}
           onMuscleChange={handleMuscleChange}
-          movementOptions={MOVEMENT_OPTIONS}
+          movementOptions={movementOptions}
           selectedMovement={selectedMovement}
           onMovementChange={handleMovementChange}
+          exerciseTypeOptions={exerciseTypeOptions}
+          selectedExerciseType={selectedExerciseType}
+          onExerciseTypeChange={handleExerciseTypeChange}
+          mechanicsOptions={mechanicsOptions}
+          selectedMechanics={selectedMechanics}
+          onMechanicsChange={handleMechanicsChange}
+          forceOptions={forceOptions}
+          selectedForce={selectedForce}
+          onForceChange={handleForceChange}
           showMoreFilters={showMoreFilters}
           onToggleMoreFilters={() => setShowMoreFilters((v) => !v)}
         />
+
+        {metadataError && (
+          <div className="px-4 py-2.5 rounded-xl rr-alert-info text-xs flex items-center gap-2">
+            <Info className="w-4 h-4 shrink-0" />
+            <span>Filter taxonomy is temporarily unavailable offline; search and anatomy map remain active.</span>
+          </div>
+        )}
 
         {discoverMessage && (
           <div
@@ -419,73 +550,38 @@ export const ExerciseCatalogPage = () => {
           {!loading && (
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1" aria-live="polite">
               <div className="flex flex-wrap items-center gap-2 text-xs text-ink-2">
-                <span>
+                <span className="tabular-nums">
                   {activeDiagramRegion ? (
                     <>
-                      Exercises for <strong className="text-ink">{activeDiagramRegion.label}</strong> ({filteredExercises.length} shown · {catalogTotal ?? exercises.length} total)
+                      Exercises for <strong className="text-ink">{activeDiagramRegion.label}</strong> ({exercises.length} shown · {catalogTotal ?? exercises.length} total)
                     </>
                   ) : (
                     <>
-                      Showing <strong className="text-ink">{filteredExercises.length}</strong> of {catalogTotal ?? exercises.length} exercises
+                      Showing <strong className="text-ink">{exercises.length}</strong> of {catalogTotal ?? exercises.length} exercises
                       {usingAiMatches && (
                         <span className="ml-1.5 px-2 py-0.5 rounded bg-[var(--accent-soft)] border border-[var(--accent-border)] text-brand-ink font-medium">
-                          AI related matches
+                          Related matches
                         </span>
                       )}
                     </>
                   )}
                 </span>
 
-                {activeDiagramRegion && (
+                {activeFilterPills.map((pill) => (
                   <button
+                    key={pill.key}
                     type="button"
-                    onClick={() => handleDiagramMuscleSelect(null)}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--accent-soft)] border border-[var(--accent-border)] text-brand-ink font-medium cursor-pointer"
+                    onClick={pill.onClear}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-medium cursor-pointer ${
+                      pill.accent
+                        ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-brand-ink'
+                        : 'bg-surface-2 border-line text-ink hover:border-line-strong'
+                    }`}
                   >
-                    <span>{activeDiagramRegion.label}</span>
+                    <span>{pill.label}</span>
                     <X className="w-3 h-3" />
                   </button>
-                )}
-                {selectedMuscle !== 'ALL' && !selectedDiagramMuscle && (
-                  <button
-                    type="button"
-                    onClick={() => handleMuscleChange('ALL')}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-2 border border-line text-ink font-medium cursor-pointer"
-                  >
-                    <span>{selectedMuscle}</span>
-                    <X className="w-3 h-3" />
-                  </button>
-                )}
-                {selectedEquipment !== 'ALL' && (
-                  <button
-                    type="button"
-                    onClick={() => handleEquipmentChange('ALL')}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-2 border border-line text-ink font-medium cursor-pointer"
-                  >
-                    <span>{EQUIPMENT_OPTIONS.find((e) => e.value === selectedEquipment)?.label || selectedEquipment}</span>
-                    <X className="w-3 h-3" />
-                  </button>
-                )}
-                {selectedSkillLevel !== 'ALL' && (
-                  <button
-                    type="button"
-                    onClick={() => handleSkillLevelChange('ALL')}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-2 border border-line text-ink font-medium cursor-pointer"
-                  >
-                    <span>{SKILL_OPTIONS.find((s) => s.value === selectedSkillLevel)?.label || selectedSkillLevel}</span>
-                    <X className="w-3 h-3" />
-                  </button>
-                )}
-                {selectedMovement !== 'ALL' && (
-                  <button
-                    type="button"
-                    onClick={() => handleMovementChange('ALL')}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-2 border border-line text-ink font-medium cursor-pointer"
-                  >
-                    <span>{selectedMovement.replaceAll('_', ' ')}</span>
-                    <X className="w-3 h-3" />
-                  </button>
-                )}
+                ))}
               </div>
 
               {hasAnyFilter && (
@@ -503,11 +599,15 @@ export const ExerciseCatalogPage = () => {
           <ExerciseCardGrid
             loading={loading}
             page={page}
-            filteredExercises={filteredExercises}
+            filteredExercises={exercises}
             searchQuery={searchQuery}
             discovering={discovering}
             hasMore={hasMore}
-            onDiscoverExercise={handleDiscoverWithGemini}
+            onDiscoverExercise={handleDiscoverExercise}
+            onRequestExercise={() => {
+              setRequestInitialTab('SUBMIT');
+              setIsRequestModalOpen(true);
+            }}
             onResetFilters={resetAllFilters}
             onSelectExercise={(ex) => openExerciseDetails(ex)}
             onAddToRoutine={(ex) => setRoutineModalExercise(ex)}
@@ -536,6 +636,13 @@ export const ExerciseCatalogPage = () => {
         exercise={routineModalExercise}
         isOpen={Boolean(routineModalExercise)}
         onClose={() => setRoutineModalExercise(null)}
+      />
+
+      <RequestExerciseModal
+        isOpen={isRequestModalOpen}
+        initialName={searchQuery.trim()}
+        initialTab={requestInitialTab}
+        onClose={() => setIsRequestModalOpen(false)}
       />
     </div>
   );

@@ -285,7 +285,7 @@ describe('Backend Edge-Case Regression Suite', () => {
       { isCompleted: true, setType: 'WORKING', weightKg: Number.NaN, repsCompleted: 5 },
       { isCompleted: false, setType: 'WORKING', weightKg: 200, repsCompleted: 10 },
     ]);
-    assert.deepEqual(metrics, { totalVolumeKg: 900, workingSetsCount: 2 });
+    assert.deepEqual(metrics, { totalVolumeKg: 500, workingSetsCount: 2 });
     assert.deepEqual(computeCompletedMetrics(null), { totalVolumeKg: 0, workingSetsCount: 0 });
 
     const merged = mergeConflictingSets(

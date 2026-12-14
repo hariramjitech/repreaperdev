@@ -6,7 +6,6 @@ import {
   Users,
   Trash2,
   RefreshCw,
-  Check,
   ClipboardCheck,
   CheckCircle2,
   XCircle,
@@ -18,13 +17,10 @@ import { adminApi } from '../services/api';
 import { Modal } from '../components/ui/Modal';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { StatusBadge } from '../components/ui/Badge';
-
-const SCORING_MODES = [
-  { value: 'VOLUME_LOAD', label: 'Volume Load (Total Kg Lifted)' },
-  { value: 'TOTAL_REPS', label: 'Total Reps (Highest Repetitions)' },
-  { value: 'SESSION_FREQUENCY', label: 'Workout Frequency (Consistency)' },
-  { value: 'RELATIVE_STRENGTH', label: 'Relative Strength' },
-];
+import { PageHeader } from '../components/ui/PageHeader';
+import { Toast } from '../components/ui/Toast';
+import { useToast } from '../hooks/useToast';
+import { COMPETITION_STATUS_OPTIONS, SCORING_MODES } from '../constants/adminOptions';
 
 function toLocalDateTimeInput(date) {
   const pad = (n) => String(n).padStart(2, '0');
@@ -38,7 +34,7 @@ function createDefaultCompetitionForm() {
   return {
     title: '',
     description: '',
-    scoringMode: 'VOLUME_LOAD',
+    scoringMode: SCORING_MODES[0].value,
     startAt: defaultStart,
     endAt: defaultEnd,
     registrationDeadline: defaultDeadline,
@@ -57,7 +53,7 @@ export const BattleArenaPage = () => {
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [modalError, setModalError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [toast, setToast] = useState(null);
+  const { toast, showToast, dismissToast } = useToast();
 
   const [form, setForm] = useState(createDefaultCompetitionForm);
   const [reviewArena, setReviewArena] = useState(null);
@@ -65,11 +61,6 @@ export const BattleArenaPage = () => {
   const [loadingQueue, setLoadingQueue] = useState(false);
   const [reviewingId, setReviewingId] = useState(null);
   const [reviewError, setReviewError] = useState('');
-
-  const showToast = (msg) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 3500);
-  };
 
   const openReviewQueue = async (comp) => {
     setReviewArena(comp);
@@ -110,7 +101,6 @@ export const BattleArenaPage = () => {
         setCompetitions(res.data.competitions || []);
       }
     } catch (err) {
-      console.error(err);
       setFetchError(err?.message || 'Failed to load competitions.');
     } finally {
       setLoading(false);
@@ -159,23 +149,20 @@ export const BattleArenaPage = () => {
         setSubmitting(false);
         return;
       }
-      const startIso = startDate.toISOString();
-      const endIso = endDate.toISOString();
-      const regIso = regDate.toISOString();
 
       const payload = {
         title: form.title.trim(),
         description: form.description.trim(),
         scoringMode: form.scoringMode,
-        startAt: startIso,
-        endAt: endIso,
-        registrationDeadline: regIso,
+        startAt: startDate.toISOString(),
+        endAt: endDate.toISOString(),
+        registrationDeadline: regDate.toISOString(),
         participantLimit: Number(form.participantLimit) || 500,
         rules,
       };
 
       await adminApi.createCompetition(payload);
-      showToast(`Competition "${form.title}" created.`);
+      showToast(`Competition "${payload.title}" created.`);
       setCreateModalOpen(false);
       setForm(createDefaultCompetitionForm());
       fetchCompetitions();
@@ -222,50 +209,45 @@ export const BattleArenaPage = () => {
     return matchesStatus && matchesScoring && matchesSearch;
   });
 
+  const hasActiveFilters = Boolean(search || statusFilter || scoringFilter);
+
   return (
     <div className="space-y-6">
-      {toast && (
-        <div className="fixed bottom-20 lg:bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-xs font-semibold shadow-2xl animate-fade">
-          <Check className="w-4 h-4 text-red-500" />
-          <span>{toast}</span>
-        </div>
-      )}
+      <Toast toast={toast} onDismiss={dismissToast} />
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-800/80">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-display font-bold text-white tracking-tight flex items-center gap-2">
-            <Swords className="w-5 h-5 text-red-500" />
-            Competitions
-          </h1>
-          <p className="text-xs sm:text-sm text-zinc-400 mt-0.5">
-            Create strength competitions, configure scoring rules, and verify athlete entries.
-          </p>
-        </div>
+      <PageHeader
+        eyebrow="Competitive events"
+        icon={Swords}
+        title="Competitions"
+        count={competitions.length}
+        countLabel="Events"
+        description="Create strength competitions, configure scoring rules, and verify athlete entries."
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={fetchCompetitions}
+              disabled={loading}
+              className="flex h-9 items-center gap-1.5 px-3 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-red-500' : ''}`} />
+              <span>Refresh</span>
+            </button>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={fetchCompetitions}
-            disabled={loading}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-red-500' : ''}`} />
-            <span>Refresh</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setModalError('');
-              setCreateModalOpen(true);
-            }}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Create Competition</span>
-          </button>
-        </div>
-      </div>
+            <button
+              type="button"
+              onClick={() => {
+                setModalError('');
+                setCreateModalOpen(true);
+              }}
+              className="flex h-9 items-center gap-1.5 px-4 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition-colors shadow-md shadow-red-600/20 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Create Competition</span>
+            </button>
+          </>
+        }
+      />
 
       {/* Search & Filters */}
       <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
@@ -298,11 +280,11 @@ export const BattleArenaPage = () => {
             className="px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-300 focus:outline-none focus:border-red-500"
           >
             <option value="">All Statuses</option>
-            <option value="UPCOMING">Upcoming</option>
-            <option value="ACTIVE">Active</option>
-            <option value="FINALIZING">Finalizing</option>
-            <option value="COMPLETED">Completed</option>
-            <option value="ARCHIVED">Archived</option>
+            {COMPETITION_STATUS_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
           </select>
 
           <select
@@ -314,12 +296,12 @@ export const BattleArenaPage = () => {
             <option value="">All Scoring Modes</option>
             {SCORING_MODES.map((m) => (
               <option key={m.value} value={m.value}>
-                {m.value.replace(/_/g, ' ')}
+                {m.label}
               </option>
             ))}
           </select>
 
-          {(search || statusFilter || scoringFilter) && (
+          {hasActiveFilters && (
             <button
               type="button"
               onClick={() => {
@@ -359,11 +341,11 @@ export const BattleArenaPage = () => {
           <div className="col-span-full p-12 text-center rounded-2xl bg-obsidian-panel border border-zinc-800 text-zinc-400 text-xs space-y-3">
             <Swords className="w-8 h-8 text-zinc-600 mx-auto" />
             <div>
-              {search || statusFilter || scoringFilter
+              {hasActiveFilters
                 ? 'No competitions match the current filters.'
                 : 'No competitions created yet.'}
             </div>
-            {(search || statusFilter || scoringFilter) && (
+            {hasActiveFilters && (
               <button
                 type="button"
                 onClick={() => {
@@ -399,7 +381,7 @@ export const BattleArenaPage = () => {
                     <span className="flex items-center gap-1.5 text-zinc-500">
                       <Calendar className="w-3.5 h-3.5 text-red-400" /> Window:
                     </span>
-                    <span className="font-mono text-zinc-300 text-[11px]">
+                    <span className="font-mono text-zinc-300 text-[11px] tabular-nums">
                       {new Date(comp.startAt).toLocaleDateString()} — {new Date(comp.endAt).toLocaleDateString()}
                     </span>
                   </div>
@@ -408,7 +390,7 @@ export const BattleArenaPage = () => {
                     <span className="flex items-center gap-1.5 text-zinc-500">
                       <Users className="w-3.5 h-3.5 text-zinc-400" /> Athletes:
                     </span>
-                    <span className="font-mono text-zinc-300 text-[11px]">
+                    <span className="font-mono text-zinc-300 text-[11px] tabular-nums">
                       {comp.participantsCount || 0} / {comp.participantLimit || 500}
                     </span>
                   </div>
@@ -439,7 +421,6 @@ export const BattleArenaPage = () => {
         )}
       </div>
 
-      {/* Modal: Create Competition */}
       <Modal
         isOpen={createModalOpen}
         onClose={() => setCreateModalOpen(false)}

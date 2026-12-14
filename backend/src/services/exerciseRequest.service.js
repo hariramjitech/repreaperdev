@@ -1,10 +1,39 @@
-const { ExerciseRequestModel } = require('../models/exerciseRequest.model');
-const { ExerciseModel, inferExerciseLaterality } = require('../models/exercise.model');
+const { ExerciseRequestModel, ExerciseRequestStatuses } = require('../models/exerciseRequest.model');
+const {
+  ExerciseModel,
+  inferExerciseLaterality,
+  inferMechanics,
+  inferForce,
+  inferExerciseType,
+} = require('../models/exercise.model');
+const { escapeRegex } = require('./exercise/exerciseSearch.helper');
 const { AuditLogModel } = require('../models/auditLog.model');
 const { invalidateExerciseCache } = require('./exercise.service');
+const cloudinaryService = require('./cloudinary.service');
 const geminiService = require('./gemini.service');
+const { validateExerciseQuality } = require('../utils/exerciseQualityGate');
 const ApiError = require('../utils/ApiError');
 const { parsePagination } = require('../utils/pagination');
+
+async function resolveStoredMachineImageUrl(rawUrl) {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) return '';
+  if (/^data:image\//i.test(trimmed) && cloudinaryService.isConfigured()) {
+    try {
+      const uploaded = await cloudinaryService.uploadMedia({
+        file: trimmed,
+        folder: 'repreaper/exercise-requests',
+        resourceType: 'image',
+      });
+      if (uploaded?.optimizedUrl || uploaded?.secureUrl) {
+        return uploaded.optimizedUrl || uploaded.secureUrl;
+      }
+    } catch (err) {
+      console.warn('[ExerciseRequest] Cloudinary upload fallback to stored data URI:', err?.message);
+    }
+  }
+  return trimmed;
+}
 
 async function submitExerciseRequest(userId, data) {
   const aiAnalysis = await geminiService.analyzeExerciseRequest({
@@ -14,12 +43,14 @@ async function submitExerciseRequest(userId, data) {
     machineImageUrl: data.machineImageUrl,
   });
 
+  const storedMachineImageUrl = await resolveStoredMachineImageUrl(data.machineImageUrl);
+
   const requestDoc = await ExerciseRequestModel.create({
     userId,
     name: data.name.trim(),
     howItIsDone: data.howItIsDone.trim(),
     targetMuscle: data.targetMuscle.trim(),
-    machineImageUrl: data.machineImageUrl.trim(),
+    machineImageUrl: storedMachineImageUrl,
     aiAnalysis,
     status: 'PENDING',
   });
@@ -38,7 +69,7 @@ async function listAdminExerciseRequests(query = {}) {
   const { status } = query;
   const { page, limit, skip } = parsePagination(query, { defaultLimit: 20, maxLimit: 50 });
   const filter = {};
-  if (status && ['PENDING', 'APPROVED', 'REJECTED'].includes(status)) {
+  if (status && ExerciseRequestStatuses.includes(status)) {
     filter.status = status;
   }
 
@@ -74,48 +105,94 @@ async function approveExerciseRequest(requestId, adminUserId, overrides = {}, ip
   const ai = requestDoc.aiAnalysis || {};
   const canonicalName = String(overrides.canonicalName || ai.canonicalName || requestDoc.name).trim();
   const primaryMuscle = String(overrides.primaryMuscle || ai.primaryMuscle || requestDoc.targetMuscle).trim();
+  const normalizedCode = overrides.exerciseCode
+    ? String(overrides.exerciseCode).trim().toUpperCase()
+    : '';
 
   const existing = await ExerciseModel.findOne({
-    canonicalName: { $regex: new RegExp(`^${canonicalName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') },
+    canonicalName: { $regex: new RegExp(`^${escapeRegex(canonicalName)}$`, 'i') },
   });
   if (existing) {
     throw ApiError.conflict(`An exercise named "${existing.canonicalName}" already exists in the catalogue.`);
   }
 
+  if (normalizedCode) {
+    const existingCode = await ExerciseModel.findOne({ exerciseCode: normalizedCode });
+    if (existingCode) {
+      throw ApiError.conflict(`An exercise with code "${normalizedCode}" already exists in the catalogue.`);
+    }
+  }
+
+  const sanitizeList = (overrideVal, aiVal, fallback = []) => {
+    const src = Array.isArray(overrideVal) ? overrideVal : Array.isArray(aiVal) ? aiVal : fallback;
+    return src.map((s) => String(s || '').trim()).filter(Boolean);
+  };
+
+  const canonicalLower = canonicalName.toLowerCase();
+  const seenAliases = new Set([canonicalLower]);
+  const aliases = sanitizeList(overrides.aliases, ai.aliases).filter((a) => {
+    const lower = a.toLowerCase();
+    if (seenAliases.has(lower)) return false;
+    seenAliases.add(lower);
+    return true;
+  });
+
   const laterality =
     overrides.laterality ||
-    (ai.laterality === 'UNILATERAL' ? 'UNILATERAL' : inferExerciseLaterality({ canonicalName }));
+    (ai.laterality === 'UNILATERAL' ? 'UNILATERAL' : inferExerciseLaterality({ canonicalName, aliases }));
 
   const movementPattern = overrides.movementPattern || ai.movementPattern || 'ISOLATION';
+  const equipmentRequired = overrides.equipmentRequired || ai.equipmentRequired || 'MACHINES';
   const mechanics =
     overrides.mechanics ||
     ai.mechanics ||
-    (movementPattern === 'ISOLATION' ? 'ISOLATION' : 'COMPOUND');
+    inferMechanics({ canonicalName, aliases, movementPattern });
   const force =
     overrides.force ||
     ai.force ||
-    (/PUSH/.test(movementPattern) ? 'PUSH' : /PULL|HINGE/.test(movementPattern) ? 'PULL' : 'OTHER');
-  const exerciseType = overrides.exerciseType || ai.exerciseType || 'STRENGTH';
+    inferForce({ canonicalName, movementPattern });
+  const exerciseType =
+    overrides.exerciseType ||
+    ai.exerciseType ||
+    inferExerciseType({ canonicalName, aliases, equipmentRequired, movementPattern, force });
 
-  const exercise = await ExerciseModel.create({
-    ...(overrides.exerciseCode ? { exerciseCode: String(overrides.exerciseCode).trim().toUpperCase() } : {}),
+  const instructionsList = sanitizeList(
+    overrides.instructions?.length ? overrides.instructions : undefined,
+    ai.instructions,
+    [requestDoc.howItIsDone]
+  );
+
+  let resolvedImageDemoUrl = null;
+  if (overrides.imageDemoUrl !== undefined) {
+    resolvedImageDemoUrl = overrides.imageDemoUrl ? String(overrides.imageDemoUrl).trim() : null;
+  } else {
+    const candidateImage = await resolveStoredMachineImageUrl(requestDoc.machineImageUrl);
+    resolvedImageDemoUrl = /^https?:\/\/.+/i.test(candidateImage) ? candidateImage : null;
+  }
+
+  const resolvedVideoDemoUrl =
+    overrides.videoDemoUrl !== undefined && overrides.videoDemoUrl !== ''
+      ? String(overrides.videoDemoUrl).trim()
+      : null;
+
+  const exercisePayload = {
+    ...(normalizedCode ? { exerciseCode: normalizedCode } : {}),
     canonicalName,
-    aliases: Array.isArray(overrides.aliases) ? overrides.aliases : (ai.aliases || []),
+    aliases,
     movementPattern,
     primaryMuscle,
-    secondaryMuscles: Array.isArray(overrides.secondaryMuscles) ? overrides.secondaryMuscles : (ai.secondaryMuscles || []),
-    equipmentRequired: overrides.equipmentRequired || ai.equipmentRequired || 'MACHINES',
+    secondaryMuscles: sanitizeList(overrides.secondaryMuscles, ai.secondaryMuscles),
+    equipmentRequired,
     skillLevel: overrides.skillLevel || ai.skillLevel || 'BEGINNER',
     laterality,
     exerciseType,
     mechanics,
     force,
-    instructions: Array.isArray(overrides.instructions) && overrides.instructions.length
-      ? overrides.instructions
-      : (ai.instructions?.length ? ai.instructions : [requestDoc.howItIsDone]),
-    coachingCues: Array.isArray(overrides.coachingCues) ? overrides.coachingCues : (ai.coachingCues || []),
-    contraindications: Array.isArray(overrides.contraindications) ? overrides.contraindications : (ai.contraindications || []),
-    imageDemoUrl: requestDoc.machineImageUrl,
+    instructions: instructionsList.length > 0 ? instructionsList : [requestDoc.howItIsDone],
+    coachingCues: sanitizeList(overrides.coachingCues, ai.coachingCues),
+    contraindications: sanitizeList(overrides.contraindications, ai.contraindications),
+    imageDemoUrl: resolvedImageDemoUrl,
+    videoDemoUrl: resolvedVideoDemoUrl,
     isPublished: true,
     contentMeta: {
       reviewStatus: 'APPROVED',
@@ -124,7 +201,14 @@ async function approveExerciseRequest(requestId, adminUserId, overrides = {}, ip
       evidenceSource: 'User Exercise Request + AI Vision Analysis',
       lastUpdatedBy: String(adminUserId),
     },
-  });
+  };
+
+  const qg = validateExerciseQuality(exercisePayload);
+  if (!qg.valid) {
+    throw ApiError.badRequest('Exercise quality gate failed: ' + qg.errors.join('; '));
+  }
+
+  const exercise = await ExerciseModel.create(exercisePayload);
 
   const adminNotes = String(overrides.adminNotes || '').trim();
   const updatedRequest = await ExerciseRequestModel.findOneAndUpdate(

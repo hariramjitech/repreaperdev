@@ -14,6 +14,11 @@ const WorkoutSetSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Mixed,
       required: true,
     },
+    exerciseCode: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     exerciseName: {
       type: String,
       required: true,
@@ -88,6 +93,12 @@ const WorkoutSessionSchema = new mongoose.Schema(
       ref: 'WorkoutRoutine',
       default: null,
     },
+    routineDayNumber: {
+      type: Number,
+      min: 1,
+      max: 7,
+      default: null,
+    },
     title: {
       type: String,
       required: true,
@@ -116,6 +127,10 @@ const WorkoutSessionSchema = new mongoose.Schema(
       min: 0,
     },
     endedAt: {
+      type: Date,
+      default: null,
+    },
+    completedAt: {
       type: Date,
       default: null,
     },

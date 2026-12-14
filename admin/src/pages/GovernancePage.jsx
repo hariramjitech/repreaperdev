@@ -4,7 +4,6 @@ import {
   FileText,
   Mail,
   RefreshCw,
-  Check,
   XCircle,
   CheckCircle2,
   AlertCircle,
@@ -14,6 +13,16 @@ import {
 import { adminApi } from '../services/api';
 import { StatusBadge } from '../components/ui/Badge';
 import { Modal } from '../components/ui/Modal';
+import { PageHeader } from '../components/ui/PageHeader';
+import { Toast } from '../components/ui/Toast';
+import { useToast } from '../hooks/useToast';
+import { REPORT_STATUS_OPTIONS } from '../constants/adminOptions';
+
+const TABS = [
+  { id: 'REPORTS', label: 'Safety Reports', icon: ShieldAlert },
+  { id: 'AUDIT', label: 'Audit Trail', icon: FileText },
+  { id: 'INVITATIONS', label: 'Pending Invites', icon: Mail },
+];
 
 export const GovernancePage = () => {
   const [activeTab, setActiveTab] = useState('REPORTS');
@@ -24,7 +33,7 @@ export const GovernancePage = () => {
   const [invitations, setInvitations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [toast, setToast] = useState(null);
+  const { toast, showToast, dismissToast } = useToast();
 
   const [selectedReport, setSelectedReport] = useState(null);
   const [actionChoice, setActionChoice] = useState('ACTION_TAKEN');
@@ -32,11 +41,6 @@ export const GovernancePage = () => {
   const [takeDownPost, setTakeDownPost] = useState(true);
   const [resolving, setResolving] = useState(false);
   const [modalError, setModalError] = useState('');
-
-  const showToast = (msg) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 3500);
-  };
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -130,42 +134,29 @@ export const GovernancePage = () => {
 
   return (
     <div className="space-y-6">
-      {toast && (
-        <div className="fixed bottom-20 lg:bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white text-xs font-semibold shadow-2xl animate-fade">
-          <Check className="w-4 h-4 text-red-500" />
-          <span>{toast}</span>
-        </div>
-      )}
+      <Toast toast={toast} onDismiss={dismissToast} />
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-800/80">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-display font-bold text-white tracking-tight flex items-center gap-2">
-            <ShieldAlert className="w-5 h-5 text-red-500" />
-            Governance, Moderation &amp; Audit
-          </h1>
-          <p className="text-xs sm:text-sm text-zinc-400 mt-0.5">
-            Review safety reports, inspect immutable audit logs, and track member invitations.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={fetchData}
-          disabled={loading}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-medium cursor-pointer self-start sm:self-auto disabled:opacity-50"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-red-500' : ''}`} />
-          <span>Refresh</span>
-        </button>
-      </div>
+      <PageHeader
+        eyebrow="Safety & compliance"
+        icon={ShieldAlert}
+        title="Governance, Moderation & Audit"
+        description="Review safety reports, inspect immutable audit logs, and track member invitations."
+        actions={
+          <button
+            type="button"
+            onClick={fetchData}
+            disabled={loading}
+            className="flex h-9 items-center gap-1.5 px-3 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-medium cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-red-500' : ''}`} />
+            <span>Refresh</span>
+          </button>
+        }
+      />
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          {[
-            { id: 'REPORTS', label: 'Safety Reports', icon: ShieldAlert },
-            { id: 'AUDIT', label: 'Audit Trail', icon: FileText },
-            { id: 'INVITATIONS', label: 'Pending Invites', icon: Mail },
-          ].map(({ id, label, icon: Icon }) => (
+          {TABS.map(({ id, label, icon: Icon }) => (
             <button
               type="button"
               key={id}
@@ -220,11 +211,12 @@ export const GovernancePage = () => {
               onChange={(e) => setReportFilter(e.target.value)}
               className="px-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-zinc-300 focus:outline-none focus:border-red-500"
             >
-              <option value="PENDING">Pending Only</option>
               <option value="">All Reports</option>
-              <option value="REVIEWED">Reviewed</option>
-              <option value="ACTION_TAKEN">Action Taken</option>
-              <option value="DISMISSED">Dismissed</option>
+              {REPORT_STATUS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
             </select>
           )}
         </div>
@@ -331,7 +323,7 @@ export const GovernancePage = () => {
                 ) : (
                   filteredAuditLogs.map((log) => (
                     <tr key={log._id} className="hover:bg-zinc-900/40">
-                      <td className="py-3 px-4 font-mono text-xs text-zinc-400 whitespace-nowrap">
+                      <td className="py-3 px-4 font-mono text-xs text-zinc-400 whitespace-nowrap tabular-nums">
                         {log.createdAt ? new Date(log.createdAt).toLocaleString() : '—'}
                       </td>
                       <td className="py-3 px-4 font-mono text-xs font-semibold text-red-400">
@@ -383,7 +375,7 @@ export const GovernancePage = () => {
                       </td>
                       <td className="py-3 px-4 font-mono text-xs text-zinc-300">{inv.email}</td>
                       <td className="py-3 px-4 font-mono text-xs text-zinc-200">{inv.role}</td>
-                      <td className="py-3 px-4 font-mono text-xs text-zinc-400">
+                      <td className="py-3 px-4 font-mono text-xs text-zinc-400 tabular-nums">
                         {inv.createdAt ? new Date(inv.createdAt).toLocaleString() : '—'}
                       </td>
                     </tr>

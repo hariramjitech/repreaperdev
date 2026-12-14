@@ -109,7 +109,7 @@ export const adminApi = {
   getAuditLogs: (params = {}) => apiClient.get('/admin/audit-logs', { params }),
 
   // Exercises
-  getExercises: (params = {}) => apiClient.get('/exercises', { params }),
+  getExerciseMetadata: () => apiClient.get('/exercises/metadata'),
   getAdminExercises: (params = {}) => apiClient.get('/exercises/admin/catalog', { params }),
   createExercise: (data) => apiClient.post('/exercises', data),
   updateExercise: (id, data) => apiClient.put(`/exercises/${id}`, data),
@@ -121,11 +121,9 @@ export const adminApi = {
 
   // Foods & Nutrition Catalogue
   getAdminFoods: (params = {}) => apiClient.get('/nutrition/admin/foods', { params }),
-  getFoods: (params = {}) => apiClient.get('/nutrition/foods', { params }),
   createFood: (data) => apiClient.post('/nutrition/admin/foods', data),
   updateFood: (id, data) => apiClient.put(`/nutrition/admin/foods/${id}`, data),
   deleteFood: (id) => apiClient.delete(`/nutrition/admin/foods/${id}`),
-  archiveFood: (id) => apiClient.delete(`/nutrition/admin/foods/${id}`),
 
   // Routine Templates
   getAdminTemplates: () => apiClient.get('/routines/admin/templates'),

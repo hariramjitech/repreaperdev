@@ -10,11 +10,11 @@
   --color-obsidian-card: #141416;
   --color-surface-base: #101012;
   --color-surface-card: #141416;
-  --color-surface-hover: #1F1F1F;
-  --color-surface-elevated: #2A2A2E;
-  --color-border-subtle: #242429;
-  --color-border-card: #242429;
-  --color-border-strong: #383840;
+  --color-surface-hover: #1A1A1E;
+  --color-surface-elevated: #232329;
+  --color-border-subtle: #222228;
+  --color-border-card: #24242A;
+  --color-border-strong: #34343D;
   --color-scroll-thumb: #2C2C34;
   --color-scroll-thumb-hover: #3F3F4A;
   --color-ink-light: #FFFFFF;
@@ -22,8 +22,6 @@
   --color-reaper-red: #E10600;
   --color-reaper-red-glow: #C20500;
   --color-reaper-emerald: #10b981;
-  --color-cyber-cyan: #8E8E98;
-  --color-cyber-purple: #8E8E98;
 
   --font-display: 'Orbitron', 'Inter', -apple-system, sans-serif;
   --font-brand: 'Orbitron', 'Inter', -apple-system, sans-serif;
@@ -54,58 +52,22 @@ body {
   font-family: var(--font-mono);
 }
 
-/* Custom Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
+
 ::-webkit-scrollbar-track {
   background: var(--color-obsidian-track);
 }
+
 ::-webkit-scrollbar-thumb {
   background: var(--color-scroll-thumb);
   border-radius: 9999px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
   background: var(--color-scroll-thumb-hover);
-}
-
-/* Panel & Card styles */
-.glass-panel {
-  background: rgba(20, 20, 22, 0.88);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid #242429;
-}
-
-.glass-panel-elevated {
-  background: rgba(20, 20, 22, 0.94);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid #383840;
-}
-
-.reaper-card {
-  background-color: var(--color-obsidian-card);
-  border: 1px solid var(--color-border-card);
-  border-radius: 0.75rem;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
-}
-
-.reaper-card:hover {
-  border-color: var(--color-border-strong);
-}
-
-.glow-red,
-.glow-emerald,
-.glow-cyan {
-  box-shadow: none;
-}
-
-/* Custom animations */
-@keyframes pulseGlow {
-  0%, 100% { opacity: 0.4; }
-  50% { opacity: 0.8; }
 }
 
 @keyframes fadeSlideUp {
@@ -117,10 +79,6 @@ body {
     opacity: 1;
     transform: translateY(0);
   }
-}
-
-.animate-pulse-glow {
-  animation: pulseGlow 3s ease-in-out infinite;
 }
 
 .animate-fade {

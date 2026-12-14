@@ -1,7 +1,8 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { Check, Plus, Search, Trash2, X, Sparkles } from 'lucide-react';
-import { EQUIPMENT_FILTERS } from '../../../../constants/equipmentFilters';
+import { useExerciseMetadata } from '../../../exercises/hooks/useExerciseMetadata';
+import { withAllOption } from '../../../../utils/exerciseMetadata';
 import { matchesExerciseSearch } from '../../../../utils/exerciseSearch';
 import { exerciseService } from '../../../../services/api';
 
@@ -16,6 +17,7 @@ export function CreateRoutineModal({
   onEquipmentFilterChange,
   selectedExercises,
   onAddExercise,
+  onUpdateExercise,
   onRemoveExercise,
   savingRoutine,
   error,
@@ -36,6 +38,11 @@ export function CreateRoutineModal({
   });
 
   const [aiState, setAiState] = useState({ query: '', matches: [] });
+  const { equipmentTypes } = useExerciseMetadata({ enabled: isOpen });
+  const equipmentFilterOptions = useMemo(
+    () => withAllOption(equipmentTypes, 'All', { useShortLabel: true }),
+    [equipmentTypes]
+  );
 
   const directMatches = useMemo(() => {
     return exercisesList.filter((ex) => {
@@ -169,17 +176,70 @@ export function CreateRoutineModal({
                 Tap exercises below to add them.
               </div>
             ) : (
-              <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+              <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
                 {selectedExercises.map((item, idx) => (
                   <div
-                    key={idx}
-                    className="bg-surface-2 border border-line p-3 rounded-lg flex items-center justify-between gap-3 text-xs"
+                    key={item.exerciseId || idx}
+                    className="bg-surface-2 border border-line p-2.5 sm:p-3 rounded-lg flex flex-wrap items-center justify-between gap-2 text-xs"
                   >
-                    <span className="font-semibold text-ink truncate">{item.exerciseName}</span>
-                    <div className="flex items-center gap-3 shrink-0">
-                      <span className="font-mono text-muted">
-                        {item.targetSets} × {item.targetRepsMin}-{item.targetRepsMax}
-                      </span>
+                    <span className="font-semibold text-ink truncate flex-1 min-w-[140px]">
+                      {item.exerciseName}
+                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {onUpdateExercise ? (
+                        <>
+                          <input
+                            type="number"
+                            min={1}
+                            max={12}
+                            aria-label={`${item.exerciseName} sets`}
+                            value={item.targetSets ?? 3}
+                            onChange={(e) =>
+                              onUpdateExercise(item.exerciseId, {
+                                targetSets: Math.max(1, Math.min(12, Number(e.target.value) || 1)),
+                              })
+                            }
+                            className="w-12 h-8 bg-input border border-line-strong rounded-md px-1.5 text-center font-mono text-ink tabular-nums"
+                          />
+                          <span className="text-muted">×</span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={100}
+                            aria-label={`${item.exerciseName} minimum reps`}
+                            value={item.targetRepsMin ?? 8}
+                            onChange={(e) => {
+                              const min = Math.max(1, Math.min(100, Number(e.target.value) || 1));
+                              onUpdateExercise(item.exerciseId, {
+                                targetRepsMin: min,
+                                targetRepsMax: Math.max(min, Number(item.targetRepsMax) || 12),
+                              });
+                            }}
+                            className="w-12 h-8 bg-input border border-line-strong rounded-md px-1.5 text-center font-mono text-ink tabular-nums"
+                          />
+                          <span className="text-muted">-</span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={100}
+                            aria-label={`${item.exerciseName} maximum reps`}
+                            value={item.targetRepsMax ?? 12}
+                            onChange={(e) =>
+                              onUpdateExercise(item.exerciseId, {
+                                targetRepsMax: Math.max(
+                                  Number(item.targetRepsMin) || 1,
+                                  Math.min(100, Number(e.target.value) || 12)
+                                ),
+                              })
+                            }
+                            className="w-12 h-8 bg-input border border-line-strong rounded-md px-1.5 text-center font-mono text-ink tabular-nums"
+                          />
+                        </>
+                      ) : (
+                        <span className="font-mono text-muted">
+                          {item.targetSets} × {item.targetRepsMin}-{item.targetRepsMax}
+                        </span>
+                      )}
                       <button
                         type="button"
                         onClick={() => onRemoveExercise(item.exerciseId)}
@@ -229,18 +289,18 @@ export function CreateRoutineModal({
               </div>
 
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-                {EQUIPMENT_FILTERS.map((cat) => (
+                {equipmentFilterOptions.map((cat) => (
                   <button
                     type="button"
-                    key={cat}
-                    onClick={() => onEquipmentFilterChange(cat)}
+                    key={cat.value}
+                    onClick={() => onEquipmentFilterChange(cat.value)}
                     className={`min-h-[34px] px-3 rounded-lg text-xs font-medium shrink-0 transition-colors cursor-pointer ${
-                      equipmentFilter === cat
+                      equipmentFilter === cat.value
                         ? 'bg-brand text-white'
                         : 'bg-surface-2 text-ink-2 hover:text-ink border border-line'
                     }`}
                   >
-                    {cat}
+                    {cat.label}
                   </button>
                 ))}
               </div>
@@ -263,26 +323,40 @@ export function CreateRoutineModal({
                 </div>
               ) : (
                 filteredExercisesList.map((ex) => {
-                  const isAdded = selectedExercises.some((s) => s.exerciseId === (ex._id || ex.canonicalName));
+                  const exId = String(ex._id || ex.id || ex.canonicalName || '');
+                  const isAdded = selectedExercises.some((s) => String(s.exerciseId) === exId);
                   const exName = ex.canonicalName || ex.name || 'Exercise';
                   const equip = ex.equipmentRequired || ex.equipment || 'BARBELL';
                   const muscle = ex.primaryMuscle || ex.movementPattern || 'STRENGTH';
                   return (
                     <button
                       type="button"
-                      key={ex._id || exName}
+                      key={ex._id || ex.id || exName}
                       className={`w-full text-left p-3 flex items-center justify-between hover:bg-surface-3 transition-colors cursor-pointer text-xs ${
                         isAdded ? 'bg-surface-3/70' : ''
                       }`}
                       onClick={() => onAddExercise(ex)}
                       aria-label={`${isAdded ? 'Remove' : 'Add'} ${exName}`}
                     >
-                      <div>
-                        <div className="font-medium text-ink">{exName}</div>
+                      <div className="min-w-0 pr-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          {ex.exerciseCode && (
+                            <span className="px-1.5 py-0.5 rounded bg-surface border border-line text-[10px] font-mono text-muted shrink-0">
+                              {ex.exerciseCode}
+                            </span>
+                          )}
+                          <span className="font-medium text-ink truncate">{exName}</span>
+                        </div>
                         <div className="text-[11px] text-muted flex items-center gap-2 mt-0.5">
-                          <span>{equip}</span>
+                          <span>{equip.replaceAll('_', ' ')}</span>
                           <span>·</span>
                           <span>{muscle}</span>
+                          {ex.laterality === 'UNILATERAL' && (
+                            <>
+                              <span>·</span>
+                              <span className="text-brand-ink font-semibold">1-Side</span>
+                            </>
+                          )}
                         </div>
                       </div>
                       <span

@@ -1,40 +1,5 @@
 import React from 'react';
-
-const ROLE_LABELS = {
-  SUPER_ADMIN: 'Super Admin',
-  ADMIN: 'Admin',
-  COACH: 'Coach',
-  ORGANIZER: 'Organizer',
-  ATHLETE: 'Athlete',
-  MINOR_ATHLETE: 'Minor Athlete',
-  GUEST: 'Guest',
-};
-
-const STATUS_LABELS = {
-  ACTIVE: 'Active',
-  SUSPENDED: 'Suspended',
-  PENDING_VERIFICATION: 'Pending Verification',
-  PENDING_INVITATION: 'Pending Invitation',
-  DELETED: 'Deleted',
-  PENDING: 'Pending',
-  REVIEWED: 'Reviewed',
-  ACTION_TAKEN: 'Action Taken',
-  DISMISSED: 'Dismissed',
-  UPCOMING: 'Upcoming',
-  FINALIZING: 'Finalizing',
-  COMPLETED: 'Completed',
-  ARCHIVED: 'Archived',
-};
-
-function formatEnumLabel(value, map) {
-  if (!value) return 'Unknown';
-  if (map[value]) return map[value];
-  return String(value)
-    .toLowerCase()
-    .split('_')
-    .map((part) => (part ? part.charAt(0).toUpperCase() + part.slice(1) : ''))
-    .join(' ');
-}
+import { ROLE_LABELS, STATUS_LABELS, formatEnumLabel } from '../../constants/adminOptions';
 
 const roleStyles = {
   SUPER_ADMIN: 'bg-red-600/15 text-red-400 border-red-500/35',
@@ -53,6 +18,8 @@ const statusStyles = {
   PENDING_INVITATION: 'bg-amber-950/40 text-amber-300 border-amber-500/30',
   DELETED: 'bg-zinc-900 text-zinc-500 border-zinc-800',
   PENDING: 'bg-amber-950/40 text-amber-300 border-amber-500/30',
+  APPROVED: 'bg-emerald-950/50 text-emerald-300 border-emerald-500/35',
+  REJECTED: 'bg-red-950/50 text-red-400 border-red-500/35',
   REVIEWED: 'bg-zinc-800 text-zinc-200 border-zinc-700',
   ACTION_TAKEN: 'bg-red-950/50 text-red-400 border-red-500/35',
   DISMISSED: 'bg-zinc-900 text-zinc-500 border-zinc-800',
@@ -64,8 +31,10 @@ const statusStyles = {
 
 const statusDotColors = {
   ACTIVE: 'bg-emerald-400',
+  APPROVED: 'bg-emerald-400',
   COMPLETED: 'bg-emerald-400',
   SUSPENDED: 'bg-red-400',
+  REJECTED: 'bg-red-400',
   ACTION_TAKEN: 'bg-red-400',
   PENDING: 'bg-amber-400',
   PENDING_VERIFICATION: 'bg-amber-400',

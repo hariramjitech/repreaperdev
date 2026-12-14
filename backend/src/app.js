@@ -92,6 +92,7 @@ app.use(compression());
 // Clerk webhooks require the raw request body for Svix signature verification.
 app.use(`${config.API_PREFIX}/webhooks`, webhookRoutes);
 app.use(`${config.API_PREFIX}/media/upload`, express.json({ limit: '15mb' }));
+app.use(`${config.API_PREFIX}/exercises/requests`, express.json({ limit: '5mb' }));
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(cookieParser());

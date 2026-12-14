@@ -1,30 +1,46 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Check, Trash2 } from 'lucide-react';
 import InfoTooltip from '../../../components/shared/InfoTooltip';
+import {
+  getWeightUnitLabel,
+  isImperialUnits,
+  kgToLbs,
+  lbsToKg,
+} from '../../../utils/formatters';
 
 export function SetRow({
   set,
   setIndex,
   exerciseIndex,
+  preferredUnits = 'METRIC_KG',
   onUpdateSet,
   onToggleComplete,
   onRemoveSet,
   onStartRestTimer,
 }) {
+  const imperial = isImperialUnits(preferredUnits);
+  const unitLabel = getWeightUnitLabel(preferredUnits);
+
+  const toDisplayWeight = (kg) => (imperial ? kgToLbs(kg, 1) : Number(kg) || 0);
+  const toStoredKg = (displayVal) => (imperial ? lbsToKg(displayVal, 2) : Math.max(0, Number(displayVal) || 0));
+
   const formatNumDraft = (val, isCompleted) =>
     Number(val) === 0 && !isCompleted ? '' : String(val ?? '');
 
   const [showSteppers, setShowSteppers] = useState(false);
-  const [weightDraft, setWeightDraft] = useState(() => formatNumDraft(set.weightKg, set.isCompleted));
+  const [weightDraft, setWeightDraft] = useState(() =>
+    formatNumDraft(toDisplayWeight(set.weightKg), set.isCompleted)
+  );
   const [repsDraft, setRepsDraft] = useState(() => formatNumDraft(set.reps, set.isCompleted));
   const focusedFieldRef = useRef(null);
   const stepperHideTimeout = useRef(null);
 
   useEffect(() => {
     if (focusedFieldRef.current !== 'weight') {
-      setWeightDraft(formatNumDraft(set.weightKg, set.isCompleted));
+      const displayVal = imperial ? kgToLbs(set.weightKg, 1) : Number(set.weightKg) || 0;
+      setWeightDraft(Number(displayVal) === 0 && !set.isCompleted ? '' : String(displayVal));
     }
-  }, [set.weightKg, set.isCompleted]);
+  }, [set.weightKg, set.isCompleted, imperial]);
 
   useEffect(() => {
     if (focusedFieldRef.current !== 'reps') {
@@ -47,7 +63,7 @@ export function SetRow({
     }
     const parsed = parseFloat(raw);
     if (Number.isFinite(parsed)) {
-      onUpdateSet(exerciseIndex, setIndex, 'weightKg', Math.max(0, parsed));
+      onUpdateSet(exerciseIndex, setIndex, 'weightKg', toStoredKg(Math.max(0, parsed)));
     }
   };
 
@@ -70,10 +86,10 @@ export function SetRow({
   };
 
   const adjustWeight = (delta) => {
-    const current = Number(set.weightKg) || 0;
-    const next = Math.max(0, Math.round((current + delta) * 100) / 100);
-    setWeightDraft(formatNumDraft(next, set.isCompleted));
-    onUpdateSet(exerciseIndex, setIndex, 'weightKg', next);
+    const currentDisplay = toDisplayWeight(set.weightKg);
+    const nextDisplay = Math.max(0, Math.round((currentDisplay + delta) * 100) / 100);
+    setWeightDraft(formatNumDraft(nextDisplay, set.isCompleted));
+    onUpdateSet(exerciseIndex, setIndex, 'weightKg', toStoredKg(nextDisplay));
   };
 
   const adjustReps = (delta) => {
@@ -91,6 +107,13 @@ export function SetRow({
     onUpdateSet(exerciseIndex, setIndex, 'type', nextType);
   };
 
+  const formatPrevDisplay = (prevStr) => {
+    if (!prevStr || prevStr === '—' || !imperial) return prevStr || '—';
+    const match = prevStr.match(/([\d.]+)\s*kg\s*[×x*]\s*(\d+)/i);
+    if (!match) return prevStr;
+    return `${kgToLbs(parseFloat(match[1]), 1)}lbs × ${match[2]}`;
+  };
+
   const handleGhostClick = () => {
     if (!set.prev || set.prev === '—') return;
     const match = set.prev.match(/([\d.]+)\s*kg\s*[×x*]\s*(\d+)/i);
@@ -98,7 +121,7 @@ export function SetRow({
       const w = parseFloat(match[1]);
       const r = parseInt(match[2], 10);
       if (!isNaN(w)) {
-        setWeightDraft(formatNumDraft(w, set.isCompleted));
+        setWeightDraft(formatNumDraft(toDisplayWeight(w), set.isCompleted));
         onUpdateSet(exerciseIndex, setIndex, 'weightKg', w);
       }
       if (!isNaN(r)) {
@@ -158,7 +181,7 @@ export function SetRow({
                 : 'text-muted cursor-default'
             }`}
           >
-            {set.prev || '—'}
+            {formatPrevDisplay(set.prev)}
           </button>
         </div>
 
@@ -168,7 +191,7 @@ export function SetRow({
             inputMode="decimal"
             step="0.5"
             min="0"
-            aria-label="Weight in kilograms"
+            aria-label={`Weight in ${unitLabel}`}
             value={weightDraft}
             placeholder="0"
             onChange={handleWeightChange}
@@ -180,7 +203,7 @@ export function SetRow({
             }}
             onBlur={() => {
               focusedFieldRef.current = null;
-              setWeightDraft(formatNumDraft(set.weightKg, set.isCompleted));
+              setWeightDraft(formatNumDraft(toDisplayWeight(set.weightKg), set.isCompleted));
               stepperHideTimeout.current = setTimeout(() => setShowSteppers(false), 350);
             }}
             className="w-full h-11 px-1.5 sm:px-2 text-center text-base sm:text-lg font-bold tabular-nums rounded-lg border bg-input text-ink border-line-strong focus:border-brand focus:outline-none transition-colors"
@@ -262,7 +285,7 @@ export function SetRow({
               : 'text-muted cursor-default'
           }`}
         >
-          Prev: {set.prev || '—'}
+          Prev: {formatPrevDisplay(set.prev)}
         </button>
         <div className="inline-flex items-center gap-1 shrink-0">
           <span>RPE</span>
@@ -287,8 +310,8 @@ export function SetRow({
       {showSteppers && (
         <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-t border-line bg-surface rounded-b-lg text-xs">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-medium text-muted mr-0.5">kg:</span>
-            {[-2.5, -1.25, 1.25, 2.5, 5].map((delta) => (
+            <span className="text-xs font-medium text-muted mr-0.5">{unitLabel}:</span>
+            {(imperial ? [-5, -2.5, 2.5, 5, 10] : [-2.5, -1.25, 1.25, 2.5, 5]).map((delta) => (
               <button
                 key={delta}
                 type="button"

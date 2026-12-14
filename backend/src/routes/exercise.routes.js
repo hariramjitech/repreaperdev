@@ -32,6 +32,9 @@ const router = express.Router();
 // GET /api/v1/exercises — search, filter, paginate
 router.get('/', publicSearchLimiter, validate(queryExercisesSchema), setPublicCache(60, 300, 600), exerciseController.listExercises);
 
+// GET /api/v1/exercises/metadata — canonical taxonomies & defaults (must precede /:id)
+router.get('/metadata', publicSearchLimiter, setPublicCache(300, 1800, 3600), exerciseController.getExerciseMetadata);
+
 // GET & POST /api/v1/exercises/smart-search — AI smart search for exercises (Gemini + Heuristic)
 router.get('/smart-search', publicSearchLimiter, validate(smartSearchExercisesSchema), setPublicCache(30, 120, 300), exerciseController.smartSearchExercises);
 router.post('/smart-search', publicSearchLimiter, validate(smartSearchExercisesSchema), exerciseController.smartSearchExercises);

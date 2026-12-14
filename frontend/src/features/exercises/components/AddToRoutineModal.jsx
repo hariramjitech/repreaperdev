@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   X,
@@ -11,42 +11,10 @@ import {
 } from 'lucide-react';
 import { Button } from '../../../components/ui';
 import { routineService } from '../../../services/api';
-import { formatEnumLabel, getMuscleName } from '../../../utils/exerciseFormatters';
-
-function sanitizeScheduleForUpdate(schedule = []) {
-  return schedule.map((day, dayIdx) => {
-    const validExercises = Array.isArray(day.exercises)
-      ? day.exercises.filter((ex) => Boolean(ex?.exerciseId?._id || ex?.exerciseId))
-      : [];
-
-    return {
-      dayNumber: Math.min(7, Math.max(1, Number(day.dayNumber) || dayIdx + 1)),
-      dayName: String(day.dayName || `Day ${dayIdx + 1}`).trim().slice(0, 60) || `Day ${dayIdx + 1}`,
-      targetMuscleGroups: Array.isArray(day.targetMuscleGroups)
-        ? day.targetMuscleGroups.map((m) => getMuscleName(m)).filter(Boolean)
-        : [],
-      isRestDay: Boolean(day.isRestDay),
-      exercises: validExercises.map((ex, exIdx) => {
-        const minReps = Math.min(100, Math.max(1, Number(ex.targetRepsMin) || 8));
-        const maxReps = Math.min(100, Math.max(minReps, Number(ex.targetRepsMax) || 12));
-        return {
-          exerciseId: String(ex.exerciseId?._id || ex.exerciseId),
-          exerciseName:
-            String(ex.exerciseName || ex.canonicalName || ex.name || 'Exercise')
-              .trim()
-              .slice(0, 100) || 'Exercise',
-          orderIndex: Number.isInteger(ex.orderIndex) && ex.orderIndex >= 0 ? ex.orderIndex : exIdx,
-          targetSets: Math.min(12, Math.max(1, Number(ex.targetSets) || 3)),
-          targetRepsMin: minReps,
-          targetRepsMax: maxReps,
-          targetRpe: Math.min(10, Math.max(1, Number(ex.targetRpe) || 8)),
-          restSeconds: Math.min(600, Math.max(15, Number(ex.restSeconds) || 90)),
-          notes: String(ex.notes || '').slice(0, 300),
-        };
-      }),
-    };
-  });
-}
+import { queryClient } from '../../../lib/queryClient';
+import { queryKeys } from '../../../lib/queryKeys';
+import { formatEnumLabel } from '../../../utils/exerciseFormatters';
+import { sanitizeRoutineSchedule } from '../../workouts/utils/workoutCalculations';
 
 export function AddToRoutineModal({ exercise, isOpen, onClose }) {
   const [userRoutines, setUserRoutines] = useState([]);
@@ -67,6 +35,16 @@ export function AddToRoutineModal({ exercise, isOpen, onClose }) {
   const [submitting, setSubmitting] = useState(false);
   const [actionError, setActionError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const onCloseRef = useRef(onClose);
+  const submittingRef = useRef(submitting);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    submittingRef.current = submitting;
+  }, [submitting]);
 
   useEffect(() => {
     if (!isOpen || !exercise) return undefined;
@@ -100,16 +78,21 @@ export function AddToRoutineModal({ exercise, isOpen, onClose }) {
     }
 
     loadRoutines();
+    return () => {
+      active = false;
+    };
+  }, [isOpen, exercise]);
 
+  useEffect(() => {
+    if (!isOpen || !exercise) return undefined;
     const onKeyDown = (event) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape' && !submittingRef.current) onCloseRef.current?.();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      active = false;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [isOpen, exercise, onClose]);
+  }, [isOpen, exercise]);
 
   const selectedRoutine = useMemo(
     () => userRoutines.find((r) => r._id === selectedRoutineId) || null,
@@ -125,18 +108,34 @@ export function AddToRoutineModal({ exercise, isOpen, onClose }) {
 
   if (!isOpen || !exercise) return null;
 
+  const exerciseIdStr = String(exercise._id || exercise.id || '');
   const exerciseName = exercise.canonicalName || exercise.name || 'Exercise';
   const equipLabel = formatEnumLabel(
     exercise.equipmentRequired || exercise.equipment || '',
     'Bodyweight'
   );
 
+  const invalidateRoutineCaches = (savedRoutine) => {
+    if (savedRoutine?._id) {
+      queryClient.setQueryData(queryKeys.routines.list(), (prev) => {
+        if (!Array.isArray(prev)) return prev;
+        const exists = prev.some((r) => String(r._id) === String(savedRoutine._id));
+        return exists
+          ? prev.map((r) => (String(r._id) === String(savedRoutine._id) ? savedRoutine : r))
+          : [savedRoutine, ...prev];
+      });
+    }
+    queryClient.invalidateQueries({ queryKey: queryKeys.routines.all });
+    queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
+    queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() });
+  };
+
   const buildExerciseEntry = (orderIndex = 0) => {
     const sets = Math.min(12, Math.max(1, Number(targetSets) || 3));
     const minReps = Math.min(100, Math.max(1, Number(targetRepsMin) || 8));
     const maxReps = Math.min(100, Math.max(minReps, Number(targetRepsMax) || 12));
     return {
-      exerciseId: String(exercise._id),
+      exerciseId: exerciseIdStr,
       exerciseName: String(exerciseName).trim().slice(0, 100) || 'Exercise',
       orderIndex,
       targetSets: sets,
@@ -151,6 +150,10 @@ export function AddToRoutineModal({ exercise, isOpen, onClose }) {
   const handleAddToSelectedRoutine = async (e) => {
     e.preventDefault();
     if (!selectedRoutine || submitting) return;
+    if (!exerciseIdStr) {
+      setActionError('This exercise is missing its database ID.');
+      return;
+    }
 
     setSubmitting(true);
     setActionError('');
@@ -159,16 +162,19 @@ export function AddToRoutineModal({ exercise, isOpen, onClose }) {
     try {
       const baseSchedule =
         Array.isArray(selectedRoutine.schedule) && selectedRoutine.schedule.length > 0
-          ? sanitizeScheduleForUpdate(selectedRoutine.schedule)
-          : sanitizeScheduleForUpdate([
-              {
-                dayNumber: 1,
-                dayName: selectedRoutine.name || 'Day 1',
-                targetMuscleGroups: [],
-                isRestDay: false,
-                exercises: selectedRoutine.exercises || [],
-              },
-            ]);
+          ? sanitizeRoutineSchedule(selectedRoutine.schedule, selectedRoutine.name || 'Day 1')
+          : sanitizeRoutineSchedule(
+              [
+                {
+                  dayNumber: 1,
+                  dayName: selectedRoutine.name || 'Day 1',
+                  targetMuscleGroups: [],
+                  isRestDay: false,
+                  exercises: selectedRoutine.exercises || [],
+                },
+              ],
+              selectedRoutine.name || 'Day 1'
+            );
 
       let targetDayIdx = baseSchedule.findIndex((d) => d.dayNumber === Number(selectedDayNumber));
       if (targetDayIdx < 0) targetDayIdx = baseSchedule.findIndex((d) => !d.isRestDay);
@@ -185,10 +191,11 @@ export function AddToRoutineModal({ exercise, isOpen, onClose }) {
       );
 
       const res = await routineService.update(selectedRoutine._id, { schedule: nextSchedule });
-      const updated = res?.data?.routine || res?.routine;
+      const updated = res?.data?.routine || res?.routine || res?.data;
       if (updated) {
         setUserRoutines((prev) => prev.map((r) => (r._id === updated._id ? updated : r)));
       }
+      invalidateRoutineCaches(updated);
       setSuccessMessage(
         `Added "${exerciseName}" to "${selectedRoutine.name}" (${targetDay.dayName}).`
       );
@@ -227,12 +234,13 @@ export function AddToRoutineModal({ exercise, isOpen, onClose }) {
           },
         ],
       });
-      const created = res?.data?.routine || res?.routine;
+      const created = res?.data?.routine || res?.routine || res?.data;
       if (created) {
         setUserRoutines((prev) => [created, ...prev]);
         setSelectedRoutineId(created._id);
         setSelectedDayNumber(1);
       }
+      invalidateRoutineCaches(created);
       setNewName('');
       setNewDescription('');
       setMode('SELECT');
@@ -421,7 +429,19 @@ export function AddToRoutineModal({ exercise, isOpen, onClose }) {
                           <Dumbbell className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
-                          <div className="text-sm font-semibold truncate">{r.name}</div>
+                          <div className="text-sm font-semibold truncate flex items-center gap-1.5">
+                            <span className="truncate">{r.name}</span>
+                            {Array.isArray(r.schedule) &&
+                              r.schedule.some((d) =>
+                                (d.exercises || []).some(
+                                  (ex) => String(ex.exerciseId?._id || ex.exerciseId || '') === exerciseIdStr
+                                )
+                              ) && (
+                                <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-surface border border-line text-muted shrink-0">
+                                  In routine
+                                </span>
+                              )}
+                          </div>
                           <div className="text-[11px] text-muted mt-0.5 tabular-nums">
                             {exerciseCount} {exerciseCount === 1 ? 'exercise' : 'exercises'}
                           </div>

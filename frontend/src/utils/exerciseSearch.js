@@ -146,6 +146,7 @@ export const EXERCISE_SEARCH_SYNONYMS = {
  */
 export function scoreExercise(exercise, query) {
   if (!query || !query.trim()) return 100;
+  if (!exercise) return 0;
 
   const rawTerms = query.trim().toLowerCase().split(/[\s,+/&]+/);
   // Filter out stop words unless all words are stop words
@@ -154,6 +155,7 @@ export function scoreExercise(exercise, query) {
 
   if (activeTerms.length === 0) return 100;
 
+  const exerciseCode = (exercise.exerciseCode || '').trim().toLowerCase();
   const exName = (exercise.canonicalName || exercise.name || '').toLowerCase();
   const aliases = (Array.isArray(exercise.aliases) ? exercise.aliases : []).map((a) =>
     String(a).toLowerCase()
@@ -174,6 +176,16 @@ export function scoreExercise(exercise, query) {
   for (const term of activeTerms) {
     const candidates = [term, ...(EXERCISE_SEARCH_SYNONYMS[term] || [])];
     let termScore = 0;
+
+    if (exerciseCode) {
+      if (exerciseCode === term) {
+        termScore = Math.max(termScore, 120);
+      } else if (exerciseCode.startsWith(term)) {
+        termScore = Math.max(termScore, 95);
+      } else if (exerciseCode.includes(term)) {
+        termScore = Math.max(termScore, 80);
+      }
+    }
 
     for (const cand of candidates) {
       if (!cand) continue;

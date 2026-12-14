@@ -1,4 +1,12 @@
 const mongoose = require('mongoose');
+const { EquipmentTypes, SkillLevels } = require('./exercise.model');
+
+const PrimaryGoals = ['STRENGTH', 'HYPERTROPHY', 'ENDURANCE', 'HEALTH'];
+const PreferredUnits = ['METRIC_KG', 'IMPERIAL_LBS'];
+const PrivacyVisibilities = ['PUBLIC', 'FRIENDS_ONLY', 'PRIVATE'];
+const Genders = ['MALE', 'FEMALE', 'OTHER', 'PREFER_NOT_TO_SAY', ''];
+const ActivityLevels = ['SEDENTARY', 'LIGHT', 'MODERATE', 'VERY_ACTIVE', 'EXTREME', ''];
+const ProfileRoles = ['ATHLETE', 'COACH'];
 
 const ProfileSchema = new mongoose.Schema(
   {
@@ -57,7 +65,7 @@ const ProfileSchema = new mongoose.Schema(
     },
     gender: {
       type: String,
-      enum: ['MALE', 'FEMALE', 'OTHER', 'PREFER_NOT_TO_SAY', ''],
+      enum: Genders,
       default: '',
     },
     age: {
@@ -77,7 +85,7 @@ const ProfileSchema = new mongoose.Schema(
     },
     activityLevel: {
       type: String,
-      enum: ['SEDENTARY', 'LIGHT', 'MODERATE', 'VERY_ACTIVE', 'EXTREME', ''],
+      enum: ActivityLevels,
       default: 'MODERATE',
     },
     dietaryPreference: {
@@ -142,27 +150,17 @@ const ProfileSchema = new mongoose.Schema(
     },
     experienceLevel: {
       type: String,
-      enum: ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'],
+      enum: SkillLevels,
       default: 'BEGINNER',
     },
     primaryGoal: {
       type: String,
-      enum: ['STRENGTH', 'HYPERTROPHY', 'ENDURANCE', 'HEALTH'],
+      enum: PrimaryGoals,
       default: 'STRENGTH',
     },
     equipmentAccess: {
       type: [String],
-      enum: [
-        'BODYWEIGHT',
-        'DUMBBELLS',
-        'BARBELL',
-        'KETTLEBELL',
-        'CABLES',
-        'MACHINES',
-        'RESISTANCE_BANDS',
-        'PULL_UP_BAR',
-        'FULL_GYM',
-      ],
+      enum: EquipmentTypes,
       default: ['BODYWEIGHT', 'BARBELL', 'DUMBBELLS'],
     },
     trainingDaysPerWeek: {
@@ -173,12 +171,12 @@ const ProfileSchema = new mongoose.Schema(
     },
     preferredUnits: {
       type: String,
-      enum: ['METRIC_KG', 'IMPERIAL_LBS'],
+      enum: PreferredUnits,
       default: 'METRIC_KG',
     },
     privacyVisibility: {
       type: String,
-      enum: ['PUBLIC', 'FRIENDS_ONLY', 'PRIVATE'],
+      enum: PrivacyVisibilities,
       default: 'PRIVATE',
     },
     reaperRank: {
@@ -191,6 +189,21 @@ const ProfileSchema = new mongoose.Schema(
       min: 1,
     },
     totalXp: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    totalWorkouts: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    totalReps: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    totalVolumeKg: {
       type: Number,
       default: 0,
       min: 0,
@@ -267,4 +280,10 @@ const ProfileModel = mongoose.models.Profile || mongoose.model('Profile', Profil
 
 module.exports = {
   ProfileModel,
+  PrimaryGoals,
+  PreferredUnits,
+  PrivacyVisibilities,
+  Genders,
+  ActivityLevels,
+  ProfileRoles,
 };

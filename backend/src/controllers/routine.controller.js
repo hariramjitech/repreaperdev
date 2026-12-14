@@ -8,7 +8,8 @@ const routineService = require('../services/routine.service');
  * @access  Private
  */
 const getUserRoutines = asyncHandler(async (req, res) => {
-  const routines = await routineService.getUserRoutines(req.user._id);
+  res.set('Cache-Control', 'no-store');
+  const routines = await routineService.getUserRoutines(req.user._id, req.query);
   return ApiResponse.success(res, { routines }, 'Routines retrieved successfully');
 });
 
@@ -18,6 +19,7 @@ const getUserRoutines = asyncHandler(async (req, res) => {
  * @access  Private
  */
 const getRoutineById = asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
   const { id } = req.params;
   const routine = await routineService.getRoutineById(id, req.user._id);
   return ApiResponse.success(res, { routine }, 'Routine retrieved successfully');
@@ -101,12 +103,60 @@ const archiveAdminTemplate = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, result, 'Routine template archived successfully');
 });
 
+const toggleRoutineActive = asyncHandler(async (req, res) => {
+  const { id } = req.validated?.params || req.params;
+  const { isActive } = req.validated?.body || req.body || {};
+  const routine = await routineService.toggleRoutineActive(id, req.user._id, isActive);
+  return ApiResponse.success(res, { routine }, 'Routine active state updated');
+});
+
+const addExerciseToRoutine = asyncHandler(async (req, res) => {
+  const { id } = req.validated?.params || req.params;
+  const data = req.validated?.body || req.body;
+  const routine = await routineService.addExerciseToRoutine(id, req.user._id, data);
+  return ApiResponse.success(res, { routine }, 'Exercise added to routine');
+});
+
+const removeExerciseFromRoutine = asyncHandler(async (req, res) => {
+  const { id, exerciseId } = req.validated?.params || req.params;
+  const { dayNumber } = req.validated?.query || req.query || {};
+  const routine = await routineService.removeExerciseFromRoutine(id, req.user._id, exerciseId, dayNumber);
+  return ApiResponse.success(res, { routine }, 'Exercise removed from routine');
+});
+
+const reorderRoutineExercises = asyncHandler(async (req, res) => {
+  const { id } = req.validated?.params || req.params;
+  const data = req.validated?.body || req.body;
+  const routine = await routineService.reorderRoutineExercises(id, req.user._id, data);
+  return ApiResponse.success(res, { routine }, 'Routine exercises reordered');
+});
+
+const createRoutineFromWorkout = asyncHandler(async (req, res) => {
+  const { workoutId } = req.validated?.params || req.params;
+  const data = req.validated?.body || req.body || {};
+  const routine = await routineService.createRoutineFromWorkout(req.user._id, workoutId, data);
+  return ApiResponse.created(res, { routine }, 'Routine created from workout successfully');
+});
+
+const updateRoutineFromWorkout = asyncHandler(async (req, res) => {
+  const { id, workoutId } = req.validated?.params || req.params;
+  const data = req.validated?.body || req.body || {};
+  const routine = await routineService.updateRoutineFromWorkout(id, req.user._id, workoutId, data);
+  return ApiResponse.success(res, { routine }, 'Routine updated from workout successfully');
+});
+
 module.exports = {
   getUserRoutines,
   getRoutineById,
   createRoutine,
   updateRoutine,
   deleteRoutine,
+  toggleRoutineActive,
+  addExerciseToRoutine,
+  removeExerciseFromRoutine,
+  reorderRoutineExercises,
+  createRoutineFromWorkout,
+  updateRoutineFromWorkout,
   generateRoutine,
   previewRoutine,
   listAdminTemplates,

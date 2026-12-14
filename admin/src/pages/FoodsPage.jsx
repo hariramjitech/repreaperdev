@@ -1,4 +1,4 @@
- import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Utensils,
   Search,
@@ -7,24 +7,15 @@ import {
   Edit2,
   RefreshCw,
   Flame,
-  Check,
   X,
 } from 'lucide-react';
 import { adminApi } from '../services/api';
 import { Modal } from '../components/ui/Modal';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
-
-const FOOD_CATEGORIES = [
-  { label: 'All Foods', value: '' },
-  { label: 'Protein', value: 'PROTEIN' },
-  { label: 'Carbs', value: 'CARBS' },
-  { label: 'Fats', value: 'FATS' },
-  { label: 'Dairy', value: 'DAIRY' },
-  { label: 'Fruit', value: 'FRUIT' },
-  { label: 'Vegetable', value: 'VEGETABLE' },
-  { label: 'Meals', value: 'MEALS' },
-  { label: 'Drinks', value: 'DRINKS' },
-];
+import { PageHeader } from '../components/ui/PageHeader';
+import { Toast } from '../components/ui/Toast';
+import { useToast } from '../hooks/useToast';
+import { FOOD_CATEGORIES } from '../constants/adminOptions';
 
 const DEFAULT_FORM = {
   name: '',
@@ -45,19 +36,13 @@ export const FoodsPage = () => {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(null);
-  const [toast, setToast] = useState(null);
+  const { toast, showToast, dismissToast } = useToast();
 
-  // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
   const [modalError, setModalError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState(DEFAULT_FORM);
-
-  const showToast = (msg) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 3500);
-  };
 
   const searchRef = useRef('');
   const debounceRef = useRef(null);
@@ -80,8 +65,7 @@ export const FoodsPage = () => {
       setFoods(list);
     } catch (err) {
       if (reqId !== requestCounterRef.current) return;
-      console.error('[FoodsPage] Fetch error:', err);
-      setFetchError('Failed to load nutrition foods. Please check your network connection and try again.');
+      setFetchError(err?.message || 'Failed to load nutrition foods. Check your connection and try again.');
       setFoods([]);
     } finally {
       if (reqId === requestCounterRef.current) setLoading(false);
@@ -168,7 +152,7 @@ export const FoodsPage = () => {
 
       if (editingItem) {
         await adminApi.updateFood(editingItem._id, payload);
-        showToast(`Updated "${payload.name}" successfully`);
+        showToast(`Updated "${payload.name}"`);
       } else {
         await adminApi.createFood(payload);
         showToast(`Added "${payload.name}" to nutrition catalog`);
@@ -214,61 +198,42 @@ export const FoodsPage = () => {
     return true;
   });
 
+  const hasActiveFilters = Boolean(search || selectedCategory || statusFilter !== 'ALL');
+
   return (
     <div className="space-y-6">
-      {/* Toast */}
-      {toast && (
-        <div className="fixed bottom-20 lg:bottom-6 right-6 z-50 bg-zinc-900 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold flex items-center gap-2 border border-zinc-700 animate-fade">
-          <Check className="w-4 h-4 text-red-500" />
-          <span>{toast}</span>
-        </div>
-      )}
+      <Toast toast={toast} onDismiss={dismissToast} />
 
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-800">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <Utensils className="w-4 h-4 text-red-500" />
-            <span className="text-[10px] font-mono font-bold tracking-widest text-red-500 uppercase">
-              Catalogue Management
-            </span>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-xl sm:text-2xl font-display font-bold text-white tracking-tight">
-              Nutrition Foods Catalog
-            </h1>
-            {visibleFoods.length > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-zinc-900 text-zinc-300 border border-zinc-700">
-                {visibleFoods.length} Food {visibleFoods.length === 1 ? 'Item' : 'Items'}
-              </span>
-            )}
-          </div>
-          <p className="text-xs text-zinc-400 mt-0.5">
-            Manage foods, portion servings, calories, and macronutrient targets for athlete nutrition plans.
-          </p>
-        </div>
+      <PageHeader
+        eyebrow="Catalogue management"
+        icon={Utensils}
+        title="Nutrition Foods Catalog"
+        count={visibleFoods.length}
+        countLabel={visibleFoods.length === 1 ? 'Item' : 'Items'}
+        description="Manage foods, portion servings, calories, and macronutrient targets for athlete nutrition plans."
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => fetchFoods()}
+              disabled={loading}
+              className="flex h-9 items-center gap-1.5 px-3 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-red-500' : ''}`} />
+              <span>Refresh</span>
+            </button>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => fetchFoods()}
-            disabled={loading}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-red-500' : ''}`} />
-            <span>Refresh</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition-all shadow-md shadow-red-600/20 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add Food Item</span>
-          </button>
-        </div>
-      </div>
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="flex h-9 items-center gap-1.5 px-4 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-bold transition-all shadow-md shadow-red-600/20 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add Food Item</span>
+            </button>
+          </>
+        }
+      />
 
       {/* Search & Category Filter Pills */}
       <div className="space-y-3">
@@ -306,7 +271,7 @@ export const FoodsPage = () => {
               <option value="DRAFT">Drafts Only</option>
             </select>
 
-            {(search || selectedCategory || statusFilter !== 'ALL') && (
+            {hasActiveFilters && (
               <button
                 type="button"
                 onClick={resetFilters}
@@ -319,10 +284,21 @@ export const FoodsPage = () => {
         </div>
 
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <button
+            type="button"
+            onClick={() => setSelectedCategory('')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+              selectedCategory === ''
+                ? 'bg-zinc-800 text-white border border-zinc-700'
+                : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/60 border border-transparent'
+            }`}
+          >
+            All Foods
+          </button>
           {FOOD_CATEGORIES.map((cat) => (
             <button
               type="button"
-              key={cat.label}
+              key={cat.value}
               onClick={() => setSelectedCategory(cat.value)}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                 selectedCategory === cat.value
@@ -362,7 +338,7 @@ export const FoodsPage = () => {
                 ? `No foods found matching "${search.trim()}".`
                 : 'No foods found for the selected filters.'}
             </div>
-            {(search || selectedCategory || statusFilter !== 'ALL') && (
+            {hasActiveFilters && (
               <button
                 type="button"
                 onClick={resetFilters}
@@ -407,8 +383,7 @@ export const FoodsPage = () => {
                   Portion: <span className="text-zinc-200">{food.portion || '1 serving'}</span>
                 </div>
 
-                {/* Macro breakdown pills */}
-                <div className="grid grid-cols-4 gap-1.5 mt-3 pt-3 border-t border-zinc-800/60 text-center font-mono text-[11px]">
+                <div className="grid grid-cols-4 gap-1.5 mt-3 pt-3 border-t border-zinc-800/60 text-center font-mono text-[11px] tabular-nums">
                   <div className="bg-zinc-900/80 rounded-lg p-1.5 border border-zinc-800">
                     <div className="text-[9px] text-zinc-400 uppercase flex items-center justify-center gap-0.5">
                       <Flame className="w-2.5 h-2.5 text-red-400" /> CAL
@@ -430,13 +405,12 @@ export const FoodsPage = () => {
                 </div>
               </div>
 
-              {/* Action buttons */}
               <div className="mt-3 pt-3 border-t border-zinc-800/60 flex items-center justify-between text-xs">
-                <span className="text-[10px] text-zinc-500 font-mono">
+                <span className="text-[10px] text-zinc-500 font-mono truncate max-w-[160px]">
                   {food.slug || food._id?.slice(-6)}
                 </span>
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 opacity-80 group-hover:opacity-100 transition-opacity">
                   <button
                     type="button"
                     onClick={() => openEditModal(food)}
@@ -464,8 +438,7 @@ export const FoodsPage = () => {
         )}
       </div>
 
-      {/* Footer Info */}
-      <div className="py-3 px-4 bg-obsidian-panel rounded-xl border border-zinc-800/80 flex items-center justify-between text-xs text-zinc-400">
+      <div className="py-3 px-4 bg-obsidian-panel rounded-xl border border-zinc-800/80 flex items-center justify-between text-xs text-zinc-400 tabular-nums">
         <div>
           Showing {visibleFoods.length}
           {statusFilter !== 'ALL' ? ` of ${foods.length}` : ''} catalogued food{' '}
@@ -473,7 +446,6 @@ export const FoodsPage = () => {
         </div>
       </div>
 
-      {/* Add / Edit Food Modal */}
       {isModalOpen && (
         <Modal
           isOpen={isModalOpen}
@@ -519,19 +491,15 @@ export const FoodsPage = () => {
                   onChange={(e) => setForm({ ...form, category: e.target.value })}
                   className="w-full px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-white focus:outline-none focus:border-red-500 font-mono"
                 >
-                  <option value="PROTEIN">PROTEIN</option>
-                  <option value="CARBS">CARBS</option>
-                  <option value="FATS">FATS</option>
-                  <option value="DAIRY">DAIRY</option>
-                  <option value="FRUIT">FRUIT</option>
-                  <option value="VEGETABLE">VEGETABLE</option>
-                  <option value="MEALS">MEALS</option>
-                  <option value="DRINKS">DRINKS</option>
+                  {FOOD_CATEGORIES.map((cat) => (
+                    <option key={cat.value} value={cat.value}>
+                      {cat.label}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
 
-            {/* Nutrition Macros */}
             <div className="p-3 bg-zinc-900/60 rounded-xl border border-zinc-800 space-y-3">
               <span className="text-[11px] font-mono font-bold text-zinc-400 uppercase tracking-wider block">
                 Macro Breakdown per Serving
@@ -625,7 +593,7 @@ export const FoodsPage = () => {
                     onChange={(e) => setForm({ ...form, isPublished: e.target.checked })}
                     className="w-4 h-4 accent-red-600 rounded bg-zinc-900 border-zinc-700"
                   />
-                  <span className="text-zinc-300 font-medium">Publish to Athlete Codex</span>
+                  <span className="text-zinc-300 font-medium">Publish to Athlete Library</span>
                 </label>
               </div>
             </div>

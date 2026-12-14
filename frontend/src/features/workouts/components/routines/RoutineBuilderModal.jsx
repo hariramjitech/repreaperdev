@@ -1,17 +1,7 @@
 import React from 'react';
 import { X } from 'lucide-react';
-
-const ROUTINE_EQUIPMENT_OPTIONS = [
-  ['BODYWEIGHT', 'Bodyweight'],
-  ['DUMBBELLS', 'Dumbbells'],
-  ['BARBELL', 'Barbell'],
-  ['KETTLEBELL', 'Kettlebell'],
-  ['CABLES', 'Cables'],
-  ['MACHINES', 'Machines'],
-  ['RESISTANCE_BANDS', 'Resistance bands'],
-  ['PULL_UP_BAR', 'Pull-up bar'],
-  ['FULL_GYM', 'Full gym'],
-];
+import { useExerciseMetadata } from '../../../exercises/hooks/useExerciseMetadata';
+import { resolveMetadataLabel } from '../../../../utils/exerciseMetadata';
 
 export function RoutineBuilderModal({
   isOpen,
@@ -24,6 +14,14 @@ export function RoutineBuilderModal({
   onClose,
   onGenerate,
 }) {
+  const { equipmentTypes } = useExerciseMetadata({ enabled: isOpen });
+  const equipmentOptions = equipmentTypes.length > 0
+    ? equipmentTypes
+    : (preferences.equipment || []).map((value) => ({
+        value,
+        label: resolveMetadataLabel([], value),
+      }));
+
   if (!isOpen) return null;
 
   const maxDays =
@@ -129,7 +127,7 @@ export function RoutineBuilderModal({
               Equipment
             </legend>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {ROUTINE_EQUIPMENT_OPTIONS.map(([value, label]) => {
+              {equipmentOptions.map(({ value, label }) => {
                 const selected = preferences.equipment.includes(value);
                 return (
                   <button

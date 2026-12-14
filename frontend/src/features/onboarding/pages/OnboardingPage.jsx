@@ -2,6 +2,8 @@ import React, { useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuthContext } from '../../auth/context/useAuthContext';
 import { profileService, routineService } from '../../../services/api';
+import { useExerciseMetadata } from '../../exercises/hooks/useExerciseMetadata';
+import { resolveMetadataLabel } from '../../../utils/exerciseMetadata';
 import {
   Flame,
   Dumbbell,
@@ -61,19 +63,10 @@ const EXPERIENCE_LEVELS = [
   },
 ];
 
-const EQUIPMENT_OPTIONS = [
-  { id: 'BODYWEIGHT', label: 'Bodyweight / Calisthenics' },
-  { id: 'DUMBBELLS', label: 'Dumbbells' },
-  { id: 'BARBELL', label: 'Barbell & Plates' },
-  { id: 'CABLES', label: 'Cable Station' },
-  { id: 'MACHINES', label: 'Gym Machines' },
-  { id: 'PULL_UP_BAR', label: 'Pull-up Bar' },
-  { id: 'FULL_GYM', label: 'Full Commercial Gym' },
-];
-
 export const OnboardingPage = () => {
   const { profile, refetchProfile } = useAuthContext();
   const navigate = useNavigate();
+  const { equipmentTypes } = useExerciseMetadata();
 
   const [step, setStep] = useState(1);
   const totalSteps = 4;
@@ -157,6 +150,13 @@ export const OnboardingPage = () => {
       setIsSubmitting(false);
     }
   };
+
+  const equipmentOptions = equipmentTypes.length > 0
+    ? equipmentTypes
+    : formData.equipmentAccess.map((value) => ({
+        value,
+        label: resolveMetadataLabel([], value),
+      }));
 
   if (profile?.isOnboardingCompleted) {
     return <Navigate to="/dashboard" replace />;
@@ -272,13 +272,13 @@ export const OnboardingPage = () => {
                 </p>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {EQUIPMENT_OPTIONS.map((item) => {
-                  const isChecked = formData.equipmentAccess.includes(item.id);
+                {equipmentOptions.map((item) => {
+                  const isChecked = formData.equipmentAccess.includes(item.value);
                   return (
                     <button
-                      key={item.id}
+                      key={item.value}
                       type="button"
-                      onClick={() => toggleEquipment(item.id)}
+                      onClick={() => toggleEquipment(item.value)}
                       className={`min-h-[46px] p-3.5 rounded-xl border text-left text-xs sm:text-sm font-medium transition-colors flex items-center justify-between cursor-pointer ${
                         isChecked
                           ? 'border-brand bg-surface-2 text-ink'

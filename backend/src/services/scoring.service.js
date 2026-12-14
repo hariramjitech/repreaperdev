@@ -7,6 +7,8 @@
  *   - RELATIVE_STRENGTH (DOTS formula based on bodyweight)
  */
 
+const { resolveSidesMultiplier } = require('./workout/workoutSession.helper');
+
 /**
  * Calculates DOTS coefficient for relative strength comparison.
  * Standard formula for male/female powerlifting benchmarking.
@@ -59,7 +61,10 @@ function calculateSubmissionScore({
     case 'VOLUME_LOAD': {
       let totalTonnage = 0;
       for (const set of eligibleSets) {
-        totalTonnage += (set.weightKg || 0) * (set.repsCompleted || 0);
+        const w = Math.max(0, Number(set.weightKg) || 0);
+        const r = Math.max(0, Number(set.repsCompleted ?? set.reps) || 0);
+        const sides = resolveSidesMultiplier(set);
+        totalTonnage += w * r * sides;
       }
       return Math.round(totalTonnage);
     }
@@ -67,7 +72,9 @@ function calculateSubmissionScore({
     case 'TOTAL_REPS': {
       let totalReps = 0;
       for (const set of eligibleSets) {
-        totalReps += set.repsCompleted || 0;
+        const r = Math.max(0, Number(set.repsCompleted ?? set.reps) || 0);
+        const sides = resolveSidesMultiplier(set);
+        totalReps += r * sides;
       }
       return totalReps;
     }

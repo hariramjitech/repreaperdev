@@ -10,6 +10,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { adminApi } from '../services/api';
+import { PageHeader } from '../components/ui/PageHeader';
 
 export const OverviewPage = () => {
   const [stats, setStats] = useState(null);
@@ -58,18 +59,11 @@ export const OverviewPage = () => {
 
   return (
     <div className="space-y-7">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-zinc-600">
-            <span className="h-px w-5 bg-red-600" />
-            Operations overview
-          </div>
-          <h1 className="text-2xl font-display font-bold tracking-tight text-white sm:text-[30px]">Platform Overview</h1>
-          <p className="mt-1.5 text-sm text-zinc-500">
-            Manage athletes, catalogs, competitions, and moderation from one console.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
+      <PageHeader
+        eyebrow="Operations overview"
+        title="Platform Overview"
+        description="Manage athletes, catalogs, competitions, and moderation from one console."
+        actions={
           <button
             type="button"
             onClick={() => {
@@ -77,13 +71,13 @@ export const OverviewPage = () => {
               fetchOverview();
             }}
             disabled={loading || refreshing}
-            className="flex h-9 items-center gap-2 rounded-lg border border-white/[0.08] bg-white/[0.025] px-3 text-xs font-semibold text-zinc-300 transition hover:border-white/[0.14] hover:bg-white/[0.05] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+            className="flex h-9 items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900 px-3 text-xs font-semibold text-zinc-300 transition hover:border-zinc-700 hover:bg-zinc-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading || refreshing ? 'animate-spin text-red-500' : ''}`} />
-            {loading || refreshing ? 'Refreshing...' : 'Refresh'}
+            <span>{loading || refreshing ? 'Refreshing...' : 'Refresh'}</span>
           </button>
-        </div>
-      </div>
+        }
+      />
 
       {loadError && (
         <div className="rounded-xl border border-red-500/30 bg-red-950/30 px-4 py-3 text-sm text-red-200" role="alert">
@@ -91,9 +85,7 @@ export const OverviewPage = () => {
         </div>
       )}
 
-      {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Users */}
         <Link
           to="/users"
           className="p-5 rounded-xl bg-obsidian-panel border border-zinc-800/90 hover:border-zinc-700 transition-all group"
@@ -102,18 +94,17 @@ export const OverviewPage = () => {
             <span>Registered Athletes</span>
             <Users className="w-4 h-4 text-red-400 group-hover:scale-110 transition-transform" />
           </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-white">
-            {stats?.totalUsers ?? '—'}
+          <div className="text-2xl sm:text-3xl font-extrabold text-white tabular-nums">
+            {stats?.totalUsers?.toLocaleString() ?? '—'}
           </div>
           <div className="text-[11px] text-zinc-500 mt-2 flex items-center justify-between">
-            <span>{stats ? `${stats.totalUsers} total users` : 'Metrics unavailable'}</span>
+            <span>{stats ? `${stats.totalUsers.toLocaleString()} total users` : 'Metrics unavailable'}</span>
             <span className="text-zinc-400 group-hover:text-white flex items-center gap-0.5">
               View <ArrowRight className="w-3 h-3" />
             </span>
           </div>
         </Link>
 
-        {/* Exercises */}
         <Link
           to="/exercises"
           className="p-5 rounded-xl bg-obsidian-panel border border-zinc-800/90 hover:border-zinc-700 transition-all group"
@@ -122,8 +113,8 @@ export const OverviewPage = () => {
             <span>Exercise Catalog</span>
             <Dumbbell className="w-4 h-4 text-zinc-300 group-hover:scale-110 transition-transform" />
           </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-white">
-            {exercisesCount ?? '—'}
+          <div className="text-2xl sm:text-3xl font-extrabold text-white tabular-nums">
+            {exercisesCount?.toLocaleString() ?? '—'}
           </div>
           <div className="text-[11px] text-zinc-500 mt-2 flex items-center justify-between">
             <span>Cataloged exercises</span>
@@ -133,21 +124,19 @@ export const OverviewPage = () => {
           </div>
         </Link>
 
-        {/* Gross Tonnage */}
         <div className="p-5 rounded-xl bg-obsidian-panel border border-zinc-800/90">
           <div className="flex items-center justify-between text-xs text-zinc-400 mb-2">
             <span>Gross Tonnage Lifted</span>
             <Weight className="w-4 h-4 text-zinc-300" />
           </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-white">
+          <div className="text-2xl sm:text-3xl font-extrabold text-white tabular-nums">
             {stats ? `${grossTonnageTons} T` : '—'}
           </div>
-          <div className="text-[11px] text-zinc-500 mt-2">
+          <div className="text-[11px] text-zinc-500 mt-2 tabular-nums">
             {stats ? `${(stats.totalTonnageLiftedKg || 0).toLocaleString()} kg total volume` : 'Metrics unavailable'}
           </div>
         </div>
 
-        {/* Competitions */}
         <Link
           to="/arena"
           className="p-5 rounded-xl bg-obsidian-panel border border-zinc-800/90 hover:border-zinc-700 transition-all group"
@@ -156,8 +145,8 @@ export const OverviewPage = () => {
             <span>Competitions</span>
             <Swords className="w-4 h-4 text-red-500 group-hover:scale-110 transition-transform" />
           </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-white">
-            {stats?.totalCompetitions ?? '—'}
+          <div className="text-2xl sm:text-3xl font-extrabold text-white tabular-nums">
+            {stats?.totalCompetitions?.toLocaleString() ?? '—'}
           </div>
           <div className="text-[11px] text-zinc-500 mt-2 flex items-center justify-between">
             <span>Managed events</span>
@@ -168,9 +157,8 @@ export const OverviewPage = () => {
         </Link>
       </div>
 
-      {/* Fast Operational Shortcuts */}
       <div className="p-6 rounded-2xl bg-obsidian-panel border border-zinc-800/90 space-y-4">
-        <h2 className="text-sm font-bold text-white tracking-wide">
+        <h2 className="text-xs font-mono font-semibold uppercase tracking-[0.14em] text-zinc-400">
           Quick Actions
         </h2>
 

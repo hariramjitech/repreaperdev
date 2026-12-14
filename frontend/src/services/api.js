@@ -301,6 +301,7 @@ export const profileService = {
 };
 
 export const exerciseService = {
+  getMetadata: () => apiClient.get('/exercises/metadata'),
   list: (params = {}) => apiClient.get('/exercises', { params }),
   smartSearch: (query, limit = 15) =>
     apiClient.get('/exercises/smart-search', { params: { q: query, limit } }),
@@ -321,6 +322,17 @@ export const routineService = {
   create: (data) => apiClient.post('/routines', data),
   update: (id, data) => apiClient.put(`/routines/${id}`, data),
   delete: (id) => apiClient.delete(`/routines/${id}`),
+  createFromWorkout: (workoutId, data = {}) => apiClient.post(`/routines/from-workout/${workoutId}`, data),
+  updateFromWorkout: (routineId, workoutId, data = {}) =>
+    apiClient.put(`/routines/${routineId}/from-workout/${workoutId}`, data),
+  toggleActive: (id, isActive) =>
+    apiClient.patch(`/routines/${id}/toggle-active`, isActive !== undefined ? { isActive } : {}),
+  addExercise: (id, data) => apiClient.post(`/routines/${id}/exercises`, data),
+  removeExercise: (id, exerciseId, dayNumber) =>
+    apiClient.delete(`/routines/${id}/exercises/${exerciseId}`, {
+      params: dayNumber ? { dayNumber } : undefined,
+    }),
+  reorderExercises: (id, data) => apiClient.patch(`/routines/${id}/exercises/reorder`, data),
   generate: (overrides = {}) => apiClient.post('/routines/generate', overrides),
   generateAi: (overrides = {}) => apiClient.post('/routines/preview', overrides),
   preview: (overrides = {}) => apiClient.post('/routines/preview', overrides),

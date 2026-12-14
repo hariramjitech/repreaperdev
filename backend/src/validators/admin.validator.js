@@ -1,5 +1,7 @@
 const { z } = require('zod');
 const { UserRoles, UserStatuses } = require('../constants/roles.constants');
+const { ExerciseRequestStatuses } = require('../models/exerciseRequest.model');
+const { safeHttpUrl } = require('../utils/urlValidator');
 const {
   MovementPatterns,
   EquipmentTypes,
@@ -85,13 +87,19 @@ const deleteUserSchema = z.object({
 const listExerciseRequestsSchema = z.object({
   query: z
     .object({
-      status: z.enum(['PENDING', 'APPROVED', 'REJECTED']).optional(),
+      status: z.enum(ExerciseRequestStatuses).optional(),
       page: z.coerce.number().int().min(1).default(1),
       limit: z.coerce.number().int().min(1).max(100).default(25),
     })
     .optional()
     .default({}),
 });
+
+const cleanStringArraySchema = (maxItems, maxLen) =>
+  z
+    .array(z.string().trim().max(maxLen))
+    .max(maxItems)
+    .transform((items) => items.filter(Boolean));
 
 const approveExerciseRequestSchema = z.object({
   params: z.object({
@@ -109,11 +117,13 @@ const approveExerciseRequestSchema = z.object({
       mechanics: z.enum(MechanicsTypes).optional(),
       force: z.enum(ForceTypes).optional(),
       exerciseCode: z.string().trim().min(2).max(20).optional(),
-      aliases: z.array(z.string().trim().min(1).max(80)).max(10).optional(),
-      secondaryMuscles: z.array(z.string().trim().min(1).max(80)).max(10).optional(),
-      instructions: z.array(z.string().trim().min(1).max(500)).max(15).optional(),
-      coachingCues: z.array(z.string().trim().min(1).max(300)).max(15).optional(),
-      contraindications: z.array(z.string().trim().min(1).max(300)).max(15).optional(),
+      aliases: cleanStringArraySchema(15, 80).optional(),
+      secondaryMuscles: cleanStringArraySchema(15, 80).optional(),
+      instructions: cleanStringArraySchema(15, 500).optional(),
+      coachingCues: cleanStringArraySchema(15, 300).optional(),
+      contraindications: cleanStringArraySchema(15, 300).optional(),
+      imageDemoUrl: safeHttpUrl('Image demo must be a valid http(s) URL').nullable().optional().or(z.literal('')),
+      videoDemoUrl: safeHttpUrl('Video demo must be a valid http(s) URL').nullable().optional().or(z.literal('')),
       adminNotes: z.string().trim().max(500).optional(),
     })
     .strict()

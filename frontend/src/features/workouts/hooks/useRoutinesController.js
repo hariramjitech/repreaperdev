@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { routineService, workoutService, exerciseService } from '../../../services/api';
 import { queryClient } from '../../../lib/queryClient';
 import { queryKeys } from '../../../lib/queryKeys';
@@ -9,6 +10,7 @@ import {
   computeActiveSessionDateInfo,
   getRoutineDraft,
 } from '../utils/routineSessionDate';
+import { sanitizeRoutineSchedule } from '../utils/workoutCalculations';
 
 const VALID_TABS = new Set(['myRoutines', 'suggestions', 'history']);
 
@@ -35,23 +37,21 @@ export function useRoutinesController() {
   const tabParam = searchParams.get('tab');
   const { refetchProfile, profile } = useAuthContext();
 
-  const [routines, setRoutines] = useState([]);
-  const [history, setHistory] = useState([]);
   const [selectedTab, setSelectedTab] = useState(() =>
     VALID_TABS.has(tabParam) ? tabParam : 'myRoutines'
   );
   const activeTab = VALID_TABS.has(tabParam) ? tabParam : selectedTab;
 
-  const [activeWorkout, setActiveWorkout] = useState(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [loading, setLoading] = useState(true);
+  const [startingSession, setStartingSession] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [routineDraft, setRoutineDraft] = useState(null);
   const [savingDraft, setSavingDraft] = useState(false);
   const [deletingRoutineId, setDeletingRoutineId] = useState(null);
+  const [togglingRoutineId, setTogglingRoutineId] = useState(null);
   const [editDraft, setEditDraft] = useState(null);
   const [savingEdit, setSavingEdit] = useState(false);
-  const [error, setError] = useState(null);
+  const [actionError, setActionError] = useState(null);
   const [confirmState, setConfirmState] = useState(null);
   const [confirmLoading, setConfirmLoading] = useState(false);
   const [isRoutineBuilderOpen, setIsRoutineBuilderOpen] = useState(false);
@@ -65,6 +65,58 @@ export function useRoutinesController() {
   const [equipmentFilter, setEquipmentFilter] = useState('ALL');
   const [selectedExercises, setSelectedExercises] = useState([]);
   const [savingRoutine, setSavingRoutine] = useState(false);
+
+  const routinesQuery = useQuery({
+    queryKey: queryKeys.routines.list(),
+    queryFn: async () => {
+      const res = await routineService.list();
+      const list = res?.data?.routines || res?.routines;
+      if (!Array.isArray(list)) {
+        throw new Error('The server returned an invalid routine list.');
+      }
+      return list;
+    },
+    staleTime: 30 * 1000,
+  });
+
+  const historyQuery = useQuery({
+    queryKey: queryKeys.workouts.history({ limit: 15 }),
+    queryFn: async () => {
+      const res = await workoutService.getHistory({ limit: 15 });
+      const list = res?.data?.workouts || res?.workouts;
+      if (!Array.isArray(list)) {
+        throw new Error('The server returned invalid workout history.');
+      }
+      return list;
+    },
+    staleTime: 30 * 1000,
+  });
+
+  const activeWorkoutQuery = useQuery({
+    queryKey: queryKeys.workouts.active(),
+    queryFn: async () => {
+      const res = await workoutService.getActive();
+      return res?.data?.workout || res?.workout || null;
+    },
+    staleTime: 15 * 1000,
+  });
+
+  const routines = useMemo(() => routinesQuery.data ?? [], [routinesQuery.data]);
+  const history = useMemo(() => historyQuery.data ?? [], [historyQuery.data]);
+  const activeWorkout = activeWorkoutQuery.data ?? null;
+  const loading =
+    startingSession ||
+    (routinesQuery.isLoading && routines.length === 0) ||
+    (historyQuery.isLoading && history.length === 0);
+
+  const queryErrorText = [
+    routinesQuery.error?.message,
+    historyQuery.error?.message,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const error = actionError || queryErrorText || null;
+  const setError = useCallback((msg) => setActionError(msg), []);
 
   const routinePreferences = useMemo(
     () => customRoutinePreferences || buildDefaultRoutinePreferences(profile),
@@ -90,65 +142,30 @@ export function useRoutinesController() {
   );
 
   const fetchRoutinesAndHistory = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const [routinesRes, historyRes, activeRes] = await Promise.allSettled([
-        routineService.list(),
-        workoutService.getHistory({ limit: 15 }),
-        workoutService.getActive(),
-      ]);
+    setActionError(null);
+    setNowMs(Date.now());
+    await Promise.allSettled([
+      routinesQuery.refetch(),
+      historyQuery.refetch(),
+      activeWorkoutQuery.refetch(),
+    ]);
+  }, [routinesQuery, historyQuery, activeWorkoutQuery]);
 
-      setNowMs(Date.now());
-      const errors = [];
-      const rList =
-        routinesRes.status === 'fulfilled'
-          ? routinesRes.value?.data?.routines || routinesRes.value?.routines
-          : null;
-      if (Array.isArray(rList)) {
-        setRoutines(rList);
-      } else {
-        setRoutines([]);
-        errors.push(
-          routinesRes.status === 'rejected'
-            ? routinesRes.reason?.message || 'Unable to load routines.'
-            : 'The server returned an invalid routine list.'
-        );
-      }
-
-      const hList =
-        historyRes.status === 'fulfilled'
-          ? historyRes.value?.data?.workouts || historyRes.value?.workouts
-          : null;
-      if (Array.isArray(hList)) {
-        setHistory(hList);
-      } else {
-        setHistory([]);
-        errors.push(
-          historyRes.status === 'rejected'
-            ? historyRes.reason?.message || 'Unable to load workout history.'
-            : 'The server returned invalid workout history.'
-        );
-      }
-
-      if (activeRes.status === 'fulfilled') {
-        const wObj = activeRes.value?.data?.workout || activeRes.value?.workout;
-        setActiveWorkout(wObj || null);
-      }
-
-      setError(errors.length ? errors.join(' ') : null);
-    } catch (err) {
-      setError(err?.message || 'Unable to retrieve routine data.');
-    } finally {
-      setLoading(false);
+  const invalidateRoutineQueries = useCallback((updatedRoutine = null) => {
+    if (updatedRoutine?._id) {
+      queryClient.setQueryData(queryKeys.routines.list(), (prev) => {
+        if (!Array.isArray(prev)) return [updatedRoutine];
+        const exists = prev.some((r) => String(r._id) === String(updatedRoutine._id));
+        if (exists) {
+          return prev.map((r) => (String(r._id) === String(updatedRoutine._id) ? updatedRoutine : r));
+        }
+        return [updatedRoutine, ...prev];
+      });
     }
+    queryClient.invalidateQueries({ queryKey: queryKeys.routines.all });
+    queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
+    queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() });
   }, []);
-
-  useEffect(() => {
-    Promise.resolve().then(() => {
-      fetchRoutinesAndHistory();
-    });
-  }, [fetchRoutinesAndHistory]);
 
   const activeSessionDateInfo = useMemo(
     () => computeActiveSessionDateInfo(activeWorkout, nowMs),
@@ -165,7 +182,9 @@ export function useRoutinesController() {
         setConfirmLoading(true);
         try {
           await workoutService.delete(workoutItem._id);
-          setHistory((prev) => prev.filter((item) => item._id !== workoutItem._id));
+          queryClient.setQueryData(queryKeys.workouts.history({ limit: 15 }), (prev) =>
+            Array.isArray(prev) ? prev.filter((item) => item._id !== workoutItem._id) : prev
+          );
           queryClient.removeQueries({ queryKey: queryKeys.workouts.summary(workoutItem._id) });
           queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
           queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() });
@@ -173,7 +192,7 @@ export function useRoutinesController() {
           if (refetchProfile) await refetchProfile();
           setConfirmState(null);
         } catch (err) {
-          setError(err?.message || 'Failed to delete workout session');
+          setActionError(err?.message || 'Failed to delete workout session');
           setConfirmState(null);
         } finally {
           setConfirmLoading(false);
@@ -193,15 +212,14 @@ export function useRoutinesController() {
         try {
           await workoutService.discard(activeWorkout._id);
           useWorkoutStore.getState().clearBackup(activeWorkout._id);
-          setActiveWorkout(null);
+          queryClient.setQueryData(queryKeys.workouts.active(), null);
           queryClient.removeQueries({ queryKey: queryKeys.workouts.summary(activeWorkout._id) });
           queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
           queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() });
-          fetchRoutinesAndHistory();
           if (refetchProfile) refetchProfile();
           setConfirmState(null);
         } catch (err) {
-          setError(err?.message || 'Failed to discard active session');
+          setActionError(err?.message || 'Failed to discard active session');
           setConfirmState(null);
         } finally {
           setConfirmLoading(false);
@@ -212,8 +230,8 @@ export function useRoutinesController() {
 
   const startWorkoutSession = async (routine = null, specificDayNumber = null, replaceActive = false) => {
     try {
-      setLoading(true);
-      setError(null);
+      setStartingSession(true);
+      setActionError(null);
 
       let dayNum = specificDayNumber;
       if (!dayNum && routine?.schedule?.length) {
@@ -247,9 +265,9 @@ export function useRoutinesController() {
       queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() });
       navigate(`/workouts/active?id=${workoutId}`);
     } catch (err) {
-      setError(err?.message || 'Could not start the workout. Please try again.');
+      setActionError(err?.message || 'Could not start the workout. Please try again.');
     } finally {
-      setLoading(false);
+      setStartingSession(false);
     }
   };
 
@@ -273,7 +291,7 @@ export function useRoutinesController() {
     if (generating) return;
     try {
       setGenerating(true);
-      setError(null);
+      setActionError(null);
       const payload = useCustomPreferences
         ? {
             primaryGoal: routinePreferences.goal,
@@ -291,7 +309,7 @@ export function useRoutinesController() {
       switchTab('suggestions');
       setIsRoutineBuilderOpen(false);
     } catch (err) {
-      setError(err?.message || 'Could not auto-generate split. Try creating a routine manually.');
+      setActionError(err?.message || 'Could not auto-generate split. Try creating a routine manually.');
     } finally {
       setGenerating(false);
     }
@@ -311,11 +329,11 @@ export function useRoutinesController() {
     if (!routineDraft) return;
     try {
       setSavingDraft(true);
-      setError(null);
+      setActionError(null);
       const workingDays = (routineDraft.schedule || []).filter((day) => !day.isRestDay);
 
       if (mode === 'separate' && workingDays.length > 1) {
-        await Promise.all(
+        const createdList = await Promise.all(
           workingDays.map((day, idx) => {
             const dayNum = day.dayNumber || idx + 1;
             const dayLabel = day.dayName || `Day ${dayNum}`;
@@ -326,25 +344,30 @@ export function useRoutinesController() {
               description,
               splitType: routineDraft.splitType,
               daysPerWeek: 1,
-              schedule: [{ ...day, dayNumber: 1 }],
+              schedule: sanitizeRoutineSchedule([{ ...day, dayNumber: 1 }], dayLabel),
             });
           })
         );
+        createdList.forEach((res) => {
+          const created = res?.data?.routine || res?.routine;
+          if (created) invalidateRoutineQueries(created);
+        });
       } else {
-        await routineService.create({
+        const res = await routineService.create({
           name: routineDraft.name,
           description: routineDraft.description,
           splitType: routineDraft.splitType,
           daysPerWeek: routineDraft.daysPerWeek,
-          schedule: routineDraft.schedule,
+          schedule: sanitizeRoutineSchedule(routineDraft.schedule, routineDraft.name),
         });
+        const created = res?.data?.routine || res?.routine;
+        invalidateRoutineQueries(created);
       }
 
       setRoutineDraft(null);
-      await fetchRoutinesAndHistory();
       switchTab('myRoutines');
     } catch (err) {
-      setError(err?.message || 'Could not save this routine.');
+      setActionError(err?.message || 'Could not save this routine.');
     } finally {
       setSavingDraft(false);
     }
@@ -359,12 +382,15 @@ export function useRoutinesController() {
         setConfirmLoading(true);
         try {
           setDeletingRoutineId(routine._id);
-          setError(null);
+          setActionError(null);
           await routineService.delete(routine._id);
-          setRoutines((current) => current.filter((item) => item._id !== routine._id));
+          queryClient.setQueryData(queryKeys.routines.list(), (current) =>
+            Array.isArray(current) ? current.filter((item) => item._id !== routine._id) : current
+          );
+          invalidateRoutineQueries();
           setConfirmState(null);
         } catch (err) {
-          setError(err?.message || 'Could not delete this routine.');
+          setActionError(err?.message || 'Could not delete this routine.');
           setConfirmState(null);
         } finally {
           setDeletingRoutineId(null);
@@ -374,21 +400,47 @@ export function useRoutinesController() {
     });
   };
 
+  const handleToggleRoutineActive = async (routine) => {
+    if (!routine?._id || routine.isTemplate) return;
+    try {
+      setTogglingRoutineId(routine._id);
+      setActionError(null);
+      const nextActive = !routine.isActive;
+      let res;
+      try {
+        res = await routineService.toggleActive(routine._id, nextActive);
+      } catch (err) {
+        if (err?.status === 404 || err?.status === 405) {
+          res = await routineService.update(routine._id, { isActive: nextActive });
+        } else {
+          throw err;
+        }
+      }
+      const updated = res?.data?.routine || res?.routine || { ...routine, isActive: nextActive };
+      invalidateRoutineQueries(updated);
+    } catch (err) {
+      setActionError(err?.message || 'Could not update active routine status.');
+    } finally {
+      setTogglingRoutineId(null);
+    }
+  };
+
   const handleSaveSuggestedRoutine = async (routine) => {
     try {
       setSavingDraft(true);
-      setError(null);
-      await routineService.create({
+      setActionError(null);
+      const res = await routineService.create({
         name: routine.name,
         description: routine.description || '',
         splitType: routine.splitType || 'CUSTOM',
         daysPerWeek: routine.daysPerWeek || 1,
-        schedule: routine.schedule || [],
+        schedule: sanitizeRoutineSchedule(routine.schedule || [], routine.name),
       });
-      await fetchRoutinesAndHistory();
+      const created = res?.data?.routine || res?.routine;
+      invalidateRoutineQueries(created);
       switchTab('myRoutines');
     } catch (err) {
-      setError(err?.message || 'Could not save this routine to My Routines.');
+      setActionError(err?.message || 'Could not save this routine to My Routines.');
     } finally {
       setSavingDraft(false);
     }
@@ -408,7 +460,10 @@ export function useRoutinesController() {
     try {
       setLoadingExercises(true);
       setExerciseError(null);
-      await loadExerciseCatalog();
+      setActionError(null);
+      if (exercisesList.length === 0) {
+        await loadExerciseCatalog();
+      }
       const routineSchedule =
         Array.isArray(routine.schedule) && routine.schedule.length > 0
           ? routine.schedule
@@ -430,11 +485,12 @@ export function useRoutinesController() {
         schedule: routineSchedule.map((day, index) => ({
           ...day,
           dayNumber: day.dayNumber || index + 1,
+          dayName: day.dayName || `Day ${index + 1}`,
           isRestDay: Boolean(day.isRestDay),
           targetMuscleGroups: day.targetMuscleGroups || [],
           exercises: (day.exercises || []).map((exercise, exerciseIndex) => ({
             ...exercise,
-            exerciseId: String(exercise.exerciseId),
+            exerciseId: String(exercise.exerciseId?._id || exercise.exerciseId || ''),
             exerciseName: exercise.exerciseName || exercise.canonicalName || 'Exercise',
             orderIndex: exercise.orderIndex ?? exerciseIndex,
             targetSets: exercise.targetSets || 3,
@@ -447,7 +503,7 @@ export function useRoutinesController() {
         })),
       });
     } catch (err) {
-      setError(err?.message || 'Unable to load exercises for editing.');
+      setActionError(err?.message || 'Unable to load exercises for editing.');
     } finally {
       setLoadingExercises(false);
     }
@@ -456,37 +512,28 @@ export function useRoutinesController() {
   const handleSaveRoutineEdits = async (event) => {
     event.preventDefault();
     if (!editDraft) return;
+    const trimmedName = String(editDraft.name || '').trim();
+    if (trimmedName.length < 2) {
+      setActionError('Routine name must be at least 2 characters.');
+      return;
+    }
+
     try {
       setSavingEdit(true);
-      setError(null);
-      const normalizedSchedule = editDraft.schedule.map((day, dIdx) => ({
-        ...day,
-        dayNumber: day.dayNumber || dIdx + 1,
-        exercises: (day.exercises || []).map((ex, eIdx) => {
-          const minReps = Math.max(1, Math.min(100, Number(ex.targetRepsMin) || 8));
-          const maxReps = Math.max(minReps, Math.min(100, Number(ex.targetRepsMax) || 12));
-          return {
-            ...ex,
-            orderIndex: eIdx,
-            targetSets: Math.max(1, Math.min(12, Number(ex.targetSets) || 3)),
-            targetRepsMin: minReps,
-            targetRepsMax: maxReps,
-          };
-        }),
-      }));
-      await routineService.update(editDraft._id, {
-        name: editDraft.name,
-        description: editDraft.description,
-        splitType: editDraft.splitType,
-        daysPerWeek: editDraft.daysPerWeek,
+      setActionError(null);
+      const normalizedSchedule = sanitizeRoutineSchedule(editDraft.schedule, trimmedName);
+      const res = await routineService.update(editDraft._id, {
+        name: trimmedName,
+        description: String(editDraft.description || '').trim(),
+        splitType: editDraft.splitType || 'CUSTOM',
+        daysPerWeek: Math.max(1, Math.min(7, Number(editDraft.daysPerWeek) || normalizedSchedule.length || 1)),
         schedule: normalizedSchedule,
       });
+      const updated = res?.data?.routine || res?.routine || res?.data;
       setEditDraft(null);
-      queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
-      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() });
-      await fetchRoutinesAndHistory();
+      invalidateRoutineQueries(updated);
     } catch (err) {
-      setError(err?.message || 'Could not update this routine.');
+      setActionError(err?.message || 'Could not update this routine.');
     } finally {
       setSavingEdit(false);
     }
@@ -547,7 +594,7 @@ export function useRoutinesController() {
   const addEditExercise = (dayIndex, chosenExercise = null) => {
     const exercise = chosenExercise || exercisesList[0];
     if (!exercise) {
-      setError('No exercises are available in the database catalogue.');
+      setActionError('No exercises are available in the database catalogue.');
       return;
     }
     const day = editDraft.schedule[dayIndex];
@@ -570,10 +617,13 @@ export function useRoutinesController() {
   };
 
   const handleOpenCreateModal = async () => {
+    setActionError(null);
+    setSelectedExercises([]);
+    setExerciseSearch('');
+    setEquipmentFilter('ALL');
     setIsCreateOpen(true);
     setLoadingExercises(true);
     setExerciseError(null);
-    setExercisesList([]);
     try {
       await loadExerciseCatalog();
     } catch (err) {
@@ -584,18 +634,19 @@ export function useRoutinesController() {
   };
 
   const handleAddExerciseToRoutine = (ex) => {
-    if (!ex._id) {
-      setError('This exercise is missing its database ID. Reload the exercise catalog and try again.');
+    const exId = String(ex._id || ex.id || '');
+    if (!exId) {
+      setActionError('This exercise is missing its database ID. Reload the exercise catalog and try again.');
       return;
     }
-    if (selectedExercises.some((item) => item.exerciseId === ex._id)) {
-      setSelectedExercises((prev) => prev.filter((item) => item.exerciseId !== ex._id));
+    if (selectedExercises.some((item) => String(item.exerciseId) === exId)) {
+      setSelectedExercises((prev) => prev.filter((item) => String(item.exerciseId) !== exId));
       return;
     }
-    setSelectedExercises([
-      ...selectedExercises,
+    setSelectedExercises((prev) => [
+      ...prev,
       {
-        exerciseId: ex._id,
+        exerciseId: exId,
         exerciseName: ex.canonicalName || ex.name || 'Exercise',
         targetSets: 3,
         targetRepsMin: 8,
@@ -604,36 +655,50 @@ export function useRoutinesController() {
     ]);
   };
 
+  const handleUpdateSelectedExercise = (exerciseId, updates) => {
+    setSelectedExercises((prev) =>
+      prev.map((item) =>
+        String(item.exerciseId) === String(exerciseId) ? { ...item, ...updates } : item
+      )
+    );
+  };
+
   const handleSaveRoutine = async (name, description) => {
-    if (!name.trim() || selectedExercises.length === 0) return false;
+    const trimmedName = String(name || '').trim();
+    if (!trimmedName || selectedExercises.length === 0) return false;
     try {
       setSavingRoutine(true);
-      await routineService.create({
-        name,
-        description,
+      setActionError(null);
+      const res = await routineService.create({
+        name: trimmedName,
+        description: String(description || '').trim(),
         splitType: 'CUSTOM',
         daysPerWeek: 1,
-        schedule: [
-          {
-            dayNumber: 1,
-            dayName: name.trim(),
-            isRestDay: false,
-            exercises: selectedExercises.map((exercise, index) => ({
-              ...exercise,
-              orderIndex: index,
-            })),
-          },
-        ],
+        schedule: sanitizeRoutineSchedule(
+          [
+            {
+              dayNumber: 1,
+              dayName: trimmedName,
+              isRestDay: false,
+              exercises: selectedExercises.map((exercise, index) => ({
+                ...exercise,
+                orderIndex: index,
+              })),
+            },
+          ],
+          trimmedName
+        ),
       });
+      const created = res?.data?.routine || res?.routine;
       setIsCreateOpen(false);
       setSelectedExercises([]);
-      queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
-      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() });
-      await fetchRoutinesAndHistory();
+      setExerciseSearch('');
+      setEquipmentFilter('ALL');
+      invalidateRoutineQueries(created);
       switchTab('myRoutines');
       return true;
     } catch (err) {
-      setError(err?.message || 'Failed to save routine');
+      setActionError(err?.message || 'Failed to save routine');
       return false;
     } finally {
       setSavingRoutine(false);
@@ -660,6 +725,7 @@ export function useRoutinesController() {
     setRoutineDraft,
     savingDraft,
     deletingRoutineId,
+    togglingRoutineId,
     editDraft,
     setEditDraft,
     savingEdit,
@@ -690,6 +756,7 @@ export function useRoutinesController() {
     handleGenerateSplit,
     handleSaveGeneratedRoutine,
     handleDeleteRoutine,
+    handleToggleRoutineActive,
     handleSaveSuggestedRoutine,
     handleEditRoutine,
     handleSaveRoutineEdits,
@@ -700,6 +767,7 @@ export function useRoutinesController() {
     addEditExercise,
     handleOpenCreateModal,
     handleAddExerciseToRoutine,
+    handleUpdateSelectedExercise,
     handleSaveRoutine,
   };
 }

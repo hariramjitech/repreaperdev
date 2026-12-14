@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const { WorkoutSessionModel } = require('../../models/workoutSession.model');
+const { resolveSidesMultiplier } = require('./workoutSession.helper');
 
 async function getExerciseLastPerformance(exerciseId, userId) {
   const matchExercise = String(exerciseId);
@@ -75,7 +76,7 @@ async function getProgressiveOverloadAnalytics(userId, query = {}) {
   let workoutQuery = WorkoutSessionModel.find(filter).sort({ startedAt: -1 });
   if (typeof workoutQuery?.select === 'function') {
     workoutQuery = workoutQuery.select(
-      '_id title startedAt endedAt completedAt createdAt totalVolumeKg sets.exerciseId sets.exerciseName sets.weightKg sets.repsCompleted sets.setNumber sets.setType sets.rpe sets.isCompleted'
+      '_id title startedAt endedAt completedAt createdAt totalVolumeKg sets.exerciseId sets.exerciseName sets.weightKg sets.repsCompleted sets.setNumber sets.setType sets.rpe sets.isCompleted sets.laterality sets.sidesMultiplier'
     );
   }
   if (typeof workoutQuery?.limit === 'function') {
@@ -139,9 +140,10 @@ async function getProgressiveOverloadAnalytics(userId, query = {}) {
 
       wEx.sets.forEach((s) => {
         if (s.isCompleted === false || s.setType === 'WARMUP') return;
-        const wKg = Number(s.weightKg) || 0;
-        const reps = Number(s.repsCompleted) || 0;
-        sessionVolume += wKg * reps;
+        const wKg = Math.max(0, Number(s.weightKg) || 0);
+        const reps = Math.max(0, Number(s.repsCompleted) || 0);
+        const sides = resolveSidesMultiplier(s);
+        sessionVolume += wKg * reps * sides;
 
         const est1RM = reps > 0 ? Math.round(wKg * (1 + reps / 30) * 10) / 10 : wKg;
         if (est1RM > sessionEstimated1RM) {

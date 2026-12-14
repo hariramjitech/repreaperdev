@@ -1,5 +1,15 @@
 const mongoose = require('mongoose');
-const { ExerciseModel } = require('../models/exercise.model');
+const {
+  ExerciseModel,
+  LateralityTypes,
+  ExerciseTypes,
+  MechanicsTypes,
+  ForceTypes,
+  inferExerciseLaterality,
+  inferMechanics,
+  inferForce,
+  inferExerciseType,
+} = require('../models/exercise.model');
 const { ExerciseSubstitutionModel } = require('../models/exerciseSubstitution.model');
 const { WorkoutRoutineModel } = require('../models/workoutRoutine.model');
 const ApiError = require('../utils/ApiError');
@@ -20,6 +30,11 @@ const {
   addSubstitution: addSubstitutionRecord,
   formatSubstitutionsForExercise,
 } = require('./exercise/exerciseSubstitutions.helper');
+const { buildExerciseMetadata } = require('./exercise/exerciseMetadata.helper');
+
+function getExerciseMetadata() {
+  return buildExerciseMetadata();
+}
 
 async function invalidateExerciseCache() {
   await cache.delByPrefix('exercise:');
@@ -53,37 +68,45 @@ async function listExercises(query = {}, includeUnpublished = false) {
     throw ApiError.serviceUnavailable('Exercise catalogue is currently unavailable. Please try again shortly.');
   }
 
-  const filter = includeUnpublished ? {} : { isPublished: { $ne: false } };
+  const baseFilter = includeUnpublished ? {} : { isPublished: { $ne: false } };
 
-  if (search) {
-    const termConditions = buildSearchTermConditions(search);
-    if (termConditions.length === 1) {
-      filter.$and = termConditions;
-    } else if (termConditions.length > 1) {
-      const andCount = await ExerciseModel.countDocuments({ ...filter, $and: termConditions });
-      if (andCount > 0) filter.$and = termConditions;
-      else filter.$or = termConditions;
-    }
-  }
-
-  if (movementPattern) filter.movementPattern = movementPattern;
+  if (movementPattern) baseFilter.movementPattern = movementPattern;
   if (equipmentRequired) {
     const canonicalEquipment = normalizeEquipment(equipmentRequired);
-    if (canonicalEquipment !== 'FULL_GYM') filter.equipmentRequired = canonicalEquipment;
+    if (canonicalEquipment !== 'FULL_GYM') baseFilter.equipmentRequired = canonicalEquipment;
   }
   if (primaryMuscle) {
     const muscleCondition = buildMuscleFilterCondition(primaryMuscle);
     if (muscleCondition?.$or) {
-      filter.$and = [...(filter.$and || []), { $or: muscleCondition.$or }];
+      baseFilter.$and = [...(baseFilter.$and || []), { $or: muscleCondition.$or }];
     } else if (muscleCondition?.primaryMuscle) {
-      filter.primaryMuscle = muscleCondition.primaryMuscle;
+      baseFilter.primaryMuscle = muscleCondition.primaryMuscle;
     }
   }
-  if (skillLevel) filter.skillLevel = skillLevel;
-  if (laterality) filter.laterality = laterality;
-  if (exerciseType) filter.exerciseType = exerciseType;
-  if (mechanics) filter.mechanics = mechanics;
-  if (force) filter.force = force;
+  if (skillLevel) baseFilter.skillLevel = skillLevel;
+  if (laterality) baseFilter.laterality = laterality;
+  if (exerciseType) baseFilter.exerciseType = exerciseType;
+  if (mechanics) baseFilter.mechanics = mechanics;
+  if (force) baseFilter.force = force;
+
+  const filter = {
+    ...baseFilter,
+    ...(baseFilter.$and ? { $and: [...baseFilter.$and] } : {}),
+  };
+
+  if (search) {
+    const termConditions = buildSearchTermConditions(search);
+    if (termConditions.length === 1) {
+      filter.$and = [...(filter.$and || []), ...termConditions];
+    } else if (termConditions.length > 1) {
+      const andCount = await ExerciseModel.countDocuments({
+        ...filter,
+        $and: [...(filter.$and || []), ...termConditions],
+      });
+      if (andCount > 0) filter.$and = [...(filter.$and || []), ...termConditions];
+      else filter.$or = termConditions;
+    }
+  }
 
   const catalogueEntry = includeUnpublished || await ExerciseModel.exists({ isPublished: { $ne: false } });
   if (!catalogueEntry) {
@@ -94,16 +117,44 @@ async function listExercises(query = {}, includeUnpublished = false) {
 
   let result;
   if (search || primaryMuscle) {
+    const selectFields =
+      'exerciseCode canonicalName name aliases movementPattern primaryMuscle secondaryMuscles targetMuscleGroups equipmentRequired equipment category skillLevel difficultyTier laterality exerciseType mechanics force instructions coachingCues contraindications imageDemoUrl videoDemoUrl thumbnailUrl isPublished createdAt updatedAt';
+    const cleanSearch = search ? String(search).trim() : '';
+    const isCodeLikeQuery =
+      Boolean(cleanSearch) &&
+      (/^[a-z]{1,5}-[\da-z]*$/i.test(cleanSearch) || /^[a-z]{2,4}\d+$/i.test(cleanSearch));
+
+    let codeMatches = [];
+    if (cleanSearch) {
+      const codePrefixFilter = {
+        ...baseFilter,
+        exerciseCode: { $regex: `^${escapeRegex(cleanSearch)}`, $options: 'i' },
+      };
+      let codeQuery = ExerciseModel.find(codePrefixFilter);
+      if (typeof codeQuery?.select === 'function') {
+        codeQuery = codeQuery.select(selectFields);
+      }
+      codeMatches = await codeQuery.lean();
+    }
+
     let matchQuery = ExerciseModel.find(filter);
     if (typeof matchQuery?.select === 'function') {
-      matchQuery = matchQuery.select(
-        'exerciseCode canonicalName name aliases movementPattern primaryMuscle secondaryMuscles targetMuscleGroups equipmentRequired equipment category skillLevel difficultyTier laterality exerciseType mechanics force instructions coachingCues contraindications imageDemoUrl videoDemoUrl thumbnailUrl isPublished createdAt updatedAt'
-      );
+      matchQuery = matchQuery.select(selectFields);
     }
-    if (typeof matchQuery?.limit === 'function') {
+    if (!isCodeLikeQuery && typeof matchQuery?.limit === 'function') {
       matchQuery = matchQuery.limit(500);
     }
-    const allMatches = await matchQuery.lean();
+    const poolMatches = await matchQuery.lean();
+
+    const seenKeys = new Set();
+    const allMatches = [];
+    for (const doc of [...codeMatches, ...poolMatches]) {
+      const key = doc._id ? `id:${String(doc._id)}` : `name:${String(doc.canonicalName || '').toLowerCase()}`;
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      allMatches.push(doc);
+    }
+
     result = rankAndPaginateExercises(allMatches, {
       search,
       primaryMuscle,
@@ -149,12 +200,12 @@ async function getExerciseById(id) {
     .populate({
       path: 'sourceExerciseId',
       match: { isPublished: { $ne: false } },
-      select: 'canonicalName primaryMuscle equipmentRequired skillLevel',
+      select: 'exerciseCode canonicalName primaryMuscle equipmentRequired skillLevel',
     })
     .populate({
       path: 'targetExerciseId',
       match: { isPublished: { $ne: false } },
-      select: 'canonicalName primaryMuscle equipmentRequired skillLevel',
+      select: 'exerciseCode canonicalName primaryMuscle equipmentRequired skillLevel',
     })
     .lean();
 
@@ -169,6 +220,21 @@ async function getExerciseById(id) {
 async function createExercise(data) {
   if (data.equipmentRequired) data.equipmentRequired = normalizeEquipment(data.equipmentRequired);
   if (data.videoDemoUrl === '') data.videoDemoUrl = null;
+  if (data.imageDemoUrl === '') data.imageDemoUrl = null;
+  if (!data.laterality) data.laterality = inferExerciseLaterality(data);
+  if (!data.mechanics) data.mechanics = inferMechanics(data);
+  if (!data.force) data.force = inferForce(data);
+  if (!data.exerciseType) data.exerciseType = inferExerciseType(data);
+  if (typeof data.exerciseCode === 'string') {
+    const normalizedCode = data.exerciseCode.trim().toUpperCase();
+    if (normalizedCode) {
+      data.exerciseCode = normalizedCode;
+      const existingCode = await ExerciseModel.findOne({ exerciseCode: normalizedCode });
+      if (existingCode) throw ApiError.conflict(`An exercise with code "${normalizedCode}" already exists.`);
+    } else {
+      delete data.exerciseCode;
+    }
+  }
 
   const existing = await ExerciseModel.findOne({
     canonicalName: { $regex: new RegExp(`^${escapeRegex(data.canonicalName)}$`, 'i') },
@@ -187,9 +253,26 @@ async function createExercise(data) {
 async function updateExercise(id, updates) {
   if (updates.equipmentRequired) updates.equipmentRequired = normalizeEquipment(updates.equipmentRequired);
   if (updates.videoDemoUrl === '') updates.videoDemoUrl = null;
+  if (updates.imageDemoUrl === '') updates.imageDemoUrl = null;
 
   const exercise = await ExerciseModel.findById(id);
   if (!exercise) throw ApiError.notFound('Exercise not found');
+
+  if (typeof updates.exerciseCode === 'string') {
+    const normalizedCode = updates.exerciseCode.trim().toUpperCase();
+    if (normalizedCode) {
+      updates.exerciseCode = normalizedCode;
+      if (normalizedCode !== exercise.exerciseCode) {
+        const existingCode = await ExerciseModel.findOne({
+          exerciseCode: normalizedCode,
+          _id: { $ne: id },
+        });
+        if (existingCode) throw ApiError.conflict(`An exercise with code "${normalizedCode}" already exists.`);
+      }
+    } else {
+      delete updates.exerciseCode;
+    }
+  }
 
   if (updates.canonicalName && updates.canonicalName !== exercise.canonicalName) {
     const existing = await ExerciseModel.findOne({
@@ -280,6 +363,41 @@ async function bulkImportExercises(exercisesList) {
         isPublished: item.isPublished !== false,
       };
 
+      if (item.exerciseCode !== undefined && item.exerciseCode !== null) {
+        const normalizedCode = String(item.exerciseCode).trim().toUpperCase();
+        if (normalizedCode) {
+          if (normalizedCode.length < 2 || normalizedCode.length > 20) {
+            errors.push({ name: canonicalName, error: `Invalid exerciseCode "${normalizedCode}" (must be 2-20 characters)` });
+            skipped++;
+            continue;
+          }
+          payload.exerciseCode = normalizedCode;
+        }
+      }
+
+      const enumFields = [
+        ['laterality', LateralityTypes],
+        ['exerciseType', ExerciseTypes],
+        ['mechanics', MechanicsTypes],
+        ['force', ForceTypes],
+      ];
+      let enumError = null;
+      for (const [field, allowed] of enumFields) {
+        if (item[field] !== undefined && item[field] !== null && String(item[field]).trim() !== '') {
+          const val = String(item[field]).trim().toUpperCase();
+          if (!allowed.includes(val)) {
+            enumError = `Invalid ${field} "${item[field]}" (allowed: ${allowed.join(', ')})`;
+            break;
+          }
+          payload[field] = val;
+        }
+      }
+      if (enumError) {
+        errors.push({ name: canonicalName, error: enumError });
+        skipped++;
+        continue;
+      }
+
       const qg = validateExerciseQuality(payload);
       if (qg.warnings.length > 0) qg.warnings.forEach((w) => console.warn('[BulkImport ExerciseQuality]', w));
       if (!qg.valid) {
@@ -319,7 +437,7 @@ async function smartSearchExercises(query, limit = 10) {
   }
 
   const allExercises = await ExerciseModel.find({ isPublished: { $ne: false } })
-    .select('canonicalName aliases primaryMuscle secondaryMuscles movementPattern equipmentRequired skillLevel instructions coachingCues contraindications imageDemoUrl videoDemoUrl')
+    .select('exerciseCode canonicalName aliases primaryMuscle secondaryMuscles movementPattern equipmentRequired skillLevel laterality exerciseType mechanics force instructions coachingCues contraindications imageDemoUrl videoDemoUrl')
     .lean();
 
   if (!allExercises || allExercises.length === 0) {
@@ -382,7 +500,7 @@ async function discoverAndSaveExercise(query) {
 
   const exactRegex = new RegExp(`^${escapeRegex(cleanQuery)}$`, 'i');
   const existing = await ExerciseModel.findOne({
-    $or: [{ canonicalName: exactRegex }, { aliases: exactRegex }],
+    $or: [{ exerciseCode: exactRegex }, { canonicalName: exactRegex }, { aliases: exactRegex }],
     isPublished: { $ne: false },
   }).lean();
   if (existing) {
@@ -413,8 +531,13 @@ async function discoverAndSaveExercise(query) {
     movementPattern: generated.movementPattern,
     equipmentRequired: generated.equipmentRequired,
     skillLevel: generated.skillLevel,
+    laterality: generated.laterality || inferExerciseLaterality(generated),
+    exerciseType: generated.exerciseType || inferExerciseType(generated),
+    mechanics: generated.mechanics || inferMechanics(generated),
+    force: generated.force || inferForce(generated),
     coachingCues: generated.coachingCues,
     instructions: generated.instructions,
+    contraindications: Array.isArray(generated.contraindications) ? generated.contraindications : [],
     isPublished: true,
   };
 
@@ -443,6 +566,8 @@ async function discoverAndSaveExercise(query) {
 }
 
 module.exports = {
+  invalidateExerciseCache,
+  getExerciseMetadata,
   listExercises,
   smartSearchExercises,
   discoverAndSaveExercise,

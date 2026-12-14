@@ -67,6 +67,31 @@ export function formatEnumLabel(value, fallback = '') {
     .replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
+export function getExerciseMetadata(exercise) {
+  if (!exercise) {
+    return {
+      exerciseCode: '',
+      exerciseType: '',
+      mechanics: '',
+      force: '',
+      laterality: '',
+      equipment: 'Bodyweight',
+      skillLevel: 'Beginner',
+      movementPattern: '',
+    };
+  }
+  return {
+    exerciseCode: exercise.exerciseCode ? String(exercise.exerciseCode).trim().toUpperCase() : '',
+    exerciseType: exercise.exerciseType ? formatEnumLabel(exercise.exerciseType) : '',
+    mechanics: exercise.mechanics ? formatEnumLabel(exercise.mechanics) : '',
+    force: exercise.force ? formatEnumLabel(exercise.force) : '',
+    laterality: exercise.laterality ? formatEnumLabel(exercise.laterality) : '',
+    equipment: formatEnumLabel(exercise.equipmentRequired || exercise.equipment || '', 'Bodyweight'),
+    skillLevel: formatEnumLabel(exercise.skillLevel || 'BEGINNER', 'Beginner'),
+    movementPattern: exercise.movementPattern ? formatEnumLabel(exercise.movementPattern) : '',
+  };
+}
+
 export function resolveSubstitutionTarget(sub, currentExerciseId) {
   if (!sub) return null;
   if (typeof sub === 'string') {
@@ -101,6 +126,7 @@ export function resolveSubstitutionTarget(sub, currentExerciseId) {
 
   return {
     id: altExercise?._id || altExercise?.id || sub._id || null,
+    exerciseCode: altExercise?.exerciseCode ? String(altExercise.exerciseCode).trim().toUpperCase() : '',
     name,
     equipment: formatEnumLabel(altExercise?.equipmentRequired || altExercise?.equipment || ''),
     primaryMuscle: altExercise?.primaryMuscle || '',

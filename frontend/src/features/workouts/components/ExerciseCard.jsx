@@ -3,10 +3,14 @@ import { Dumbbell, Plus, Trash2, Disc, TrendingUp, Video } from 'lucide-react';
 import SetRow from './SetRow';
 import ExerciseDemoMedia from '../../exercises/components/ExerciseDemoMedia';
 import InfoTooltip from '../../../components/shared/InfoTooltip';
+import { getExerciseMetadata } from '../../../utils/exerciseFormatters';
+import { formatVolume, formatWeight, getWeightUnitLabel } from '../../../utils/formatters';
+import { computeSetVolumeKg } from '../utils/workoutCalculations';
 
 export function ExerciseCard({
   exercise,
   exerciseIndex,
+  preferredUnits = 'METRIC_KG',
   onUpdateSet,
   onToggleSetComplete,
   onAddSet,
@@ -33,21 +37,25 @@ export function ExerciseCard({
     (exercise.equipment || exercise.equipmentRequired || '').toUpperCase().includes('BARBELL') ||
     (exercise.canonicalName || exercise.name || '').toLowerCase().includes('barbell');
 
-  const equipLabel = (exercise.equipmentRequired || exercise.equipment || 'BARBELL').replaceAll('_', ' ');
-  const patternLabel = exercise.movementPattern ? exercise.movementPattern.replaceAll('_', ' ') : '';
-  const isUnilateral = exercise.laterality === 'UNILATERAL' || exercise.sidesMultiplier === 2;
-  const sidesMultiplier = exercise.sidesMultiplier === 2 ? 2 : 1;
+  const meta = getExerciseMetadata(exercise);
+  const unitLabel = getWeightUnitLabel(preferredUnits);
+  const isUnilateral = String(exercise.laterality || '').toUpperCase() === 'UNILATERAL';
+  const sidesMultiplier = isUnilateral ? (exercise.sidesMultiplier === 1 ? 1 : 2) : 1;
 
   const exerciseVolumeKg = useMemo(() => {
     let vol = 0;
     for (const set of exercise.sets || []) {
-      if (set.isCompleted) {
-        const sides = set.sidesMultiplier === 2 || (exercise.laterality === 'UNILATERAL' && set.sidesMultiplier !== 1) ? 2 : 1;
-        vol += (Number(set.weightKg) || 0) * (Number(set.reps) || 0) * sides;
-      }
+      vol += computeSetVolumeKg(set, exercise, { excludeWarmup: true });
     }
     return Math.round(vol);
-  }, [exercise.sets, exercise.laterality]);
+  }, [exercise]);
+
+  const detailTags = [
+    meta.exerciseType,
+    meta.mechanics,
+    meta.force,
+    exercise.primaryMuscle,
+  ].filter(Boolean);
 
   return (
     <div className="bg-surface border border-line rounded-xl overflow-hidden shadow-[var(--shadow-card)]">
@@ -74,34 +82,58 @@ export function ExerciseCard({
             </div>
           )}
           <div className="min-w-0">
-            <h3 className="text-sm sm:text-base font-semibold text-ink tracking-tight truncate">
-              {exercise.canonicalName || exercise.name || 'Exercise'}
-            </h3>
+            <div className="flex items-center gap-1.5 min-w-0">
+              {meta.exerciseCode && (
+                <span className="px-1.5 py-0.5 rounded bg-surface border border-line text-[10px] font-mono font-semibold text-muted shrink-0">
+                  {meta.exerciseCode}
+                </span>
+              )}
+              <h3 className="text-sm sm:text-base font-semibold text-ink tracking-tight truncate">
+                {exercise.canonicalName || exercise.name || 'Exercise'}
+              </h3>
+            </div>
             <p className="text-[11px] text-muted uppercase tracking-wide mt-0.5 truncate">
-              {equipLabel}{patternLabel ? ` · ${patternLabel}` : ''}
-              {exerciseVolumeKg > 0 ? ` · ${exerciseVolumeKg}kg` : ''}
+              {meta.equipment}
+              {meta.movementPattern ? ` · ${meta.movementPattern}` : ''}
+              {exerciseVolumeKg > 0 ? ` · ${formatVolume(exerciseVolumeKg, preferredUnits)}` : ''}
             </p>
+            {detailTags.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1 mt-1">
+                {detailTags.map((tag, tagIdx) => (
+                  <span
+                    key={`${tag}-${tagIdx}`}
+                    className="text-[10px] px-1.5 py-0.5 rounded bg-surface border border-line text-ink-2 font-medium"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {onToggleSides && (
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-wrap">
+          {isUnilateral && onToggleSides ? (
             <button
               type="button"
               onClick={() => onToggleSides(exerciseIndex)}
               title={
                 sidesMultiplier === 2
                   ? 'Unilateral (2 sides): logged weight × reps × 2. Click to switch to 1 side.'
-                  : 'Single side (1×): logged weight × reps × 1. Click to switch to 2 sides.'
+                  : 'Unilateral (1 side): logged weight × reps × 1. Click to switch to 2 sides.'
               }
               className={`min-h-[38px] px-2.5 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
-                isUnilateral && sidesMultiplier === 2
+                sidesMultiplier === 2
                   ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-brand-ink'
                   : 'bg-surface hover:bg-surface-3 border-line text-ink-2 hover:text-ink'
               }`}
             >
-              {sidesMultiplier === 2 ? '2 Sides (×2)' : '1 Side'}
+              {sidesMultiplier === 2 ? '2 Sides (×2)' : '1-Side'}
             </button>
+          ) : (
+            <span className="px-2 py-1 rounded-md bg-surface border border-line text-[10px] font-medium text-muted">
+              {isUnilateral ? 'Unilateral' : 'Bilateral'}
+            </span>
           )}
           <button
             type="button"
@@ -119,7 +151,7 @@ export function ExerciseCard({
           {estimated1RM > 0 && (
             <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface border border-line text-ink-2 text-xs font-semibold tabular-nums">
               <TrendingUp className="w-3.5 h-3.5 text-brand" />
-              <span>Est. 1RM {estimated1RM}kg</span>
+              <span>Est. 1RM {formatWeight(estimated1RM, preferredUnits)}</span>
             </div>
           )}
 
@@ -171,11 +203,11 @@ export function ExerciseCard({
         <div className="w-10 text-center shrink-0 flex items-center justify-center gap-0.5">
           <span>Set</span>
           <InfoTooltip label="Explain set types" align="left">
-            Tap a set badge to cycle: 1 = Working set, W = Warm-up (excluded from XP reward), D = Drop set.
+            Tap a set badge to cycle: 1 = Working set, W = Warm-up (excluded from working volume &amp; XP), D = Drop set.
           </InfoTooltip>
         </div>
         <div className="w-20 text-center shrink-0 hidden sm:block">Prev</div>
-        <div className="flex-1 min-w-[64px] text-center">Weight (kg)</div>
+        <div className="flex-1 min-w-[64px] text-center">Weight ({unitLabel})</div>
         <div className="flex-1 min-w-[56px] text-center">Reps</div>
         <div className="w-[68px] text-center shrink-0 hidden sm:flex items-center justify-center gap-0.5">
           <span>RPE</span>
@@ -195,6 +227,7 @@ export function ExerciseCard({
             set={set}
             setIndex={setIndex}
             exerciseIndex={exerciseIndex}
+            preferredUnits={preferredUnits}
             onUpdateSet={onUpdateSet}
             onToggleComplete={onToggleSetComplete}
             onRemoveSet={onRemoveSet}

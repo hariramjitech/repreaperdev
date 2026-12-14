@@ -12,7 +12,10 @@ import {
   X,
 } from 'lucide-react';
 import { exerciseService, nutritionService, routineService } from '../../../services/api';
+import { PageHeader } from '../../../components/ui';
 import ConfirmModal from '../../../components/shared/ConfirmModal';
+import { useExerciseMetadata } from '../../exercises/hooks/useExerciseMetadata';
+import { getExerciseFormDefaults, resolveMetadataLabel } from '../../../utils/exerciseMetadata';
 
 const TABS = [
   { id: 'foods', label: 'Nutrition Foods', icon: Utensils },
@@ -21,15 +24,6 @@ const TABS = [
 ];
 
 const FOOD_CATEGORIES = ['PROTEIN', 'CARBS', 'FATS', 'DAIRY', 'FRUIT', 'VEGETABLE', 'MEALS', 'DRINKS'];
-const MOVEMENT_PATTERNS = [
-  'SQUAT', 'HINGE', 'PUSH_HORIZONTAL', 'PUSH_VERTICAL', 'PULL_HORIZONTAL',
-  'PULL_VERTICAL', 'CARRY', 'CORE', 'ISOLATION',
-];
-const EQUIPMENT_TYPES = [
-  'BODYWEIGHT', 'DUMBBELLS', 'BARBELL', 'KETTLEBELL', 'CABLES',
-  'MACHINES', 'RESISTANCE_BANDS', 'PULL_UP_BAR', 'FULL_GYM',
-];
-const SKILL_LEVELS = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'];
 const SPLIT_TYPES = [
   'FULL_BODY', 'UPPER_LOWER', 'PUSH_PULL_LEGS', 'ARNOLD_SPLIT',
   'BRO_SPLIT', 'POWERLIFTING', 'CALISTHENICS', 'CUSTOM',
@@ -45,20 +39,6 @@ const FOOD_DEFAULTS = {
   fat: '',
   category: 'PROTEIN',
   cuisine: 'General',
-  isPublished: true,
-};
-
-const EXERCISE_DEFAULTS = {
-  canonicalName: '',
-  aliases: '',
-  movementPattern: 'ISOLATION',
-  primaryMuscle: '',
-  secondaryMuscles: '',
-  equipmentRequired: 'BODYWEIGHT',
-  skillLevel: 'BEGINNER',
-  instructions: '',
-  coachingCues: '',
-  contraindications: '',
   isPublished: true,
 };
 
@@ -109,6 +89,17 @@ export default function CatalogManagementPage() {
   const [foodForm, setFoodForm] = useState(null);
   const [exerciseForm, setExerciseForm] = useState(null);
   const [templateForm, setTemplateForm] = useState(null);
+
+  const {
+    metadata: exerciseMetadata,
+    movementPatterns,
+    equipmentTypes,
+    skillLevels,
+    lateralityTypes,
+    exerciseTypes,
+    mechanicsTypes,
+    forceTypes,
+  } = useExerciseMetadata();
 
   useEffect(() => {
     let active = true;
@@ -175,6 +166,9 @@ export default function CatalogManagementPage() {
   const saveExercise = async (event) => {
     event.preventDefault();
     const payload = {
+      ...(exerciseForm.exerciseCode?.trim()
+        ? { exerciseCode: exerciseForm.exerciseCode.trim().toUpperCase() }
+        : {}),
       canonicalName: exerciseForm.canonicalName,
       aliases: textList(exerciseForm.aliases),
       movementPattern: exerciseForm.movementPattern,
@@ -182,6 +176,10 @@ export default function CatalogManagementPage() {
       secondaryMuscles: textList(exerciseForm.secondaryMuscles),
       equipmentRequired: exerciseForm.equipmentRequired,
       skillLevel: exerciseForm.skillLevel,
+      ...(exerciseForm.laterality ? { laterality: exerciseForm.laterality } : {}),
+      ...(exerciseForm.exerciseType ? { exerciseType: exerciseForm.exerciseType } : {}),
+      ...(exerciseForm.mechanics ? { mechanics: exerciseForm.mechanics } : {}),
+      ...(exerciseForm.force ? { force: exerciseForm.force } : {}),
       instructions: textList(exerciseForm.instructions),
       coachingCues: textList(exerciseForm.coachingCues),
       contraindications: textList(exerciseForm.contraindications),
@@ -262,14 +260,16 @@ export default function CatalogManagementPage() {
   return (
     <div className="min-h-screen bg-app px-4 py-8 pb-28 md:pb-12 text-ink sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl space-y-6">
-        <header className="flex flex-col gap-3 border-b border-line pb-5 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="mb-1 text-xs font-semibold text-brand-ink">Admin workspace</p>
-            <h1 className="text-2xl font-bold font-display text-ink sm:text-3xl">Catalogue management</h1>
-            <p className="mt-1.5 text-sm text-muted">Changes apply to athlete workouts and nutrition logs right away.</p>
-          </div>
-          <Link to="/nutrition" className="text-sm font-semibold text-ink-2 hover:text-ink">Back to nutrition</Link>
-        </header>
+        <PageHeader
+          eyebrow="Admin Workspace"
+          title="Catalogue management"
+          description="Changes apply to athlete workouts and nutrition logs right away."
+          actions={
+            <Link to="/nutrition" className="text-sm font-semibold text-ink-2 hover:text-ink">
+              Back to nutrition
+            </Link>
+          }
+        />
 
         <nav className="flex gap-2 overflow-x-auto border-b border-line">
           {TABS.map(({ id, label, icon: Icon }) => (
@@ -346,17 +346,22 @@ export default function CatalogManagementPage() {
           <section className="space-y-4">
             <div className="flex items-center justify-between gap-3">
               <div><h2 className="text-lg font-bold text-ink">Exercise catalogue</h2><p className="text-xs text-muted">Exercise IDs are referenced by athlete routines and template schedules.</p></div>
-              <button type="button" onClick={() => setExerciseForm({ ...EXERCISE_DEFAULTS })} className="flex min-h-[42px] items-center gap-2 rounded-[9px] bg-brand hover:bg-brand-hover px-3.5 text-xs font-semibold text-white cursor-pointer"><Plus className="h-4 w-4" />Add exercise</button>
+              <button type="button" onClick={() => setExerciseForm(getExerciseFormDefaults(exerciseMetadata))} className="flex min-h-[42px] items-center gap-2 rounded-[9px] bg-brand hover:bg-brand-hover px-3.5 text-xs font-semibold text-white cursor-pointer"><Plus className="h-4 w-4" />Add exercise</button>
             </div>
             {exerciseForm && (
               <form onSubmit={saveExercise} className="grid gap-3 rounded-[12px] border border-line bg-surface p-4 sm:p-5 sm:grid-cols-2 lg:grid-cols-3">
+                <Field label="Exercise code (optional)"><input className={`${inputClass} font-mono uppercase`} maxLength={20} placeholder="Auto-generated if blank (e.g. CH-001)" value={exerciseForm.exerciseCode || ''} onChange={(e) => setExerciseForm({ ...exerciseForm, exerciseCode: e.target.value })} /></Field>
                 <Field label="Exercise name"><input className={inputClass} required maxLength={100} value={exerciseForm.canonicalName} onChange={(e) => setExerciseForm({ ...exerciseForm, canonicalName: e.target.value })} /></Field>
                 <Field label="Aliases (comma separated)"><input className={inputClass} value={exerciseForm.aliases} onChange={(e) => setExerciseForm({ ...exerciseForm, aliases: e.target.value })} /></Field>
-                <Field label="Movement"><select className={selectClass} value={exerciseForm.movementPattern} onChange={(e) => setExerciseForm({ ...exerciseForm, movementPattern: e.target.value })}>{MOVEMENT_PATTERNS.map((item) => <option key={item}>{item}</option>)}</select></Field>
+                <Field label="Movement"><select className={selectClass} value={exerciseForm.movementPattern} onChange={(e) => setExerciseForm({ ...exerciseForm, movementPattern: e.target.value })}>{movementPatterns.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></Field>
                 <Field label="Primary muscle"><input className={inputClass} required value={exerciseForm.primaryMuscle} onChange={(e) => setExerciseForm({ ...exerciseForm, primaryMuscle: e.target.value })} /></Field>
                 <Field label="Secondary muscles (comma separated)"><input className={inputClass} value={exerciseForm.secondaryMuscles} onChange={(e) => setExerciseForm({ ...exerciseForm, secondaryMuscles: e.target.value })} /></Field>
-                <Field label="Equipment"><select className={selectClass} value={exerciseForm.equipmentRequired} onChange={(e) => setExerciseForm({ ...exerciseForm, equipmentRequired: e.target.value })}>{EQUIPMENT_TYPES.map((item) => <option key={item}>{item}</option>)}</select></Field>
-                <Field label="Skill level"><select className={selectClass} value={exerciseForm.skillLevel} onChange={(e) => setExerciseForm({ ...exerciseForm, skillLevel: e.target.value })}>{SKILL_LEVELS.map((item) => <option key={item}>{item}</option>)}</select></Field>
+                <Field label="Equipment"><select className={selectClass} value={exerciseForm.equipmentRequired} onChange={(e) => setExerciseForm({ ...exerciseForm, equipmentRequired: e.target.value })}>{equipmentTypes.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></Field>
+                <Field label="Skill level"><select className={selectClass} value={exerciseForm.skillLevel} onChange={(e) => setExerciseForm({ ...exerciseForm, skillLevel: e.target.value })}>{skillLevels.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></Field>
+                <Field label="Exercise type"><select className={selectClass} value={exerciseForm.exerciseType || ''} onChange={(e) => setExerciseForm({ ...exerciseForm, exerciseType: e.target.value })}>{exerciseTypes.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></Field>
+                <Field label="Mechanics"><select className={selectClass} value={exerciseForm.mechanics || ''} onChange={(e) => setExerciseForm({ ...exerciseForm, mechanics: e.target.value })}>{mechanicsTypes.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></Field>
+                <Field label="Force"><select className={selectClass} value={exerciseForm.force || ''} onChange={(e) => setExerciseForm({ ...exerciseForm, force: e.target.value })}>{forceTypes.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></Field>
+                <Field label="Laterality"><select className={selectClass} value={exerciseForm.laterality || ''} onChange={(e) => setExerciseForm({ ...exerciseForm, laterality: e.target.value })}>{lateralityTypes.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></Field>
                 <Field label="Instructions (one per line)"><textarea className={`${inputClass} min-h-24 py-2`} value={exerciseForm.instructions} onChange={(e) => setExerciseForm({ ...exerciseForm, instructions: e.target.value })} /></Field>
                 <Field label="Coaching cues (one per line)"><textarea className={`${inputClass} min-h-24 py-2`} value={exerciseForm.coachingCues} onChange={(e) => setExerciseForm({ ...exerciseForm, coachingCues: e.target.value })} /></Field>
                 <Field label="Contraindications (one per line)"><textarea className={`${inputClass} min-h-24 py-2`} value={exerciseForm.contraindications} onChange={(e) => setExerciseForm({ ...exerciseForm, contraindications: e.target.value })} /></Field>
@@ -373,18 +378,29 @@ export default function CatalogManagementPage() {
                   <thead className="bg-surface-2 border-b border-line text-xs font-semibold text-muted"><tr><th className="p-3">Exercise</th><th className="p-3">Movement</th><th className="p-3">Muscle</th><th className="p-3">Equipment</th><th className="p-3">Status</th><th className="p-3">Actions</th></tr></thead>
                   <tbody>{exercises.map((exercise) => (
                     <tr key={exercise._id} className="border-t border-line hover:bg-surface-2/50">
-                      <td className="p-3 font-semibold text-ink">{exercise.canonicalName}<div className="max-w-56 truncate font-mono text-[11px] text-muted">{exercise._id}</div></td>
-                      <td className="p-3 text-xs text-ink-2">{exercise.movementPattern}</td>
+                      <td className="p-3 font-semibold text-ink">
+                        <div className="flex items-center gap-2">
+                          {exercise.exerciseCode && (
+                            <span className="px-1.5 py-0.5 rounded bg-surface-2 border border-line font-mono text-[11px] text-ink-2">
+                              {exercise.exerciseCode}
+                            </span>
+                          )}
+                          <span>{exercise.canonicalName}</span>
+                        </div>
+                        <div className="max-w-56 truncate font-mono text-[11px] text-muted mt-0.5">{exercise._id}</div>
+                      </td>
+                      <td className="p-3 text-xs text-ink-2">{resolveMetadataLabel(movementPatterns, exercise.movementPattern)}</td>
                       <td className="p-3 text-muted">{exercise.primaryMuscle}</td>
-                      <td className="p-3 text-xs text-muted">{exercise.equipmentRequired}</td>
+                      <td className="p-3 text-xs text-muted">{resolveMetadataLabel(equipmentTypes, exercise.equipmentRequired)}</td>
                       <td className="p-3 text-ink-2">{exercise.isPublished === false ? 'Unpublished' : 'Published'}</td>
                       <td className="p-3"><Actions onEdit={() => setExerciseForm({
+                        ...getExerciseFormDefaults(exerciseMetadata),
                         ...exercise,
                         aliases: (exercise.aliases || []).join(', '),
                         secondaryMuscles: (exercise.secondaryMuscles || []).join(', '),
-                        instructions: (exercise.instructions || []).join('\n'),
-                        coachingCues: (exercise.coachingCues || []).join('\n'),
-                        contraindications: (exercise.contraindications || []).join('\n'),
+                        instructions: (exercise.instructions || []).map((i) => typeof i === 'string' ? i : (i?.description || i?.text || '')).filter(Boolean).join('\n'),
+                        coachingCues: (exercise.coachingCues || []).map((c) => typeof c === 'string' ? c : (c?.description || c?.text || '')).filter(Boolean).join('\n'),
+                        contraindications: (exercise.contraindications || []).map((c) => typeof c === 'string' ? c : (c?.description || c?.message || '')).filter(Boolean).join('\n'),
                       })} onArchive={() => archiveItem('exercises', exercise)} disabled={exercise.isPublished === false} /></td>
                     </tr>
                   ))}{exercises.length === 0 && <EmptyRow text="No exercises found in catalogue." columns={6} />}</tbody>

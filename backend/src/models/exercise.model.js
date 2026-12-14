@@ -46,6 +46,70 @@ function inferExerciseLaterality(exercise) {
     : 'BILATERAL';
 }
 
+function inferMechanics(exercise) {
+  if (exercise?.movementPattern === 'ISOLATION') return 'ISOLATION';
+  const name = `${exercise?.canonicalName || ''} ${(exercise?.aliases || []).join(' ')}`.toLowerCase();
+  if (/\b(curl|extension|raise|fly|flye|kickback|shrug|calf|crunch|plank|pullover)\b/.test(name)) {
+    return 'ISOLATION';
+  }
+  return 'COMPOUND';
+}
+
+function inferForce(exercise) {
+  const pattern = exercise?.movementPattern || '';
+  if (/PUSH/.test(pattern)) return 'PUSH';
+  if (/PULL|HINGE/.test(pattern)) return 'PULL';
+  if (pattern === 'SQUAT') return 'PUSH';
+  if (pattern === 'CORE') return 'STATIC';
+  const name = (exercise?.canonicalName || '').toLowerCase();
+  if (/\b(plank|hold|hang|carry)\b/.test(name)) return 'STATIC';
+  if (/\b(curl|row|pull|pulldown|deadlift|rdl)\b/.test(name)) return 'PULL';
+  if (/\b(press|push|dip|extension|fly|raise|squat|lunge)\b/.test(name)) return 'PUSH';
+  return 'OTHER';
+}
+
+function inferExerciseType(exercise) {
+  const text = `${exercise?.canonicalName || ''} ${(exercise?.aliases || []).join(' ')}`.toLowerCase();
+  const equipment = String(exercise?.equipmentRequired || '').toUpperCase();
+  const pattern = String(exercise?.movementPattern || '').toUpperCase();
+  const force = String(exercise?.force || '').toUpperCase();
+
+  if (
+    /\b(run|running|sprint|jog|jogging|cycling|stationary bike|exercise bike|biking|rowing machine|ergometer|jump rope|skipping|burpee|mountain climber|jumping jack|high knees|butt kicks|elliptical|stairmaster|stair climber|treadmill|assault bike|air bike|battle rope|box jump|skater jump|shuttle run|cardio|hiit)\b/i.test(
+      text
+    )
+  ) {
+    return 'CARDIO';
+  }
+
+  if (
+    /\b(stretch|stretching|mobility|foam roll|myofascial|cat[- ]cow|world'?s greatest|hip opener|thoracic rotation|t-spine|ankle dorsiflexion|yoga|child'?s pose|pigeon pose|cobra|inchworm|shoulder dislocate|arm circle|leg swing|hip circle|thoracic bridge)\b/i.test(
+      text
+    )
+  ) {
+    return 'MOBILITY';
+  }
+
+  if (
+    (force === 'STATIC' && pattern !== 'CORE') ||
+    /\b(plank|side plank|wall sit|hollow hold|hollow body hold|superman hold|l[- ]sit|dead hang|flexed[- ]arm hang|isometric|static hold|pause hold|farmer'?s? (walk|carry)|suitcase carry|waiter carry|overhead carry|pallof hold|glute bridge hold|copenhagen plank)\b/i.test(
+      text
+    )
+  ) {
+    return 'ISOMETRIC';
+  }
+
+  if (
+    equipment === 'BODYWEIGHT' ||
+    (equipment === 'PULL_UP_BAR' && !/\bweighted\b/i.test(text)) ||
+    /\bbodyweight\b/i.test(text)
+  ) {
+    return 'BODYWEIGHT';
+  }
+
+  return 'STRENGTH';
+}
+
 function buildExerciseCodePrefix(primaryMuscle) {
   const m = String(primaryMuscle || '').toUpperCase();
   if (m.includes('CHEST') || m.includes('PEC')) return 'CH';
@@ -282,6 +346,9 @@ module.exports = {
   MechanicsTypes,
   ForceTypes,
   inferExerciseLaterality,
+  inferMechanics,
+  inferForce,
+  inferExerciseType,
   buildExerciseCodePrefix,
   generateExerciseCode,
 };

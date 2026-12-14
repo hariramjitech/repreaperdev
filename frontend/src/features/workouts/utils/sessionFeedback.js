@@ -56,3 +56,28 @@ export function buildDeterministicSessionFeedback(workout) {
 
   return lines.join('\n');
 }
+
+export function isAiDeprecatedError(err) {
+  return Boolean(
+    err &&
+      (err.status === 410 ||
+        err.response?.status === 410 ||
+        err.code === 'FEATURE_DEPRECATED' ||
+        err.response?.data?.error?.code === 'FEATURE_DEPRECATED')
+  );
+}
+
+export function resolveAiVerdictError(err, { silent = false } = {}) {
+  if (isAiDeprecatedError(err)) {
+    return {
+      aiUnavailable: true,
+      aiUnavailableNotice: !silent,
+      aiError: '',
+    };
+  }
+  return {
+    aiUnavailable: false,
+    aiUnavailableNotice: false,
+    aiError: err?.message || 'AI Coach unavailable; showing local breakdown.',
+  };
+}

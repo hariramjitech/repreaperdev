@@ -1,15 +1,3 @@
-export const EQUIPMENT_OPTIONS = [
-  { id: 'BARBELL', label: 'Barbell & Plates' },
-  { id: 'DUMBBELLS', label: 'Dumbbells' },
-  { id: 'FULL_GYM', label: 'Full Commercial Gym' },
-  { id: 'CABLES', label: 'Cable Machines' },
-  { id: 'MACHINES', label: 'Weight Machines' },
-  { id: 'KETTLEBELL', label: 'Kettlebells' },
-  { id: 'PULL_UP_BAR', label: 'Pull-up Bar' },
-  { id: 'BODYWEIGHT', label: 'Bodyweight / Calisthenics' },
-  { id: 'RESISTANCE_BANDS', label: 'Resistance Bands' },
-];
-
 export const TRAINING_SPLITS = [
   { id: 'PUSH_PULL_LEGS', label: 'Push / Pull / Legs (PPL)' },
   { id: 'UPPER_LOWER', label: 'Upper / Lower' },

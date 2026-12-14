@@ -164,6 +164,7 @@ describe('Admin API Client & Env Edge Cases', () => {
 
     try {
       setAuthTokenGetter(async () => 'admin-jwt');
+      await adminApi.getExerciseMetadata();
       await adminApi.getAdminExercises({ limit: 1 });
       await adminApi.getAdminFoods({ limit: 20 });
       await adminApi.getAdminTemplates();
@@ -172,6 +173,7 @@ describe('Admin API Client & Env Edge Cases', () => {
       assert.deepEqual(
         requests.map((r) => ({ method: String(r.method).toUpperCase(), url: r.url, params: r.params })),
         [
+          { method: 'GET', url: '/exercises/metadata', params: undefined },
           { method: 'GET', url: '/exercises/admin/catalog', params: { limit: 1 } },
           { method: 'GET', url: '/nutrition/admin/foods', params: { limit: 20 } },
           { method: 'GET', url: '/routines/admin/templates', params: undefined },

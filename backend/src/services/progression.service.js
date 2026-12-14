@@ -460,7 +460,7 @@ async function syncMissingWorkoutHistoryToLedger(userId, session = null) {
     bindSession(
       ProgressionLedgerModel.countDocuments({
         userId,
-        sourceType: 'WORKOUT_COMPLETED',
+        sourceType: 'WORKOUT_COMPLETE',
       }),
       session
     ),
@@ -477,14 +477,14 @@ async function syncMissingWorkoutHistoryToLedger(userId, session = null) {
         status: 'COMPLETED',
         $or: [{ xpAwarded: { $gt: 0 } }, { bloodAwarded: { $gt: 0 } }],
       })
-        .select('_id xpAwarded bloodAwarded completedAt updatedAt createdAt')
+        .select('_id xpAwarded bloodAwarded endedAt completedAt updatedAt createdAt')
         .lean(),
       session
     ),
     bindSession(
       ProgressionLedgerModel.find({
         userId,
-        sourceType: { $in: ['WORKOUT_COMPLETED', 'WORKOUT_DELETED_REVERSION'] },
+        sourceType: { $in: ['WORKOUT_COMPLETE', 'WORKOUT_EDIT_CORRECTION'] },
       })
         .select('sourceId')
         .lean(),
@@ -499,9 +499,9 @@ async function syncMissingWorkoutHistoryToLedger(userId, session = null) {
     .filter((w) => w?._id && !recordedIds.has(String(w._id)))
     .map((w) => ({
       userId,
-      eventKey: `evt_WORKOUT_COMPLETED_${w._id}`,
-      sourceType: 'WORKOUT_COMPLETED',
-      sourceId: String(w._id),
+      eventKey: `evt_WORKOUT_COMPLETE_${w._id}`,
+      sourceType: 'WORKOUT_COMPLETE',
+      sourceId: w._id,
       xpDelta: Math.max(0, Number(w.xpAwarded) || 0),
       bloodDelta: Math.max(0, Number(w.bloodAwarded) || 0),
       paragonDelta: 0,
@@ -509,7 +509,7 @@ async function syncMissingWorkoutHistoryToLedger(userId, session = null) {
       bloodSnapshot: 0,
       paragonSnapshot: 0,
       metadata: { backfilledFromWorkoutHistory: true },
-      createdAt: w.completedAt || w.updatedAt || w.createdAt || new Date(),
+      createdAt: w.endedAt || w.completedAt || w.updatedAt || w.createdAt || new Date(),
     }));
 
   if (missingEntries.length === 0) {
@@ -526,6 +526,65 @@ async function syncMissingWorkoutHistoryToLedger(userId, session = null) {
   return true;
 }
 
+async function reconcileWorkoutStatsForProfile(userId, profile, session = null) {
+  if (
+    !userId ||
+    !profile ||
+    mongoose.connection?.readyState !== 1 ||
+    typeof WorkoutSessionModel?.aggregate !== 'function'
+  ) {
+    return profile;
+  }
+  try {
+    let aggQ = WorkoutSessionModel.aggregate([
+      { $match: { userId: profile.userId || userId, status: 'COMPLETED' } },
+      {
+        $group: {
+          _id: null,
+          totalWorkouts: { $sum: 1 },
+          totalReps: { $sum: { $ifNull: ['$totalReps', 0] } },
+          totalVolumeKg: { $sum: { $ifNull: ['$totalVolumeKg', 0] } },
+        },
+      },
+    ]);
+    if (session && typeof aggQ?.session === 'function') aggQ = aggQ.session(session);
+    const aggRes = await aggQ;
+    const stats = Array.isArray(aggRes) ? aggRes[0] : null;
+    const expectedWorkouts = Math.max(0, Number(stats?.totalWorkouts) || 0);
+    const expectedReps = Math.max(0, Number(stats?.totalReps) || 0);
+    const expectedVolume = Math.max(0, Math.round(Number(stats?.totalVolumeKg) || 0));
+
+    const statsDrifted =
+      (Number(profile.totalWorkouts) || 0) !== expectedWorkouts ||
+      (Number(profile.totalReps) || 0) !== expectedReps ||
+      (Number(profile.totalVolumeKg) || 0) !== expectedVolume;
+
+    if (statsDrifted) {
+      profile.totalWorkouts = expectedWorkouts;
+      profile.totalReps = expectedReps;
+      profile.totalVolumeKg = expectedVolume;
+      if (typeof profile.save === 'function') {
+        await profile.save(session ? { session } : undefined);
+      } else if (typeof ProfileModel?.updateOne === 'function') {
+        await ProfileModel.updateOne(
+          { userId },
+          {
+            $set: {
+              totalWorkouts: expectedWorkouts,
+              totalReps: expectedReps,
+              totalVolumeKg: expectedVolume,
+            },
+          },
+          session ? { session } : undefined
+        );
+      }
+    }
+  } catch {
+    // Non-fatal in mocked or disconnected environments
+  }
+  return profile;
+}
+
 /**
  * Reconciles a user's ProfileModel totals/rank against ProgressionLedgerModel
  * whenever ledger entries exist and have drifted from the stored profile summary.
@@ -534,6 +593,7 @@ async function reconcileProfileFromLedger(userId, { profile = null, session = nu
   if (!userId) return profile;
 
   await syncMissingWorkoutHistoryToLedger(userId, session).catch(() => false);
+  await reconcileWorkoutStatsForProfile(userId, profile, session);
 
   // Fast path: check aggregate sums before loading all ledger entries
   if (
@@ -824,6 +884,7 @@ module.exports = {
   awardProgressionXp,
   claimSanctuaryOfRest,
   reconcileProfileFromLedger,
+  reconcileWorkoutStatsForProfile,
   getProgressionHistory,
   getDailyProgressionBudget,
   getLocalDateKey,

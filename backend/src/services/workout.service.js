@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const { WorkoutSessionModel } = require('../models/workoutSession.model');
 const { WorkoutRoutineModel } = require('../models/workoutRoutine.model');
+const { ExerciseModel, inferExerciseLaterality } = require('../models/exercise.model');
 const { ProfileModel } = require('../models/profile.model');
 const { ProgressionLedgerModel } = require('../models/progressionLedger.model');
 const { SocialPostModel } = require('../models/socialPost.model');
@@ -24,11 +25,12 @@ const {
   evaluateSessionPersonalRecords,
   recomputeAffectedPersonalRecords,
 } = require('./personalRecord.service');
-const { awardProgressionXp } = require('./progression.service');
+const { awardProgressionXp, reconcileWorkoutStatsForProfile } = require('./progression.service');
 const { evaluateQuestsFromWorkout } = require('./quest.service');
 const { enqueueWorkoutPostProcess } = require('../queues/workoutQueue');
 const ApiError = require('../utils/ApiError');
 const {
+  computeElapsedSeconds,
   formatSession,
   resolveTimezone,
   formatLocalTimestamp,
@@ -39,7 +41,6 @@ const {
   bindSession,
   validateExerciseReferences,
   getCompletionTiming,
-  computeCompletedMetrics,
   computeDetailedSessionMetrics,
   mergeConflictingSets,
 } = require('./workout/workoutSession.helper');
@@ -47,6 +48,41 @@ const {
   getExerciseLastPerformance,
   getProgressiveOverloadAnalytics,
 } = require('./workout/workoutAnalytics.service');
+
+async function buildExerciseMetaMapFromSessions(sessions) {
+  const list = (Array.isArray(sessions) ? sessions : [sessions]).filter(Boolean);
+  if (
+    list.length === 0 ||
+    mongoose.connection?.readyState !== 1 ||
+    typeof ExerciseModel?.find !== 'function'
+  ) {
+    return new Map();
+  }
+  const ids = [
+    ...new Set(
+      list.flatMap((s) =>
+        (s.sets || [])
+          .map((set) => String(set?.exerciseId || ''))
+          .filter((id) => mongoose.isValidObjectId(id))
+      )
+    ),
+  ];
+  if (ids.length === 0) return new Map();
+
+  try {
+    const docs = await ExerciseModel.find({ _id: { $in: ids } })
+      .select('_id exerciseCode canonicalName primaryMuscle secondaryMuscles equipmentRequired movementPattern laterality mechanics force exerciseType')
+      .lean();
+    return new Map(
+      (docs || []).map((doc) => [
+        String(doc._id),
+        { ...doc, laterality: inferExerciseLaterality(doc) },
+      ])
+    );
+  } catch {
+    return new Map();
+  }
+}
 
 async function startWorkout(userId, data) {
   if (data.idempotencyKey) {
@@ -124,6 +160,7 @@ async function startWorkout(userId, data) {
     const workout = await WorkoutSessionModel.create({
       userId,
       routineId: resolvedRoutineId,
+      routineDayNumber: data.routineDayNumber || null,
       title: data.title,
       notes: data.notes || '',
       timezone: athleteTimezone,
@@ -134,7 +171,8 @@ async function startWorkout(userId, data) {
       intensityNumber: resolvedIntensity,
     });
 
-    return formatSession(workout);
+    const exerciseMetaMap = await buildExerciseMetaMapFromSessions(workout);
+    return formatSession(workout, exerciseMetaMap);
   } catch (error) {
     if (error.code !== 11000) throw error;
 
@@ -154,7 +192,8 @@ async function getActiveSession(userId) {
     userId,
     status: 'IN_PROGRESS',
   }).lean();
-  return formatSession(session);
+  const exerciseMetaMap = await buildExerciseMetaMapFromSessions(session);
+  return formatSession(session, exerciseMetaMap);
 }
 
 async function pauseWorkout(workoutId, userId) {
@@ -196,7 +235,7 @@ async function syncWorkoutSets(workoutId, userId, sets, expectedRevision, update
   const currentRevision = existingWorkout.revision || 1;
   let targetRevision = expectedRevision;
   const exerciseMetaMap = new Map();
-  let normalizedSets = await validateExerciseReferences((sets || []).map(normalizeSet), exerciseMetaMap);
+  let normalizedSets = await validateExerciseReferences((sets || []).map(normalizeSet), null, exerciseMetaMap);
 
   if (currentRevision > expectedRevision) {
     normalizedSets = mergeConflictingSets(existingWorkout.sets, normalizedSets);
@@ -242,7 +281,7 @@ async function syncWorkoutSets(workoutId, userId, sets, expectedRevision, update
     throw ApiError.conflict('Workout changed on another device. Reload before saving.', 'WORKOUT_REVISION_CONFLICT');
   }
 
-  return formatSession(workout);
+  return formatSession(workout, exerciseMetaMap);
 }
 
 async function completeWorkout(workoutId, userId, data) {
@@ -304,8 +343,21 @@ async function completeWorkoutInTransaction(workoutId, userId, data, session) {
     );
   }
 
-  if (data.title !== undefined) workout.title = data.title;
+  if (workout.pausedAt) {
+    const pauseStartMs = new Date(workout.pausedAt).getTime();
+    const startedMs = new Date(workout.startedAt).getTime();
+    if (Number.isFinite(pauseStartMs) && Number.isFinite(startedMs)) {
+      const effectivePauseStart = Math.max(startedMs, pauseStartMs);
+      if (endedAt.getTime() > effectivePauseStart) {
+        workout.totalPausedSeconds =
+          (Number(workout.totalPausedSeconds) || 0) +
+          Math.floor((endedAt.getTime() - effectivePauseStart) / 1000);
+      }
+    }
+  }
+  if (typeof data.title === 'string' && data.title.trim()) workout.title = data.title.trim();
   workout.endedAt = endedAt;
+  workout.completedAt = endedAt;
   workout.durationSeconds = durationSeconds;
   workout.pausedAt = null;
   workout.totalVolumeKg = totalVolumeKg;
@@ -329,7 +381,7 @@ async function completeWorkoutInTransaction(workoutId, userId, data, session) {
   workout.intensityNumber = explicitIntensity;
   if (data.perceivedRpe !== undefined) workout.perceivedRpe = data.perceivedRpe;
   if (data.effortMultiplier !== undefined) workout.effortMultiplier = clientEffort;
-  if (data.notes !== undefined) workout.notes = data.notes;
+  if (data.notes !== undefined) workout.notes = data.notes ?? '';
   if (data.idempotencyKey) workout.idempotencyKey = data.idempotencyKey;
 
   let profileForBadges = null;
@@ -359,6 +411,7 @@ async function completeWorkoutInTransaction(workoutId, userId, data, session) {
   const xpBreakdown = calculateSessionXpBreakdown({
     completedWorkingSets: workingSetsCount,
     totalReps: detailedMetrics.totalReps,
+    durationSeconds,
     avgRpe: workout.perceivedRpe || 8,
     newPrCount: newPrs.length,
     effortMultiplier: data.effortMultiplier,
@@ -509,6 +562,8 @@ async function completeWorkoutInTransaction(workoutId, userId, data, session) {
     endedAtLocal: formatLocalTimestamp(endedAt, athleteTimezone),
     workingSetsCount,
     warmupSetsCount: detailedMetrics.warmupSetsCount,
+    warmupReps: detailedMetrics.warmupReps,
+    warmupVolumeKg: detailedMetrics.warmupVolumeKg,
     totalReps: detailedMetrics.totalReps,
     unilateralSetsCount: detailedMetrics.unilateralSetsCount,
     totalExercises: detailedMetrics.totalExercises,
@@ -550,9 +605,12 @@ async function completeWorkoutInTransaction(workoutId, userId, data, session) {
       : 'Workout completed, PRs checked, badges evaluated, and XP awarded successfully.',
   };
   await workout.save({ session });
+  if (profileForBadges) {
+    await reconcileWorkoutStatsForProfile(userId, profileForBadges, session);
+  }
 
   return {
-    workout: formatSession(workout),
+    workout: formatSession(workout, exerciseMetaMap),
     isAlreadyCompleted: false,
     ...workout.completionResult,
   };
@@ -567,7 +625,12 @@ async function discardWorkout(workoutId, userId) {
   if (workout.status !== 'IN_PROGRESS') {
     throw ApiError.badRequest('Cannot discard a completed workout session');
   }
+  const now = new Date();
+  const durationSeconds = computeElapsedSeconds(workout, now);
   workout.status = 'DISCARDED';
+  workout.endedAt = now;
+  workout.durationSeconds = durationSeconds;
+  workout.pausedAt = null;
   await workout.save();
   return { success: true, message: 'Workout session discarded.' };
 }
@@ -585,9 +648,10 @@ async function getWorkoutHistory(userId, query = {}) {
     WorkoutSessionModel.find(filter).sort({ startedAt: -1 }).skip(skip).limit(take).lean(),
     WorkoutSessionModel.countDocuments(filter),
   ]);
+  const exerciseMetaMap = await buildExerciseMetaMapFromSessions(workouts);
 
   return {
-    workouts: workouts.map(formatSession),
+    workouts: workouts.map((w) => formatSession(w, exerciseMetaMap)),
     pagination: {
       total,
       page: normalizedPage,
@@ -595,13 +659,15 @@ async function getWorkoutHistory(userId, query = {}) {
       totalPages: Math.ceil(total / take),
       hasMore: skip + workouts.length < total,
     },
+    ...(status === 'COMPLETED' ? { summary: { totalCompletedWorkouts: total } } : {}),
   };
 }
 
 async function getWorkoutById(workoutId, userId) {
   const workout = await WorkoutSessionModel.findOne({ _id: workoutId, userId }).lean();
   if (!workout) throw ApiError.notFound('Workout session not found');
-  return formatSession(workout);
+  const exerciseMetaMap = await buildExerciseMetaMapFromSessions(workout);
+  return formatSession(workout, exerciseMetaMap);
 }
 
 async function updateWorkout(workoutId, userId, data) {
@@ -617,6 +683,7 @@ async function updateWorkout(workoutId, userId, data) {
   if (data.durationSeconds !== undefined) workout.durationSeconds = data.durationSeconds;
 
   let setsChanged = false;
+  let exerciseMetaMap = new Map();
   if (data.sets && Array.isArray(data.sets)) {
     if (
       mongoose.connection.readyState === 1 &&
@@ -632,7 +699,7 @@ async function updateWorkout(workoutId, userId, data) {
       }
     }
     setsChanged = true;
-    const exerciseMetaMap = new Map();
+    exerciseMetaMap = new Map();
     const normalizedSets = await validateExerciseReferences(data.sets.map(normalizeSet), null, exerciseMetaMap);
     validateSetCountLimits(normalizedSets);
     const detailedMetrics = computeDetailedSessionMetrics(normalizedSets, exerciseMetaMap);
@@ -663,11 +730,17 @@ async function updateWorkout(workoutId, userId, data) {
       workoutId: String(workoutId),
     }).catch(() => {});
 
-    return formatSession(workout);
+    if (exerciseMetaMap.size === 0) {
+      exerciseMetaMap = await buildExerciseMetaMapFromSessions(workout);
+    }
+    return formatSession(workout, exerciseMetaMap);
   }
 
   await workout.save();
-  return formatSession(workout);
+  if (exerciseMetaMap.size === 0) {
+    exerciseMetaMap = await buildExerciseMetaMapFromSessions(workout);
+  }
+  return formatSession(workout, exerciseMetaMap);
 }
 
 async function applyCompletedWorkoutEditInTransaction(workout, userId, mongoSession) {
@@ -676,13 +749,16 @@ async function applyCompletedWorkoutEditInTransaction(workout, userId, mongoSess
     currentWorkout: workout,
   });
 
-  const newSessionXp = calculateSessionXp({
+  const xpBreakdown = calculateSessionXpBreakdown({
     completedWorkingSets: workout.totalSetsCount,
+    totalReps: workout.totalReps ?? null,
+    durationSeconds: workout.durationSeconds || 0,
     avgRpe: workout.perceivedRpe || 8,
     newPrCount: sessionPrs.length,
     effortMultiplier: workout.effortMultiplier,
     intensityNumber: workout.intensityNumber,
   });
+  const newSessionXp = xpBreakdown.totalXp;
 
   const oldGrantedXp = workout.xpAwarded || 0;
   const oldGrantedBlood = workout.bloodAwarded || 0;
@@ -827,15 +903,27 @@ async function applyCompletedWorkoutEditInTransaction(workout, userId, mongoSess
   if (workout.completionResult) {
     workout.completionResult.newPersonalRecords = sessionPrs;
     workout.completionResult.xpAwarded = workout.xpAwarded;
-    if (workout.completionResult.xpBreakdown) {
-      workout.completionResult.xpBreakdown.totalXp = newSessionXp;
-      workout.completionResult.xpBreakdown.finalXp = newSessionXp;
-    }
+    workout.completionResult.totalReps = workout.totalReps;
+    workout.completionResult.totalExercises = workout.totalExercises;
+    workout.completionResult.musclesWorked = workout.musclesWorked;
+    workout.completionResult.equipmentUsed = workout.equipmentUsed;
+    workout.completionResult.xpBreakdown = {
+      ...(workout.completionResult.xpBreakdown || {}),
+      ...xpBreakdown,
+      finalXp: newSessionXp,
+    };
     if (typeof workout.markModified === 'function') {
       workout.markModified('completionResult');
     }
   }
   await workout.save({ session: mongoSession });
+  const profileForStats =
+    typeof ProfileModel?.findOne === 'function'
+      ? await bindSession(ProfileModel.findOne({ userId }), mongoSession)
+      : null;
+  if (profileForStats) {
+    await reconcileWorkoutStatsForProfile(userId, profileForStats, mongoSession);
+  }
 }
 
 async function deleteWorkout(workoutId, userId) {
@@ -1007,6 +1095,9 @@ async function deleteWorkoutInTransaction(workoutId, userId, session) {
   }
 
   await WorkoutSessionModel.deleteOne({ _id: workout._id, userId }, { session });
+  if (profile) {
+    await reconcileWorkoutStatsForProfile(userId, profile, session);
+  }
 
   return {
     success: true,

@@ -17,22 +17,57 @@ import {
 } from 'lucide-react';
 import { useAdminAuth } from '../../context/useAdminAuth';
 import { ATHLETE_APP_URL } from '../../config/env';
+import { ROLE_LABELS, formatEnumLabel } from '../../constants/adminOptions';
 
-const navItems = [
-  { path: '/', label: 'Overview', icon: LayoutDashboard },
-  { path: '/exercises', label: 'Exercises', icon: Dumbbell },
-  { path: '/foods', label: 'Foods & Nutrition', icon: Utensils },
-  { path: '/templates', label: 'Routine Splits', icon: Layers },
-  { path: '/arena', label: 'Competitions', icon: Swords },
-  { path: '/users', label: 'Users & Athletes', icon: Users },
-  { path: '/governance', label: 'Governance', icon: ShieldCheck },
+const NAV_ITEMS = [
+  { path: '/', label: 'Overview', shortLabel: 'Overview', icon: LayoutDashboard },
+  { path: '/exercises', label: 'Exercises', shortLabel: 'Exercises', icon: Dumbbell },
+  { path: '/foods', label: 'Foods & Nutrition', shortLabel: 'Nutrition', icon: Utensils },
+  { path: '/templates', label: 'Routine Splits', shortLabel: 'Splits', icon: Layers },
+  { path: '/arena', label: 'Competitions', shortLabel: 'Arena', icon: Swords },
+  { path: '/users', label: 'Users & Athletes', shortLabel: 'Users', icon: Users },
+  { path: '/governance', label: 'Governance', shortLabel: 'Governance', icon: ShieldCheck },
 ];
+
+function SidebarNavList({ onNavigate }) {
+  return (
+    <div className="space-y-1">
+      {NAV_ITEMS.map((item) => {
+        const Icon = item.icon;
+        return (
+          <NavLink
+            key={item.path}
+            to={item.path}
+            end={item.path === '/'}
+            onClick={onNavigate}
+            className={({ isActive }) =>
+              `group flex h-9 items-center gap-3 rounded-lg px-3 text-[13px] font-medium transition-colors ${
+                isActive
+                  ? 'bg-surface-hover text-white shadow-[inset_3px_0_0_var(--color-reaper-red)]'
+                  : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
+              }`
+            }
+          >
+            <Icon className="h-4 w-4 shrink-0" />
+            <span className="flex-1 truncate">{item.label}</span>
+            <ChevronRight className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
+          </NavLink>
+        );
+      })}
+    </div>
+  );
+}
 
 export const AdminLayout = () => {
   const { dbUser, clerkUser, signOut } = useAdminAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
+
+  const currentNav =
+    NAV_ITEMS.find((item) =>
+      item.path === '/' ? location.pathname === '/' : location.pathname.startsWith(item.path)
+    ) || NAV_ITEMS[0];
 
   const handleHeaderSearchClick = () => {
     if (location.pathname === '/users') {
@@ -49,7 +84,7 @@ export const AdminLayout = () => {
     ? `${clerkUser.firstName} ${clerkUser.lastName || ''}`.trim()
     : 'Admin';
 
-  const userRole = dbUser?.role || 'ATHLETE';
+  const userRole = formatEnumLabel(dbUser?.role || 'ATHLETE', ROLE_LABELS);
   const hasAthleteAppLink = Boolean(ATHLETE_APP_URL && ATHLETE_APP_URL !== '/');
 
   return (
@@ -64,35 +99,15 @@ export const AdminLayout = () => {
           />
           <div>
             <div className="text-sm font-bold tracking-wide text-white">RepReaper</div>
-            <div className="text-[11px] font-medium text-zinc-400">Admin Console</div>
+            <div className="text-[11px] font-mono text-zinc-500">Admin Console</div>
           </div>
         </Link>
 
-        <nav className="flex-1 px-3 py-5">
-          <div className="mb-2 px-3 text-[11px] font-medium text-zinc-500">Workspace</div>
-          <div className="space-y-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <NavLink
-                  key={item.path}
-                  to={item.path}
-                  end={item.path === '/'}
-                  className={({ isActive }) =>
-                    `group flex h-10 items-center gap-3 rounded-lg px-3 text-[13px] font-medium transition-colors ${
-                      isActive
-                        ? 'bg-surface-hover text-white shadow-[inset_3px_0_0_var(--color-reaper-red)]'
-                        : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
-                    }`
-                  }
-                >
-                  <Icon className="h-[17px] w-[17px]" />
-                  <span className="flex-1">{item.label}</span>
-                  <ChevronRight className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
-                </NavLink>
-              );
-            })}
+        <nav className="flex-1 px-3 py-5 overflow-y-auto">
+          <div className="mb-2 px-3 text-[10px] font-mono font-semibold uppercase tracking-[0.16em] text-zinc-500">
+            Workspace
           </div>
+          <SidebarNavList />
         </nav>
 
         {hasAthleteAppLink && (
@@ -101,7 +116,7 @@ export const AdminLayout = () => {
               href={ATHLETE_APP_URL}
               target="_blank"
               rel="noreferrer"
-              className="flex h-10 items-center justify-center gap-2 rounded-lg border border-zinc-800 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:bg-zinc-900 hover:text-white"
+              className="flex h-9 items-center justify-center gap-2 rounded-lg border border-zinc-800 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:bg-zinc-900 hover:text-white"
             >
               Open Athlete App
               <ExternalLink className="h-3.5 w-3.5" />
@@ -132,8 +147,10 @@ export const AdminLayout = () => {
             </Link>
           </div>
 
-          <div className="hidden lg:block">
-            <span className="text-xs font-medium text-zinc-400">Administration</span>
+          <div className="hidden lg:flex items-center gap-2 text-xs">
+            <span className="font-mono text-zinc-500">console</span>
+            <span className="text-zinc-700">/</span>
+            <span className="font-medium text-zinc-200">{currentNav.label}</span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -141,10 +158,11 @@ export const AdminLayout = () => {
               type="button"
               onClick={handleHeaderSearchClick}
               aria-label="Search users"
-              title="Search users"
-              className="hidden h-9 w-9 items-center justify-center rounded-lg border border-zinc-800 text-zinc-400 hover:text-white hover:border-zinc-700 sm:flex transition-colors cursor-pointer"
+              title="Search athletes & accounts"
+              className="hidden h-9 items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950/60 px-3 text-xs text-zinc-400 hover:text-white hover:border-zinc-700 sm:flex transition-colors cursor-pointer"
             >
-              <Search className="h-4 w-4" />
+              <Search className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">Find athlete…</span>
             </button>
             <div className="ml-1 flex items-center gap-2.5 border-l border-zinc-800 pl-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-red-500/25 bg-red-600/10 text-red-400">
@@ -152,8 +170,8 @@ export const AdminLayout = () => {
               </div>
               <div className="hidden text-left sm:block">
                 <div className="max-w-36 truncate text-xs font-semibold text-zinc-200">{userDisplayName}</div>
-                <div className="mt-0.5 text-[10px] font-semibold text-red-400">
-                  {userRole.replace('_', ' ')}
+                <div className="mt-0.5 text-[10px] font-mono font-semibold text-red-400">
+                  {userRole}
                 </div>
               </div>
               <button
@@ -206,28 +224,8 @@ export const AdminLayout = () => {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <NavLink
-                    key={item.path}
-                    to={item.path}
-                    end={item.path === '/'}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={({ isActive }) =>
-                      `flex h-10 items-center gap-3 rounded-lg px-3 text-[13px] font-medium transition-colors ${
-                        isActive
-                          ? 'bg-surface-hover text-white shadow-[inset_3px_0_0_var(--color-reaper-red)]'
-                          : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
-                      }`
-                    }
-                  >
-                    <Icon className="h-[17px] w-[17px]" />
-                    <span>{item.label}</span>
-                  </NavLink>
-                );
-              })}
+            <nav className="flex-1 px-3 py-4 overflow-y-auto">
+              <SidebarNavList onNavigate={() => setMobileMenuOpen(false)} />
             </nav>
             {hasAthleteAppLink && (
               <div className="border-t border-zinc-800/80 p-3">
@@ -235,7 +233,7 @@ export const AdminLayout = () => {
                   href={ATHLETE_APP_URL}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex h-10 items-center justify-center gap-2 rounded-lg border border-zinc-800 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:bg-zinc-900 hover:text-white"
+                  className="flex h-9 items-center justify-center gap-2 rounded-lg border border-zinc-800 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:bg-zinc-900 hover:text-white"
                 >
                   Open Athlete App
                   <ExternalLink className="h-3.5 w-3.5" />
@@ -247,7 +245,7 @@ export const AdminLayout = () => {
       )}
 
       <nav className="fixed bottom-0 left-0 right-0 z-40 grid h-16 grid-cols-5 border-t border-zinc-800/80 bg-obsidian-sidebar/95 px-1 backdrop-blur-xl lg:hidden">
-        {navItems.slice(0, 5).map((item) => {
+        {NAV_ITEMS.slice(0, 5).map((item) => {
           const Icon = item.icon;
           return (
             <NavLink
@@ -255,11 +253,13 @@ export const AdminLayout = () => {
               to={item.path}
               end={item.path === '/'}
               className={({ isActive }) =>
-                `flex flex-col items-center justify-center gap-1 text-[10px] font-medium ${isActive ? 'text-white' : 'text-zinc-400 hover:text-zinc-200'}`
+                `flex flex-col items-center justify-center gap-1 text-[10px] font-medium ${
+                  isActive ? 'text-white' : 'text-zinc-400 hover:text-zinc-200'
+                }`
               }
             >
               <Icon className="h-[18px] w-[18px]" />
-              <span>{item.label === 'Foods & Nutrition' ? 'Nutrition' : item.label === 'Routine Splits' ? 'Splits' : item.label}</span>
+              <span>{item.shortLabel}</span>
             </NavLink>
           );
         })}

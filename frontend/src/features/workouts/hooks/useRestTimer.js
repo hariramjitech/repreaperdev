@@ -64,16 +64,9 @@ export function useRestTimer() {
   const [isPaused, setIsPaused] = useState(() => initial?.isPaused ?? false);
 
   const audioContextRef = useRef(null);
-  const restRemainingRef = useRef(0);
-  const totalRestRef = useRef(0);
-  const endTimeMsRef = useRef(null);
-
-  useEffect(() => {
-    if (!initial) return;
-    restRemainingRef.current = initial.restRemaining;
-    totalRestRef.current = initial.totalRest;
-    endTimeMsRef.current = initial.endTimeMs;
-  }, [initial]);
+  const restRemainingRef = useRef(initial?.restRemaining ?? 0);
+  const totalRestRef = useRef(initial?.totalRest ?? 0);
+  const endTimeMsRef = useRef(initial?.endTimeMs ?? null);
 
   const getAudioContext = useCallback(() => {
     if (typeof window === 'undefined') return null;
@@ -260,7 +253,21 @@ export function useRestTimer() {
       if (tick()) clearInterval(timer);
     }, 500);
 
-    return () => clearInterval(timer);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        if (tick()) clearInterval(timer);
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+
+    return () => {
+      clearInterval(timer);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+    };
   }, [isRestActive, isPaused, playRestCompleteTone, triggerHaptic]);
 
   useEffect(() => {

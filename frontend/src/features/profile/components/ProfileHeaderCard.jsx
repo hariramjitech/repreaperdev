@@ -1,5 +1,6 @@
 import React from 'react';
 import { Shield, Building2, Flame, Droplets, Edit3 } from 'lucide-react';
+import { formatNumber, formatVolume } from '../../../utils/formatters';
 
 export function ProfileHeaderCard({
   profileData,
@@ -75,8 +76,39 @@ export function ProfileHeaderCard({
               <span className="text-line-strong">|</span>
 
               <span className="text-ink-2">
-                <strong className="text-ink font-semibold">{profileData?.totalXp || 0}</strong> XP
+                <strong className="text-ink font-semibold">{formatNumber(profileData?.totalXp || 0)}</strong> XP
               </span>
+
+              {profileData?.totalWorkouts !== undefined && (
+                <>
+                  <span className="text-line-strong">|</span>
+                  <span className="text-ink-2">
+                    <strong className="text-ink font-semibold">{formatNumber(profileData.totalWorkouts)}</strong>{' '}
+                    {Number(profileData.totalWorkouts) === 1 ? 'workout' : 'workouts'}
+                  </span>
+                </>
+              )}
+
+              {Number(profileData?.totalReps || 0) > 0 && (
+                <>
+                  <span className="text-line-strong">|</span>
+                  <span className="text-ink-2">
+                    <strong className="text-ink font-semibold">{formatNumber(profileData.totalReps)}</strong> reps
+                  </span>
+                </>
+              )}
+
+              {Number(profileData?.totalVolumeKg || 0) > 0 && (
+                <>
+                  <span className="text-line-strong">|</span>
+                  <span className="text-ink-2">
+                    <strong className="text-ink font-semibold">
+                      {formatVolume(profileData.totalVolumeKg, profileData?.preferredUnits)}
+                    </strong>{' '}
+                    volume
+                  </span>
+                </>
+              )}
 
               {Boolean(profileData?.isXpMaxed) && Number(profileData?.blood) > 0 && (
                 <>

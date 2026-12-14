@@ -23,6 +23,9 @@ const exerciseSearchSynonyms = {
   pecs: ['chest', 'pectoralis', 'pectoral', 'bench', 'fly'],
   pectoralis: ['chest', 'pecs', 'bench'],
   back: ['latissimus', 'lats', 'rhomboids', 'trapezius', 'row', 'pull', 'deadlift'],
+  wing: ['lat', 'pulldown', 'pull-up', 'row'],
+  wings: ['lat', 'pulldown', 'pull-up', 'row'],
+  tight: ['stretch', 'mobility', 'face pull', 'fly', 'foam roll'],
   lat: ['back', 'latissimus', 'pulldown', 'pull-up'],
   lats: ['back', 'latissimus', 'pulldown', 'pull-up', 'row'],
   latissimus: ['back', 'lats'],
@@ -55,8 +58,10 @@ const exerciseSearchSynonyms = {
   rdl: ['romanian deadlift'],
   ohp: ['overhead press'],
   pullup: ['pull up', 'pull-up'],
+  pullups: ['pull up', 'pull-up'],
   chinup: ['chin up', 'chin-up'],
   pushup: ['push up', 'push-up'],
+  pushups: ['push up', 'push-up'],
 };
 
 const EQUIPMENT_CANONICAL_MAP = {

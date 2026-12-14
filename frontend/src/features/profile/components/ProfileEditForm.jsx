@@ -9,10 +9,11 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import {
-  EQUIPMENT_OPTIONS,
   TRAINING_SPLITS,
   PRIMARY_GOALS,
 } from '../constants/profileOptions';
+import { useExerciseMetadata } from '../../exercises/hooks/useExerciseMetadata';
+import { resolveMetadataLabel } from '../../../utils/exerciseMetadata';
 
 const INPUT_CLASS =
   'w-full bg-input border border-line-strong focus:border-brand rounded-lg px-3.5 py-2.5 text-ink text-xs sm:text-sm outline-none transition-colors';
@@ -26,6 +27,14 @@ export function ProfileEditForm({
   onSave,
   onCancel,
 }) {
+  const { equipmentTypes } = useExerciseMetadata();
+  const equipmentOptions = equipmentTypes.length > 0
+    ? equipmentTypes
+    : (editForm.equipmentAccess || []).map((value) => ({
+        value,
+        label: resolveMetadataLabel([], value),
+      }));
+
   return (
     <div className="bg-surface border border-line rounded-xl p-5 sm:p-7 space-y-6 shadow-[var(--shadow-card)]">
       <div className="flex items-center justify-between pb-4 border-b border-line">
@@ -291,19 +300,19 @@ export function ProfileEditForm({
           <div>
             <label className="block text-xs text-ink-2 mb-2">Available equipment</label>
             <div className="flex flex-wrap gap-2">
-              {EQUIPMENT_OPTIONS.map((eq) => {
-                const selected = editForm.equipmentAccess.includes(eq.id);
+              {equipmentOptions.map((eq) => {
+                const selected = editForm.equipmentAccess.includes(eq.value);
                 return (
                   <button
                     type="button"
-                    key={eq.id}
+                    key={eq.value}
                     onClick={() => {
                       if (selected && editForm.equipmentAccess.length <= 1) return;
                       setEditForm((prev) => ({
                         ...prev,
                         equipmentAccess: selected
-                          ? prev.equipmentAccess.filter((id) => id !== eq.id)
-                          : [...prev.equipmentAccess, eq.id],
+                          ? prev.equipmentAccess.filter((id) => id !== eq.value)
+                          : [...prev.equipmentAccess, eq.value],
                       }));
                     }}
                     className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${

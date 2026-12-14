@@ -28,14 +28,14 @@ function resolveTimezone(preferredTz, fallbackTz = 'UTC') {
 
 function computeElapsedSeconds(session, now = new Date()) {
   if (!session) return 0;
-  if (session.status === 'COMPLETED') {
+  if (session.status === 'COMPLETED' || session.status === 'DISCARDED') {
     return Math.max(0, Number(session.durationSeconds) || 0);
   }
   if (!session.startedAt) return Math.max(0, Number(session.durationSeconds) || 0);
   const startMs = new Date(session.startedAt).getTime();
   if (!Number.isFinite(startMs)) return 0;
   const pauseMs = session.pausedAt ? new Date(session.pausedAt).getTime() : null;
-  const refMs = pauseMs && Number.isFinite(pauseMs) ? pauseMs : now.getTime();
+  const refMs = pauseMs && Number.isFinite(pauseMs) ? Math.max(startMs, pauseMs) : now.getTime();
   const totalPaused = Math.max(0, Number(session.totalPausedSeconds) || 0);
   return Math.max(0, Math.floor((refMs - startMs) / 1000) - totalPaused);
 }
@@ -74,7 +74,14 @@ function formatLocalTimestamp(date, timezone = 'UTC') {
   }
 }
 
-function formatSession(session) {
+function resolveSidesMultiplier(set, meta = null) {
+  if (set?.sidesMultiplier === 1) return 1;
+  if (set?.sidesMultiplier === 2) return 2;
+  const lat = set?.laterality || meta?.laterality;
+  return lat === 'UNILATERAL' ? 2 : 1;
+}
+
+function formatSession(session, exerciseMetaMap = null) {
   if (!session) return null;
   const s = session.toObject ? session.toObject({ virtuals: true }) : { ...session };
   s.elapsedSeconds = computeElapsedSeconds(s);
@@ -95,16 +102,32 @@ function formatSession(session) {
     });
     s.exercises = Array.from(exerciseMap.values());
   }
-  s.exercises = (s.exercises || []).map((exercise) => ({
-    ...exercise,
-    laterality: exercise.laterality || exercise.sets?.[0]?.laterality || 'BILATERAL',
-    sets: (exercise.sets || []).map((set) => ({
-      ...set,
-      reps: set.repsCompleted ?? set.reps ?? 0,
-      laterality: set.laterality || exercise.laterality || 'BILATERAL',
-      sidesMultiplier: set.sidesMultiplier === 2 ? 2 : 1,
-    })),
-  }));
+  s.exercises = (s.exercises || []).map((exercise) => {
+    const exId = exercise.exerciseId ? String(exercise.exerciseId) : '';
+    const meta = exerciseMetaMap instanceof Map && exId ? exerciseMetaMap.get(exId) : null;
+    const resolvedLaterality =
+      meta?.laterality || exercise.laterality || exercise.sets?.[0]?.laterality || 'BILATERAL';
+    const resolvedCode = meta?.exerciseCode || exercise.exerciseCode || exercise.sets?.[0]?.exerciseCode || '';
+    return {
+      ...exercise,
+      ...(resolvedCode ? { exerciseCode: resolvedCode } : {}),
+      ...(meta?.primaryMuscle ? { primaryMuscle: meta.primaryMuscle } : {}),
+      ...(Array.isArray(meta?.secondaryMuscles) ? { secondaryMuscles: meta.secondaryMuscles } : {}),
+      ...(meta?.equipmentRequired ? { equipmentRequired: meta.equipmentRequired } : {}),
+      ...(meta?.movementPattern ? { movementPattern: meta.movementPattern } : {}),
+      ...(meta?.mechanics ? { mechanics: meta.mechanics } : {}),
+      ...(meta?.force ? { force: meta.force } : {}),
+      ...(meta?.exerciseType ? { exerciseType: meta.exerciseType } : {}),
+      laterality: resolvedLaterality,
+      sets: (exercise.sets || []).map((set) => ({
+        ...set,
+        ...(resolvedCode && !set.exerciseCode ? { exerciseCode: resolvedCode } : {}),
+        reps: set.repsCompleted ?? set.reps ?? 0,
+        laterality: set.laterality || resolvedLaterality,
+        sidesMultiplier: resolveSidesMultiplier(set, { laterality: resolvedLaterality }),
+      })),
+    };
+  });
   return s;
 }
 
@@ -215,7 +238,7 @@ async function validateExerciseReferences(sets, session, exerciseMetaMap = null)
   let query = ExerciseModel.find({
     _id: { $in: exerciseIds },
     isPublished: { $ne: false },
-  }).select('_id canonicalName aliases primaryMuscle secondaryMuscles equipmentRequired movementPattern laterality');
+  }).select('_id exerciseCode canonicalName aliases primaryMuscle secondaryMuscles equipmentRequired movementPattern laterality mechanics force exerciseType');
   query = bindSession(query, session);
   const exercises = await query.lean();
   const byId = new Map(exercises.map((exercise) => [String(exercise._id), exercise]));
@@ -227,6 +250,9 @@ async function validateExerciseReferences(sets, session, exerciseMetaMap = null)
     }
     const laterality = inferExerciseLaterality(exercise);
     set.exerciseName = exercise.canonicalName;
+    if (exercise.exerciseCode) {
+      set.exerciseCode = exercise.exerciseCode;
+    }
     set.laterality = laterality;
     if (laterality === 'UNILATERAL' && set.sidesMultiplier !== 1) {
       set.sidesMultiplier = 2;
@@ -255,7 +281,10 @@ function getCompletionTiming(workout, requestedEndedAt, now = new Date()) {
   }
 
   const completedPauseSeconds = Math.max(0, Number(workout.totalPausedSeconds) || 0);
-  const pauseStartedAt = workout.pausedAt ? new Date(workout.pausedAt).getTime() : null;
+  const rawPauseStartedAt = workout.pausedAt ? new Date(workout.pausedAt).getTime() : null;
+  const pauseStartedAt = rawPauseStartedAt && Number.isFinite(rawPauseStartedAt)
+    ? Math.max(startedAt.getTime(), rawPauseStartedAt)
+    : null;
   const currentPauseSeconds = pauseStartedAt && endedAt.getTime() > pauseStartedAt
     ? Math.floor((endedAt.getTime() - pauseStartedAt) / 1000)
     : 0;
@@ -276,28 +305,30 @@ function computeCompletedMetrics(sets) {
   let workingSets = 0;
   for (const set of sets || []) {
     if (set?.isCompleted) {
+      const setType = String(set.setType || set.type || 'WORKING').toUpperCase();
+      if (setType === 'WARMUP') continue;
+      workingSets += 1;
       const weight = Number(set.weightKg);
       const reps = Number(set.repsCompleted ?? set.reps);
-      const sides = set.sidesMultiplier === 2 || (set.laterality === 'UNILATERAL' && set.sidesMultiplier !== 1) ? 2 : 1;
+      const sides = resolveSidesMultiplier(set);
       if (Number.isFinite(weight) && weight > 0 && Number.isFinite(reps) && reps > 0) {
         volume += weight * reps * sides;
-      }
-      if (set.setType !== 'WARMUP') {
-        workingSets += 1;
       }
     }
   }
   return {
-    totalVolumeKg: Math.round(volume),
+    totalVolumeKg: Math.round(Math.max(0, volume)),
     workingSetsCount: workingSets,
   };
 }
 
 function computeDetailedSessionMetrics(sets, exerciseMetaMap = null) {
   let volume = 0;
+  let warmupVolume = 0;
   let workingSetsCount = 0;
   let warmupSetsCount = 0;
   let totalReps = 0;
+  let warmupReps = 0;
   let unilateralSetsCount = 0;
   const exerciseIds = new Set();
   const muscles = new Set();
@@ -306,25 +337,32 @@ function computeDetailedSessionMetrics(sets, exerciseMetaMap = null) {
   for (const set of sets || []) {
     if (!set?.isCompleted) continue;
     const weight = Number(set.weightKg);
+    const safeWeight = Number.isFinite(weight) && weight > 0 ? weight : 0;
     const reps = Number(set.repsCompleted ?? set.reps);
     const safeReps = Number.isFinite(reps) && reps > 0 ? reps : 0;
-    const sides = set.sidesMultiplier === 2 || (set.laterality === 'UNILATERAL' && set.sidesMultiplier !== 1) ? 2 : 1;
-
-    totalReps += safeReps * sides;
-    if (sides === 2) unilateralSetsCount += 1;
-    if (Number.isFinite(weight) && weight > 0 && safeReps > 0) {
-      volume += weight * safeReps * sides;
-    }
-    if (set.setType === 'WARMUP') {
-      warmupSetsCount += 1;
-    } else {
-      workingSetsCount += 1;
-    }
 
     const exId = String(set.exerciseId || '');
+    const meta = exId && exerciseMetaMap instanceof Map ? exerciseMetaMap.get(exId) : null;
+    const sides = resolveSidesMultiplier(set, meta);
+    const setType = String(set.setType || set.type || 'WORKING').toUpperCase();
+
+    if (sides === 2) unilateralSetsCount += 1;
+    if (setType === 'WARMUP') {
+      warmupSetsCount += 1;
+      warmupReps += safeReps * sides;
+      if (safeWeight > 0 && safeReps > 0) {
+        warmupVolume += safeWeight * safeReps * sides;
+      }
+    } else {
+      workingSetsCount += 1;
+      totalReps += safeReps * sides;
+      if (safeWeight > 0 && safeReps > 0) {
+        volume += safeWeight * safeReps * sides;
+      }
+    }
+
     if (exId) {
       exerciseIds.add(exId);
-      const meta = exerciseMetaMap instanceof Map ? exerciseMetaMap.get(exId) : null;
       if (meta) {
         if (meta.primaryMuscle) muscles.add(meta.primaryMuscle);
         (meta.secondaryMuscles || []).forEach((m) => m && muscles.add(m));
@@ -334,10 +372,12 @@ function computeDetailedSessionMetrics(sets, exerciseMetaMap = null) {
   }
 
   return {
-    totalVolumeKg: Math.round(volume),
+    totalVolumeKg: Math.round(Math.max(0, volume)),
+    warmupVolumeKg: Math.round(Math.max(0, warmupVolume)),
     workingSetsCount,
     warmupSetsCount,
     totalReps,
+    warmupReps,
     unilateralSetsCount,
     totalExercises: exerciseIds.size,
     musclesWorked: Array.from(muscles),
@@ -380,6 +420,7 @@ module.exports = {
   resolveTimezone,
   computeElapsedSeconds,
   formatLocalTimestamp,
+  resolveSidesMultiplier,
   formatSession,
   getLocalWeekday,
   getRoutineExercisesForToday,

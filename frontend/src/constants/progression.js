@@ -150,14 +150,16 @@ export function formatRankLabel(rankValue, fallback = 'Trainee') {
 export function calculateSessionXpBreakdown({
   completedWorkingSets = 0,
   totalReps = null,
+  durationSeconds = 0,
   effortMultiplier = 1.0,
   intensityNumber = 1.0,
   newPrCount = 0,
 } = {}) {
   const multiplier = Math.max(Number(effortMultiplier) || 1.0, Number(intensityNumber) || 1.0);
   const cap = multiplier > 1.0 ? 22 : DAILY_WORKOUT_CAP;
-  const hasZeroReps = totalReps !== null && Number(totalReps) <= 0;
-  if (completedWorkingSets <= 0 || hasZeroReps) {
+  const hasZeroActivity =
+    totalReps !== null && Number(totalReps) <= 0 && (Number(durationSeconds) || 0) < 60;
+  if (completedWorkingSets <= 0 || hasZeroActivity) {
     return {
       totalXp: 0,
       baseXp: 0,

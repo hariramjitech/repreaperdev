@@ -12,19 +12,21 @@ import {
   ArrowLeft,
   BookmarkPlus,
 } from 'lucide-react';
-import { workoutService, exerciseService, routineService } from '../../../services/api';
+import { workoutService, exerciseService } from '../../../services/api';
 import { queryClient } from '../../../lib/queryClient';
 import { queryKeys } from '../../../lib/queryKeys';
 import { useAuthContext } from '../../auth/context/useAuthContext';
 import { useToast } from '../../../hooks/useToast';
-import { formatKg } from '../../../utils/formatters';
+import { formatVolume } from '../../../utils/formatters';
 import { calculateSessionXpEstimate } from '../../../constants/progression';
+import { computeWorkoutTotals, getWorkoutRewardDisplay } from '../utils/workoutCalculations';
 import { useActiveWorkout, getWorkoutSetPayload } from '../hooks/useActiveWorkout';
 import { useRestTimer } from '../hooks/useRestTimer';
 import ExerciseCard from '../components/ExerciseCard';
 import RestTimerDock from '../components/RestTimerDock';
 import PlateCalculatorModal from '../components/PlateCalculatorModal';
 import ExercisePickerModal from '../components/ExercisePickerModal';
+import SaveWorkoutRoutineModal from '../components/routines/SaveWorkoutRoutineModal';
 import ConfirmModal from '../../../components/shared/ConfirmModal';
 import InfoTooltip from '../../../components/shared/InfoTooltip';
 
@@ -33,7 +35,8 @@ export const ActiveWorkoutPage = () => {
   const [searchParams] = useSearchParams();
   const workoutId = searchParams.get('id') || 'active-session';
 
-  const { refetchProfile, isXpMaxed } = useAuthContext();
+  const { profile, refetchProfile, isXpMaxed } = useAuthContext();
+  const preferredUnits = profile?.preferredUnits || 'METRIC_KG';
   const toast = useToast();
   const { state, actions } = useActiveWorkout(workoutId);
   const restTimer = useRestTimer();
@@ -45,109 +48,30 @@ export const ActiveWorkoutPage = () => {
   const [finishError, setFinishError] = useState('');
   const [isDiscardConfirmOpen, setIsDiscardConfirmOpen] = useState(false);
   const [isDiscarding, setIsDiscarding] = useState(false);
-  const [isSavingRoutine, setIsSavingRoutine] = useState(false);
+  const [isSaveRoutineOpen, setIsSaveRoutineOpen] = useState(false);
 
-  // Calculate live total volume (respecting unilateral 2-side multiplier), completed working sets, and total reps
-  const { totalVolumeKg, completedSetsCount, totalReps } = useMemo(() => {
-    let volume = 0;
-    let sets = 0;
-    let reps = 0;
-    for (const ex of state.exercises) {
-      for (const s of ex.sets || []) {
-        if (s.isCompleted) {
-          const sides =
-            s.sidesMultiplier === 2 || (ex.laterality === 'UNILATERAL' && s.sidesMultiplier !== 1) ? 2 : 1;
-          const setReps = Number(s.reps) || 0;
-          volume += (Number(s.weightKg) || 0) * setReps * sides;
-          reps += setReps * sides;
-          if (s.type !== 'WARMUP') {
-            sets += 1;
-          }
-        }
-      }
-    }
-    return { totalVolumeKg: Math.round(volume), completedSetsCount: sets, totalReps: reps };
-  }, [state.exercises]);
+  // Calculate live total working volume (respecting unilateral 2-side multiplier & excluding warmup), working sets, and working reps
+  const {
+    totalVolumeKg,
+    completedSetsCount,
+    totalReps,
+    warmupSetsCount,
+    totalExercises,
+    musclesWorked,
+    equipmentUsed,
+  } = useMemo(() => computeWorkoutTotals(state.exercises), [state.exercises]);
 
   const estimatedXp = useMemo(
     () =>
       calculateSessionXpEstimate({
         completedWorkingSets: completedSetsCount,
         totalReps,
+        durationSeconds: state.elapsedSeconds,
         effortMultiplier: state.effortMultiplier,
         intensityNumber: state.workoutIntensity,
       }),
-    [completedSetsCount, totalReps, state.effortMultiplier, state.workoutIntensity]
+    [completedSetsCount, totalReps, state.elapsedSeconds, state.effortMultiplier, state.workoutIntensity]
   );
-
-  const handleSaveAsRoutine = async (updateExisting = false) => {
-    const validExercises = state.exercises
-      .filter((ex) => /^[a-f\d]{24}$/i.test(String(ex.id || '')))
-      .map((ex, idx) => {
-        const workingSets = (ex.sets || []).filter((s) => s.type !== 'WARMUP');
-        const sampleSet = workingSets[0] || ex.sets?.[0];
-        return {
-          exerciseId: String(ex.id),
-          exerciseName: ex.name || 'Exercise',
-          orderIndex: idx,
-          targetSets: Math.max(1, Math.min(12, workingSets.length || ex.sets?.length || 3)),
-          targetRepsMin: Math.max(1, Math.min(100, Number(sampleSet?.reps) || 8)),
-          targetRepsMax: Math.max(1, Math.min(100, (Number(sampleSet?.reps) || 8) + 2)),
-          targetRpe: Math.max(1, Math.min(10, Number(sampleSet?.rpe) || 8)),
-          restSeconds: 90,
-        };
-      });
-
-    if (validExercises.length === 0) {
-      toast.error('Add at least one exercise before saving as a routine.');
-      return;
-    }
-
-    setIsSavingRoutine(true);
-    try {
-      if (updateExisting && state.routineId) {
-        const res = await routineService.getById(state.routineId);
-        const existingRoutine = res?.data?.routine || res?.routine || res?.data;
-        if (existingRoutine && !existingRoutine.isTemplate) {
-          const targetIdx = state.routineDayNumber
-            ? existingRoutine.schedule?.findIndex((d) => d.dayNumber === state.routineDayNumber)
-            : 0;
-          const resolvedIdx = targetIdx >= 0 ? targetIdx : 0;
-          const schedule = Array.isArray(existingRoutine.schedule) && existingRoutine.schedule.length > 0
-            ? existingRoutine.schedule.map((d, idx) =>
-                idx === resolvedIdx ? { ...d, exercises: validExercises } : d
-              )
-            : [{ dayNumber: 1, dayName: state.workoutTitle || 'Day 1', isRestDay: false, exercises: validExercises }];
-          await routineService.update(state.routineId, { schedule });
-          queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
-          toast.success(`Updated routine "${existingRoutine.name}" with current exercises!`);
-          return;
-        }
-      }
-
-      const routineName = (state.workoutTitle || 'Custom Workout').trim().slice(0, 80);
-      await routineService.create({
-        name: routineName,
-        description: `Saved from workout session (${validExercises.length} exercises)`,
-        splitType: 'CUSTOM',
-        daysPerWeek: 1,
-        schedule: [
-          {
-            dayNumber: 1,
-            dayName: routineName,
-            isRestDay: false,
-            exercises: validExercises,
-          },
-        ],
-      });
-      queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
-      toast.success(`Saved "${routineName}" to My Routines!`);
-    } catch (err) {
-      toast.error(err?.message || 'Could not save routine.');
-    } finally {
-      setIsSavingRoutine(false);
-    }
-  };
 
   const handleOpenPlates = useCallback((weight) => {
     setPlateInitialWeight(Number(weight) || 100);
@@ -183,6 +107,7 @@ export const ActiveWorkoutPage = () => {
       actions.clearSessionBackup();
       queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() });
       queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.routines.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });
 
@@ -192,17 +117,14 @@ export const ActiveWorkoutPage = () => {
         console.warn('Profile refetch warning:', err);
       }
 
-      const bloodEarned = Number(backendResult?.bloodAwarded ?? backendResult?.bloodGranted ?? 0);
-      const paragonEarned = Number(backendResult?.paragonAwarded ?? backendResult?.paragonGranted ?? 0);
-      const xpEarned = Number(backendResult?.xpAwarded ?? backendResult?.xpGranted ?? 0);
+      const reward = getWorkoutRewardDisplay(backendResult.workout, backendResult);
       const badgesCount = (backendResult?.badgesUnlocked || []).length;
+      const badgeSuffix = badgesCount ? ` · ${badgesCount} new badge${badgesCount > 1 ? 's' : ''}` : '';
 
-      if (paragonEarned > 0) {
-        toast.success(`Workout complete! +${paragonEarned} Paragon Essence${badgesCount ? ` · ${badgesCount} new badge${badgesCount > 1 ? 's' : ''}` : ''}`);
-      } else if (bloodEarned > 0) {
-        toast.success(`Workout complete! +${bloodEarned} Blood Essence${badgesCount ? ` · ${badgesCount} new badge${badgesCount > 1 ? 's' : ''}` : ''}`);
+      if (reward.xpCapReached && reward.value === 0) {
+        toast.success(`Workout complete! Daily ${reward.shortLabel} cap reached${badgeSuffix}`);
       } else {
-        toast.success(`Workout complete! +${xpEarned} XP${badgesCount ? ` · ${badgesCount} new badge${badgesCount > 1 ? 's' : ''}` : ''}`);
+        toast.success(`Workout complete! +${reward.value} ${reward.label}${badgeSuffix}`);
       }
 
       navigate(`/workouts/${state.workoutId}?completed=1`, {
@@ -334,13 +256,12 @@ export const ActiveWorkoutPage = () => {
             {state.exercises.length > 0 && (
               <button
                 type="button"
-                onClick={() => handleSaveAsRoutine(Boolean(state.routineId))}
-                disabled={isSavingRoutine}
-                title={state.routineId ? 'Update linked routine or save changes' : 'Save current workout as a routine'}
-                className="min-h-[42px] px-3 rounded-lg bg-surface-2 hover:bg-surface-3 border border-line text-ink-2 hover:text-ink flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                onClick={() => setIsSaveRoutineOpen(true)}
+                title="Save as new routine or update an existing routine"
+                className="min-h-[42px] px-3 rounded-lg bg-surface-2 hover:bg-surface-3 border border-line text-ink-2 hover:text-ink flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer"
               >
                 <BookmarkPlus className="w-3.5 h-3.5 text-brand" />
-                <span className="hidden sm:inline">{state.routineId ? 'Update Routine' : 'Save Routine'}</span>
+                <span className="hidden sm:inline">{state.routineId ? 'Save / Update Routine' : 'Save Routine'}</span>
               </button>
             )}
             <button
@@ -363,9 +284,9 @@ export const ActiveWorkoutPage = () => {
         {/* Metric Summary & Effort */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="bg-surface border border-line rounded-xl p-3.5 text-center">
-            <div className="text-xs font-medium text-muted">Volume</div>
+            <div className="text-xs font-medium text-muted">Working Volume</div>
             <div className="text-base sm:text-lg font-bold text-ink mt-0.5 tabular-nums">
-              {formatKg(totalVolumeKg)}
+              {formatVolume(totalVolumeKg, preferredUnits)}
             </div>
           </div>
 
@@ -406,10 +327,12 @@ export const ActiveWorkoutPage = () => {
             <div className="flex items-center justify-between px-1 text-[11px] text-muted tabular-nums">
               <span>
                 {completedSetsCount === 0
-                  ? 'Check off at least 1 set to earn XP'
-                  : completedSetsCount < 3
-                    ? `Proportional XP · ${3 - completedSetsCount} more set${3 - completedSetsCount === 1 ? '' : 's'} for full base`
-                    : 'PRs add +2 base XP'}
+                  ? 'Check off at least 1 working set to earn XP'
+                  : totalReps <= 0 && state.elapsedSeconds < 60
+                    ? 'Log reps (> 0) or train 60s+ to earn XP'
+                    : completedSetsCount < 3
+                      ? `Proportional XP · ${3 - completedSetsCount} more set${3 - completedSetsCount === 1 ? '' : 's'} for full base`
+                      : 'PRs add +2 base XP'}
               </span>
               <span className="font-semibold text-ink">
                 Est. +{estimatedXp} {isXpMaxed ? 'Blood' : 'XP'}
@@ -417,6 +340,31 @@ export const ActiveWorkoutPage = () => {
             </div>
           </div>
         </div>
+
+        {(totalExercises > 0 || musclesWorked.length > 0 || equipmentUsed.length > 0 || warmupSetsCount > 0) && (
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink-2">
+            {totalExercises > 0 && (
+              <span className="px-2 py-0.5 rounded-md bg-surface border border-line font-medium tabular-nums">
+                {totalExercises} active {totalExercises === 1 ? 'exercise' : 'exercises'}
+              </span>
+            )}
+            {warmupSetsCount > 0 && (
+              <span className="px-2 py-0.5 rounded-md bg-surface border border-line text-muted tabular-nums">
+                {warmupSetsCount} warmup {warmupSetsCount === 1 ? 'set' : 'sets'}
+              </span>
+            )}
+            {musclesWorked.slice(0, 5).map((m) => (
+              <span key={m} className="px-2 py-0.5 rounded-md bg-[var(--accent-soft)] border border-[var(--accent-border)] text-brand-ink font-medium">
+                {m}
+              </span>
+            ))}
+            {equipmentUsed.slice(0, 4).map((eq) => (
+              <span key={eq} className="px-2 py-0.5 rounded-md bg-surface-2 border border-line text-muted uppercase">
+                {eq.replaceAll('_', ' ')}
+              </span>
+            ))}
+          </div>
+        )}
 
         {finishError && (
           <div className="p-3.5 rr-alert-danger rounded-lg text-xs sm:text-sm flex items-center gap-2">
@@ -432,6 +380,7 @@ export const ActiveWorkoutPage = () => {
               key={`${exercise.id || 'exercise'}-${exerciseIndex}`}
               exercise={exercise}
               exerciseIndex={exerciseIndex}
+              preferredUnits={preferredUnits}
               onUpdateSet={actions.updateSet}
               onToggleSetComplete={actions.toggleSetComplete}
               onAddSet={actions.addSet}
@@ -534,6 +483,18 @@ export const ActiveWorkoutPage = () => {
         isOpen={isPlatesOpen}
         onClose={() => setIsPlatesOpen(false)}
         initialWeight={plateInitialWeight}
+      />
+
+      <SaveWorkoutRoutineModal
+        isOpen={isSaveRoutineOpen}
+        onClose={() => setIsSaveRoutineOpen(false)}
+        workoutId={state.workoutId}
+        workoutTitle={state.workoutTitle}
+        sourceRoutineId={state.routineId}
+        sourceDayNumber={state.routineDayNumber}
+        exercises={state.exercises}
+        onFlushSync={actions.flushSync}
+        onSaved={({ message }) => toast.success(message)}
       />
 
       <ConfirmModal

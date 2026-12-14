@@ -150,6 +150,17 @@ export function EditWorkoutModal({
                           #{sIdx + 1}
                         </span>
 
+                        <select
+                          value={set.setType || 'WORKING'}
+                          onChange={(e) => onUpdateSet(exIdx, sIdx, 'setType', e.target.value)}
+                          aria-label={`Set ${sIdx + 1} type`}
+                          className="min-h-[36px] bg-input border border-line-strong rounded-md px-1.5 py-1 text-[11px] font-semibold text-ink-2"
+                        >
+                          <option value="WORKING">Work</option>
+                          <option value="WARMUP">Warmup</option>
+                          <option value="DROPSET">Drop</option>
+                        </select>
+
                         <div className="flex items-center gap-1">
                           <input
                             type="number"

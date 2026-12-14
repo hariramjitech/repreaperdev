@@ -1,36 +1,123 @@
 const mongoose = require('mongoose');
-const { WorkoutRoutineModel } = require('../models/workoutRoutine.model');
+const { WorkoutRoutineModel, AiRoutineSplitTypes } = require('../models/workoutRoutine.model');
 const { WorkoutSessionModel } = require('../models/workoutSession.model');
-const { ExerciseModel, EquipmentTypes } = require('../models/exercise.model');
+const { ExerciseModel, EquipmentTypes, inferExerciseLaterality } = require('../models/exercise.model');
 const { ProfileModel } = require('../models/profile.model');
 const geminiService = require('./gemini.service');
 const { ROUTINE_TARGET_MUSCLES } = require('../constants/routine.constants');
+const cache = require('../utils/cache');
 const ApiError = require('../utils/ApiError');
 
-function formatRoutine(routine) {
+async function invalidateRoutineCache() {
+  await cache.delByPrefix('routine:').catch(() => {});
+}
+
+async function buildExerciseMetaMapForRoutines(routines) {
+  const list = (Array.isArray(routines) ? routines : [routines]).filter(Boolean);
+  if (
+    list.length === 0 ||
+    mongoose.connection?.readyState !== 1 ||
+    typeof ExerciseModel?.find !== 'function'
+  ) {
+    return new Map();
+  }
+
+  const ids = [
+    ...new Set(
+      list.flatMap((r) => [
+        ...(r.schedule || []).flatMap((d) => (d.exercises || []).map((ex) => String(ex?.exerciseId || ''))),
+        ...(r.exercises || []).map((ex) => String(ex?.exerciseId || '')),
+      ]).filter((id) => mongoose.isValidObjectId(id))
+    ),
+  ];
+  if (ids.length === 0) return new Map();
+
+  try {
+    let query = ExerciseModel.find({ _id: { $in: ids } });
+    if (typeof query?.select === 'function') {
+      query = query.select(
+        '_id exerciseCode canonicalName primaryMuscle secondaryMuscles equipmentRequired movementPattern laterality mechanics force exerciseType imageDemoUrl videoDemoUrl'
+      );
+    }
+    const docs = typeof query?.lean === 'function' ? await query.lean() : await query;
+    return new Map(
+      (Array.isArray(docs) ? docs : []).map((doc) => [
+        String(doc._id),
+        { ...doc, laterality: inferExerciseLaterality(doc) },
+      ])
+    );
+  } catch {
+    return new Map();
+  }
+}
+
+function enrichRoutineExercise(ex, exerciseMetaMap) {
+  if (!ex) return ex;
+  const plain = ex.toObject ? ex.toObject() : { ...ex };
+  const exId = plain.exerciseId ? String(plain.exerciseId) : '';
+  const meta = exerciseMetaMap instanceof Map && exId ? exerciseMetaMap.get(exId) : null;
+  if (!meta) return plain;
+  return {
+    ...plain,
+    exerciseName: plain.exerciseName || meta.canonicalName,
+    ...(meta.exerciseCode ? { exerciseCode: meta.exerciseCode } : {}),
+    ...(meta.primaryMuscle ? { primaryMuscle: meta.primaryMuscle } : {}),
+    ...(Array.isArray(meta.secondaryMuscles) ? { secondaryMuscles: meta.secondaryMuscles } : {}),
+    ...(meta.equipmentRequired ? { equipmentRequired: meta.equipmentRequired } : {}),
+    ...(meta.movementPattern ? { movementPattern: meta.movementPattern } : {}),
+    laterality: meta.laterality || plain.laterality || 'BILATERAL',
+    ...(meta.mechanics ? { mechanics: meta.mechanics } : {}),
+    ...(meta.force ? { force: meta.force } : {}),
+    ...(meta.exerciseType ? { exerciseType: meta.exerciseType } : {}),
+    ...(meta.imageDemoUrl ? { imageDemoUrl: meta.imageDemoUrl } : {}),
+    ...(meta.videoDemoUrl ? { videoDemoUrl: meta.videoDemoUrl } : {}),
+  };
+}
+
+function formatRoutine(routine, exerciseMetaMap = null) {
   if (!routine) return null;
   const r = routine.toObject ? routine.toObject({ virtuals: true }) : { ...routine };
+  r.isActive = r.isActive !== false;
+  if (Array.isArray(r.schedule)) {
+    r.schedule = r.schedule.map((day) => ({
+      ...day,
+      exercises: (day.exercises || []).map((ex) => enrichRoutineExercise(ex, exerciseMetaMap)),
+    }));
+  }
   if (!r.exercises && r.schedule) {
     r.exercises = r.schedule.flatMap((d) => d.exercises || []);
+  } else if (Array.isArray(r.exercises)) {
+    r.exercises = r.exercises.map((ex) => enrichRoutineExercise(ex, exerciseMetaMap));
   }
   return r;
+}
+
+async function populateAndFormatRoutines(routines) {
+  const list = Array.isArray(routines) ? routines : [routines];
+  const metaMap = await buildExerciseMetaMapForRoutines(list);
+  return list.map((r) => formatRoutine(r, metaMap));
 }
 
 /**
  * Lists active routines for a user, including pre-built system templates.
  */
-async function getUserRoutines(userId) {
+async function getUserRoutines(userId, query = {}) {
   if (mongoose.connection.readyState !== 1) {
     throw ApiError.serviceUnavailable('Workout routines are currently unavailable. Please try again shortly.');
   }
-  const routines = await WorkoutRoutineModel.find({
+  const filter = {
     $or: [{ userId }, { isTemplate: true }],
     isArchived: false,
-  })
+  };
+  if (query?.activeOnly === true || query?.activeOnly === 'true') {
+    filter.isActive = { $ne: false };
+  }
+  const routines = await WorkoutRoutineModel.find(filter)
     .sort({ isTemplate: -1, updatedAt: -1 })
     .lean();
 
-  return routines.map(formatRoutine);
+  if (!routines || routines.length === 0) return [];
+  return populateAndFormatRoutines(routines);
 }
 
 /**
@@ -47,7 +134,8 @@ async function getRoutineById(id, userId) {
     throw ApiError.forbidden('You do not have access to view this routine');
   }
 
-  return formatRoutine(routine);
+  const [populated] = await populateAndFormatRoutines([routine]);
+  return populated;
 }
 
 async function validateUserRoutineScheduleExercises(schedule) {
@@ -55,12 +143,31 @@ async function validateUserRoutineScheduleExercises(schedule) {
   const exerciseIds = [...new Set(
     schedule.flatMap((day) => (day.exercises || []).map((ex) => String(ex?.exerciseId || '')).filter(Boolean))
   )];
-  if (exerciseIds.length === 0) return schedule;
+  if (exerciseIds.length === 0) {
+    return schedule.map((day, idx) => ({
+      ...day,
+      dayNumber: day.dayNumber || idx + 1,
+      exercises: [],
+    }));
+  }
   if (exerciseIds.some((id) => !mongoose.isValidObjectId(id))) {
     throw ApiError.badRequest('Every routine exercise must reference a valid exercise ID from the catalogue.');
   }
   if (mongoose.connection.readyState !== 1 || typeof ExerciseModel.find !== 'function') {
-    return schedule;
+    return schedule.map((day, dIdx) => ({
+      ...day,
+      dayNumber: day.dayNumber || dIdx + 1,
+      exercises: (day.exercises || []).map((ex, eIdx) => {
+        const minReps = Math.max(1, Math.min(100, Number(ex.targetRepsMin) || 8));
+        const maxReps = Math.max(minReps, Math.min(100, Number(ex.targetRepsMax) || 12));
+        return {
+          ...ex,
+          orderIndex: eIdx,
+          targetRepsMin: minReps,
+          targetRepsMax: maxReps,
+        };
+      }),
+    }));
   }
   const exercises = await ExerciseModel.find({
     _id: { $in: exerciseIds },
@@ -70,11 +177,20 @@ async function validateUserRoutineScheduleExercises(schedule) {
   if (byId.size !== exerciseIds.length) {
     throw ApiError.badRequest('One or more routine exercises are missing or unpublished.');
   }
-  return schedule.map((day) => ({
+  return schedule.map((day, dIdx) => ({
     ...day,
-    exercises: (day.exercises || []).map((ex) => {
+    dayNumber: day.dayNumber || dIdx + 1,
+    exercises: (day.exercises || []).map((ex, eIdx) => {
       const cat = byId.get(String(ex.exerciseId));
-      return cat ? { ...ex, exerciseId: cat._id, exerciseName: cat.canonicalName } : ex;
+      const minReps = Math.max(1, Math.min(100, Number(ex.targetRepsMin) || 8));
+      const maxReps = Math.max(minReps, Math.min(100, Number(ex.targetRepsMax) || 12));
+      return {
+        ...ex,
+        ...(cat ? { exerciseId: cat._id, exerciseName: cat.canonicalName } : {}),
+        orderIndex: eIdx,
+        targetRepsMin: minReps,
+        targetRepsMax: maxReps,
+      };
     }),
   }));
 }
@@ -101,14 +217,19 @@ async function createRoutine(userId, data) {
     name: data.name,
     description: data.description || '',
     splitType: data.splitType || 'CUSTOM',
-    daysPerWeek: data.daysPerWeek || 4,
+    daysPerWeek: data.daysPerWeek || Math.max(1, schedule.length || 1),
     schedule,
     userId,
     isTemplate: false,
+    isActive: data.isActive !== false,
     isArchived: false,
+    estimatedDurationMinutes: data.estimatedDurationMinutes ?? null,
+    intensityNumber: data.intensityNumber ?? 1.0,
   });
 
-  return formatRoutine(routine);
+  await invalidateRoutineCache();
+  const [populated] = await populateAndFormatRoutines([routine]);
+  return populated;
 }
 
 /**
@@ -125,12 +246,41 @@ async function updateRoutine(id, userId, updates) {
   }
 
   const nextUpdates = { ...updates };
+  if (!Array.isArray(nextUpdates.schedule) && Array.isArray(nextUpdates.exercises)) {
+    const existingSchedule = Array.isArray(routine.schedule) ? routine.schedule.map((d) => (d.toObject ? d.toObject() : { ...d })) : [];
+    if (existingSchedule.length > 0) {
+      const targetIdx = Math.max(0, existingSchedule.findIndex((d) => !d.isRestDay));
+      existingSchedule[targetIdx] = {
+        ...existingSchedule[targetIdx],
+        isRestDay: false,
+        exercises: nextUpdates.exercises,
+      };
+      nextUpdates.schedule = existingSchedule;
+    } else {
+      nextUpdates.schedule = [
+        {
+          dayNumber: 1,
+          dayName: nextUpdates.name || routine.name || 'Day 1',
+          targetMuscleGroups: [],
+          isRestDay: false,
+          exercises: nextUpdates.exercises,
+        },
+      ];
+    }
+    delete nextUpdates.exercises;
+  }
+
   if (Array.isArray(nextUpdates.schedule)) {
     nextUpdates.schedule = await validateUserRoutineScheduleExercises(nextUpdates.schedule);
   }
   Object.assign(routine, nextUpdates);
+  if (typeof routine.markModified === 'function' && Array.isArray(nextUpdates.schedule)) {
+    routine.markModified('schedule');
+  }
   await routine.save();
-  return formatRoutine(routine);
+  await invalidateRoutineCache();
+  const [populated] = await populateAndFormatRoutines([routine]);
+  return populated;
 }
 
 /**
@@ -148,7 +298,309 @@ async function deleteRoutine(id, userId) {
 
   routine.isArchived = true;
   await routine.save();
+  await invalidateRoutineCache();
   return { success: true, message: 'Routine archived successfully' };
+}
+
+async function toggleRoutineActive(id, userId, explicitIsActive) {
+  const routine = await WorkoutRoutineModel.findById(id);
+  if (!routine || routine.isArchived) {
+    throw ApiError.notFound('Workout routine not found');
+  }
+  if (routine.isTemplate || !routine.userId || routine.userId.toString() !== userId.toString()) {
+    throw ApiError.forbidden('You are not authorized to modify this routine');
+  }
+
+  routine.isActive = typeof explicitIsActive === 'boolean' ? explicitIsActive : !(routine.isActive !== false);
+  await routine.save();
+  await invalidateRoutineCache();
+  const [populated] = await populateAndFormatRoutines([routine]);
+  return populated;
+}
+
+async function addExerciseToRoutine(id, userId, exerciseInput) {
+  const routine = await WorkoutRoutineModel.findById(id);
+  if (!routine || routine.isArchived) {
+    throw ApiError.notFound('Workout routine not found');
+  }
+  if (routine.isTemplate || !routine.userId || routine.userId.toString() !== userId.toString()) {
+    throw ApiError.forbidden('You are not authorized to modify this routine');
+  }
+
+  const schedule = Array.isArray(routine.schedule)
+    ? routine.schedule.map((d) => (d.toObject ? d.toObject() : { ...d }))
+    : [];
+
+  let targetIdx = exerciseInput.dayNumber
+    ? schedule.findIndex((d) => Number(d.dayNumber) === Number(exerciseInput.dayNumber))
+    : schedule.findIndex((d) => !d.isRestDay);
+  if (targetIdx < 0 && schedule.length > 0 && !exerciseInput.dayNumber) {
+    targetIdx = 0;
+  }
+
+  const newEntry = {
+    exerciseId: exerciseInput.exerciseId,
+    exerciseName: exerciseInput.exerciseName || 'Exercise',
+    orderIndex: 0,
+    targetSets: Math.max(1, Math.min(12, Number(exerciseInput.targetSets) || 3)),
+    targetRepsMin: Math.max(1, Math.min(100, Number(exerciseInput.targetRepsMin) || 8)),
+    targetRepsMax: Math.max(1, Math.min(100, Number(exerciseInput.targetRepsMax) || 12)),
+    targetRpe: Math.max(1, Math.min(10, Number(exerciseInput.targetRpe) || 8)),
+    restSeconds: Math.max(15, Math.min(600, Number(exerciseInput.restSeconds) || 90)),
+    notes: String(exerciseInput.notes || '').slice(0, 300),
+  };
+
+  if (targetIdx >= 0) {
+    const day = schedule[targetIdx];
+    const currentExercises = Array.isArray(day.exercises) ? day.exercises : [];
+    schedule[targetIdx] = {
+      ...day,
+      isRestDay: false,
+      exercises: [...currentExercises, { ...newEntry, orderIndex: currentExercises.length }],
+    };
+  } else {
+    const dayNum = exerciseInput.dayNumber || schedule.length + 1;
+    schedule.push({
+      dayNumber: dayNum,
+      dayName: `Day ${dayNum}`,
+      targetMuscleGroups: [],
+      isRestDay: false,
+      exercises: [newEntry],
+    });
+  }
+
+  routine.schedule = await validateUserRoutineScheduleExercises(schedule);
+  if (typeof routine.markModified === 'function') routine.markModified('schedule');
+  await routine.save();
+  await invalidateRoutineCache();
+  const [populated] = await populateAndFormatRoutines([routine]);
+  return populated;
+}
+
+async function removeExerciseFromRoutine(id, userId, exerciseId, dayNumber = null) {
+  const routine = await WorkoutRoutineModel.findById(id);
+  if (!routine || routine.isArchived) {
+    throw ApiError.notFound('Workout routine not found');
+  }
+  if (routine.isTemplate || !routine.userId || routine.userId.toString() !== userId.toString()) {
+    throw ApiError.forbidden('You are not authorized to modify this routine');
+  }
+
+  const targetId = String(exerciseId);
+  let removed = false;
+  const schedule = (routine.schedule || []).map((rawDay) => {
+    const day = rawDay.toObject ? rawDay.toObject() : { ...rawDay };
+    if (dayNumber && Number(day.dayNumber) !== Number(dayNumber)) {
+      return day;
+    }
+    const filtered = (day.exercises || []).filter((ex) => {
+      const match = String(ex.exerciseId) === targetId || (ex._id && String(ex._id) === targetId);
+      if (match) removed = true;
+      return !match;
+    });
+    return {
+      ...day,
+      exercises: filtered.map((ex, idx) => ({ ...ex, orderIndex: idx })),
+    };
+  });
+
+  if (!removed) {
+    throw ApiError.notFound('Exercise not found in routine');
+  }
+
+  routine.schedule = schedule;
+  if (typeof routine.markModified === 'function') routine.markModified('schedule');
+  await routine.save();
+  await invalidateRoutineCache();
+  const [populated] = await populateAndFormatRoutines([routine]);
+  return populated;
+}
+
+async function reorderRoutineExercises(id, userId, { dayNumber, exerciseIds }) {
+  const routine = await WorkoutRoutineModel.findById(id);
+  if (!routine || routine.isArchived) {
+    throw ApiError.notFound('Workout routine not found');
+  }
+  if (routine.isTemplate || !routine.userId || routine.userId.toString() !== userId.toString()) {
+    throw ApiError.forbidden('You are not authorized to modify this routine');
+  }
+
+  const schedule = (routine.schedule || []).map((d) => (d.toObject ? d.toObject() : { ...d }));
+  let targetIdx = dayNumber
+    ? schedule.findIndex((d) => Number(d.dayNumber) === Number(dayNumber))
+    : schedule.findIndex((d) => !d.isRestDay);
+  if (targetIdx < 0 && schedule.length > 0 && !dayNumber) targetIdx = 0;
+  if (targetIdx < 0) {
+    throw ApiError.notFound('Target routine day not found');
+  }
+
+  const day = schedule[targetIdx];
+  const existing = Array.isArray(day.exercises) ? day.exercises : [];
+  const usedIndices = new Set();
+  const reordered = [];
+
+  for (const idOrSubId of exerciseIds || []) {
+    const idx = existing.findIndex(
+      (ex, i) =>
+        !usedIndices.has(i) &&
+        (String(ex.exerciseId) === String(idOrSubId) || (ex._id && String(ex._id) === String(idOrSubId)))
+    );
+    if (idx >= 0) {
+      usedIndices.add(idx);
+      reordered.push({ ...existing[idx], orderIndex: reordered.length });
+    }
+  }
+  existing.forEach((ex, i) => {
+    if (!usedIndices.has(i)) {
+      reordered.push({ ...ex, orderIndex: reordered.length });
+    }
+  });
+
+  schedule[targetIdx] = { ...day, exercises: reordered };
+  routine.schedule = schedule;
+  if (typeof routine.markModified === 'function') routine.markModified('schedule');
+  await routine.save();
+  await invalidateRoutineCache();
+  const [populated] = await populateAndFormatRoutines([routine]);
+  return populated;
+}
+
+function extractRoutineExercisesFromWorkout(workout) {
+  const sets = Array.isArray(workout?.sets) ? workout.sets : [];
+  const grouped = new Map();
+
+  for (const set of sets) {
+    if (!set?.exerciseId || !mongoose.isValidObjectId(String(set.exerciseId))) continue;
+    const key = String(set.exerciseId);
+    if (!grouped.has(key)) {
+      grouped.set(key, {
+        exerciseId: key,
+        exerciseName: set.exerciseName || 'Exercise',
+        workingSets: [],
+        allSets: [],
+      });
+    }
+    const bucket = grouped.get(key);
+    bucket.allSets.push(set);
+    if (String(set.setType || set.type || 'WORKING').toUpperCase() !== 'WARMUP') {
+      bucket.workingSets.push(set);
+    }
+  }
+
+  return Array.from(grouped.values()).map((entry, idx) => {
+    const sourceSets = entry.workingSets.length > 0 ? entry.workingSets : entry.allSets;
+    const repsList = sourceSets
+      .map((s) => Number(s.repsCompleted ?? s.reps))
+      .filter((r) => Number.isFinite(r) && r > 0);
+    const minReps = repsList.length > 0 ? Math.max(1, Math.min(100, Math.min(...repsList))) : 8;
+    const maxReps = repsList.length > 0 ? Math.max(minReps, Math.min(100, Math.max(...repsList))) : Math.max(12, minReps);
+    const rpeList = sourceSets
+      .map((s) => Number(s.rpe))
+      .filter((r) => Number.isFinite(r) && r >= 1 && r <= 10);
+    const avgRpe = rpeList.length > 0
+      ? Math.round(rpeList.reduce((sum, v) => sum + v, 0) / rpeList.length)
+      : 8;
+
+    return {
+      exerciseId: entry.exerciseId,
+      exerciseName: entry.exerciseName,
+      orderIndex: idx,
+      targetSets: Math.max(1, Math.min(12, sourceSets.length || 3)),
+      targetRepsMin: minReps,
+      targetRepsMax: maxReps,
+      targetRpe: avgRpe,
+      restSeconds: 90,
+      notes: '',
+    };
+  });
+}
+
+async function createRoutineFromWorkout(userId, workoutId, options = {}) {
+  const workoutQuery = WorkoutSessionModel.findOne({ _id: workoutId, userId });
+  const workout = typeof workoutQuery?.lean === 'function' ? await workoutQuery.lean() : await workoutQuery;
+  if (!workout) {
+    throw ApiError.notFound('Workout session not found');
+  }
+
+  const exercises = extractRoutineExercisesFromWorkout(workout);
+  if (exercises.length === 0) {
+    throw ApiError.badRequest('Workout must contain at least one catalogue exercise to save as a routine.');
+  }
+
+  const routineName = String(options.name || workout.title || 'Saved Workout').trim().slice(0, 80) || 'Saved Workout';
+  const description = options.description !== undefined
+    ? String(options.description).trim().slice(0, 500)
+    : `Saved from workout (${exercises.length} exercises)`;
+  const dayName = String(options.dayName || routineName).trim().slice(0, 60) || 'Day 1';
+
+  return createRoutine(userId, {
+    name: routineName,
+    description,
+    splitType: options.splitType || 'CUSTOM',
+    daysPerWeek: 1,
+    schedule: [
+      {
+        dayNumber: 1,
+        dayName,
+        targetMuscleGroups: Array.isArray(workout.musclesWorked) ? workout.musclesWorked : [],
+        isRestDay: false,
+        exercises,
+      },
+    ],
+  });
+}
+
+async function updateRoutineFromWorkout(routineId, userId, workoutId, options = {}) {
+  const routine = await WorkoutRoutineModel.findById(routineId);
+  if (!routine || routine.isArchived) {
+    throw ApiError.notFound('Workout routine not found');
+  }
+  if (routine.isTemplate || !routine.userId || routine.userId.toString() !== userId.toString()) {
+    throw ApiError.forbidden('You are not authorized to modify this routine');
+  }
+
+  const workoutQuery = WorkoutSessionModel.findOne({ _id: workoutId, userId });
+  const workout = typeof workoutQuery?.lean === 'function' ? await workoutQuery.lean() : await workoutQuery;
+  if (!workout) {
+    throw ApiError.notFound('Workout session not found');
+  }
+
+  const exercises = extractRoutineExercisesFromWorkout(workout);
+  if (exercises.length === 0) {
+    throw ApiError.badRequest('Workout must contain at least one catalogue exercise to update this routine.');
+  }
+
+  const schedule = Array.isArray(routine.schedule)
+    ? routine.schedule.map((d) => (d.toObject ? d.toObject() : { ...d }))
+    : [];
+  const requestedDay = options.dayNumber || workout.routineDayNumber || null;
+  let targetIdx = requestedDay
+    ? schedule.findIndex((d) => Number(d.dayNumber) === Number(requestedDay))
+    : schedule.findIndex((d) => !d.isRestDay);
+  if (targetIdx < 0 && schedule.length > 0 && !requestedDay) targetIdx = 0;
+
+  if (targetIdx >= 0) {
+    schedule[targetIdx] = {
+      ...schedule[targetIdx],
+      isRestDay: false,
+      exercises,
+    };
+  } else {
+    const dayNum = requestedDay || schedule.length + 1;
+    schedule.push({
+      dayNumber: dayNum,
+      dayName: String(workout.title || `Day ${dayNum}`).trim().slice(0, 60),
+      targetMuscleGroups: Array.isArray(workout.musclesWorked) ? workout.musclesWorked : [],
+      isRestDay: false,
+      exercises,
+    });
+  }
+
+  const updates = { schedule };
+  if (options.name) updates.name = String(options.name).trim().slice(0, 80);
+  if (options.description !== undefined) updates.description = String(options.description).trim().slice(0, 500);
+
+  return updateRoutine(routineId, userId, updates);
 }
 
 async function listAdminTemplates() {
@@ -275,7 +727,7 @@ async function buildAutoRoutineDraft(userId, overrides = {}) {
     else if (requestedDays === 4) split = 'UPPER_LOWER';
     else split = 'PUSH_PULL_LEGS';
   }
-  const effectiveSplit = ['FULL_BODY', 'UPPER_LOWER', 'PUSH_PULL_LEGS'].includes(split)
+  const effectiveSplit = AiRoutineSplitTypes.includes(split)
     ? split
     : (requestedDays <= 3 ? 'FULL_BODY' : requestedDays === 4 ? 'UPPER_LOWER' : 'PUSH_PULL_LEGS');
   const splitMaximumDays = effectiveSplit === 'FULL_BODY' ? 3 : effectiveSplit === 'UPPER_LOWER' ? 4 : 6;
@@ -705,6 +1157,13 @@ module.exports = {
   createRoutine,
   updateRoutine,
   deleteRoutine,
+  toggleRoutineActive,
+  addExerciseToRoutine,
+  removeExerciseFromRoutine,
+  reorderRoutineExercises,
+  extractRoutineExercisesFromWorkout,
+  createRoutineFromWorkout,
+  updateRoutineFromWorkout,
   listAdminTemplates,
   createAdminTemplate,
   updateAdminTemplate,

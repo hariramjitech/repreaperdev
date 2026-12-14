@@ -14,6 +14,16 @@ const listExercises = asyncHandler(async (req, res) => {
   return ApiResponse.success(res, result, 'Exercises retrieved successfully');
 });
 
+/**
+ * @desc    Get canonical exercise taxonomies and defaults
+ * @route   GET /api/v1/exercises/metadata
+ * @access  Public
+ */
+const getExerciseMetadata = asyncHandler(async (_req, res) => {
+  const metadata = exerciseService.getExerciseMetadata();
+  return ApiResponse.success(res, metadata, 'Exercise metadata retrieved successfully');
+});
+
 const listAdminExercises = asyncHandler(async (req, res) => {
   const result = await exerciseService.listExercises(req.validated?.query || req.query, true);
   return ApiResponse.success(res, result, 'Exercise catalogue retrieved successfully');
@@ -145,6 +155,7 @@ const listMyExerciseRequests = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  getExerciseMetadata,
   listExercises,
   listAdminExercises,
   smartSearchExercises,

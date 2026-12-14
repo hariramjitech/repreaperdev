@@ -1,18 +1,15 @@
 const { z } = require('zod');
+const { EquipmentTypes, SkillLevels } = require('../models/exercise.model');
+const {
+  PrimaryGoals,
+  PreferredUnits,
+  PrivacyVisibilities,
+  Genders,
+  ActivityLevels,
+  ProfileRoles,
+} = require('../models/profile.model');
 
-// ───────────── Valid Equipment Types ─────────────
-
-const VALID_EQUIPMENT_ENUM = z.enum([
-  'BODYWEIGHT',
-  'DUMBBELLS',
-  'BARBELL',
-  'KETTLEBELL',
-  'CABLES',
-  'MACHINES',
-  'RESISTANCE_BANDS',
-  'PULL_UP_BAR',
-  'FULL_GYM',
-]);
+const VALID_EQUIPMENT_ENUM = z.enum(EquipmentTypes);
 
 // ───────────── Update Profile Schema ─────────────
 
@@ -28,26 +25,26 @@ const updateProfileSchema = z.object({
       .string()
       .max(500, 'Bio cannot exceed 500 characters')
       .optional(),
-    experienceLevel: z.enum(['BEGINNER', 'INTERMEDIATE', 'ADVANCED']).optional(),
-    primaryGoal: z.enum(['STRENGTH', 'HYPERTROPHY', 'ENDURANCE', 'HEALTH']).optional(),
+    experienceLevel: z.enum(SkillLevels).optional(),
+    primaryGoal: z.enum(PrimaryGoals).optional(),
     equipmentAccess: z
       .array(VALID_EQUIPMENT_ENUM)
       .min(1, 'Select at least one equipment type')
       .optional(),
     trainingDaysPerWeek: z.number().int().min(1).max(7).optional(),
     timezone: z.string().trim().max(100).optional(),
-    preferredUnits: z.enum(['METRIC_KG', 'IMPERIAL_LBS']).optional(),
-    privacyVisibility: z.enum(['PUBLIC', 'FRIENDS_ONLY', 'PRIVATE']).optional(),
+    preferredUnits: z.enum(PreferredUnits).optional(),
+    privacyVisibility: z.enum(PrivacyVisibilities).optional(),
     // Biometric & Fitness Metrics
     height: z.number().min(40).max(300).nullable().optional(),
     weight: z.number().min(20).max(500).nullable().optional(),
     targetWeight: z.number().min(20).max(500).nullable().optional(),
     bodyFatPercentage: z.number().min(2).max(75).nullable().optional(),
-    gender: z.enum(['MALE', 'FEMALE', 'OTHER', 'PREFER_NOT_TO_SAY', '']).optional(),
+    gender: z.enum(Genders).optional(),
     age: z.number().int().min(10).max(120).nullable().optional(),
     fitnessGoals: z.array(z.string()).optional(),
     trainingSplit: z.string().max(50).optional(),
-    activityLevel: z.enum(['SEDENTARY', 'LIGHT', 'MODERATE', 'VERY_ACTIVE', 'EXTREME', '']).optional(),
+    activityLevel: z.enum(ActivityLevels).optional(),
     dietaryPreference: z.string().max(50).optional(),
     dailyCalorieTarget: z.number().int().min(500).max(15000).nullable().optional(),
     dailyWaterTargetLiters: z.number().min(0.5).max(20).nullable().optional(),
@@ -56,7 +53,7 @@ const updateProfileSchema = z.object({
     gymAffiliation: z.string().max(100).optional(),
     gymLocation: z.string().max(100).optional(),
     isCoach: z.boolean().optional(),
-    role: z.enum(['ATHLETE', 'COACH']).optional(),
+    role: z.enum(ProfileRoles).optional(),
     coachSpecialty: z.string().max(150).optional(),
     coachBio: z.string().max(1000).optional(),
     coachingExperienceYears: z.number().int().min(0).max(60).optional(),
@@ -74,10 +71,10 @@ const onboardingSchema = z.object({
       .min(2, 'Display name must be at least 2 characters')
       .max(50, 'Display name cannot exceed 50 characters')
       .optional(),
-    experienceLevel: z.enum(['BEGINNER', 'INTERMEDIATE', 'ADVANCED'], {
+    experienceLevel: z.enum(SkillLevels, {
       error: 'Experience level is required',
     }),
-    primaryGoal: z.enum(['STRENGTH', 'HYPERTROPHY', 'ENDURANCE', 'HEALTH'], {
+    primaryGoal: z.enum(PrimaryGoals, {
       error: 'Primary goal is required',
     }),
     equipmentAccess: z
@@ -86,7 +83,7 @@ const onboardingSchema = z.object({
       .default(['BODYWEIGHT']),
     trainingDaysPerWeek: z.number().int().min(1).max(7).default(4),
     timezone: z.string().trim().max(100).optional(),
-    preferredUnits: z.enum(['METRIC_KG', 'IMPERIAL_LBS']).default('METRIC_KG'),
+    preferredUnits: z.enum(PreferredUnits).default('METRIC_KG'),
   }).strict(),
 });
 

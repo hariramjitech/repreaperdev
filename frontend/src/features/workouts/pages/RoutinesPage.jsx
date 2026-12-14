@@ -1,4 +1,5 @@
 import React from 'react';
+import { PageHeader, Button, EmptyState } from '../../../components/ui';
 import ConfirmModal from '../../../components/shared/ConfirmModal';
 import RoutineCard from '../components/routines/RoutineCard';
 import RoutineDraftBanner from '../components/routines/RoutineDraftBanner';
@@ -23,43 +24,39 @@ export const RoutinesPage = () => {
   return (
     <div className="min-h-screen bg-app text-ink py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-32 font-sans">
       <div className="max-w-6xl mx-auto space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-line pb-5">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-display font-bold text-ink">
-              Workouts
-            </h1>
-            <p className="text-sm text-ink-2 mt-1 max-w-xl leading-relaxed">
-              Manage your saved routines, try suggested splits, or review past sessions.
-            </p>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto">
-            <button
-              onClick={() => c.handleStartWorkout(null)}
-              className="w-full sm:w-auto min-h-[42px] px-4 py-2 bg-brand hover:bg-brand-hover text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer order-1 sm:order-3"
-            >
-              <Play className="w-4 h-4 fill-current" />
-              <span>Start empty workout</span>
-            </button>
-            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto order-2 sm:order-1">
-              <button
+        <PageHeader
+          eyebrow="Training"
+          title="Workouts"
+          description="Manage your saved routines, try suggested splits, or review past sessions."
+          actions={
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto">
+              <Button
+                variant="secondary"
                 onClick={() => c.handleGenerateSplit(false)}
-                disabled={c.generating}
-                className="min-h-[42px] px-3.5 py-2 bg-surface-2 hover:bg-surface-3 text-ink border border-line rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
+                loading={c.generating}
+                className="w-full sm:w-auto"
               >
                 <Calendar className="w-3.5 h-3.5 text-ink-2" />
                 <span>{c.generating ? 'Generating...' : 'Auto split'}</span>
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="secondary"
                 onClick={c.handleOpenCreateModal}
-                className="min-h-[42px] px-3.5 py-2 bg-surface-2 hover:bg-surface-3 text-ink border border-line rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="w-full sm:w-auto"
               >
                 <Plus className="w-3.5 h-3.5 text-ink-2" />
                 <span>New routine</span>
-              </button>
+              </Button>
+              <Button
+                onClick={() => c.handleStartWorkout(null)}
+                className="w-full sm:w-auto"
+              >
+                <Play className="w-4 h-4 fill-current" />
+                <span>Start empty workout</span>
+              </Button>
             </div>
-          </div>
-        </div>
+          }
+        />
 
         {c.activeWorkout && (
           <div className="p-4 sm:p-5 rounded-xl bg-surface border border-l-[3px] border-l-brand border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-[var(--shadow-card)]">
@@ -164,29 +161,22 @@ export const RoutinesPage = () => {
           </div>
         ) : c.activeTab === 'myRoutines' ? (
           c.myRoutines.length === 0 ? (
-            <div className="text-center py-14 bg-surface border border-line rounded-xl p-8 max-w-lg mx-auto shadow-[var(--shadow-card)]">
-              <div className="w-12 h-12 rounded-xl bg-surface-2 border border-line mx-auto flex items-center justify-center text-brand mb-4">
-                <Dumbbell className="w-6 h-6" />
-              </div>
-              <h3 className="text-lg font-semibold text-ink mb-2">No saved routines yet</h3>
-              <p className="text-sm text-ink-2 mb-6 leading-relaxed">
-                Create your own routine or browse suggested splits to save one here.
-              </p>
-              <div className="flex flex-col sm:flex-row justify-center gap-3">
-                <button
-                  onClick={() => c.switchTab('suggestions')}
-                  className="min-h-[42px] px-5 py-2 bg-brand hover:bg-brand-hover text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
-                >
-                  Browse suggestions
-                </button>
-                <button
-                  onClick={c.handleOpenCreateModal}
-                  className="min-h-[42px] px-5 py-2 bg-surface-2 hover:bg-surface-3 border border-line text-ink text-xs font-semibold rounded-lg transition-colors cursor-pointer"
-                >
-                  Create routine
-                </button>
-              </div>
-            </div>
+            <EmptyState
+              icon={Dumbbell}
+              title="No saved routines yet"
+              description="Create your own routine or browse suggested splits to save one here."
+              className="max-w-lg mx-auto"
+              action={
+                <div className="flex flex-col sm:flex-row justify-center gap-3">
+                  <Button onClick={() => c.switchTab('suggestions')}>
+                    Browse suggestions
+                  </Button>
+                  <Button variant="secondary" onClick={c.handleOpenCreateModal}>
+                    Create routine
+                  </Button>
+                </div>
+              }
+            />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {c.myRoutines.map((routine) => (
@@ -196,8 +186,10 @@ export const RoutinesPage = () => {
                   variant="owned"
                   loadingExercises={c.loadingExercises}
                   deletingRoutineId={c.deletingRoutineId}
+                  togglingRoutineId={c.togglingRoutineId}
                   onEdit={c.handleEditRoutine}
                   onDelete={c.handleDeleteRoutine}
+                  onToggleActive={c.handleToggleRoutineActive}
                   onStart={c.handleStartWorkout}
                 />
               ))}
@@ -205,13 +197,12 @@ export const RoutinesPage = () => {
           )
         ) : c.activeTab === 'suggestions' ? (
           c.suggestedRoutines.length === 0 ? (
-            <div className="text-center py-12 bg-surface border border-line rounded-xl p-8 max-w-lg mx-auto">
-              <Dumbbell className="w-10 h-10 text-muted mx-auto mb-3" />
-              <h3 className="text-lg font-semibold text-ink mb-1.5">No templates yet</h3>
-              <p className="text-sm text-ink-2 leading-relaxed">
-                Use Auto split above to preview and save a custom training plan.
-              </p>
-            </div>
+            <EmptyState
+              icon={Dumbbell}
+              title="No templates yet"
+              description="Use Auto split above to preview and save a custom training plan."
+              className="max-w-lg mx-auto"
+            />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {c.suggestedRoutines.map((routine) => (
@@ -248,6 +239,7 @@ export const RoutinesPage = () => {
         onEquipmentFilterChange={c.setEquipmentFilter}
         selectedExercises={c.selectedExercises}
         onAddExercise={c.handleAddExerciseToRoutine}
+        onUpdateExercise={c.handleUpdateSelectedExercise}
         onRemoveExercise={(exerciseId) =>
           c.setSelectedExercises((prev) => prev.filter((item) => item.exerciseId !== exerciseId))
         }
