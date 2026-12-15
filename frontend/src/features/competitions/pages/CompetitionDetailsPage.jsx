@@ -6,6 +6,10 @@ import { queryKeys } from '../../../lib/queryKeys';
 import { formatNumber } from '../../../utils/formatters';
 import { formatRankLabel } from '../../../constants/progression';
 import {
+  SubmitErrorAlert,
+  normalizeSubmitError,
+} from '../components/SubmitErrorAlert';
+import {
   Trophy,
   Shield,
   Video,
@@ -106,7 +110,7 @@ export const CompetitionDetailsPage = () => {
         setSelectedWorkoutId(workouts[0]._id);
       }
     } catch (err) {
-      setSubmitError(err?.message || 'Could not load your completed workouts.');
+      setSubmitError(normalizeSubmitError(err, 'Could not load your completed workouts.'));
     } finally {
       setLoadingWorkouts(false);
     }
@@ -131,7 +135,7 @@ export const CompetitionDetailsPage = () => {
     e.preventDefault();
     if (submitting || submitSuccess) return;
     if (!selectedWorkoutId) {
-      setSubmitError('Select a completed workout session to submit.');
+      setSubmitError(normalizeSubmitError('Select a completed workout session to submit.'));
       return;
     }
 
@@ -153,7 +157,7 @@ export const CompetitionDetailsPage = () => {
         setProofNotes('');
       }, 1500);
     } catch (err) {
-      setSubmitError(err?.message || 'Unable to submit this lift.');
+      setSubmitError(normalizeSubmitError(err, 'Unable to submit this lift.'));
     } finally {
       setSubmitting(false);
     }
@@ -512,11 +516,7 @@ export const CompetitionDetailsPage = () => {
                 />
               </div>
 
-              {submitError && (
-                <div className="p-3 rr-alert-danger rounded-[10px] text-xs font-semibold" role="alert">
-                  {submitError}
-                </div>
-              )}
+              <SubmitErrorAlert error={submitError} />
 
               {submitSuccess && (
                 <div className="p-3 rr-alert-success rounded-[10px] text-xs font-semibold text-center">

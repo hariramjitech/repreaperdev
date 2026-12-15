@@ -10,6 +10,8 @@ const ApiError = require('../utils/ApiError');
 const { hashPasscode, verifyPasscode } = require('../utils/passcode');
 const { parsePagination } = require('../utils/pagination');
 
+const BODYWEIGHT_DEPENDENT_SCORING_MODES = new Set(['RELATIVE_STRENGTH']);
+
 async function assertCompetitionReviewAccess(competition, reviewerId, reviewerRole) {
   let effectiveRole = reviewerRole;
   if (!effectiveRole && reviewerId) {
@@ -288,12 +290,22 @@ async function submitEntry(competitionId, userId, data) {
     throw ApiError.conflict('This workout session has already been submitted to this competition.');
   }
 
+  const athleteWeightKg = Number(athleteProfile?.weight);
+  const hasValidBodyweight = Number.isFinite(athleteWeightKg) && athleteWeightKg > 0;
+  if (BODYWEIGHT_DEPENDENT_SCORING_MODES.has(competition.scoringMode) && !hasValidBodyweight) {
+    throw ApiError.badRequest(
+      'Please add your bodyweight to your profile before submitting to a relative-strength competition.',
+      [],
+      'BODYWEIGHT_REQUIRED'
+    );
+  }
+
   // Calculate score using platform scoring engine
   const score = calculateSubmissionScore({
     scoringMode: competition.scoringMode,
     targetExerciseIds: competition.targetExerciseIds || [],
     workoutSets: workout.sets || [],
-    athleteBodyweightKg: Number(athleteProfile?.weight) > 0 ? Number(athleteProfile.weight) : 75,
+    athleteBodyweightKg: hasValidBodyweight ? athleteWeightKg : undefined,
     isFemale: athleteProfile?.gender === 'FEMALE',
   });
 
