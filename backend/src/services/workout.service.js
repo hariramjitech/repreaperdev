@@ -359,6 +359,10 @@ async function completeWorkoutInTransaction(workoutId, userId, data, session) {
   workout.endedAt = endedAt;
   workout.completedAt = endedAt;
   workout.durationSeconds = durationSeconds;
+  workout.totalRestSeconds = Math.max(
+    0,
+    Math.min(86400, Math.round(Number(data.totalRestSeconds) || 0))
+  );
   workout.pausedAt = null;
   workout.totalVolumeKg = totalVolumeKg;
   workout.totalSetsCount = workingSetsCount;
@@ -573,6 +577,8 @@ async function completeWorkoutInTransaction(workoutId, userId, data, session) {
     timezone: athleteTimezone,
     startedAtLocal: formatLocalTimestamp(workout.startedAt, athleteTimezone),
     endedAtLocal: formatLocalTimestamp(endedAt, athleteTimezone),
+    totalPausedSeconds: Number(workout.totalPausedSeconds) || 0,
+    totalRestSeconds: workout.totalRestSeconds || 0,
     workingSetsCount,
     warmupSetsCount: detailedMetrics.warmupSetsCount,
     warmupReps: detailedMetrics.warmupReps,

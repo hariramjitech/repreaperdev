@@ -126,6 +126,11 @@ const WorkoutSessionSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    totalRestSeconds: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     endedAt: {
       type: Date,
       default: null,

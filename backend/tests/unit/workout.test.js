@@ -4,6 +4,7 @@ const mongoose = require('mongoose');
 const {
   updateWorkoutSchema,
   syncSetsSchema,
+  completeWorkoutSchema,
   workoutIdParamSchema,
 } = require('../../src/validators/workout.validator');
 const {
@@ -839,5 +840,23 @@ describe('Workout Edit and Delete Suite', () => {
     } finally {
       WorkoutSessionModel.find = originalFind;
     }
+  });
+
+  test('completeWorkoutSchema validates totalRestSeconds and WorkoutSessionModel persists it', () => {
+    const valid = completeWorkoutSchema.safeParse({
+      body: {
+        durationSeconds: 3600,
+        totalRestSeconds: 420,
+      },
+    });
+    assert.equal(valid.success, true);
+
+    const invalid = completeWorkoutSchema.safeParse({
+      body: {
+        totalRestSeconds: -10,
+      },
+    });
+    assert.equal(invalid.success, false);
+    assert.ok(WorkoutSessionModel.schema.path('totalRestSeconds'));
   });
 });

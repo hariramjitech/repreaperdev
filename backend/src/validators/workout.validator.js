@@ -70,6 +70,7 @@ const completeWorkoutSchema = z.object({
         .nullable()
         .optional(),
       durationSeconds: z.number().int().min(0).max(86400).nullable().optional(),
+      totalRestSeconds: z.number().int().min(0).max(86400).nullable().optional(),
       perceivedRpe: z.number().min(1).max(10).nullable().optional(),
       effortMultiplier: z.number().min(0.5).max(2.0).nullable().optional(),
       intensityNumber: z.number().min(0.5).max(2.0).nullable().optional(),
