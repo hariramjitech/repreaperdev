@@ -4,8 +4,8 @@ const { ProfileModel } = require('../models/profile.model');
 const { awardProgressionXp, getLocalDateKey } = require('./progression.service');
 const ApiError = require('../utils/ApiError');
 
-// ── Daily Quest Archetype Templates ──
-// Rewards are calibrated to XP_CONSTANTS (~10 XP/day daily cap across training + quests).
+// ── Arise Daily System Quest Archetype Templates ──
+// Rewards are calibrated to linear 500 XP/level progression (~45-75 XP per quest).
 const QUEST_TEMPLATES = [
   {
     id: 'chest_scythe',
@@ -14,7 +14,7 @@ const QUEST_TEMPLATES = [
     archetype: 'MOVEMENT_FOCUS',
     targetMetric: 'SETS_COUNT',
     targetValue: 4,
-    xpReward: 1,
+    xpReward: 45,
   },
   {
     id: 'edge_of_abyss',
@@ -23,7 +23,7 @@ const QUEST_TEMPLATES = [
     archetype: 'INTENSITY_EXECUTION',
     targetMetric: 'RIR_THRESHOLD',
     targetValue: 2,
-    xpReward: 1,
+    xpReward: 50,
   },
   {
     id: 'iron_toll',
@@ -32,16 +32,16 @@ const QUEST_TEMPLATES = [
     archetype: 'VOLUME_TARGET',
     targetMetric: 'VOLUME_KG',
     targetValue: 2500,
-    xpReward: 1,
+    xpReward: 60,
   },
   {
     id: 'forge_session',
-    title: 'Daily Tribute',
-    description: 'Complete and record any scheduled workout session today.',
+    title: 'Daily System Tribute',
+    description: 'Complete and record any workout session today.',
     archetype: 'CONSISTENCY',
     targetMetric: 'SESSION_COMPLETED',
     targetValue: 1,
-    xpReward: 1,
+    xpReward: 50,
   },
   {
     id: 'volume_surge',
@@ -50,7 +50,7 @@ const QUEST_TEMPLATES = [
     archetype: 'VOLUME_TARGET',
     targetMetric: 'SETS_COUNT',
     targetValue: 10,
-    xpReward: 2,
+    xpReward: 75,
   },
 ];
 

@@ -539,7 +539,7 @@ test('Deep Functional & Edge-Case Verification Suite', async (t) => {
         intensityNumber: 1.0,
         xpAwarded: 0,
         bloodAwarded: 0,
-        completionResult: { xpAwarded: 0, bloodAwarded: 0, paragonAwarded: 0, xpBreakdown: { finalXp: 8 } },
+        completionResult: { xpAwarded: 0, bloodAwarded: 0, paragonAwarded: 0, xpBreakdown: { finalXp: 50 } },
         sets: [],
         save: async () => {},
       };

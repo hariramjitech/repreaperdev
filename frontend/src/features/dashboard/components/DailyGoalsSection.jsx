@@ -1,6 +1,6 @@
 import React from 'react';
-import { CheckCircle2, Loader2, RotateCcw } from 'lucide-react';
-import { DAILY_XP_CAP } from '../../../constants/progression';
+import { CheckCircle2, Loader2, RotateCcw, Flame, Shield } from 'lucide-react';
+import { DAILY_XP_CAP, REST_DAY_XP } from '../../../constants/progression';
 
 export function DailyGoalsSection({
   quests,
@@ -12,6 +12,7 @@ export function DailyGoalsSection({
   onClaimRest,
   isXpMaxed = false,
   dailyBudget = null,
+  streakInfo = null,
 }) {
   const currency = dailyBudget?.currency || (isXpMaxed ? 'BLOOD' : 'XP');
   const unitLabel =
@@ -143,15 +144,38 @@ export function DailyGoalsSection({
             <div>
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-base font-semibold text-ink">
-                  Rest day
+                  Streak &amp; Rest Day
                 </h2>
                 <span className="text-xs font-semibold px-2 py-0.5 rounded bg-surface-2 border border-line text-ink-2 tabular-nums">
-                  +5 {unitLabel}
+                  +{dailyBudget?.restDayXp || REST_DAY_XP} {unitLabel}
                 </span>
               </div>
               <p className="text-xs sm:text-sm text-ink-2 mt-2 leading-relaxed">
-                Taking a scheduled recovery day? Check in once per day to earn {unitLabel} without breaking consistency.
+                Protect your daily streak on scheduled recovery days. Every 7-day streak earns a Streak Shield (up to 5).
               </p>
+
+              {streakInfo && (
+                <div className="mt-3 p-3 rounded-lg bg-surface-2 border border-line space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2 tabular-nums">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                      <Flame className="w-3.5 h-3.5 text-brand" />
+                      {streakInfo.currentStreak || 0} day streak
+                    </span>
+                    <span className="text-muted">
+                      Best: <strong className="text-ink-2">{streakInfo.longestStreak || 0}d</strong>
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums">
+                    <span className="inline-flex items-center gap-1 text-emerald-400 font-medium">
+                      <Shield className="w-3.5 h-3.5" />
+                      {streakInfo.streakFreezes ?? 1} / {streakInfo.maxStreakFreezes || 5} Streak Shields
+                    </span>
+                    <span className="text-brand-ink font-semibold">
+                      +{streakInfo.streakBonusPercent || 0}% XP bonus
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
 
             <button
@@ -168,12 +192,12 @@ export function DailyGoalsSection({
           ) : restClaimedToday ? (
             <>
               <CheckCircle2 className="w-3.5 h-3.5 text-[var(--success-ink)]" />
-              <span>Rest day claimed today</span>
+              <span>Streak protected today</span>
             </>
           ) : (
             <>
               <RotateCcw className="w-3.5 h-3.5 text-ink-2" />
-              <span>Claim rest day (+5 {unitLabel})</span>
+              <span>Claim rest day (+{dailyBudget?.restDayXp || REST_DAY_XP} {unitLabel})</span>
             </>
           )}
             </button>

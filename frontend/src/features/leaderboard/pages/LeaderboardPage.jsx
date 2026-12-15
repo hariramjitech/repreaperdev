@@ -43,7 +43,7 @@ export const LeaderboardPage = ({ embedded = false }) => {
         reaperRank:
           activeBoard === 'BLOOD'
             ? formatRankLabel(r.bloodInfo?.bloodRank || r.bloodRank, 'Sanguine Initiate')
-            : formatRankLabel(r.rankInfo?.name || r.reaperRank, 'Trainee'),
+            : formatRankLabel(r.rankInfo?.name || r.reaperRank, 'E-Rank Trainee'),
         xp: Number(r.totalXp ?? 0),
         weeklyXp: Number(r.weeklyXp ?? 0),
         blood: Number(r.blood ?? 0),
@@ -75,11 +75,23 @@ export const LeaderboardPage = ({ embedded = false }) => {
       case 'CRIMSON_STALKER':
       case 'Sanguine Initiate':
       case 'SANGUINE_INITIATE':
+      case 'S-Rank Reaper':
+      case 'S_RANK':
+      case 'Shadow Monarch':
+      case 'MONARCH':
       case 'Grim Reaper':
       case 'GRIM_REAPER':
       case 'Obsidian Overlord':
       case 'OBSIDIAN_OVERLORD':
         return 'text-brand-ink border-brand/30 bg-brand/5';
+      case 'A-Rank Gladiator':
+      case 'A_RANK':
+      case 'B-Rank Slayer':
+      case 'B_RANK':
+      case 'C-Rank Berserker':
+      case 'C_RANK':
+      case 'D-Rank Striker':
+      case 'D_RANK':
       case 'Gold Gladiator':
       case 'GOLD_GLADIATOR':
       case 'Bronze Berserker':
@@ -301,7 +313,7 @@ export const LeaderboardPage = ({ embedded = false }) => {
   if (embedded) return content;
 
   return (
-    <div className="min-h-screen bg-app text-ink py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-28 md:pb-12">
+    <div className="min-h-screen bg-app text-ink py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-28 lg:pb-12">
       {content}
     </div>
   );

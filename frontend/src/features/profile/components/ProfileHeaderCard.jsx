@@ -67,11 +67,20 @@ export function ProfileHeaderCard({
               >
                 <Flame className="w-3.5 h-3.5 text-brand" />
                 <span className="text-ink">
-                  {profileData?.rankInfo?.name || (profileData?.reaperRank ? profileData.reaperRank.replaceAll('_', ' ') : 'Trainee')}
+                  {profileData?.rankInfo?.name || (profileData?.reaperRank ? profileData.reaperRank.replaceAll('_', ' ') : 'E-Rank Trainee')}
                 </span>
                 <span className="text-muted">·</span>
-                <span className="text-ink-2">Level {profileData?.currentLevel || 1}</span>
+                <span className="text-ink font-bold">Lv {profileData?.currentLevel || 1}</span>
               </button>
+
+              {Number(profileData?.currentStreak || 0) > 0 && (
+                <>
+                  <span className="text-line-strong">|</span>
+                  <span className="text-ink-2">
+                    <strong className="text-ink font-semibold">{profileData.currentStreak}d</strong> streak
+                  </span>
+                </>
+              )}
 
               <span className="text-line-strong">|</span>
 

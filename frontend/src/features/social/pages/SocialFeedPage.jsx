@@ -272,7 +272,7 @@ export const SocialFeedPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-app text-ink py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-28 md:pb-12">
+    <div className="min-h-screen bg-app text-ink py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-28 lg:pb-12">
       <div className="max-w-3xl mx-auto space-y-6">
         <PageHeader
           icon={Flame}

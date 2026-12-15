@@ -1,5 +1,4 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
 import {
   ChevronLeft,
   ChevronRight,
@@ -64,40 +63,38 @@ export function NutritionHeaderControls({
             <span>Targets</span>
           </button>
 
-          <Link
-            to="/nutrition/analytics"
+          <button
+            type="button"
+            onClick={() => onChangePageView('CALCULATOR')}
             className="min-h-[40px] px-3.5 py-2 bg-surface hover:bg-surface-2 border border-line rounded-lg text-xs font-semibold text-ink transition-colors flex items-center gap-1.5 cursor-pointer"
           >
-            <TrendingUp className="w-3.5 h-3.5 text-ink-2" />
+            <TrendingUp className="w-3.5 h-3.5 text-brand" />
             <span>Calculator</span>
-          </Link>
+          </button>
         </div>
       </div>
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line pb-3">
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => onChangePageView('LOG')}
-            className={`min-h-[40px] px-3.5 py-2 text-sm font-medium border-b-2 transition-colors cursor-pointer -mb-px ${
-              pageView === 'LOG'
-                ? 'border-brand text-ink font-semibold'
-                : 'border-transparent text-ink-2 hover:text-ink'
-            }`}
-          >
-            Daily log
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangePageView('HISTORY')}
-            className={`min-h-[40px] px-3.5 py-2 text-sm font-medium border-b-2 transition-colors cursor-pointer -mb-px ${
-              pageView === 'HISTORY'
-                ? 'border-brand text-ink font-semibold'
-                : 'border-transparent text-ink-2 hover:text-ink'
-            }`}
-          >
-            14-day history
-          </button>
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+          {[
+            { id: 'LOG', label: 'Daily log' },
+            { id: 'CALCULATOR', label: 'Calculator' },
+            { id: 'MANAGER', label: 'Meal Manager' },
+            { id: 'HISTORY', label: '14-day history' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => onChangePageView(tab.id)}
+              className={`min-h-[40px] px-3.5 py-2 text-sm font-medium border-b-2 transition-colors cursor-pointer -mb-px shrink-0 ${
+                pageView === tab.id
+                  ? 'border-brand text-ink font-semibold'
+                  : 'border-transparent text-ink-2 hover:text-ink'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
         {pageView === 'LOG' && (

@@ -40,6 +40,42 @@ async function invalidateExerciseCache() {
   await cache.delByPrefix('exercise:');
 }
 
+function buildExerciseBaseFilter(query = {}, includeUnpublished = false) {
+  const {
+    movementPattern,
+    equipmentRequired,
+    primaryMuscle,
+    skillLevel,
+    laterality,
+    exerciseType,
+    mechanics,
+    force,
+  } = query || {};
+
+  const baseFilter = includeUnpublished ? {} : { isPublished: { $ne: false } };
+
+  if (movementPattern) baseFilter.movementPattern = movementPattern;
+  if (equipmentRequired) {
+    const canonicalEquipment = normalizeEquipment(equipmentRequired);
+    if (canonicalEquipment !== 'FULL_GYM') baseFilter.equipmentRequired = canonicalEquipment;
+  }
+  if (primaryMuscle) {
+    const muscleCondition = buildMuscleFilterCondition(primaryMuscle);
+    if (muscleCondition?.$or) {
+      baseFilter.$and = [...(baseFilter.$and || []), { $or: muscleCondition.$or }];
+    } else if (muscleCondition?.primaryMuscle) {
+      baseFilter.primaryMuscle = muscleCondition.primaryMuscle;
+    }
+  }
+  if (skillLevel) baseFilter.skillLevel = skillLevel;
+  if (laterality) baseFilter.laterality = laterality;
+  if (exerciseType) baseFilter.exerciseType = exerciseType;
+  if (mechanics) baseFilter.mechanics = mechanics;
+  if (force) baseFilter.force = force;
+
+  return baseFilter;
+}
+
 async function listExercises(query = {}, includeUnpublished = false) {
   const {
     search,
@@ -68,26 +104,7 @@ async function listExercises(query = {}, includeUnpublished = false) {
     throw ApiError.serviceUnavailable('Exercise catalogue is currently unavailable. Please try again shortly.');
   }
 
-  const baseFilter = includeUnpublished ? {} : { isPublished: { $ne: false } };
-
-  if (movementPattern) baseFilter.movementPattern = movementPattern;
-  if (equipmentRequired) {
-    const canonicalEquipment = normalizeEquipment(equipmentRequired);
-    if (canonicalEquipment !== 'FULL_GYM') baseFilter.equipmentRequired = canonicalEquipment;
-  }
-  if (primaryMuscle) {
-    const muscleCondition = buildMuscleFilterCondition(primaryMuscle);
-    if (muscleCondition?.$or) {
-      baseFilter.$and = [...(baseFilter.$and || []), { $or: muscleCondition.$or }];
-    } else if (muscleCondition?.primaryMuscle) {
-      baseFilter.primaryMuscle = muscleCondition.primaryMuscle;
-    }
-  }
-  if (skillLevel) baseFilter.skillLevel = skillLevel;
-  if (laterality) baseFilter.laterality = laterality;
-  if (exerciseType) baseFilter.exerciseType = exerciseType;
-  if (mechanics) baseFilter.mechanics = mechanics;
-  if (force) baseFilter.force = force;
+  const baseFilter = buildExerciseBaseFilter(query, includeUnpublished);
 
   const filter = {
     ...baseFilter,
@@ -104,7 +121,9 @@ async function listExercises(query = {}, includeUnpublished = false) {
         $and: [...(filter.$and || []), ...termConditions],
       });
       if (andCount > 0) filter.$and = [...(filter.$and || []), ...termConditions];
-      else filter.$or = termConditions;
+      else {
+        filter.$and = [...(filter.$and || []), { $or: termConditions }];
+      }
     }
   }
 
@@ -137,6 +156,31 @@ async function listExercises(query = {}, includeUnpublished = false) {
       codeMatches = await codeQuery.lean();
     }
 
+    let nameAliasMatches = [];
+    if (cleanSearch && !isCodeLikeQuery && cleanSearch.length >= 2) {
+      const phraseRegex = escapeRegex(cleanSearch).replace(/\\ /g, '[\\s\\-_]+');
+      const namePriorityFilter = {
+        ...baseFilter,
+        $and: [
+          ...(baseFilter.$and || []),
+          {
+            $or: [
+              { canonicalName: { $regex: phraseRegex, $options: 'i' } },
+              { aliases: { $regex: phraseRegex, $options: 'i' } },
+            ],
+          },
+        ],
+      };
+      let nameQuery = ExerciseModel.find(namePriorityFilter);
+      if (typeof nameQuery?.select === 'function') {
+        nameQuery = nameQuery.select(selectFields);
+      }
+      if (typeof nameQuery?.limit === 'function') {
+        nameQuery = nameQuery.limit(250);
+      }
+      nameAliasMatches = await nameQuery.lean();
+    }
+
     let matchQuery = ExerciseModel.find(filter);
     if (typeof matchQuery?.select === 'function') {
       matchQuery = matchQuery.select(selectFields);
@@ -144,11 +188,23 @@ async function listExercises(query = {}, includeUnpublished = false) {
     if (!isCodeLikeQuery && typeof matchQuery?.limit === 'function') {
       matchQuery = matchQuery.limit(500);
     }
-    const poolMatches = await matchQuery.lean();
+    let poolMatches = await matchQuery.lean();
+
+    // Fuzzy typo fallback when regex conditions yield 0 results
+    if (cleanSearch && !isCodeLikeQuery && codeMatches.length === 0 && nameAliasMatches.length === 0 && poolMatches.length === 0) {
+      let fuzzyQuery = ExerciseModel.find(baseFilter);
+      if (typeof fuzzyQuery?.select === 'function') {
+        fuzzyQuery = fuzzyQuery.select(selectFields);
+      }
+      if (typeof fuzzyQuery?.limit === 'function') {
+        fuzzyQuery = fuzzyQuery.limit(800);
+      }
+      poolMatches = await fuzzyQuery.lean();
+    }
 
     const seenKeys = new Set();
     const allMatches = [];
-    for (const doc of [...codeMatches, ...poolMatches]) {
+    for (const doc of [...codeMatches, ...nameAliasMatches, ...poolMatches]) {
       const key = doc._id ? `id:${String(doc._id)}` : `name:${String(doc.canonicalName || '').toLowerCase()}`;
       if (seenKeys.has(key)) continue;
       seenKeys.add(key);
@@ -424,19 +480,33 @@ async function bulkImportExercises(exercisesList) {
   return { imported, skipped, total: exercisesList.length, errors };
 }
 
-async function smartSearchExercises(query, limit = 10) {
+async function smartSearchExercises(query, limit = 10, filters = {}) {
   if (typeof query !== 'string' || !query.trim()) {
     return { exercises: [], query: '', total: 0, interpretedBy: 'EMPTY' };
   }
 
   const cleanQuery = query.trim();
   const take = Math.min(50, Math.max(1, Number(limit) || 10));
+  const cleanFilters = {
+    ...(filters?.primaryMuscle ? { primaryMuscle: filters.primaryMuscle } : {}),
+    ...(filters?.equipmentRequired ? { equipmentRequired: filters.equipmentRequired } : {}),
+    ...(filters?.skillLevel ? { skillLevel: filters.skillLevel } : {}),
+    ...(filters?.movementPattern ? { movementPattern: filters.movementPattern } : {}),
+    ...(filters?.exerciseType ? { exerciseType: filters.exerciseType } : {}),
+    ...(filters?.mechanics ? { mechanics: filters.mechanics } : {}),
+    ...(filters?.force ? { force: filters.force } : {}),
+  };
 
   if (mongoose.connection.readyState !== 1) {
     throw ApiError.serviceUnavailable('Exercise catalogue is currently unavailable. Please try again shortly.');
   }
 
-  const allExercises = await ExerciseModel.find({ isPublished: { $ne: false } })
+  const cacheKey = `exercise:smart:${cleanQuery.toLowerCase()}:${take}:${JSON.stringify(cleanFilters)}`;
+  const cached = await cache.getJson(cacheKey);
+  if (cached) return cached;
+
+  const baseFilter = buildExerciseBaseFilter(cleanFilters, false);
+  const allExercises = await ExerciseModel.find(baseFilter)
     .select('exerciseCode canonicalName aliases primaryMuscle secondaryMuscles movementPattern equipmentRequired skillLevel laterality exerciseType mechanics force instructions coachingCues contraindications imageDemoUrl videoDemoUrl')
     .lean();
 
@@ -448,6 +518,7 @@ async function smartSearchExercises(query, limit = 10) {
     query: cleanQuery,
     availableExercises: allExercises,
     limit: take,
+    filters: cleanFilters,
   });
 
   const nameToDocMap = new Map(allExercises.map((ex) => [(ex.canonicalName || '').toLowerCase(), ex]));
@@ -480,12 +551,14 @@ async function smartSearchExercises(query, limit = 10) {
     }
   }
 
-  return {
+  const responsePayload = {
     exercises: selectedDocs,
     query: cleanQuery,
     total: selectedDocs.length,
     interpretedBy: aiResult?.interpretedBy || 'GEMINI_AI',
   };
+  await cache.setJson(cacheKey, responsePayload, config.CACHE_TTL_CATALOG_SECONDS);
+  return responsePayload;
 }
 
 async function discoverAndSaveExercise(query) {

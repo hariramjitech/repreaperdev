@@ -258,7 +258,7 @@ export default function CatalogManagementPage() {
   };
 
   return (
-    <div className="min-h-screen bg-app px-4 py-8 pb-28 md:pb-12 text-ink sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-app px-4 py-8 pb-28 lg:pb-12 text-ink sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl space-y-6">
         <PageHeader
           eyebrow="Admin Workspace"

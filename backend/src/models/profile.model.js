@@ -181,7 +181,7 @@ const ProfileSchema = new mongoose.Schema(
     },
     reaperRank: {
       type: String,
-      default: 'TRAINEE',
+      default: 'E_RANK',
     },
     currentLevel: {
       type: Number,
@@ -192,6 +192,34 @@ const ProfileSchema = new mongoose.Schema(
       type: Number,
       default: 0,
       min: 0,
+    },
+    currentStreak: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    longestStreak: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    lastActivityDateKey: {
+      type: String,
+      default: null,
+    },
+    streakFreezes: {
+      type: Number,
+      default: 1,
+      min: 0,
+      max: 5,
+    },
+    streakFreezeUsedDates: {
+      type: [String],
+      default: [],
+    },
+    streakWeekHistory: {
+      type: [String],
+      default: [],
     },
     totalWorkouts: {
       type: Number,

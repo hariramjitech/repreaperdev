@@ -66,11 +66,13 @@ export const ActiveWorkoutPage = () => {
       calculateSessionXpEstimate({
         completedWorkingSets: completedSetsCount,
         totalReps,
+        totalVolumeKg,
         durationSeconds: state.elapsedSeconds,
         effortMultiplier: state.effortMultiplier,
         intensityNumber: state.workoutIntensity,
+        streakDays: profile?.currentStreak || 0,
       }),
-    [completedSetsCount, totalReps, state.elapsedSeconds, state.effortMultiplier, state.workoutIntensity]
+    [completedSetsCount, totalReps, totalVolumeKg, state.elapsedSeconds, state.effortMultiplier, state.workoutIntensity, profile?.currentStreak]
   );
 
   const handleOpenPlates = useCallback((weight) => {
@@ -387,7 +389,7 @@ export const ActiveWorkoutPage = () => {
               onRemoveSet={actions.removeSet}
               onRemoveExercise={actions.removeExercise}
               onOpenPlates={handleOpenPlates}
-              onStartRestTimer={() => restTimer.startRest(90)}
+              onStartRestTimer={() => restTimer.startRest()}
               onToggleSides={actions.toggleExerciseSides}
             />
           ))}

@@ -303,8 +303,17 @@ export const profileService = {
 export const exerciseService = {
   getMetadata: () => apiClient.get('/exercises/metadata'),
   list: (params = {}) => apiClient.get('/exercises', { params }),
-  smartSearch: (query, limit = 15) =>
-    apiClient.get('/exercises/smart-search', { params: { q: query, limit } }),
+  smartSearch: (query, limit = 15, filters = {}) => {
+    const params = { q: query, limit };
+    if (filters && typeof filters === 'object') {
+      Object.entries(filters).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== '' && v !== 'ALL') {
+          params[k] = v;
+        }
+      });
+    }
+    return apiClient.get('/exercises/smart-search', { params });
+  },
   discover: (query) => apiClient.post('/exercises/discover', { query }),
   getById: (id) => apiClient.get(`/exercises/${id}`),
   getLastPerformance: (id) => apiClient.get(`/exercises/${id}/last-performance`),
@@ -424,8 +433,9 @@ export const notificationService = {
 
 export const nutritionService = {
   listFoods: (params = {}) => apiClient.get('/nutrition/foods', { params }),
-  smartSearchFoods: (query, category = 'ALL', limit = 15) =>
-    apiClient.get('/nutrition/foods/smart-search', { params: { q: query, category, limit } }),
+  getFoodFilters: () => apiClient.get('/nutrition/foods/filters'),
+  smartSearchFoods: (query, category = 'ALL', limit = 15, extra = {}) =>
+    apiClient.get('/nutrition/foods/smart-search', { params: { q: query, category, limit, ...extra } }),
   adminListFoods: (params = {}) => apiClient.get('/nutrition/admin/foods', { params }),
   adminCreateFood: (data) => apiClient.post('/nutrition/admin/foods', data),
   adminUpdateFood: (id, data) => apiClient.put(`/nutrition/admin/foods/${id}`, data),
@@ -441,6 +451,12 @@ export const nutritionService = {
   copyDay: (data) => apiClient.post('/nutrition/copy-day', data),
   updateWater: (data) => apiClient.patch('/nutrition/daily/water', data),
   updateTargets: (data) => apiClient.patch('/nutrition/daily/targets', data),
+  getManager: () => apiClient.get('/nutrition/manager'),
+  saveCustomFood: (data) => apiClient.post('/nutrition/manager/foods', data),
+  deleteCustomFood: (itemId) => apiClient.delete(`/nutrition/manager/foods/${itemId}`),
+  saveMealTemplate: (data) => apiClient.post('/nutrition/manager/templates', data),
+  deleteMealTemplate: (templateId) => apiClient.delete(`/nutrition/manager/templates/${templateId}`),
+  logMealTemplate: (templateId, data) => apiClient.post(`/nutrition/manager/templates/${templateId}/log`, data),
 };
 
 export default apiClient;

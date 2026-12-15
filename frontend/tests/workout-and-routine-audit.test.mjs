@@ -297,7 +297,7 @@ describe('Company 8-Point Audit — Timing, Routines, Volume, Metadata, XP & Req
       durationSeconds: 90,
       effortMultiplier: 1.0,
     });
-    assert.equal(timedXp.totalXp, 7);
+    assert.equal(timedXp.totalXp, 74);
     // Zero reps and < 60s returns 0
     assert.equal(
       calculateSessionXpEstimate({ completedWorkingSets: 3, totalReps: 0, durationSeconds: 10 }),

@@ -14,7 +14,11 @@ const {
   inferExerciseType,
 } = require('../models/exercise.model');
 const { NutritionFoodCategories } = require('../models/nutritionFood.model');
-const { exerciseSearchSynonyms } = require('./exercise/exerciseSearch.helper');
+const {
+  exerciseSearchSynonyms,
+  normalizeSearchText,
+  boundedLevenshtein,
+} = require('./exercise/exerciseSearch.helper');
 
 const GEMINI_API_ENDPOINT = env.GEMINI_API_BASE_URL;
 const MODEL_COOLDOWN_UNTIL = new Map();
@@ -352,7 +356,7 @@ Return exactly ${daysPerWeek} training days, with 3-6 exercises per day. Do not 
  * using a compact pre-filtered candidate list + low-token Gemini model (gemini-2.5-flash-lite),
  * with resilient offline heuristic fallback.
  */
-async function smartSearchExercises({ query, availableExercises = [], limit = 10 }) {
+async function smartSearchExercises({ query, availableExercises = [], limit = 10, filters = {} }) {
   if (!query || !query.trim()) {
     return { matches: [], interpretedBy: 'EMPTY' };
   }
@@ -362,18 +366,20 @@ async function smartSearchExercises({ query, availableExercises = [], limit = 10
   const catalogItems = availableExercises
     .map((e) =>
       typeof e === 'string'
-        ? { canonicalName: e, exerciseCode: '', aliases: [], primaryMuscle: '', equipmentRequired: '' }
+        ? { canonicalName: e, exerciseCode: '', aliases: [], primaryMuscle: '', equipmentRequired: '', mechanics: '', skillLevel: '' }
         : {
             canonicalName: e.canonicalName || e.name,
             exerciseCode: e.exerciseCode || '',
             aliases: Array.isArray(e.aliases) ? e.aliases : [],
             primaryMuscle: e.primaryMuscle || '',
             equipmentRequired: e.equipmentRequired || e.equipment || '',
+            mechanics: e.mechanics || '',
+            skillLevel: e.skillLevel || '',
           }
     )
     .filter((e) => e.canonicalName);
 
-  const catalogNames = catalogItems.map((e) => e.canonicalName);
+  const byLowerName = new Map(catalogItems.map((e) => [e.canonicalName.toLowerCase(), e]));
   const heuristicTop = fallbackHeuristicSearch(cleanQuery, catalogItems, 45);
   const lowerQuery = cleanQuery.toLowerCase();
   const hasExactCodeMatch = catalogItems.some(
@@ -385,24 +391,39 @@ async function smartSearchExercises({ query, availableExercises = [], limit = 10
       interpretedBy: 'HEURISTIC_AI',
     };
   }
-  const candidateSlice =
+  const candidatePool =
     heuristicTop.length > 0
-      ? heuristicTop.map((h) => h.canonicalName)
-      : catalogNames.slice(0, 45);
+      ? heuristicTop.map((h) => byLowerName.get(h.canonicalName.toLowerCase()) || { canonicalName: h.canonicalName })
+      : catalogItems.slice(0, 45);
 
-  const prompt = `User exercise search: "${cleanQuery}"
-DB exercises: ${JSON.stringify(candidateSlice)}
-Pick up to ${safeLimit} closest matching or related exercises from DB exercises (never invent names; if query has words like "normal"/"simple", pick standard base movements first). Never return empty if related movements exist.
-Return JSON array only: [{"canonicalName":"exact name","reason":"short 6-word reason"}]`;
+  const candidateCompact = candidatePool.slice(0, 45).map((item) => ({
+    name: item.canonicalName,
+    ...(item.primaryMuscle ? { muscle: item.primaryMuscle } : {}),
+    ...(item.equipmentRequired ? { gear: item.equipmentRequired } : {}),
+    ...(item.mechanics ? { mech: item.mechanics } : {}),
+  }));
+
+  const activeFilters = Object.entries(filters || {})
+    .filter(([, v]) => Boolean(v))
+    .map(([k, v]) => `${k}=${v}`)
+    .join(', ');
+
+  const prompt = `User exercise search: "${cleanQuery}"${activeFilters ? `\nActive filters: ${activeFilters}` : ''}
+Candidate exercises: ${JSON.stringify(candidateCompact)}
+Select up to ${safeLimit} best matching exercises in relevance order using ONLY exact "name" strings from Candidate exercises.
+Rules:
+- Understand gym slang, typos, injuries/limitations (e.g. "knee friendly", "no lower back"), and equipment constraints.
+- For general queries (e.g. "normal bench", "biceps", "upper chest"), prioritize standard compound or staple movements first.
+- Return JSON array only: [{"canonicalName":"exact name","reason":"short 6-word reason"}]`;
 
   const aiText = await callGeminiApi(
     prompt,
     'Return ONLY a compact JSON array of exact exercise matches from the list.',
     {
       model: env.GEMINI_MODEL,
-      timeoutMs: 4000,
-      totalTimeoutMs: 9000,
-      maxOutputTokens: 320,
+      timeoutMs: 6000,
+      totalTimeoutMs: 11000,
+      maxOutputTokens: 450,
       temperature: 0.1,
       responseMimeType: 'application/json',
     }
@@ -432,6 +453,7 @@ Return JSON array only: [{"canonicalName":"exact name","reason":"short 6-word re
 function fallbackHeuristicSearch(query, catalogItemsOrNames, limit = 10) {
   const q = String(query || '').trim().toLowerCase();
   if (!q) return [];
+  const qNorm = normalizeSearchText(q);
   const HEURISTIC_STOP_WORDS = new Set([
     'and', 'with', 'for', 'the', 'a', 'an', 'to', 'in', 'of',
     'workout', 'workouts', 'exercise', 'exercises', 'movement', 'day',
@@ -441,33 +463,54 @@ function fallbackHeuristicSearch(query, catalogItemsOrNames, limit = 10) {
   const rawTokens = q.split(/[\s,+/&_]+/).filter(Boolean);
   const tokens = rawTokens.filter((t) => !HEURISTIC_STOP_WORDS.has(t));
   const activeTokens = tokens.length > 0 ? tokens : rawTokens;
+  const activePhraseNorm = activeTokens.map(normalizeSearchText).filter(Boolean).join(' ');
 
   const results = [];
   for (const item of catalogItemsOrNames) {
     const name = typeof item === 'string' ? item : (item.canonicalName || item.name || '');
     if (!name) continue;
     const lowerName = name.toLowerCase();
+    const normName = normalizeSearchText(lowerName);
+    const nameWords = normName ? normName.split(' ') : [];
     const code = typeof item === 'string' ? '' : String(item.exerciseCode || '').trim();
     const codeLower = code.toLowerCase();
     const aliasesLower =
       typeof item === 'string' || !Array.isArray(item.aliases)
         ? []
         : item.aliases.map((a) => String(a || '').toLowerCase());
+    const aliasesNorm = aliasesLower.map(normalizeSearchText);
     const muscle = typeof item === 'string' ? '' : (item.primaryMuscle || '').toLowerCase();
     const equip = typeof item === 'string' ? '' : (item.equipmentRequired || '').toLowerCase();
+    const mech = typeof item === 'string' ? '' : (item.mechanics || '').toLowerCase();
     let score = 0;
     const reasons = [];
 
     if (codeLower) {
       if (codeLower === q) {
-        score += 250;
+        score += 300;
         reasons.push(`Exact exercise code match (${code})`);
       } else if (codeLower.startsWith(q)) {
-        score += 150;
+        score += 180;
         reasons.push(`Exercise code prefix match (${code})`);
       } else if (q.length >= 2 && codeLower.includes(q)) {
-        score += 90;
+        score += 100;
         reasons.push(`Exercise code match (${code})`);
+      }
+    }
+
+    if (activePhraseNorm && !/^[a-z]{1,4}-/.test(q)) {
+      if (normName === activePhraseNorm) {
+        score += 120;
+        reasons.push(`Exact match "${name}"`);
+      } else if (normName.startsWith(activePhraseNorm)) {
+        score += 75;
+        reasons.push(`Starts with "${activePhraseNorm}"`);
+      } else if (normName.includes(activePhraseNorm)) {
+        score += 55;
+        reasons.push(`Matches "${activePhraseNorm}"`);
+      } else if (aliasesNorm.some((a) => a.includes(activePhraseNorm))) {
+        score += 45;
+        reasons.push(`Alias match "${activePhraseNorm}"`);
       }
     }
 
@@ -475,22 +518,22 @@ function fallbackHeuristicSearch(query, catalogItemsOrNames, limit = 10) {
       const isCodeLikeToken = /^[a-z]{1,4}-([a-z0-9]*\d[a-z0-9]*)?$/i.test(token);
       if (codeLower && token !== q) {
         if (codeLower === token) {
-          score += 200;
+          score += 220;
           reasons.push(`Exact exercise code match (${code})`);
           continue;
         } else if (codeLower.startsWith(token)) {
-          score += 120;
+          score += 130;
           reasons.push(`Exercise code prefix match (${code})`);
           continue;
         } else if (token.length >= 2 && codeLower.includes(token)) {
-          score += 70;
+          score += 75;
           reasons.push(`Exercise code match (${code})`);
         }
       }
 
       if (isCodeLikeToken) {
         if (lowerName.includes(token)) {
-          score += 20;
+          score += 24;
           reasons.push(`Direct match for "${token}"`);
         }
         continue;
@@ -498,23 +541,43 @@ function fallbackHeuristicSearch(query, catalogItemsOrNames, limit = 10) {
 
       const spaceNormalized = token.includes('-') ? token.replace(/-/g, ' ') : token;
       const compactToken = token.includes('-') ? token.replace(/-/g, '') : token;
+      const normToken = normalizeSearchText(token);
+      let tokenMatched = false;
 
-      if (lowerName.includes(token) || (spaceNormalized !== token && lowerName.includes(spaceNormalized))) {
-        score += 20;
+      if (lowerName.includes(token) || normName.includes(normToken) || (spaceNormalized !== token && lowerName.includes(spaceNormalized))) {
+        score += 28;
         reasons.push(`Direct match for "${token}"`);
-      } else if (aliasesLower.some((a) => a.includes(token) || (spaceNormalized !== token && a.includes(spaceNormalized)))) {
-        score += 16;
+        tokenMatched = true;
+      } else if (aliasesLower.some((a) => a.includes(token) || (spaceNormalized !== token && a.includes(spaceNormalized))) || aliasesNorm.some((a) => a.includes(normToken))) {
+        score += 22;
         reasons.push(`Alias match for "${token}"`);
-      } else if (muscle.includes(token) || equip.includes(token)) {
-        score += 12;
-        reasons.push(`Matches ${muscle || equip}`);
+        tokenMatched = true;
+      } else if (muscle.includes(token) || equip.includes(token) || mech.includes(token)) {
+        score += 15;
+        reasons.push(`Matches ${muscle || equip || mech}`);
+        tokenMatched = true;
       }
+
       const syns = exerciseSearchSynonyms[token] || exerciseSearchSynonyms[compactToken] || [];
       for (const s of syns) {
         if (lowerName.includes(s) || muscle.includes(s) || aliasesLower.some((a) => a.includes(s))) {
-          score += 10;
+          score += 14;
           reasons.push(`Related to ${s}`);
+          tokenMatched = true;
           break;
+        }
+      }
+
+      if (!tokenMatched && normToken.length >= 4) {
+        const maxDist = normToken.length >= 7 ? 2 : 1;
+        for (const word of nameWords) {
+          if (word.length < 3) continue;
+          const dist = boundedLevenshtein(normToken, word, maxDist);
+          if (dist <= maxDist) {
+            score += dist === 1 ? 16 : 10;
+            reasons.push(`Close match for "${token}"`);
+            break;
+          }
         }
       }
     }

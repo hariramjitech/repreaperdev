@@ -64,18 +64,21 @@ function RankRoadmapModalContent({
 }) {
   const [activeTab, setActiveTab] = useState(initialTab);
   const [ladderMode, setLadderMode] = useState(isXpMaxed ? 'BLOOD' : 'XP');
-  const [selectedTierIdx, setSelectedTierIdx] = useState(
-    Math.max(0, (isXpMaxed ? Math.max(1, bloodLevel) : level) - 1)
-  );
+  const [selectedTierIdx, setSelectedTierIdx] = useState(() => {
+    if (isXpMaxed) return Math.max(0, (bloodLevel || 1) - 1);
+    const idx = REAPER_RANK_TIERS.findIndex((t) => (level || 1) >= t.firstLevel && (level || 1) <= t.lastLevel);
+    return idx >= 0 ? idx : 0;
+  });
   const [ledgerState, setLedgerState] = useState({ loaded: false, entries: [] });
   const [ledgerFilter, setLedgerFilter] = useState('ALL');
 
   // Interactive Session & Weekly Progression Simulator state
-  const [simSets, setSimSets] = useState(6);
-  const [simEffort, setSimEffort] = useState(1.5);
+  const [simSets, setSimSets] = useState(8);
+  const [simEffort, setSimEffort] = useState(1.25);
   const [simHasPr, setSimHasPr] = useState(false);
   const [simDaysPerWeek, setSimDaysPerWeek] = useState(4);
-  const [simDailyQuestsXp, setSimDailyQuestsXp] = useState(2);
+  const [simDailyQuestsXp, setSimDailyQuestsXp] = useState(100);
+  const [simStreakDays, setSimStreakDays] = useState(3);
 
   useEffect(() => {
     if (activeTab !== 'LEDGER') return;
@@ -110,12 +113,14 @@ function RankRoadmapModalContent({
 
   const xpBands = ranksData?.ranks?.length
     ? ranksData.ranks.map((r, i) => ({
-        level: r.firstLevel || i + 1,
+        level: r.firstLevel || REAPER_RANK_TIERS[i]?.firstLevel || i + 1,
+        lastLevel: r.lastLevel || REAPER_RANK_TIERS[i]?.lastLevel || 999,
+        rankBadge: r.rankBadge || REAPER_RANK_TIERS[i]?.rankBadge || '',
         id: r.id,
         name: r.name,
         minXp: r.minXp,
-        maxXp: r.nextBandXp ? Math.min(MAX_XP, r.id === 'GRIM_REAPER' ? MAX_XP : r.nextBandXp - 1) : MAX_XP,
-        nextThreshold: r.id === 'GRIM_REAPER' ? MAX_XP : (r.nextBandXp || MAX_XP),
+        maxXp: r.nextBandXp ? Math.min(MAX_XP, r.id === 'MONARCH' ? MAX_XP : r.nextBandXp - 1) : MAX_XP,
+        nextThreshold: r.id === 'MONARCH' ? MAX_XP : (r.nextBandXp || MAX_XP),
         description: r.description || REAPER_RANK_TIERS[i]?.focus,
         feats: r.feats || REAPER_RANK_TIERS[i]?.feats || [],
         cosmetics: r.cosmetics || [],
@@ -123,7 +128,7 @@ function RankRoadmapModalContent({
       }))
     : REAPER_RANK_TIERS.map((r) => ({
         ...r,
-        nextThreshold: r.id === 'GRIM_REAPER' ? MAX_XP : r.maxXp + 1,
+        nextThreshold: r.id === 'MONARCH' ? MAX_XP : r.maxXp + 1,
       }));
 
   const bloodBands = ranksData?.bloodRanks?.length
@@ -145,20 +150,22 @@ function RankRoadmapModalContent({
 
   const simulatedSessionXp = calculateSessionXpEstimate({
     completedWorkingSets: simSets,
+    totalVolumeKg: simSets * 450,
     effortMultiplier: simEffort,
     intensityNumber: simEffort,
     newPrCount: simHasPr ? 1 : 0,
+    streakDays: simStreakDays,
   });
 
   const restDaysPerWeek = Math.max(0, 7 - simDaysPerWeek);
-  const effectiveDailyMax = simEffort > 1.0 ? 26 : 10;
+  const effectiveDailyMax = simEffort > 1.0 ? 1200 : 850;
   const simulatedTrainingDayXp = Math.min(effectiveDailyMax, simulatedSessionXp + simDailyQuestsXp);
-  const simulatedRestDayXp = Math.min(10, 5 + simDailyQuestsXp);
+  const simulatedRestDayXp = Math.min(850, 50 + simDailyQuestsXp);
   const weeklyPaceXp =
     simDaysPerWeek * simulatedTrainingDayXp + restDaysPerWeek * simulatedRestDayXp;
   const avgDailyPaceXp = Math.max(1, weeklyPaceXp / 7);
 
-  const totalProgressPct = Math.min(100, Math.round((Math.max(0, xp) / MAX_XP) * 100));
+  const totalProgressPct = Math.min(100, Math.round((Math.max(0, xp) / 34500) * 100));
 
   const filteredLedger = ledgerEntries.filter((entry) => {
     const src = entry.metadata?.originalSourceType || entry.sourceType || '';
@@ -226,7 +233,7 @@ function RankRoadmapModalContent({
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-ink flex items-center gap-1.5">
                     <Shield className="w-3.5 h-3.5 text-brand" />
-                    Reaper Ascendance Progress ({formatNumber(xp)} / {formatNumber(MAX_XP)} XP)
+                    Shadow Monarch Progress ({formatNumber(xp)} / 34,500 XP · Lv {level || 1})
                   </span>
                   <span className="font-mono text-ink-2 tabular-nums">{totalProgressPct}%</span>
                 </div>
@@ -244,13 +251,14 @@ function RankRoadmapModalContent({
                     type="button"
                     onClick={() => {
                       setLadderMode('XP');
-                      setSelectedTierIdx(Math.max(0, (level || 1) - 1));
+                      const idx = xpBands.findIndex((t) => (level || 1) >= t.level && (level || 1) <= (t.lastLevel || 999));
+                      setSelectedTierIdx(idx >= 0 ? idx : 0);
                     }}
                     className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
                       ladderMode === 'XP' ? 'bg-brand text-white' : 'text-ink-2 hover:text-ink'
                     }`}
                   >
-                    Reaper Ranks (1–7)
+                    Hunter Ranks (E → Monarch)
                   </button>
                   <button
                     type="button"
@@ -269,10 +277,10 @@ function RankRoadmapModalContent({
 
                 <span className="text-xs font-mono text-muted tabular-nums">
                   {ladderMode === 'XP'
-                    ? `${formatNumber(Math.max(0, MAX_XP - xp))} XP until Blood realm`
+                    ? `Lv ${level || 1} · 500 XP per linear level`
                     : isXpMaxed
                     ? `${formatNumber(Math.max(0, MAX_BLOOD - blood))} Blood to max tier`
-                    : 'Unlocks at 7,440 XP'}
+                    : 'Optional prestige realm'}
                 </span>
               </div>
 
@@ -286,7 +294,7 @@ function RankRoadmapModalContent({
                       ladderMode === 'XP' ? xp >= tier.minXp : isXpMaxed && blood >= tier.minBlood;
                     const isCurrent =
                       ladderMode === 'XP'
-                        ? (level || 1) === tier.level
+                        ? (level || 1) >= tier.level && (level || 1) <= (tier.lastLevel || 999)
                         : isXpMaxed && (bloodLevel || 1) === tier.level;
                     const isSelected = selectedTierIdx === idx;
                     const bandSpan = Math.max(1, tierMax - tierMin);
@@ -315,7 +323,11 @@ function RankRoadmapModalContent({
                             />
                             <div className="min-w-0">
                               <div className="text-xs font-bold text-ink flex items-center gap-1.5 truncate">
-                                <span>Lv {tier.level} · {tier.name}</span>
+                                <span>
+                                  {ladderMode === 'XP'
+                                    ? `Lv ${tier.level}${tier.lastLevel && tier.lastLevel < 999 ? `–${tier.lastLevel}` : '+'} · ${tier.name}`
+                                    : `Tier ${tier.level} · ${tier.name}`}
+                                </span>
                                 {isCurrent && (
                                   <span className="text-[10px] px-1.5 py-0.5 rounded bg-brand/15 text-brand-ink font-mono">
                                     Current
@@ -379,7 +391,7 @@ function RankRoadmapModalContent({
                             </span>
                           ) : ladderMode === 'BLOOD' && !isXpMaxed ? (
                             <span className="text-muted">
-                              Reach 7,440 XP (Grim Reaper) first to enter Blood Ascendance.
+                              Blood Ascendance is an optional prestige track for maxed athletes.
                             </span>
                           ) : (
                             <>
@@ -454,7 +466,7 @@ function RankRoadmapModalContent({
                         {dailyBudget.workoutEarned} / {dailyBudget.workoutCap} {dailyBudget.currency}
                       </div>
                       <div className="text-[11px] text-muted mt-0.5">
-                        8 baseline · up to 22 intense (1.5x–2.0x)
+                        600 baseline · up to 900 intense (1.25x–1.5x)
                       </div>
                     </div>
                     <div className="p-3 rounded-lg bg-surface border border-line">
@@ -462,7 +474,7 @@ function RankRoadmapModalContent({
                       <div className="font-mono font-bold text-ink mt-0.5 tabular-nums">
                         {dailyBudget.questEarned} / {dailyBudget.questCap} {dailyBudget.currency}
                       </div>
-                      <div className="text-[11px] text-muted mt-0.5">+1 to +2 per daily target</div>
+                      <div className="text-[11px] text-muted mt-0.5">+45 to +75 per daily quest</div>
                     </div>
                     <div className="p-3 rounded-lg bg-surface border border-line">
                       <div className="text-muted">Rest Day Check-in</div>
@@ -477,26 +489,26 @@ function RankRoadmapModalContent({
 
               <div className="p-4 rounded-xl bg-surface-2 border border-line space-y-2.5 text-xs">
                 <div className="font-semibold text-ink flex items-center gap-1.5">
-                  <Droplets className="w-3.5 h-3.5 text-brand" />
-                  <span>What happens after crossing Max XP (7,440 XP)?</span>
+                  <Zap className="w-3.5 h-3.5 text-brand" />
+                  <span>Arise-Style Linear Leveling (500 XP per Level)</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <div className="p-3 rounded-lg bg-surface border border-line space-y-1">
-                    <div className="font-semibold text-ink">1. Mortal Crucible (0–7,440 XP)</div>
+                    <div className="font-semibold text-ink">1. Linear Lv 1, Lv 2, Lv 3…</div>
                     <p className="text-[11px] text-ink-2 leading-relaxed">
-                      Climb 7 Reaper Ranks from Trainee to Grim Reaper. Unlock core analytics, custom splits, and arena entry.
+                      Every 500 XP advances your level cleanly (Lv 1 → Lv 2 → Lv 3…). No uneven spikes or grinding months for one level.
                     </p>
                   </div>
                   <div className="p-3 rounded-lg bg-surface border border-line space-y-1">
-                    <div className="font-semibold text-brand-ink">2. Blood Ascendance (0–7,000 Blood)</div>
+                    <div className="font-semibold text-brand-ink">2. E-Rank → Shadow Monarch</div>
                     <p className="text-[11px] text-ink-2 leading-relaxed">
-                      At 7,440 XP, all XP converts 1:1 into Blood Essence across 7 Blood Tiers, unlocking Crimson Heraldry &amp; the Blood Realm leaderboard.
+                      Cross level milestones (Lv 5, 10, 20, 35, 50, 70) to ascend through Hunter Ranks from E-Rank Trainee to Shadow Monarch.
                     </p>
                   </div>
                   <div className="p-3 rounded-lg bg-surface border border-line space-y-1">
-                    <div className="font-semibold text-ink">3. Eternal Paragon (7,000+ Blood)</div>
+                    <div className="font-semibold text-ink">3. Streak Multiplier (+50%)</div>
                     <p className="text-[11px] text-ink-2 leading-relaxed">
-                      After maxing Blood, overflow converts 1:1 into infinite Paragon Essence (1,000 per Paragon Tier) + Mythic Warrior Badges.
+                      Every consecutive active day adds +5% XP (up to +50% at 10 days). Streak Shields protect missed days automatically.
                     </p>
                   </div>
                 </div>
@@ -550,8 +562,8 @@ function RankRoadmapModalContent({
                     <div className="flex items-center gap-1.5">
                       {[
                         { val: 1.0, label: '1.0x Normal' },
-                        { val: 1.5, label: '1.5x Hard' },
-                        { val: 2.0, label: '2.0x Max' },
+                        { val: 1.5, label: '1.25x Hard' },
+                        { val: 2.0, label: '1.5x Max' },
                       ].map((tier) => (
                         <button
                           key={tier.val}
@@ -593,8 +605,8 @@ function RankRoadmapModalContent({
                     <div className="flex items-center gap-1.5">
                       {[
                         { val: 0, label: '+0' },
-                        { val: 2, label: '+2 (1 Goal)' },
-                        { val: 3, label: '+3 (Cap)' },
+                        { val: 100, label: '+100 (2 Quests)' },
+                        { val: 175, label: '+175 (All 3)' },
                       ].map((opt) => (
                         <button
                           key={opt.val}
@@ -613,27 +625,40 @@ function RankRoadmapModalContent({
                   </div>
                 </div>
 
-                <label className="inline-flex items-center gap-2 text-xs text-ink-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={simHasPr}
-                    onChange={(e) => setSimHasPr(e.target.checked)}
-                    className="accent-brand"
-                  />
-                  <span>Includes a new Personal Record (+2 base XP before multiplier)</span>
-                </label>
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <label className="inline-flex items-center gap-2 text-xs text-ink-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={simHasPr}
+                      onChange={(e) => setSimHasPr(e.target.checked)}
+                      className="accent-brand"
+                    />
+                    <span>Includes a new Personal Record (+35 base XP before multiplier)</span>
+                  </label>
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="text-muted">Streak:</span>
+                    <input
+                      type="range"
+                      min="0"
+                      max="10"
+                      value={simStreakDays}
+                      onChange={(e) => setSimStreakDays(Number(e.target.value))}
+                      className="w-24 accent-brand cursor-pointer"
+                    />
+                    <span className="font-mono font-semibold text-ink tabular-nums">
+                      {simStreakDays}d (+{simStreakDays * 5}%)
+                    </span>
+                  </div>
+                </div>
 
                 <div className="p-3 rounded-lg bg-surface border border-line text-[11px] font-mono text-muted space-y-1">
                   <div>
-                    Formula: floor((6 base + min(2, floor(sets / 3)) + PR bonus) × effort) · Capped at{' '}
-                    {simEffort > 1.0 ? '22' : '8'} per workout.
+                    Formula: floor((50 base + sets×8 + volume/duration + PR×35) × effort × streak).
                   </div>
-                  {!isXpMaxed && (
-                    <div className="text-ink-2">
-                      At +{Math.round(avgDailyPaceXp * 10) / 10} avg XP/day: Grim Reaper (7,440 XP) in ~
-                      <strong className="text-ink">{Math.ceil(Math.max(0, MAX_XP - xp) / avgDailyPaceXp)}</strong> days.
-                    </div>
-                  )}
+                  <div className="text-ink-2">
+                    At +{Math.round(avgDailyPaceXp)} avg XP/day: ~<strong className="text-ink">{Math.max(1, Math.round(500 / avgDailyPaceXp * 10) / 10)}</strong> days per level · Shadow Monarch (Lv 70) in ~
+                    <strong className="text-ink">{Math.ceil(Math.max(0, 34500 - xp) / avgDailyPaceXp)}</strong> days.
+                  </div>
                 </div>
               </div>
             </div>

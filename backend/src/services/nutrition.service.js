@@ -49,9 +49,11 @@ const FOOD_SYNONYMS = {
   shake: ['shake', 'smoothie', 'protein'],
 };
 
+const BRANDED_NOISE_REGEX = /\b(burger king|mcdonald|wendy|kfc|taco bell|pizza hut|campbell|babyfood|kellogg|kraft|nestle|pillsbury|duncan hines|keebler|nabisco|frito|doritos|cheetos|gatorade|powerade)\b/i;
+
 function scoreFoodCandidates(foods, query) {
-  const rawTokens = String(query || '')
-    .toLowerCase()
+  const cleanQuery = String(query || '').trim().toLowerCase();
+  const rawTokens = cleanQuery
     .split(/[\s,+/&_-]+/)
     .filter(Boolean);
   const meaningfulTokens = rawTokens.filter((t) => !FOOD_STOP_WORDS.has(t));
@@ -59,6 +61,7 @@ function scoreFoodCandidates(foods, query) {
   const wantsPlain = rawTokens.some((t) =>
     ['normal', 'plain', 'simple', 'regular', 'basic', 'classic', 'standard'].includes(t)
   );
+  const wantsBranded = BRANDED_NOISE_REGEX.test(cleanQuery);
 
   const scored = [];
   for (const food of foods) {
@@ -67,41 +70,74 @@ function scoreFoodCandidates(foods, query) {
     const cuisineLower = (food.cuisine || '').toLowerCase();
     let score = 0;
 
+    if (cleanQuery) {
+      if (nameLower === cleanQuery) score += 220;
+      else if (nameLower.startsWith(cleanQuery)) score += 130;
+      else if (new RegExp(`\\b${cleanQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(nameLower)) {
+        score += 95;
+      }
+    }
+
+    let matchedTerms = 0;
     for (const token of activeTokens) {
       const syns = FOOD_SYNONYMS[token] || [token];
-      if (nameLower.includes(token)) {
-        score += 30;
-        if (new RegExp(`\\b${token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(nameLower)) {
-          score += 15;
-        }
+      const escapedTok = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const wordRegex = new RegExp(`\\b${escapedTok}\\b`, 'i');
+
+      if (wordRegex.test(nameLower)) {
+        score += 80;
+        matchedTerms += 1;
+      } else if (nameLower.includes(token)) {
+        // Substring without word boundary (e.g. "roti" inside "rotisserie") gets low weight
+        score += 12;
       } else {
+        let synMatched = false;
         for (const s of syns) {
+          const escapedSyn = s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          if (new RegExp(`\\b${escapedSyn}\\b`, 'i').test(nameLower)) {
+            score += 48;
+            synMatched = true;
+            matchedTerms += 1;
+            break;
+          }
           if (nameLower.includes(s)) {
-            score += 18;
+            score += 20;
+            synMatched = true;
             break;
           }
         }
-      }
-      if (catLower.includes(token) || cuisineLower.includes(token)) {
-        score += 8;
+        if (!synMatched && (catLower.includes(token) || cuisineLower.includes(token))) {
+          score += 8;
+        }
       }
     }
 
-    if (score > 0 && wantsPlain) {
-      if (/\b(plain|classic|paper|roast|set|neer|steamed|boiled|simple|basic)\b/i.test(nameLower)) {
-        score += 12;
-      }
-      if (/\b(cheese|keema|mutton|chilli|schezwan|loaded|fried)\b/i.test(nameLower)) {
-        score -= 5;
-      }
+    if (activeTokens.length > 1 && matchedTerms === activeTokens.length) {
+      score += 60;
     }
 
     if (score > 0) {
+      if (!wantsBranded && BRANDED_NOISE_REGEX.test(nameLower)) {
+        score -= 45;
+      }
+      if (nameLower.length <= 32) {
+        score += 15;
+      } else if (nameLower.length > 55) {
+        score -= 10;
+      }
+      if (wantsPlain) {
+        if (/\b(plain|classic|paper|roast|set|neer|steamed|boiled|simple|basic|tawa|whole wheat)\b/i.test(nameLower)) {
+          score += 18;
+        }
+        if (/\b(cheese|keema|mutton|chilli|schezwan|loaded|fried)\b/i.test(nameLower)) {
+          score -= 8;
+        }
+      }
       scored.push({ food, score });
     }
   }
 
-  scored.sort((a, b) => b.score - a.score || (a.food.name || '').localeCompare(b.food.name || ''));
+  scored.sort((a, b) => b.score - a.score || (a.food.name || '').length - (b.food.name || '').length || (a.food.name || '').localeCompare(b.food.name || ''));
   return scored.map((s) => s.food);
 }
 
@@ -111,38 +147,102 @@ function ensureNutritionDatabaseAvailable() {
   }
 }
 
-async function listFoods({ search, category, limit } = {}) {
-  ensureNutritionDatabaseAvailable();
+function buildFoodBaseFilter({ category, cuisine, macroFocus } = {}) {
   const filter = { isPublished: true };
   if (category && category !== 'ALL') filter.category = category;
-  if (search) {
-    const escaped = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    filter.$or = [
-      { name: { $regex: escaped, $options: 'i' } },
-      { category: { $regex: escaped, $options: 'i' } },
-      { cuisine: { $regex: escaped, $options: 'i' } },
-      { portion: { $regex: escaped, $options: 'i' } },
-    ];
+  if (cuisine && cuisine !== 'ALL') filter.cuisine = cuisine;
+  if (macroFocus === 'HIGH_PROTEIN') {
+    filter.protein = { $gte: 15 };
+  } else if (macroFocus === 'LOW_CAL') {
+    filter.calories = { $lte: 150 };
+  } else if (macroFocus === 'LOW_CARB') {
+    filter.carbs = { $lte: 10 };
+  } else if (macroFocus === 'BALANCED') {
+    filter.protein = { $gte: 10 };
+    filter.calories = { $gte: 120, $lte: 600 };
   }
-  let query = NutritionFoodModel.find(filter).sort({ cuisine: 1, name: 1 });
-  if (limit) {
-    query = query.limit(Math.min(500, Math.max(1, Number(limit))));
-  }
-  const direct = await query.lean();
-
-  if (direct.length === 0 && search && search.trim().length >= 2) {
-    const baseFilter = { isPublished: true };
-    if (category && category !== 'ALL') baseFilter.category = category;
-    const allPublished = await NutritionFoodModel.find(baseFilter).lean();
-    const scored = scoreFoodCandidates(allPublished, search);
-    const take = limit ? Math.min(500, Math.max(1, Number(limit))) : 40;
-    return scored.slice(0, take);
-  }
-
-  return direct;
+  return filter;
 }
 
-async function smartSearchFoods(query, { category = 'ALL', limit = 15 } = {}) {
+function deduplicateFoodResults(foods = []) {
+  const seen = new Set();
+  const out = [];
+  for (const f of foods) {
+    const key = `${String(f.name || '').trim().toLowerCase()}|${String(f.portion || '').trim().toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(f);
+  }
+  return out;
+}
+
+async function listFoods({ search, category, cuisine, macroFocus, limit } = {}) {
+  ensureNutritionDatabaseAvailable();
+  const baseFilter = buildFoodBaseFilter({ category, cuisine, macroFocus });
+  const take = limit ? Math.min(500, Math.max(1, Number(limit))) : 150;
+
+  if (search && search.trim()) {
+    const cleanSearch = search.trim();
+    const escaped = cleanSearch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const wordPriorityFilter = {
+      ...baseFilter,
+      name: { $regex: `(^|\\b)${escaped}`, $options: 'i' },
+    };
+    const broadFilter = {
+      ...baseFilter,
+      $or: [
+        { name: { $regex: escaped, $options: 'i' } },
+        { cuisine: { $regex: escaped, $options: 'i' } },
+      ],
+    };
+
+    const [wordMatches, broadMatches] = await Promise.all([
+      NutritionFoodModel.find(wordPriorityFilter).limit(400).lean(),
+      NutritionFoodModel.find(broadFilter).limit(400).lean(),
+    ]);
+
+    const seenIds = new Set();
+    const mergedPool = [];
+    for (const item of [...wordMatches, ...broadMatches]) {
+      const id = String(item._id || item.slug || item.name);
+      if (seenIds.has(id)) continue;
+      seenIds.add(id);
+      mergedPool.push(item);
+    }
+
+    if (mergedPool.length > 0) {
+      const ranked = scoreFoodCandidates(mergedPool, cleanSearch);
+      return deduplicateFoodResults(ranked).slice(0, take);
+    }
+
+    if (cleanSearch.length >= 2) {
+      const allPublished = await NutritionFoodModel.find(baseFilter).lean();
+      const scored = scoreFoodCandidates(allPublished, cleanSearch);
+      return deduplicateFoodResults(scored).slice(0, take);
+    }
+    return [];
+  }
+
+  let query = NutritionFoodModel.find(baseFilter).sort({ name: 1 });
+  query = query.limit(take);
+  const direct = await query.lean();
+  return deduplicateFoodResults(direct);
+}
+
+async function getFoodFilters() {
+  ensureNutritionDatabaseAvailable();
+  const cacheKey = 'food:filters:v1';
+  const cached = await cache.getJson(cacheKey);
+  if (cached) return cached;
+
+  const cuisinesRaw = await NutritionFoodModel.distinct('cuisine', { isPublished: true });
+  const cuisines = ['ALL', ...cuisinesRaw.filter(Boolean).sort((a, b) => a.localeCompare(b))];
+  const result = { cuisines };
+  await cache.setJson(cacheKey, result, 600);
+  return result;
+}
+
+async function smartSearchFoods(query, { category = 'ALL', cuisine = 'ALL', macroFocus = 'ALL', limit = 15 } = {}) {
   if (typeof query !== 'string' || !query.trim()) {
     return { foods: [], query: '', total: 0, interpretedBy: 'EMPTY' };
   }
@@ -150,12 +250,11 @@ async function smartSearchFoods(query, { category = 'ALL', limit = 15 } = {}) {
   ensureNutritionDatabaseAvailable();
   const cleanQuery = query.trim();
   const safeLimit = Math.min(30, Math.max(1, Number(limit) || 15));
-  const cacheKey = `food:smart:${category}:${cleanQuery.toLowerCase()}:${safeLimit}`;
+  const cacheKey = `food:smart:${category}:${cuisine}:${macroFocus}:${cleanQuery.toLowerCase()}:${safeLimit}`;
   const cached = await cache.getJson(cacheKey);
   if (cached) return cached;
 
-  const baseFilter = { isPublished: true };
-  if (category && category !== 'ALL') baseFilter.category = category;
+  const baseFilter = buildFoodBaseFilter({ category, cuisine, macroFocus });
   const allFoods = await NutritionFoodModel.find(baseFilter).lean();
 
   if (!allFoods.length) {
@@ -164,7 +263,6 @@ async function smartSearchFoods(query, { category = 'ALL', limit = 15 } = {}) {
 
   let candidates = scoreFoodCandidates(allFoods, cleanQuery);
   if (candidates.length === 0) {
-    // Fallback diverse slice so Gemini can still suggest closest related foods from DB
     candidates = allFoods.slice(0, 40);
   }
 
@@ -195,7 +293,7 @@ async function smartSearchFoods(query, { category = 'ALL', limit = 15 } = {}) {
   }
 
   const result = {
-    foods: selected,
+    foods: deduplicateFoodResults(selected),
     query: cleanQuery,
     total: selected.length,
     interpretedBy: aiRes?.interpretedBy || 'HEURISTIC_AI',
@@ -651,8 +749,124 @@ async function copyDayEntries(userId, fromDateKey, toDateKey, phase = null) {
   return getDailyLog(userId, toDateKey);
 }
 
+async function getNutritionManager(userId) {
+  const settings = await NutritionSettingsModel.findOne({ userId }).lean();
+  return {
+    customFoods: Array.isArray(settings?.customFoods) ? settings.customFoods : [],
+    mealTemplates: Array.isArray(settings?.mealTemplates) ? settings.mealTemplates : [],
+  };
+}
+
+async function saveCustomFood(userId, foodData) {
+  const calories =
+    foodData.calories !== undefined && foodData.calories !== null
+      ? Math.round(Number(foodData.calories))
+      : Math.round(
+          (Number(foodData.protein) || 0) * 4 +
+            (Number(foodData.carbs) || 0) * 4 +
+            (Number(foodData.fat) || 0) * 9
+        );
+
+  const settings = await NutritionSettingsModel.findOneAndUpdate(
+    { userId },
+    {
+      $push: {
+        customFoods: {
+          name: foodData.name,
+          portion: foodData.portion || '1 serving',
+          calories,
+          protein: Number(foodData.protein) || 0,
+          carbs: Number(foodData.carbs) || 0,
+          fat: Number(foodData.fat) || 0,
+          category: foodData.category || 'CUSTOM',
+        },
+      },
+    },
+    { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }
+  ).lean();
+
+  return {
+    customFoods: settings?.customFoods || [],
+    mealTemplates: settings?.mealTemplates || [],
+  };
+}
+
+async function deleteCustomFood(userId, itemId) {
+  const settings = await NutritionSettingsModel.findOneAndUpdate(
+    { userId },
+    { $pull: { customFoods: { _id: itemId } } },
+    { returnDocument: 'after' }
+  ).lean();
+  return {
+    customFoods: settings?.customFoods || [],
+    mealTemplates: settings?.mealTemplates || [],
+  };
+}
+
+async function saveMealTemplate(userId, templateData) {
+  const settings = await NutritionSettingsModel.findOneAndUpdate(
+    { userId },
+    {
+      $push: {
+        mealTemplates: {
+          name: templateData.name,
+          defaultPhase: templateData.defaultPhase || 'MIDDAY',
+          items: templateData.items,
+        },
+      },
+    },
+    { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }
+  ).lean();
+  return {
+    customFoods: settings?.customFoods || [],
+    mealTemplates: settings?.mealTemplates || [],
+  };
+}
+
+async function deleteMealTemplate(userId, templateId) {
+  const settings = await NutritionSettingsModel.findOneAndUpdate(
+    { userId },
+    { $pull: { mealTemplates: { _id: templateId } } },
+    { returnDocument: 'after' }
+  ).lean();
+  return {
+    customFoods: settings?.customFoods || [],
+    mealTemplates: settings?.mealTemplates || [],
+  };
+}
+
+async function logMealTemplate(userId, templateId, { dateKey, phase } = {}) {
+  const settings = await NutritionSettingsModel.findOne({ userId }).lean();
+  const template = (settings?.mealTemplates || []).find((t) => String(t._id) === String(templateId));
+  if (!template) {
+    throw ApiError.notFound('Saved meal template not found.');
+  }
+
+  const targetPhase = phase || template.defaultPhase || 'MIDDAY';
+  const log = await getOrCreateLog(userId, dateKey);
+  for (const item of template.items || []) {
+    log.entries.push({
+      foodId: item.foodId || null,
+      name: item.name,
+      portion: item.portion,
+      quantity: item.quantity || 1,
+      measureUnit: item.measureUnit || 'COUNT',
+      measureAmount: item.measureAmount ?? item.quantity ?? 1,
+      calories: item.calories,
+      protein: item.protein,
+      carbs: item.carbs,
+      fat: item.fat,
+      category: item.category || 'CUSTOM',
+      phase: targetPhase,
+    });
+  }
+  await log.save();
+  return getDailyLog(userId, dateKey);
+}
+
 module.exports = {
   listFoods,
+  getFoodFilters,
   smartSearchFoods,
   scoreFoodCandidates,
   listAdminFoods,
@@ -669,4 +883,10 @@ module.exports = {
   clearDailyEntries,
   updateWater,
   updateTargets,
+  getNutritionManager,
+  saveCustomFood,
+  deleteCustomFood,
+  saveMealTemplate,
+  deleteMealTemplate,
+  logMealTemplate,
 };

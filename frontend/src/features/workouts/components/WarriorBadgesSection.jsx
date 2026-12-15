@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Award, Shield, Lock, ChevronDown, ChevronUp, Flame, Trophy } from 'lucide-react';
+import { Award, Lock, ChevronDown, ChevronUp, Flame, Trophy } from 'lucide-react';
 import { WARRIOR_BADGES, BADGE_TIER_STYLES } from '../../../constants/badges';
+import WarriorBadgeEmblem from './WarriorBadgeEmblem';
 
 export function WarriorBadgesSection({
   unlockedBadges = [],
@@ -65,11 +66,14 @@ export function WarriorBadgesSection({
               return (
                 <div
                   key={badge.badgeId || badge.id}
-                  className="p-3.5 rounded-xl bg-surface-2 border border-line-strong flex items-start gap-3"
+                  className="p-3.5 rounded-xl bg-surface-2 border border-line-strong flex items-center gap-3.5"
                 >
-                  <div className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${tierClass}`}>
-                    <Shield className="w-4 h-4" />
-                  </div>
+                  <WarriorBadgeEmblem
+                    tier={badge.tier}
+                    category={badge.category}
+                    unlocked
+                    size={52}
+                  />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-sm font-semibold text-ink truncate">{badge.name}</span>
@@ -99,17 +103,25 @@ export function WarriorBadgesSection({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {nextBadges.map((b) => (
-              <div key={b.badgeId} className="p-3 rounded-lg bg-surface-2 border border-line space-y-1.5">
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold text-ink truncate">{b.name}</span>
-                  <span className="font-mono text-brand-ink font-semibold tabular-nums">{b.progressPercent}%</span>
-                </div>
-                <div className="w-full h-1.5 bg-surface rounded-full overflow-hidden">
-                  <div className="h-full bg-brand rounded-full transition-all" style={{ width: `${Math.max(4, b.progressPercent)}%` }} />
-                </div>
-                <div className="text-[11px] text-muted flex items-center justify-between gap-2 tabular-nums">
-                  <span className="truncate">{b.targetLabel}</span>
-                  <span className="shrink-0">{b.current.toLocaleString()} / {b.target.toLocaleString()}</span>
+              <div key={b.badgeId} className="p-3 rounded-xl bg-surface-2 border border-line flex items-center gap-3">
+                <WarriorBadgeEmblem
+                  tier={b.tier || 'SILVER'}
+                  category={b.category || 'DISCIPLINE'}
+                  unlocked={false}
+                  size={44}
+                />
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-ink truncate">{b.name}</span>
+                    <span className="font-mono text-brand-ink font-semibold tabular-nums">{b.progressPercent}%</span>
+                  </div>
+                  <div className="w-full h-1.5 bg-surface rounded-full overflow-hidden">
+                    <div className="h-full bg-brand rounded-full transition-all" style={{ width: `${Math.max(4, b.progressPercent)}%` }} />
+                  </div>
+                  <div className="text-[11px] text-muted flex items-center justify-between gap-2 tabular-nums">
+                    <span className="truncate">{b.targetLabel}</span>
+                    <span className="shrink-0">{b.current.toLocaleString()} / {b.target.toLocaleString()}</span>
+                  </div>
                 </div>
               </div>
             ))}
@@ -143,23 +155,31 @@ export function WarriorBadgesSection({
               return (
                 <div
                   key={b.id}
-                  className={`p-3 rounded-lg border flex items-start gap-2.5 transition-colors ${
+                  className={`p-3 rounded-xl border flex items-center gap-3 transition-colors ${
                     isUnlocked
                       ? 'bg-surface-2 border-line-strong'
-                      : 'bg-app/40 border-line opacity-75'
+                      : 'bg-app/40 border-line opacity-80'
                   }`}
                 >
-                  <div
-                    className={`w-8 h-8 rounded-md border flex items-center justify-center shrink-0 ${
-                      isUnlocked ? tierClass : 'bg-surface-2 border-line text-muted'
-                    }`}
-                  >
-                    {isUnlocked ? <Award className="w-4 h-4" /> : <Lock className="w-3.5 h-3.5" />}
+                  <div className="relative shrink-0">
+                    <WarriorBadgeEmblem
+                      tier={b.tier}
+                      category={b.category}
+                      unlocked={isUnlocked}
+                      size={46}
+                    />
+                    {!isUnlocked && (
+                      <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-surface border border-line flex items-center justify-center text-muted">
+                        <Lock className="w-2.5 h-2.5" />
+                      </span>
+                    )}
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="text-xs font-semibold text-ink truncate">{b.name}</span>
-                      <span className="text-[10px] font-mono text-muted">{b.tier}</span>
+                      <span className={`text-[9px] font-bold px-1.5 py-0.2 rounded border uppercase ${isUnlocked ? tierClass : 'border-line text-muted'}`}>
+                        {b.tier}
+                      </span>
                     </div>
                     <p className="text-[11px] text-ink-2 mt-0.5 leading-snug">{b.description}</p>
                     <p className="text-[10px] text-muted mt-1 font-mono">{b.targetLabel}</p>

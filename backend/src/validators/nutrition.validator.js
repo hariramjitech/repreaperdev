@@ -17,10 +17,14 @@ const nutritionTargetsSchema = z.object({
   waterMl: z.number().int().min(500).max(20000),
 }).strict();
 
+const MACRO_FOCUS_VALUES = ['ALL', 'HIGH_PROTEIN', 'LOW_CAL', 'LOW_CARB', 'BALANCED'];
+
 const foodsQuerySchema = z.object({
   query: z.object({
     search: z.string().trim().max(80).optional(),
     category: z.enum(['ALL', 'PROTEIN', 'CARBS', 'FATS', 'DAIRY', 'FRUIT', 'VEGETABLE', 'MEALS', 'DRINKS']).optional(),
+    cuisine: z.string().trim().max(60).optional(),
+    macroFocus: z.enum(MACRO_FOCUS_VALUES).optional(),
     limit: z.coerce.number().int().min(1).max(500).optional(),
   }),
 });
@@ -31,6 +35,8 @@ const smartSearchFoodsSchema = z.object({
       q: z.string().trim().max(120).optional(),
       search: z.string().trim().max(120).optional(),
       category: z.enum(['ALL', ...NutritionFoodCategories]).optional(),
+      cuisine: z.string().trim().max(60).optional(),
+      macroFocus: z.enum(MACRO_FOCUS_VALUES).optional(),
       limit: z.coerce.number().int().min(1).max(30).optional(),
     })
     .optional()
@@ -40,6 +46,8 @@ const smartSearchFoodsSchema = z.object({
       query: z.string().trim().max(120).optional(),
       q: z.string().trim().max(120).optional(),
       category: z.enum(['ALL', ...NutritionFoodCategories]).optional(),
+      cuisine: z.string().trim().max(60).optional(),
+      macroFocus: z.enum(MACRO_FOCUS_VALUES).optional(),
       limit: z.coerce.number().int().min(1).max(30).optional(),
     })
     .optional()
@@ -174,6 +182,56 @@ const copyDaySchema = z.object({
   }).strict(),
 });
 
+const saveCustomFoodSchema = z.object({
+  body: z.object({
+    name: z.string().trim().min(1).max(120),
+    portion: z.string().trim().min(1).max(80).default('1 serving'),
+    calories: z.number().min(0).max(20000).optional(),
+    protein: z.number().min(0).max(2000).default(0),
+    carbs: z.number().min(0).max(2000).default(0),
+    fat: z.number().min(0).max(2000).default(0),
+    category: z.string().trim().max(30).optional(),
+  }).strict(),
+});
+
+const saveMealTemplateSchema = z.object({
+  body: z.object({
+    name: z.string().trim().min(1).max(100),
+    defaultPhase: phaseSchema.default('MIDDAY'),
+    items: z.array(
+      z.object({
+        foodId: z.string().regex(/^[0-9a-fA-F]{24}$/).nullable().optional(),
+        name: z.string().trim().min(1).max(120),
+        portion: z.string().trim().min(1).max(80),
+        quantity: z.number().min(0.01).max(100).default(1),
+        measureUnit: measureUnitSchema.default('COUNT'),
+        measureAmount: z.number().min(0.01).max(10000).default(1),
+        calories: z.number().min(0).max(20000),
+        protein: z.number().min(0).max(2000),
+        carbs: z.number().min(0).max(2000),
+        fat: z.number().min(0).max(2000),
+        category: z.string().trim().max(30).optional(),
+      }).strict()
+    ).min(1).max(25),
+  }).strict(),
+});
+
+const itemIdParamSchema = z.object({
+  params: z.object({ itemId: z.string().regex(/^[0-9a-fA-F]{24}$/) }),
+});
+
+const logTemplateSchema = z.object({
+  params: z.object({ templateId: z.string().regex(/^[0-9a-fA-F]{24}$/) }),
+  body: z.object({
+    dateKey: dateKeySchema,
+    phase: phaseSchema.optional(),
+  }).strict(),
+});
+
+const templateIdParamSchema = z.object({
+  params: z.object({ templateId: z.string().regex(/^[0-9a-fA-F]{24}$/) }),
+});
+
 module.exports = {
   foodsQuerySchema,
   smartSearchFoodsSchema,
@@ -190,4 +248,9 @@ module.exports = {
   clearDailySchema,
   historyQuerySchema,
   copyDaySchema,
+  saveCustomFoodSchema,
+  saveMealTemplateSchema,
+  itemIdParamSchema,
+  templateIdParamSchema,
+  logTemplateSchema,
 };

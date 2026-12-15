@@ -25,7 +25,7 @@ const {
   evaluateSessionPersonalRecords,
   recomputeAffectedPersonalRecords,
 } = require('./personalRecord.service');
-const { awardProgressionXp, reconcileWorkoutStatsForProfile } = require('./progression.service');
+const { awardProgressionXp, updateAthleteStreak, reconcileWorkoutStatsForProfile } = require('./progression.service');
 const { evaluateQuestsFromWorkout } = require('./quest.service');
 const { enqueueWorkoutPostProcess } = require('../queues/workoutQueue');
 const ApiError = require('../utils/ApiError');
@@ -408,14 +408,25 @@ async function completeWorkoutInTransaction(workoutId, userId, data, session) {
   const newPrs = await evaluateSessionPersonalRecords(userId, workout._id, workout.sets, session);
   await evaluateQuestsFromWorkout(userId, workout, session, athleteTimezone);
 
+  let streakResult = null;
+  try {
+    streakResult = await updateAthleteStreak(userId, athleteTimezone, session);
+  } catch (streakErr) {
+    console.warn('[Streak] Non-fatal streak update warning:', streakErr?.message);
+  }
+
+  const activeStreakDays = streakResult?.currentStreak ?? profileForBadges?.currentStreak ?? 0;
+
   const xpBreakdown = calculateSessionXpBreakdown({
     completedWorkingSets: workingSetsCount,
     totalReps: detailedMetrics.totalReps,
+    totalVolumeKg: detailedMetrics.totalVolumeKg,
     durationSeconds,
     avgRpe: workout.perceivedRpe || 8,
     newPrCount: newPrs.length,
     effortMultiplier: data.effortMultiplier,
     intensityNumber: explicitIntensity,
+    streakDays: activeStreakDays,
   });
   const sessionXp = xpBreakdown.totalXp;
 
@@ -528,25 +539,27 @@ async function completeWorkoutInTransaction(workoutId, userId, data, session) {
       timezone: athleteTimezone,
     });
 
-    if (
-      badgeResult.newlyUnlocked.length > 0 &&
-      profileForBadges &&
-      typeof profileForBadges.save === 'function'
-    ) {
-      const now = new Date();
-      const existing = Array.isArray(profileForBadges.badges) ? profileForBadges.badges : [];
-      profileForBadges.badges = [
-        ...existing,
-        ...badgeResult.newlyUnlocked.map((b) => ({
-          badgeId: b.badgeId,
-          name: b.name,
-          category: b.category,
-          tier: b.tier,
-          unlockedAt: now,
-          workoutId: workout._id,
-        })),
-      ];
-      await profileForBadges.save({ session });
+    if (badgeResult.newlyUnlocked.length > 0 && typeof ProfileModel.findOne === 'function') {
+      const freshProfile = await bindSession(ProfileModel.findOne({ userId }), session);
+      if (freshProfile && typeof freshProfile.save === 'function') {
+        const now = new Date();
+        const existing = Array.isArray(freshProfile.badges) ? freshProfile.badges : [];
+        const existingIds = new Set(existing.map((b) => b.badgeId));
+        const toAppend = badgeResult.newlyUnlocked
+          .filter((b) => !existingIds.has(b.badgeId))
+          .map((b) => ({
+            badgeId: b.badgeId,
+            name: b.name,
+            category: b.category,
+            tier: b.tier,
+            unlockedAt: now,
+            workoutId: workout._id,
+          }));
+        if (toAppend.length > 0) {
+          freshProfile.badges = [...existing, ...toAppend];
+          await freshProfile.save({ session });
+        }
+      }
     }
   } catch (badgeErr) {
     console.warn('[Badges] Non-fatal badge evaluation warning:', badgeErr?.message);
@@ -590,6 +603,7 @@ async function completeWorkoutInTransaction(workoutId, userId, data, session) {
     newParagon: progressionResult.newTotalParagon || 0,
     level: progressionResult.newLevel ?? progressionResult.currentLevel,
     rank: progressionResult.newRank ?? progressionResult.reaperRank,
+    streak: streakResult || null,
     bloodLevel: progressionResult.bloodLevel,
     bloodRank: progressionResult.bloodRank,
     paragonLevel: progressionResult.paragonLevel || 0,
@@ -752,6 +766,7 @@ async function applyCompletedWorkoutEditInTransaction(workout, userId, mongoSess
   const xpBreakdown = calculateSessionXpBreakdown({
     completedWorkingSets: workout.totalSetsCount,
     totalReps: workout.totalReps ?? null,
+    totalVolumeKg: workout.totalVolumeKg || 0,
     durationSeconds: workout.durationSeconds || 0,
     avgRpe: workout.perceivedRpe || 8,
     newPrCount: sessionPrs.length,

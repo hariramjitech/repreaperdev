@@ -14,25 +14,24 @@ const {
 } = require('../../src/constants/ranks.constants');
 const { calculateEstimated1RM } = require('../../src/services/personalRecord.service');
 const { calculateSubmissionScore, calculateDotsCoefficient } = require('../../src/services/scoring.service');
-const { awardProgressionXp } = require('../../src/services/progression.service');
+const { awardProgressionXp, updateAthleteStreak } = require('../../src/services/progression.service');
 const { ProgressionLedgerModel } = require('../../src/models/progressionLedger.model');
 const { ProfileModel } = require('../../src/models/profile.model');
 
-describe('7-Level XP Progression Engine', () => {
-  test('Exact 7 canonical level boundaries (990 step, 1500 final)', () => {
+describe('Linear Arise XP Progression Engine (500 XP / level)', () => {
+  test('Linear Lv 1, Lv 2, Lv 3... boundaries (500 XP/level) & Arise rank bands', () => {
     const cases = [
-      { xp: 0, level: 1, rank: 'Trainee', isMax: false },
-      { xp: 989, level: 1, rank: 'Trainee', isMax: false },
-      { xp: 990, level: 2, rank: 'Iron Initiate', isMax: false },
-      { xp: 1979, level: 2, rank: 'Iron Initiate', isMax: false },
-      { xp: 1980, level: 3, rank: 'Bronze Berserker', isMax: false },
-      { xp: 2970, level: 4, rank: 'Silver Slayer', isMax: false },
-      { xp: 3960, level: 5, rank: 'Gold Gladiator', isMax: false },
-      { xp: 4950, level: 6, rank: 'Obsidian Overlord', isMax: false },
-      { xp: 5940, level: 7, rank: 'Grim Reaper', isMax: false },
-      { xp: 7439, level: 7, rank: 'Grim Reaper', isMax: false },
-      { xp: 7440, level: 7, rank: 'Grim Reaper', isMax: true },
-      { xp: 10000, level: 7, rank: 'Grim Reaper', isMax: true },
+      { xp: 0, level: 1, rank: 'E-Rank Trainee', isMax: false },
+      { xp: 499, level: 1, rank: 'E-Rank Trainee', isMax: false },
+      { xp: 500, level: 2, rank: 'E-Rank Trainee', isMax: false },
+      { xp: 2000, level: 5, rank: 'D-Rank Striker', isMax: false },
+      { xp: 4500, level: 10, rank: 'C-Rank Berserker', isMax: false },
+      { xp: 9500, level: 20, rank: 'B-Rank Slayer', isMax: false },
+      { xp: 17000, level: 35, rank: 'A-Rank Gladiator', isMax: false },
+      { xp: 24500, level: 50, rank: 'S-Rank Reaper', isMax: false },
+      { xp: 34500, level: 70, rank: 'Shadow Monarch', isMax: false },
+      { xp: 500000, level: 1001, rank: 'Shadow Monarch', isMax: true },
+      { xp: 600000, level: 1001, rank: 'Shadow Monarch', isMax: true },
     ];
 
     for (const c of cases) {
@@ -84,55 +83,56 @@ describe('7-Level Blood Ascendance Engine', () => {
   });
 });
 
-describe('Calibrated Session XP & Daily Pacing (~10 XP/day max)', () => {
-  test('Session XP respects base requirements, set tiers, and daily caps', () => {
+describe('Calibrated Arise Session XP & Streak Pacing (~100-350+ XP/workout)', () => {
+  test('Session XP respects base requirements, set tiers, PRs, and effort multipliers', () => {
     // 0 working sets gets 0 XP; 1-2 working sets get proportional XP
     assert.equal(calculateSessionXp({ completedWorkingSets: 0, avgRpe: 8 }), 0);
-    assert.equal(calculateSessionXp({ completedWorkingSets: 2, avgRpe: 8 }), 6);
+    assert.equal(calculateSessionXp({ completedWorkingSets: 2, avgRpe: 8 }), 45);
 
-    // 3 sets, RPE 8 (1.2x) -> (6 base + 1 set bonus) * 1.2 = 8.4 -> 8 XP (capped at 8)
-    assert.equal(calculateSessionXp({ completedWorkingSets: 3, avgRpe: 8, newPrCount: 0 }), 8);
+    // 3 sets, RPE 8 (1.25x) -> (50 base + 24 sets) * 1.25 = 92 XP
+    assert.equal(calculateSessionXp({ completedWorkingSets: 3, avgRpe: 8, newPrCount: 0 }), 92);
 
-    // 6 sets, RPE 8, 1 PR -> (6 + 2 + 2) * 1.2 = 12 -> capped at 8 XP daily workout cap
-    assert.equal(calculateSessionXp({ completedWorkingSets: 6, avgRpe: 8, newPrCount: 1 }), 8);
+    // 6 sets, RPE 8 (1.25x), 1 PR -> (50 + 48 + 35) * 1.25 = 166 XP
+    assert.equal(calculateSessionXp({ completedWorkingSets: 6, avgRpe: 8, newPrCount: 1 }), 166);
 
-    // High volume session still capped at daily workout cap
-    assert.equal(calculateSessionXp({ completedWorkingSets: 30, avgRpe: 9, newPrCount: 5 }), 8);
+    // High volume session with RPE 9 (1.25x) -> (50 + 120 + 105) * 1.25 = 343 XP
+    assert.equal(calculateSessionXp({ completedWorkingSets: 30, avgRpe: 9, newPrCount: 5 }), 343);
   });
 
-  test('Intense workout (intensityNumber >= 2.0) scales XP for ~2-month 990 XP progression', () => {
-    // 6 working sets with 2.0x intense multiplier -> (6 base + 2 set bonus) * 2.0 = 16 XP
+  test('Intense workouts & streaks scale motivating Arise progression', () => {
+    // 6 working sets with 2.0x intense multiplier (1.5x effort) -> (50 + 48) * 1.5 = 147 XP
     const intenseSessionXp = calculateSessionXp({
       completedWorkingSets: 6,
       intensityNumber: 2.0,
       newPrCount: 0,
     });
-    assert.equal(intenseSessionXp, 16);
+    assert.equal(intenseSessionXp, 147);
 
-    // 6 working sets with 1 PR and 2.0x intense multiplier -> (6 + 2 + 2) * 2.0 = 20 XP
+    // 6 working sets with 1 PR and 2.0x intense multiplier -> (50 + 48 + 35) * 1.5 = 199 XP
     const intenseSessionWithPrXp = calculateSessionXp({
       completedWorkingSets: 6,
       intensityNumber: 2.0,
       newPrCount: 1,
     });
-    assert.equal(intenseSessionWithPrXp, 20);
+    assert.equal(intenseSessionWithPrXp, 199);
 
-    // Hard ceiling for intense sessions is 22 XP
+    // Active 10-day streak boosts XP by +50% -> floor(199 * 1.5) = 298 XP
+    const streakBoostedXp = calculateSessionXp({
+      completedWorkingSets: 6,
+      intensityNumber: 2.0,
+      newPrCount: 1,
+      streakDays: 10,
+    });
+    assert.equal(streakBoostedXp, 298);
+
+    // Peak 20-set, 5-PR intense workout -> (50 + 120 + 105) * 1.5 = 412 XP
     const maxIntenseXp = calculateSessionXp({
       completedWorkingSets: 20,
       intensityNumber: 2.5,
       newPrCount: 5,
     });
-    assert.equal(maxIntenseXp, 22);
-
-    // Progression Pacing Verification:
-    // 990 XP per level / ~16.5 XP per intense workout = ~60 days (2 months)
-    const daysAtBaselineIntense = 990 / intenseSessionXp; // 990 / 16 = 61.8 days (~2 months)
-    assert.ok(daysAtBaselineIntense >= 55 && daysAtBaselineIntense <= 65);
-
-    // At peak 22 XP per intense workout: 990 / 22 = 45 workouts (~2 months on a 5-day training split)
-    const workoutsAtPeakIntense = 990 / maxIntenseXp;
-    assert.equal(workoutsAtPeakIntense, 45);
+    assert.equal(maxIntenseXp, 412);
+    assert.ok(500 / intenseSessionWithPrXp <= 3, 'Should level up in <= 3 intense workouts at 500 XP/level');
   });
 });
 
@@ -270,4 +270,56 @@ test('progression ledger and profile updates share one transaction session', asy
     ProgressionLedgerModel.create = originalLedgerCreate;
     ProfileModel.findOne = originalProfileFindOne;
   }
+});
+
+describe('Streak Maintenance & Streak Shield Engine', () => {
+  test('updateAthleteStreak increments consecutive days, awards 7-day shield, and consumes shield on 1-day gap', async () => {
+    const originalProfileFindOne = ProfileModel.findOne;
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const parseUtc = (k) => {
+      const [y, m, d] = k.split('-').map(Number);
+      return Date.UTC(y, m - 1, d);
+    };
+    const dayKeyOffset = (delta) => new Date(parseUtc(todayKey) + delta * 86400000).toISOString().slice(0, 10);
+
+    try {
+      // 1. Consecutive day hitting day 7 earns +1 Streak Shield
+      const day6Profile = {
+        userId: 'u-streak-7',
+        currentStreak: 6,
+        longestStreak: 6,
+        streakFreezes: 1,
+        lastActivityDateKey: dayKeyOffset(-1),
+        streakFreezeUsedDates: [],
+        streakWeekHistory: [],
+        save: async () => {},
+      };
+      ProfileModel.findOne = () => day6Profile;
+      const res7 = await updateAthleteStreak('u-streak-7', 'UTC');
+      assert.equal(res7.currentStreak, 7);
+      assert.equal(res7.longestStreak, 7);
+      assert.equal(res7.earnedStreakShield, true);
+      assert.equal(res7.streakFreezes, 2);
+
+      // 2. Missing 1 day (gap = 2 days) consumes 1 Streak Shield and preserves streak
+      const gapProfile = {
+        userId: 'u-streak-gap',
+        currentStreak: 5,
+        longestStreak: 5,
+        streakFreezes: 1,
+        lastActivityDateKey: dayKeyOffset(-2),
+        streakFreezeUsedDates: [],
+        streakWeekHistory: [],
+        save: async () => {},
+      };
+      ProfileModel.findOne = () => gapProfile;
+      const resGap = await updateAthleteStreak('u-streak-gap', 'UTC');
+      assert.equal(resGap.streakSavedByFreeze, true);
+      assert.equal(resGap.freezesConsumed, 1);
+      assert.equal(resGap.streakFreezes, 0);
+      assert.equal(resGap.currentStreak, 6);
+    } finally {
+      ProfileModel.findOne = originalProfileFindOne;
+    }
+  });
 });

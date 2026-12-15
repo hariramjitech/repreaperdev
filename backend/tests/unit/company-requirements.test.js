@@ -782,14 +782,14 @@ describe('Company Requirement 4 & 5: Volume Math, Warmup Exclusion, Unilateral &
 
 describe('Company Requirement 6: 0 XP Bug Fix, Bodyweight/Timed XP & Workout Count Reconciliation', () => {
   test('calculateSessionXpBreakdown awards XP for bodyweight (0kg) and timed (>=60s) completed sessions', () => {
-    // Bodyweight workout: 0 weightKg, 45 reps, 3 working sets -> 8 XP (not 0!)
+    // Bodyweight workout: 0 weightKg, 45 reps, 3 working sets -> 92 XP (not 0!)
     const bw = calculateSessionXpBreakdown({
       completedWorkingSets: 3,
       totalReps: 45,
       avgRpe: 8,
     });
     assert.ok(bw.totalXp > 0);
-    assert.equal(bw.totalXp, 8);
+    assert.equal(bw.totalXp, 92);
 
     // Timed isometric/cardio session: 3 working sets, 0 reps, 120s duration -> awards XP (not 0!)
     const timed = calculateSessionXpBreakdown({

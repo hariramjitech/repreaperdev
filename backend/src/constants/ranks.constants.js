@@ -1,167 +1,167 @@
 /**
- * RepReaper — 7 Canonical Levels & 7 Blood Ascendance Tiers
- * Brand Specification: RepReaper_Brand_Guidelines.pdf (Obsidian #0B0B0B, Steel #1F1F1F, White #FFFFFF, Reaper Red #E10600)
+ * RepReaper — Arise-Inspired Linear Leveling (500 XP / Lv) & 7 Rank Tiers (E-Rank -> Shadow Monarch)
  *
- * 7 XP Levels ("7 leaves"):
- * Level 1: 0 – 989 XP      (990 XP)  | Trainee
- * Level 2: 990 – 1,979 XP  (990 XP)  | Iron Initiate
- * Level 3: 1,980 – 2,969 XP (990 XP) | Bronze Berserker
- * Level 4: 2,970 – 3,959 XP (990 XP) | Silver Slayer
- * Level 5: 3,960 – 4,949 XP (990 XP) | Gold Gladiator
- * Level 6: 4,950 – 5,939 XP (990 XP) | Obsidian Overlord
- * Level 7: 5,940 – 7,440 XP (1500 XP)| Grim Reaper (MAX XP = 7,440)
+ * Linear Level Progression:
+ * Lv 1: 0 – 499 XP
+ * Lv 2: 500 – 999 XP
+ * Lv 3: 1,000 – 1,499 XP
+ * ... endlessly linear: Lv N = Math.floor(totalXp / 500) + 1
  *
- * After MAX XP is achieved, the 7 Blood Tiers unlock ("7 blood leaves", 1,000 Blood each, 7,000 MAX):
- * Blood Lv 1: 0 – 999 Blood        | Sanguine Initiate
- * Blood Lv 2: 1,000 – 1,999 Blood  | Crimson Stalker
- * Blood Lv 3: 2,000 – 2,999 Blood  | Blood Forger
- * Blood Lv 4: 3,000 – 3,999 Blood  | Gore Executioner
- * Blood Lv 5: 4,000 – 4,999 Blood  | Scarlet Sovereign
- * Blood Lv 6: 5,000 – 5,999 Blood  | Blood Overlord
- * Blood Lv 7: 6,000 – 7,000 Blood  | Ascended Blood God
- *
- * Daily Pacing:
- * Best daily gain is calibrated to ~10 XP / Blood per day (~744 days of daily training to reach MAX XP).
+ * 7 Arise-Style Hunter / Reaper Ranks:
+ * E-Rank (Lv 1–4):    0 – 1,999 XP       | E-Rank Trainee
+ * D-Rank (Lv 5–9):    2,000 – 4,499 XP   | D-Rank Striker
+ * C-Rank (Lv 10–19):  4,500 – 9,499 XP   | C-Rank Berserker
+ * B-Rank (Lv 20–34):  9,500 – 16,999 XP  | B-Rank Slayer
+ * A-Rank (Lv 35–49):  17,000 – 24,499 XP | A-Rank Gladiator
+ * S-Rank (Lv 50–69):  24,500 – 34,499 XP | S-Rank Reaper
+ * Monarch (Lv 70+):   34,500+ XP         | Shadow Monarch
  */
 
-const MAX_XP = 7440;
+const XP_PER_LEVEL = 500;
+const MAX_XP = 500000;
 const MAX_BLOOD = 7000;
 const PARAGON_STEP = 1000;
 
 const RANK_BANDS = Object.freeze([
   {
     stage: 1,
-    id: 'TRAINEE',
-    name: 'Trainee',
+    id: 'E_RANK',
+    rankBadge: 'E-Rank',
+    name: 'E-Rank Trainee',
     firstLevel: 1,
-    lastLevel: 1,
+    lastLevel: 4,
     minXp: 0,
-    nextBandXp: 990,
-    title: 'Initiate of the Crucible',
-    description: 'The journey begins under the bar. Master fundamental movement patterns.',
+    nextBandXp: 2000,
+    title: 'Awakened Initiate',
+    description: 'System awakened. Master foundational lifts and build your daily training streak.',
     feats: [
-      'Fundamental Barbell Movement Access',
-      'Starter Armory Split Protocols',
-      'Core Volume Tracking',
+      'Fundamental Barbell & Dumbbell Codex',
+      'Live Workout Logger & Rest Timer',
+      'Daily System Quests & Streak Shields',
     ],
-    badgeColor: '#FFFFFF',
+    badgeColor: '#9CA3AF',
     borderStyle: 'Steel Gray Border',
-    cosmetics: ['Initiate Title', 'Basic Obsidian Interface'],
+    cosmetics: ['Awakened Initiate Title', 'E-Rank System Frame'],
   },
   {
     stage: 2,
-    id: 'IRON_INITIATE',
-    name: 'Iron Initiate',
-    firstLevel: 2,
-    lastLevel: 2,
-    minXp: 990,
-    nextBandXp: 1980,
-    title: 'Iron Initiate',
-    description: 'Calluses form; technique solidifies under consistent compound load.',
+    id: 'D_RANK',
+    rankBadge: 'D-Rank',
+    name: 'D-Rank Striker',
+    firstLevel: 5,
+    lastLevel: 9,
+    minXp: 2000,
+    nextBandXp: 4500,
+    title: 'Iron Striker',
+    description: 'Consistency awakens power. Custom splits and 1RM PR tracking unlock.',
     feats: [
-      'Custom Routine Creation & Management',
-      'Rest Interval Presets & Audio Chimes',
-      'Automated Epley 1RM Personal Record Tracking',
+      'Custom Routine Splits & Builder',
+      'Automated Epley 1RM PR Tracking',
+      'Streak XP Multiplier Scaling',
     ],
-    badgeColor: '#FFFFFF',
-    borderStyle: 'Steel Reinforced Border',
-    cosmetics: ['Iron Callus Badge', 'Routine Builder Slots (+5)'],
+    badgeColor: '#34D399',
+    borderStyle: 'Emerald Striker Border',
+    cosmetics: ['Iron Striker Emblem', 'Custom Routine Slots (+5)'],
   },
   {
     stage: 3,
-    id: 'BRONZE_BERSERKER',
-    name: 'Bronze Berserker',
-    firstLevel: 3,
-    lastLevel: 3,
-    minXp: 1980,
-    nextBandXp: 2970,
-    title: 'Bronze Berserker',
-    description: 'Volume multiplies into raw power. The iron bends to your discipline.',
+    id: 'C_RANK',
+    rankBadge: 'C-Rank',
+    name: 'C-Rank Berserker',
+    firstLevel: 10,
+    lastLevel: 19,
+    minXp: 4500,
+    nextBandXp: 9500,
+    title: 'Dungeon Berserker',
+    description: 'Volume multiplies into raw strength. Enter Arena Challenges and Volume Gauntlets.',
     feats: [
-      'Volume Gauntlet Tournaments',
-      'Syndicate Guild Membership',
-      'Daily Grim Quest Multipliers',
+      'Volume Gauntlet Arena Access',
+      'Syndicate Squad Challenges',
+      'Progressive Overload Velocity Charts',
     ],
-    badgeColor: '#CD7F32',
-    borderStyle: 'Forged Bronze Plate',
-    cosmetics: ['Berserker Crest', 'Custom Effort Multiplier Rating'],
+    badgeColor: '#38BDF8',
+    borderStyle: 'Cobalt Berserker Crest',
+    cosmetics: ['C-Rank Cobalt Crest', 'Berserker Arena Banner'],
   },
   {
     stage: 4,
-    id: 'SILVER_SLAYER',
-    name: 'Silver Slayer',
-    firstLevel: 4,
-    lastLevel: 4,
-    minXp: 2970,
-    nextBandXp: 3960,
-    title: 'Silver Slayer',
-    description: 'Form is law; intermediate tonnage breaks through training plateaus.',
+    id: 'B_RANK',
+    rankBadge: 'B-Rank',
+    name: 'B-Rank Slayer',
+    firstLevel: 20,
+    lastLevel: 34,
+    minXp: 9500,
+    nextBandXp: 17000,
+    title: 'Steel Slayer',
+    description: 'Form is law; heavy working sets shatter training plateaus.',
     feats: [
-      'Advanced Tonnage & Velocity Analytics',
-      '1-to-1 Biomechanical Equipment Substitution Codex',
-      'Public Tournament Entry & Video Proof Submission',
+      'Advanced Tonnage & Overload Analytics',
+      'Biomechanical Exercise Substitution Codex',
+      'Public Arena Video Proof Submission',
     ],
-    badgeColor: '#C0C0C0',
-    borderStyle: 'Honed Silver Crest',
-    cosmetics: ['Silver Scythe Icon', 'Advanced Volume Charts'],
+    badgeColor: '#A855F7',
+    borderStyle: 'Violet Slayer Crest',
+    cosmetics: ['B-Rank Violet Scythe', 'Advanced Volume Charts'],
   },
   {
     stage: 5,
-    id: 'GOLD_GLADIATOR',
-    name: 'Gold Gladiator',
-    firstLevel: 5,
-    lastLevel: 5,
-    minXp: 3960,
-    nextBandXp: 4950,
-    title: 'Gold Gladiator',
-    description: 'Tournament contender; local legend. Podium honors in regional arenas.',
+    id: 'A_RANK',
+    rankBadge: 'A-Rank',
+    name: 'A-Rank Gladiator',
+    firstLevel: 35,
+    lastLevel: 49,
+    minXp: 17000,
+    nextBandXp: 24500,
+    title: 'Arena Gladiator',
+    description: 'Elite contender across regional leaderboards and verified strength trials.',
     feats: [
       'Competitive Arena Podium Eligibility',
       'Referee Video Queue Review Access',
       'Host Private Gym Invitational Tournaments',
     ],
-    badgeColor: '#FFD700',
-    borderStyle: 'Reaper Red Accent Border',
-    cosmetics: ['Gladiator Arena Crown', 'Referee Verification Queue Access'],
+    badgeColor: '#F59E0B',
+    borderStyle: 'Gold Gladiator Seal',
+    cosmetics: ['A-Rank Arena Crown', 'Gold System Aura'],
   },
   {
     stage: 6,
-    id: 'OBSIDIAN_OVERLORD',
-    name: 'Obsidian Overlord',
-    firstLevel: 6,
-    lastLevel: 6,
-    minXp: 4950,
-    nextBandXp: 5940,
-    title: 'Obsidian Overlord',
-    description: 'Elite percentile. Master of heavy squats, deadlifts, and overhead presses.',
+    id: 'S_RANK',
+    rankBadge: 'S-Rank',
+    name: 'S-Rank Reaper',
+    firstLevel: 50,
+    lastLevel: 69,
+    minXp: 24500,
+    nextBandXp: 34500,
+    title: 'S-Rank Reaper',
+    description: 'Apex percentile. Master of heavy squats, deadlifts, and relentless discipline.',
     feats: [
-      'Elite Arena League Invitation',
-      'Obsidian Armory Profile Customization',
-      'Syndicate Guild Captaincy',
+      'S-Rank Elite League Invitation',
+      'Obsidian & Crimson Profile Heraldry',
+      'Hall of Reapers Distinction',
     ],
     badgeColor: '#E10600',
-    borderStyle: 'Obsidian & Crimson Inset',
-    cosmetics: ['Obsidian Monolith Banner', 'Exclusive High-Tonnage Tournaments'],
+    borderStyle: 'Obsidian & Crimson Seal',
+    cosmetics: ['S-Rank Crimson Banner', 'Elite League Access'],
   },
   {
     stage: 7,
-    id: 'GRIM_REAPER',
-    name: 'Grim Reaper',
-    firstLevel: 7,
-    lastLevel: 7,
-    minXp: 5940,
-    nextBandXp: 7440,
-    title: 'Harbinger of Iron',
-    description: 'Ascended deity of the crucible. 2+ years of iron discipline. Supreme glory.',
+    id: 'MONARCH',
+    rankBadge: 'Monarch',
+    name: 'Shadow Monarch',
+    firstLevel: 70,
+    lastLevel: 999,
+    minXp: 34500,
+    nextBandXp: 500000,
+    title: 'Monarch of Iron',
+    description: 'Ascended Sovereign of the Crucible. Endless linear levels beyond Lv 70.',
     feats: [
-      'Supreme Harbinger of Iron Accolade',
-      'Hall of Reapers Apex Dominator',
-      'Immortal Player Card & Custom Heraldry',
-      'Unlock Blood Ascendance Realm',
+      'Supreme Shadow Monarch Title',
+      'Hall of Reapers Immortal Plaque',
+      'Endless Linear Level Scaling (Lv 70+)',
     ],
     badgeColor: '#E10600',
-    borderStyle: 'Grim Reaper Pure Crimson Seal',
-    cosmetics: ['Mythic "Harbinger of Iron" Title', 'Immortal Crimson Avatar Frame', 'Blood Realm Gate'],
+    borderStyle: 'Monarch Pure Crimson Seal',
+    cosmetics: ['Mythic Shadow Monarch Crest', 'Immortal Crimson Aura'],
   },
 ]);
 
@@ -260,25 +260,30 @@ const BLOOD_BANDS = Object.freeze([
 ]);
 
 const XP_CONSTANTS = Object.freeze({
-  BASE_SESSION_XP: 6,
-  XP_PER_SET_TIER: 1,
-  PR_BONUS_XP: 2,
+  XP_PER_LEVEL,
+  BASE_SESSION_XP: 50,
+  XP_PER_SET: 8,
+  XP_PER_SET_TIER: 8,
+  MAX_SETS_XP: 120,
+  PR_BONUS_XP: 35,
 
-  EFFORT_LIGHT: 1.0,   // RPE <= 6
-  EFFORT_OPTIMAL: 1.5, // RPE 7-9
-  EFFORT_MAXIMAL: 2.0, // RPE 10 (2x XP / 2xp Max Effort)
+  EFFORT_LIGHT: 1.0,    // RPE <= 6
+  EFFORT_OPTIMAL: 1.25, // RPE 7-9
+  EFFORT_MAXIMAL: 1.5,  // RPE 10 / 2.0x Boss Effort
 
-  DAILY_WORKOUT_XP_CAP: 8,
-  DAILY_QUEST_XP_CAP: 3,
-  DAILY_TOTAL_XP_CAP: 10,
+  DAILY_WORKOUT_XP_CAP: 600,
+  MAX_DAILY_WORKOUT_XP_CAP: 900,
+  DAILY_QUEST_XP_CAP: 250,
+  DAILY_TOTAL_XP_CAP: 850,
+  MAX_DAILY_TOTAL_XP_CAP: 1200,
 
-  REST_DAY_XP: 5,
-  WEEKLY_ADHERENCE_BONUS: 10,
+  REST_DAY_XP: 50,
+  WEEKLY_ADHERENCE_BONUS: 100,
 
   MAX_XP,
   MAX_BLOOD,
   PARAGON_STEP,
-  DAILY_BLOOD_CAP: 10,
+  DAILY_BLOOD_CAP: 50,
   MIN_WORKING_SETS_FOR_BASE: 3,
 });
 
@@ -293,45 +298,32 @@ const GUARDRAIL_CONSTANTS = Object.freeze({
 });
 
 /**
- * Calculates level from total XP across the 7 canonical levels.
+ * Calculates strictly linear Lv 1, Lv 2, Lv 3... (500 XP per level)
+ * paired with Arise-style Rank Bands (E-Rank -> Shadow Monarch).
  */
 function calculateLevelFromXp(lifetimeXp) {
   if (!Number.isFinite(lifetimeXp) || lifetimeXp < 0) {
     throw new RangeError('lifetimeXp must be a non-negative finite number');
   }
   const xp = Math.floor(lifetimeXp);
-
-  // If capped at or beyond MAX_XP
-  if (xp >= MAX_XP) {
-    const lastBand = RANK_BANDS[RANK_BANDS.length - 1];
-    return {
-      stage: 7,
-      rankId: lastBand.id,
-      rank: lastBand.name,
-      level: 7,
-      currentLevelXp: 1500,
-      nextLevelXp: 1500,
-      progressPercent: 100,
-      isMaxXp: true,
-      description: lastBand.description,
-      feats: lastBand.feats,
-    };
-  }
-
-  const band = [...RANK_BANDS].reverse().find((b) => xp >= b.minXp) || RANK_BANDS[0];
-  const levelWidth = band.nextBandXp - band.minXp;
-  const currentLevelXp = xp - band.minXp;
-  const progressPercent = Math.min(100, Math.round((currentLevelXp / levelWidth) * 100));
+  const clampedXp = Math.min(xp, MAX_XP);
+  const isMaxXp = xp >= MAX_XP;
+  const level = Math.floor(clampedXp / XP_PER_LEVEL) + 1;
+  const currentLevelXp = isMaxXp ? XP_PER_LEVEL : clampedXp % XP_PER_LEVEL;
+  const nextLevelXp = XP_PER_LEVEL;
+  const progressPercent = isMaxXp ? 100 : Math.min(100, Math.round((currentLevelXp / nextLevelXp) * 100));
+  const band = [...RANK_BANDS].reverse().find((b) => clampedXp >= b.minXp) || RANK_BANDS[0];
 
   return {
     stage: band.stage,
     rankId: band.id,
+    rankBadge: band.rankBadge,
     rank: band.name,
-    level: band.firstLevel,
+    level,
     currentLevelXp,
-    nextLevelXp: levelWidth,
+    nextLevelXp,
     progressPercent,
-    isMaxXp: false,
+    isMaxXp,
     description: band.description,
     feats: band.feats,
   };
@@ -409,31 +401,39 @@ function getEffortMultiplier(rpe) {
 }
 
 /**
- * Calibrated daily session XP calculation.
- * Standard baseline: ~8-10 XP/day (~4 months to 990 XP level boundary).
- * Intense training (intensityNumber / effortMultiplier >= 2.0): ~16.5-22 XP/session (~2 months to 990 XP level boundary).
+ * Arise-inspired session XP calculation (~100–350+ XP per real workout):
+ * - Base session XP: 50 XP (>= 3 working sets; proportional for 1-2 sets)
+ * - Set bonus: +8 XP per working set (up to 120 XP)
+ * - Volume / Duration bonus: +5 XP per 250 kg lifted (up to 80 XP) or +5 XP per 5 mins (up to 60 XP)
+ * - PR bonus: +35 XP per new PR (up to 3 PRs = 105 XP)
+ * - Effort multiplier: 1.0x (Light), 1.25x (Hard), 1.5x (Max Effort)
+ * - Streak bonus multiplier: +5% per active streak day (up to +50% at 10+ day streak)
  */
 function calculateSessionXpBreakdown({
   completedWorkingSets = 0,
   totalReps = null,
+  totalVolumeKg = 0,
   durationSeconds = 0,
   avgRpe = 8,
   newPrCount = 0,
   effortMultiplier = null,
   intensityNumber = null,
+  streakDays = 0,
 }) {
-  const explicitMultiplier = (typeof intensityNumber === 'number' && intensityNumber > 0)
+  const explicitRaw = (typeof intensityNumber === 'number' && intensityNumber > 0)
     ? intensityNumber
     : (typeof effortMultiplier === 'number' && effortMultiplier > 0)
       ? effortMultiplier
       : null;
 
-  const multiplier = explicitMultiplier !== null
-    ? explicitMultiplier
+  const multiplier = explicitRaw !== null
+    ? (explicitRaw >= 2.0 ? XP_CONSTANTS.EFFORT_MAXIMAL : explicitRaw >= 1.5 ? XP_CONSTANTS.EFFORT_OPTIMAL : Math.min(1.5, Math.max(1.0, explicitRaw)))
     : getEffortMultiplier(avgRpe);
 
-  const cap = explicitMultiplier !== null && explicitMultiplier > 1.0
-    ? 22
+  const streakMultiplier = 1 + Math.min(0.5, Math.max(0, Number(streakDays) || 0) * 0.05);
+
+  const cap = multiplier > 1.0
+    ? XP_CONSTANTS.MAX_DAILY_WORKOUT_XP_CAP
     : XP_CONSTANTS.DAILY_WORKOUT_XP_CAP;
 
   const hasTimedEffort = Number(durationSeconds) >= 60;
@@ -443,9 +443,12 @@ function calculateSessionXpBreakdown({
       totalXp: 0,
       baseXp: 0,
       setsBonus: 0,
+      volumeBonus: 0,
       prBonus: 0,
+      streakBonus: 0,
       rawXp: 0,
       multiplier,
+      streakMultiplier,
       uncappedTotal: 0,
       cap,
       wasCapped: false,
@@ -456,18 +459,23 @@ function calculateSessionXpBreakdown({
 
   // Proportional XP for 1–2 working sets so short workouts never silently yield 0 XP
   if (completedWorkingSets < XP_CONSTANTS.MIN_WORKING_SETS_FOR_BASE) {
-    const baseXp = Math.max(2, completedWorkingSets * 2);
-    const prBonus = Math.min(1, newPrCount) * XP_CONSTANTS.PR_BONUS_XP;
+    const baseXp = Math.max(20, completedWorkingSets * 18);
+    const prBonus = Math.min(2, Number(newPrCount) || 0) * XP_CONSTANTS.PR_BONUS_XP;
     const rawXp = baseXp + prBonus;
-    const uncappedTotal = Math.floor(rawXp * multiplier);
+    const effortTotal = Math.floor(rawXp * multiplier);
+    const uncappedTotal = Math.floor(effortTotal * streakMultiplier);
+    const streakBonus = Math.max(0, uncappedTotal - effortTotal);
     const totalXp = Math.min(uncappedTotal, cap);
     return {
       totalXp,
       baseXp,
       setsBonus: 0,
+      volumeBonus: 0,
       prBonus,
+      streakBonus,
       rawXp,
       multiplier,
+      streakMultiplier,
       uncappedTotal,
       cap,
       wasCapped: uncappedTotal > cap,
@@ -477,19 +485,27 @@ function calculateSessionXpBreakdown({
   }
 
   const baseXp = XP_CONSTANTS.BASE_SESSION_XP;
-  const setsBonus = Math.min(2, Math.floor(completedWorkingSets / 3));
-  const prBonus = Math.min(1, newPrCount) * XP_CONSTANTS.PR_BONUS_XP;
-  const rawXp = baseXp + setsBonus + prBonus;
-  const uncappedTotal = Math.floor(rawXp * multiplier);
+  const setsBonus = Math.min(XP_CONSTANTS.MAX_SETS_XP, completedWorkingSets * XP_CONSTANTS.XP_PER_SET);
+  const kgBonus = Math.min(80, Math.floor(Math.max(0, Number(totalVolumeKg) || 0) / 250) * 5);
+  const timeBonus = Math.min(60, Math.floor(Math.max(0, Number(durationSeconds) || 0) / 300) * 5);
+  const volumeBonus = Math.max(kgBonus, timeBonus);
+  const prBonus = Math.min(3, Number(newPrCount) || 0) * XP_CONSTANTS.PR_BONUS_XP;
+  const rawXp = baseXp + setsBonus + volumeBonus + prBonus;
+  const effortTotal = Math.floor(rawXp * multiplier);
+  const uncappedTotal = Math.floor(effortTotal * streakMultiplier);
+  const streakBonus = Math.max(0, uncappedTotal - effortTotal);
   const totalXp = Math.min(uncappedTotal, cap);
 
   return {
     totalXp,
     baseXp,
     setsBonus,
+    volumeBonus,
     prBonus,
+    streakBonus,
     rawXp,
     multiplier,
+    streakMultiplier,
     uncappedTotal,
     cap,
     wasCapped: uncappedTotal > cap,
@@ -504,7 +520,7 @@ function calculateSessionXp(params) {
 
 /**
  * Builds canonical enriched profile metadata shared across /auth/me, /profile/me,
- * and progression state endpoints so rank, XP, and Blood Ascendance never diverge.
+ * and progression state endpoints so rank, XP, and streaks never diverge.
  */
 function buildEnrichedProfilePayload(profile) {
   if (!profile) return null;
@@ -531,6 +547,11 @@ function buildEnrichedProfilePayload(profile) {
     ? Math.min(100, Math.round((rankXpEarned / rankXpRange) * 100))
     : 100;
 
+  const currentStreak = Math.max(0, Number(profileObj.currentStreak) || 0);
+  const longestStreak = Math.max(currentStreak, Number(profileObj.longestStreak) || 0);
+  const streakFreezes = Math.max(0, Number(profileObj.streakFreezes ?? 1));
+  const streakMultiplier = 1 + Math.min(0.5, currentStreak * 0.05);
+
   return {
     ...profileObj,
     totalXp,
@@ -539,9 +560,25 @@ function buildEnrichedProfilePayload(profile) {
     totalVolumeKg: Math.max(0, Number(profileObj.totalVolumeKg) || 0),
     currentLevel: xpData.level,
     reaperRank: xpData.rankId,
+    currentStreak,
+    longestStreak,
+    streakFreezes,
+    lastActivityDateKey: profileObj.lastActivityDateKey || null,
+    streakWeekHistory: Array.isArray(profileObj.streakWeekHistory) ? profileObj.streakWeekHistory : [],
+    streakInfo: {
+      currentStreak,
+      longestStreak,
+      streakFreezes,
+      maxStreakFreezes: 5,
+      streakMultiplier,
+      streakBonusPercent: Math.round((streakMultiplier - 1) * 100),
+      lastActivityDateKey: profileObj.lastActivityDateKey || null,
+      streakWeekHistory: Array.isArray(profileObj.streakWeekHistory) ? profileObj.streakWeekHistory : [],
+    },
     rankInfo: {
       id: currentRank.id,
       stage: xpData.stage,
+      rankBadge: currentRank.rankBadge,
       name: xpData.rank,
       title: currentRank.title,
       description: xpData.description,
@@ -562,7 +599,9 @@ function buildEnrichedProfilePayload(profile) {
       ? {
           id: nextRank.id,
           stage: nextRank.stage,
+          rankBadge: nextRank.rankBadge,
           name: nextRank.name,
+          firstLevel: nextRank.firstLevel,
           minXp: nextRank.minXp,
           nextBandXp: nextRank.nextBandXp,
           xpRemaining: Math.max(0, nextRank.minXp - totalXp),
@@ -583,6 +622,7 @@ module.exports = {
   REAPER_RANKS: RANK_BANDS,
   RANK_BANDS,
   BLOOD_BANDS,
+  XP_PER_LEVEL,
   MAX_XP,
   MAX_BLOOD,
   PARAGON_STEP,

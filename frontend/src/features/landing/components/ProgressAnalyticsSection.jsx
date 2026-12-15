@@ -5,8 +5,6 @@ import {
   DAILY_WORKOUT_CAP,
   LANDING_RANK_SUMMARY,
   MAX_BLOOD,
-  MAX_XP,
-  PARAGON_STEP,
   REST_DAY_XP,
 } from '../../../constants/progression';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
@@ -64,12 +62,12 @@ export function ProgressAnalyticsSection() {
             </p>
           </div>
           <div className="p-6">
-            <div className="text-xs font-medium text-[#71717A]">Paragon prestige</div>
+            <div className="text-xs font-medium text-[#71717A]">Linear leveling</div>
             <div className="text-2xl font-bold text-white mt-1 tabular-nums">
-              {PARAGON_STEP.toLocaleString()} Essence
+              500 XP / Level
             </div>
             <p className="text-xs text-[#A1A1AA] mt-1.5 leading-relaxed">
-              Continues indefinitely after {MAX_XP.toLocaleString()} XP and {MAX_BLOOD.toLocaleString()} Blood.
+              Earn ~120–350 XP per workout with set, tonnage, PR, and streak multipliers.
             </p>
           </div>
         </motion.div>
@@ -84,9 +82,9 @@ export function ProgressAnalyticsSection() {
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
               <div>
-                <span className="text-xs font-semibold text-[#E10600]">Mortal ranks</span>
+                <span className="text-xs font-semibold text-[#E10600]">Arise-style hunter ranks</span>
                 <h3 className="text-lg font-semibold text-white mt-0.5">
-                  0 to {MAX_XP.toLocaleString()} XP
+                  Lv 1 to Lv 70+ (500 XP per level)
                 </h3>
               </div>
               <span className="text-xs text-[#71717A]">7 tiers</span>

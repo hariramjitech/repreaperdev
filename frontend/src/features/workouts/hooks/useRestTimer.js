@@ -1,6 +1,26 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 
 const REST_TIMER_STORAGE_KEY = 'repreaper_rest_timer_v1';
+const REST_DEFAULT_STORAGE_KEY = 'repreaper_rest_default_s';
+
+function readPreferredRestSeconds() {
+  if (typeof window === 'undefined' || !window.localStorage) return 90;
+  try {
+    const raw = Number(window.localStorage.getItem(REST_DEFAULT_STORAGE_KEY));
+    return Number.isFinite(raw) && raw >= 15 && raw <= 600 ? raw : 90;
+  } catch {
+    return 90;
+  }
+}
+
+function writePreferredRestSeconds(sec) {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(REST_DEFAULT_STORAGE_KEY, String(sec));
+  } catch {
+    // Ignore storage quota/privacy errors
+  }
+}
 
 function readPersistedTimer() {
   if (typeof window === 'undefined' || !window.localStorage) return null;
@@ -122,8 +142,14 @@ export function useRestTimer() {
     }
   }, []);
 
-  const startRest = useCallback((seconds = 90) => {
-    const sec = Math.max(5, Number(seconds) || 90);
+  const startRest = useCallback((seconds) => {
+    const resolved = seconds !== undefined && seconds !== null
+      ? Number(seconds)
+      : readPreferredRestSeconds();
+    const sec = Math.max(5, Number.isFinite(resolved) && resolved > 0 ? resolved : 90);
+    if (seconds !== undefined && seconds !== null && Number.isFinite(Number(seconds)) && Number(seconds) >= 15) {
+      writePreferredRestSeconds(sec);
+    }
     getAudioContext();
     const endTimeMs = Date.now() + sec * 1000;
     endTimeMsRef.current = endTimeMs;
@@ -183,12 +209,18 @@ export function useRestTimer() {
   }, []);
 
   const addRest = useCallback((seconds = 30) => {
-    const nextTotal = totalRestRef.current + seconds;
-    totalRestRef.current = nextTotal;
-    setTotalRest(nextTotal);
+    const delta = Number(seconds) || 0;
+    if (delta === 0) return;
 
     if (isPaused || !isRestActive) {
-      const nextRemaining = Math.max(0, restRemainingRef.current + seconds);
+      const nextRemaining = restRemainingRef.current + delta;
+      if (nextRemaining <= 0) {
+        skipRest();
+        return;
+      }
+      const nextTotal = Math.max(nextRemaining, totalRestRef.current + delta, 5);
+      totalRestRef.current = nextTotal;
+      setTotalRest(nextTotal);
       restRemainingRef.current = nextRemaining;
       setRestRemaining(nextRemaining);
       if (!isRestActive) {
@@ -214,9 +246,16 @@ export function useRestTimer() {
     }
 
     const baseEnd = endTimeMsRef.current || Date.now() + restRemainingRef.current * 1000;
-    const nextEnd = baseEnd + seconds * 1000;
+    const nextEnd = baseEnd + delta * 1000;
+    const nextRemaining = Math.ceil((nextEnd - Date.now()) / 1000);
+    if (nextRemaining <= 0) {
+      skipRest();
+      return;
+    }
+    const nextTotal = Math.max(nextRemaining, totalRestRef.current + delta, 5);
+    totalRestRef.current = nextTotal;
+    setTotalRest(nextTotal);
     endTimeMsRef.current = nextEnd;
-    const nextRemaining = Math.max(0, Math.ceil((nextEnd - Date.now()) / 1000));
     restRemainingRef.current = nextRemaining;
     setRestRemaining(nextRemaining);
     writePersistedTimer({
@@ -225,7 +264,7 @@ export function useRestTimer() {
       isPaused: false,
       pausedRemaining: null,
     });
-  }, [isRestActive, isPaused]);
+  }, [isRestActive, isPaused, skipRest]);
 
   useEffect(() => {
     if (!isRestActive || isPaused) return;

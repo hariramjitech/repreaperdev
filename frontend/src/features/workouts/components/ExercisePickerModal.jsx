@@ -94,11 +94,20 @@ export function ExercisePickerModal({ isOpen, onClose, onSelectExercise }) {
   const fetchError = queryError ? (queryError.message || 'Unable to load exercises.') : '';
 
   const smartSearchQuery = useQuery({
-    queryKey: ['exercise-picker-smart', debouncedSearch],
+    queryKey: ['exercise-picker-smart', debouncedSearch, selectedDiagramMuscle || 'ALL', selectedCategory, selectedEquipment],
     enabled: Boolean(isOpen && debouncedSearch.length >= 2),
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
-      const res = await exerciseService.smartSearch(debouncedSearch, 15);
+      const pickerParams = buildExercisePickerListParams({
+        debouncedSearch,
+        selectedDiagramMuscle,
+        selectedCategory,
+        selectedEquipment,
+      });
+      const res = await exerciseService.smartSearch(debouncedSearch, 15, {
+        primaryMuscle: pickerParams.primaryMuscle,
+        equipmentRequired: pickerParams.equipmentRequired,
+      });
       const list = res?.data?.exercises || res?.exercises || [];
       return Array.isArray(list) ? list : [];
     },

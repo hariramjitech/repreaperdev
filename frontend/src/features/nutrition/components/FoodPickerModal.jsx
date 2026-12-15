@@ -20,14 +20,22 @@ export function FoodPickerModal({
   foodCategory,
   onFoodCategoryChange,
   foodCategories,
+  foodCuisine = 'ALL',
+  onFoodCuisineChange,
+  foodCuisines = ['ALL'],
+  macroFocus = 'ALL',
+  onMacroFocusChange,
   foods,
   filteredFoods,
+  myFoods = [],
   isFoodsLoading,
   usingAiMatches = false,
   isSaving,
   error,
   customFood,
   onCustomFoodChange,
+  saveToMyLibrary = true,
+  onSaveToMyLibraryChange,
   onClose,
   onAddFood,
   onCreateCustomFood,
@@ -66,11 +74,11 @@ export function FoodPickerModal({
           </button>
         </div>
 
-        <div className="flex border-b border-line px-4 pt-2">
+        <div className="flex border-b border-line px-4 pt-2 overflow-x-auto no-scrollbar">
           <button
             type="button"
             onClick={() => onTabChange('CODEX')}
-            className={`min-h-[38px] px-4 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+            className={`min-h-[38px] px-3.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer shrink-0 ${
               activeTab === 'CODEX'
                 ? 'border-brand text-ink'
                 : 'border-transparent text-muted hover:text-ink'
@@ -80,8 +88,19 @@ export function FoodPickerModal({
           </button>
           <button
             type="button"
+            onClick={() => onTabChange('MY_FOODS')}
+            className={`min-h-[38px] px-3.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer shrink-0 ${
+              activeTab === 'MY_FOODS'
+                ? 'border-brand text-ink'
+                : 'border-transparent text-muted hover:text-ink'
+            }`}
+          >
+            My foods ({myFoods.length})
+          </button>
+          <button
+            type="button"
             onClick={() => onTabChange('CUSTOM')}
-            className={`min-h-[38px] px-4 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+            className={`min-h-[38px] px-3.5 text-xs font-semibold border-b-2 transition-colors cursor-pointer shrink-0 ${
               activeTab === 'CUSTOM'
                 ? 'border-brand text-ink'
                 : 'border-transparent text-muted hover:text-ink'
@@ -192,20 +211,64 @@ export function FoodPickerModal({
                 />
               </div>
 
-              <label className="block">
-                <span className="sr-only">Food category</span>
-                <select
-                  value={foodCategory}
-                  onChange={(e) => onFoodCategoryChange(e.target.value)}
-                  className="w-full min-h-[42px] bg-input border border-line-strong rounded-[10px] px-3 text-xs text-ink focus:outline-none focus:border-brand"
-                >
-                  {foodCategories.map((category) => (
-                    <option key={category} value={category}>
-                      {category === 'ALL' ? 'All food categories' : category}
-                    </option>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block">
+                  <span className="sr-only">Food category</span>
+                  <select
+                    value={foodCategory}
+                    onChange={(e) => onFoodCategoryChange(e.target.value)}
+                    className="w-full min-h-[40px] bg-input border border-line-strong rounded-[10px] px-3 text-xs text-ink focus:outline-none focus:border-brand"
+                  >
+                    {foodCategories.map((category) => (
+                      <option key={category} value={category}>
+                        {category === 'ALL' ? 'All categories' : category}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                {onFoodCuisineChange && (
+                  <label className="block">
+                    <span className="sr-only">Food cuisine</span>
+                    <select
+                      value={foodCuisine}
+                      onChange={(e) => onFoodCuisineChange(e.target.value)}
+                      className="w-full min-h-[40px] bg-input border border-line-strong rounded-[10px] px-3 text-xs text-ink focus:outline-none focus:border-brand"
+                    >
+                      {foodCuisines.map((c) => (
+                        <option key={c} value={c}>
+                          {c === 'ALL' ? 'All cuisines' : c}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+
+              {onMacroFocusChange && (
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+                  {[
+                    { id: 'ALL', label: 'All macros' },
+                    { id: 'HIGH_PROTEIN', label: 'High Protein (≥15g)' },
+                    { id: 'LOW_CAL', label: 'Low Cal (≤150)' },
+                    { id: 'LOW_CARB', label: 'Low Carb (≤10g)' },
+                    { id: 'BALANCED', label: 'Balanced' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => onMacroFocusChange(opt.id)}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors shrink-0 cursor-pointer ${
+                        macroFocus === opt.id
+                          ? 'bg-brand border-brand text-white'
+                          : 'bg-surface border-line text-ink-2 hover:text-ink'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
                   ))}
-                </select>
-              </label>
+                </div>
+              )}
 
               {usingAiMatches && filteredFoods.length > 0 && (
                 <div className="px-3 py-1.5 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[11px] font-medium text-brand-ink">
@@ -263,9 +326,17 @@ export function FoodPickerModal({
                             className="w-full text-left p-3.5 flex items-center justify-between gap-3 hover:bg-surface-3 disabled:opacity-50 transition-colors cursor-pointer text-xs"
                           >
                             <span className="min-w-0">
-                              <span className="block font-semibold text-ink text-xs sm:text-sm truncate">{food.name}</span>
+                              <span className="flex items-center gap-1.5 min-w-0">
+                                <span className="font-semibold text-ink text-xs sm:text-sm truncate">{food.name}</span>
+                                {food.category && (
+                                  <span className="text-[10px] px-1.5 py-0.2 rounded bg-surface border border-line text-muted shrink-0">
+                                    {food.category}
+                                  </span>
+                                )}
+                              </span>
                               <span className="block text-xs font-mono text-muted mt-0.5 tabular-nums truncate">
                                 {measureSummary} · <strong className="text-ink">{scaled.calories} kcal</strong> ({scaled.protein}P · {scaled.carbs}C · {scaled.fat}F)
+                                {food.cuisine && food.cuisine !== 'General' ? ` · ${food.cuisine}` : ''}
                               </span>
                             </span>
                             <span className="min-h-[36px] px-3 bg-surface border border-line text-ink-2 rounded-[8px] text-xs font-semibold flex items-center gap-1 shrink-0">
@@ -280,6 +351,43 @@ export function FoodPickerModal({
                 )}
               </div>
             </>
+          ) : activeTab === 'MY_FOODS' ? (
+            <div className="border border-line rounded-[10px] bg-surface-2 max-h-80 overflow-y-auto divide-y divide-line">
+              {myFoods.length === 0 ? (
+                <div className="p-6 text-center text-xs text-muted">
+                  No saved personal foods yet. Add a Custom food with &ldquo;Save to My Foods&rdquo; or create them in the Meal Manager tab.
+                </div>
+              ) : (
+                myFoods.map((food) => {
+                  const measure = computeMeasurePayload({
+                    portion: food.portion,
+                    measureUnit,
+                    measureAmount,
+                  });
+                  const scaled = scaleMacros(food, measure.quantity);
+                  return (
+                    <button
+                      key={food._id || food.name}
+                      type="button"
+                      onClick={() => onAddFood({ ...food, _id: undefined, slug: undefined })}
+                      disabled={isSaving}
+                      className="w-full text-left p-3.5 flex items-center justify-between gap-3 hover:bg-surface-3 disabled:opacity-50 transition-colors cursor-pointer text-xs"
+                    >
+                      <span className="min-w-0">
+                        <span className="block font-semibold text-ink text-xs sm:text-sm truncate">{food.name}</span>
+                        <span className="block text-xs font-mono text-muted mt-0.5 tabular-nums truncate">
+                          {food.portion} · <strong className="text-ink">{scaled.calories} kcal</strong> ({scaled.protein}P · {scaled.carbs}C · {scaled.fat}F)
+                        </span>
+                      </span>
+                      <span className="min-h-[34px] px-3 bg-surface border border-line text-ink-2 rounded-[8px] text-xs font-semibold flex items-center gap-1 shrink-0">
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add</span>
+                      </span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
           ) : (
             <form onSubmit={onCreateCustomFood} className="space-y-4">
               <div className="space-y-1.5">
@@ -362,6 +470,18 @@ export function FoodPickerModal({
                   />
                 </div>
               </div>
+
+              {onSaveToMyLibraryChange && (
+                <label className="inline-flex items-center gap-2 text-xs text-ink-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={saveToMyLibrary}
+                    onChange={(e) => onSaveToMyLibraryChange(e.target.checked)}
+                    className="accent-brand"
+                  />
+                  <span>Also save to My Foods library for 1-tap reuse</span>
+                </label>
+              )}
 
               <button
                 type="submit"

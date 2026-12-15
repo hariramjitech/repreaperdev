@@ -23,6 +23,11 @@ const {
   clearDailySchema,
   historyQuerySchema,
   copyDaySchema,
+  saveCustomFoodSchema,
+  saveMealTemplateSchema,
+  itemIdParamSchema,
+  templateIdParamSchema,
+  logTemplateSchema,
 } = require('../validators/nutrition.validator');
 
 const router = express.Router();
@@ -54,8 +59,15 @@ router.delete(
 );
 
 router.get('/foods', validate(foodsQuerySchema), nutritionController.listFoods);
+router.get('/foods/filters', nutritionController.getFoodFilters);
 router.get('/foods/smart-search', validate(smartSearchFoodsSchema), nutritionController.smartSearchFoods);
 router.post('/foods/smart-search', validate(smartSearchFoodsSchema), nutritionController.smartSearchFoods);
+router.get('/manager', nutritionController.getNutritionManager);
+router.post('/manager/foods', validate(saveCustomFoodSchema), nutritionController.saveCustomFood);
+router.delete('/manager/foods/:itemId', validate(itemIdParamSchema), nutritionController.deleteCustomFood);
+router.post('/manager/templates', validate(saveMealTemplateSchema), nutritionController.saveMealTemplate);
+router.delete('/manager/templates/:templateId', validate(templateIdParamSchema), nutritionController.deleteMealTemplate);
+router.post('/manager/templates/:templateId/log', validate(logTemplateSchema), nutritionController.logMealTemplate);
 router.get('/history', validate(historyQuerySchema), nutritionController.getNutritionHistory);
 router.post('/copy-day', validate(copyDaySchema), nutritionController.copyDayEntries);
 router.get('/daily', validate(dailyQuerySchema), nutritionController.getDailyLog);

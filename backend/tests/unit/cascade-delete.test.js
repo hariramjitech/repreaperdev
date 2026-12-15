@@ -84,7 +84,7 @@ describe('Cascade User Deletion & Progression Reconciliation', () => {
       assert.equal(profileSaved, true);
       assert.equal(reconciled.totalXp, 13);
       assert.equal(reconciled.currentLevel, 1);
-      assert.equal(reconciled.reaperRank, 'TRAINEE');
+      assert.equal(reconciled.reaperRank, 'E_RANK');
       assert.equal(ledgerUpdates.length, 1);
       assert.equal(ledgerUpdates[0].update.$set.balanceSnapshot, 13);
     } finally {
@@ -99,7 +99,7 @@ describe('Cascade User Deletion & Progression Reconciliation', () => {
 
     ProfileModel.findOne = () => ({
       select: () => ({
-        lean: async () => ({ totalXp: 16, isXpMaxed: false, timezone: 'UTC' }),
+        lean: async () => ({ totalXp: 160, isXpMaxed: false, timezone: 'UTC' }),
       }),
     });
     ProgressionLedgerModel.find = () => ({
@@ -108,7 +108,7 @@ describe('Cascade User Deletion & Progression Reconciliation', () => {
           lean: async () => [
             {
               sourceType: 'WORKOUT_COMPLETE',
-              xpDelta: 16,
+              xpDelta: 160,
               bloodDelta: 0,
               createdAt: new Date(),
               metadata: { effortMultiplier: 2.0, intensityNumber: 2.0 },
@@ -120,11 +120,11 @@ describe('Cascade User Deletion & Progression Reconciliation', () => {
 
     try {
       const budget = await getDailyProgressionBudget('u-intense', 'UTC');
-      assert.equal(budget.workoutEarned, 16);
-      assert.equal(budget.workoutCap, 16);
-      assert.equal(budget.totalEarned, 16);
-      assert.equal(budget.totalCap, 20);
-      assert.equal(budget.baseTotalCap, 10);
+      assert.equal(budget.workoutEarned, 160);
+      assert.equal(budget.workoutCap, 900);
+      assert.equal(budget.totalEarned, 160);
+      assert.equal(budget.totalCap, 1200);
+      assert.equal(budget.baseTotalCap, 850);
       assert.equal(budget.activeIntensityMultiplier, 2.0);
     } finally {
       ProfileModel.findOne = origProfileFindOne;
@@ -135,7 +135,7 @@ describe('Cascade User Deletion & Progression Reconciliation', () => {
   test('buildEnrichedProfilePayload gates Blood Ascendance until MAX_XP', () => {
     const trainee = buildEnrichedProfilePayload({ totalXp: 13, blood: 500, isXpMaxed: false });
     assert.equal(trainee.totalXp, 13);
-    assert.equal(trainee.reaperRank, 'TRAINEE');
+    assert.equal(trainee.reaperRank, 'E_RANK');
     assert.equal(trainee.bloodLevel, 0);
     assert.equal(trainee.bloodRank, 'NONE');
     assert.equal(trainee.bloodInfo, null);

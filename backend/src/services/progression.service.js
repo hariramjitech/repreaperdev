@@ -14,6 +14,141 @@ const {
 const ApiError = require('../utils/ApiError');
 const { parsePagination } = require('../utils/pagination');
 
+function parseDateKeyUtcMs(dateKey) {
+  if (!dateKey || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return null;
+  const [y, m, d] = dateKey.split('-').map(Number);
+  return Date.UTC(y, m - 1, d);
+}
+
+function addDaysToDateKey(dateKey, deltaDays) {
+  const baseMs = parseDateKeyUtcMs(dateKey);
+  if (baseMs === null) return null;
+  const dt = new Date(baseMs + deltaDays * 86400000);
+  return dt.toISOString().slice(0, 10);
+}
+
+/**
+ * Maintains an athlete's training/recovery streak in their local timezone.
+ * Automatically consumes Streak Shields (if available) to bridge 1–2 missed days,
+ * and grants +1 Streak Shield every 7 consecutive days (up to 5 max).
+ */
+async function updateAthleteStreak(userId, timezone = 'UTC', session = null) {
+  if (!userId || typeof ProfileModel?.findOne !== 'function') {
+    return null;
+  }
+  const profile = await bindSession(ProfileModel.findOne({ userId }), session);
+  if (!profile) return null;
+
+  const effectiveTz = timezone || profile.timezone || 'UTC';
+  const todayKey = getLocalDateKey(new Date(), effectiveTz);
+  const lastKey = profile.lastActivityDateKey || null;
+
+  const history = Array.isArray(profile.streakWeekHistory) ? [...profile.streakWeekHistory] : [];
+  if (!history.includes(todayKey)) {
+    history.push(todayKey);
+  }
+  const trimmedHistory = [...new Set(history)].sort().slice(-30);
+
+  let currentStreak = Math.max(0, Number(profile.currentStreak) || 0);
+  let longestStreak = Math.max(currentStreak, Number(profile.longestStreak) || 0);
+  let streakFreezes = Math.max(0, Number(profile.streakFreezes ?? 1));
+  const freezeDates = Array.isArray(profile.streakFreezeUsedDates) ? [...profile.streakFreezeUsedDates] : [];
+  let streakSavedByFreeze = false;
+  let freezesConsumed = 0;
+  let earnedStreakShield = false;
+
+  if (lastKey === todayKey) {
+    if (currentStreak === 0) currentStreak = 1;
+    longestStreak = Math.max(longestStreak, currentStreak);
+    profile.currentStreak = currentStreak;
+    profile.longestStreak = longestStreak;
+    profile.streakWeekHistory = trimmedHistory;
+    if (typeof profile.save === 'function') await profile.save(session ? { session } : undefined);
+    return {
+      currentStreak,
+      longestStreak,
+      streakFreezes,
+      lastActivityDateKey: todayKey,
+      streakSavedByFreeze: false,
+      freezesConsumed: 0,
+      earnedStreakShield: false,
+      maintainedToday: true,
+    };
+  }
+
+  const todayMs = parseDateKeyUtcMs(todayKey);
+  const lastMs = parseDateKeyUtcMs(lastKey);
+  const diffDays = todayMs !== null && lastMs !== null
+    ? Math.round((todayMs - lastMs) / 86400000)
+    : null;
+
+  if (diffDays !== null && diffDays <= 0) {
+    if (currentStreak === 0) currentStreak = 1;
+    longestStreak = Math.max(longestStreak, currentStreak);
+    profile.currentStreak = currentStreak;
+    profile.longestStreak = longestStreak;
+    profile.streakWeekHistory = trimmedHistory;
+    if (typeof profile.save === 'function') await profile.save(session ? { session } : undefined);
+    return {
+      currentStreak,
+      longestStreak,
+      streakFreezes,
+      lastActivityDateKey: lastKey || todayKey,
+      streakSavedByFreeze: false,
+      freezesConsumed: 0,
+      earnedStreakShield: false,
+      maintainedToday: true,
+    };
+  }
+
+  if (diffDays === 1) {
+    currentStreak += 1;
+  } else if (diffDays !== null && diffDays > 1 && diffDays - 1 <= streakFreezes) {
+    const missedDays = diffDays - 1;
+    streakFreezes -= missedDays;
+    freezesConsumed = missedDays;
+    streakSavedByFreeze = true;
+    for (let i = 1; i <= missedDays; i++) {
+      const missedKey = addDaysToDateKey(lastKey, i);
+      if (missedKey && !freezeDates.includes(missedKey)) {
+        freezeDates.push(missedKey);
+      }
+    }
+    currentStreak += 1;
+  } else {
+    currentStreak = 1;
+  }
+
+  if (currentStreak > 0 && currentStreak % 7 === 0 && streakFreezes < 5) {
+    streakFreezes += 1;
+    earnedStreakShield = true;
+  }
+
+  longestStreak = Math.max(longestStreak, currentStreak);
+
+  profile.currentStreak = currentStreak;
+  profile.longestStreak = longestStreak;
+  profile.lastActivityDateKey = todayKey;
+  profile.streakFreezes = streakFreezes;
+  profile.streakFreezeUsedDates = freezeDates.slice(-30);
+  profile.streakWeekHistory = trimmedHistory;
+
+  if (typeof profile.save === 'function') {
+    await profile.save(session ? { session } : undefined);
+  }
+
+  return {
+    currentStreak,
+    longestStreak,
+    streakFreezes,
+    lastActivityDateKey: todayKey,
+    streakSavedByFreeze,
+    freezesConsumed,
+    earnedStreakShield,
+    maintainedToday: true,
+  };
+}
+
 function getLocalDateKey(date = new Date(), timezone) {
   const safeTimezone = timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
@@ -160,11 +295,11 @@ async function awardProgressionXpInTransaction({
   const effectiveIntensity = Math.max(sessionIntensity, todayMaxWorkoutIntensity);
 
   const effectiveWorkoutCap = sessionIntensity > 1.0
-    ? Math.min(22, Math.round(XP_CONSTANTS.DAILY_WORKOUT_XP_CAP * sessionIntensity))
+    ? Math.min(XP_CONSTANTS.MAX_DAILY_WORKOUT_XP_CAP || 900, Math.round(XP_CONSTANTS.DAILY_WORKOUT_XP_CAP * sessionIntensity))
     : XP_CONSTANTS.DAILY_WORKOUT_XP_CAP;
 
   const effectiveTotalCap = effectiveIntensity > 1.0
-    ? Math.min(26, Math.round(XP_CONSTANTS.DAILY_TOTAL_XP_CAP * effectiveIntensity))
+    ? Math.min(XP_CONSTANTS.MAX_DAILY_TOTAL_XP_CAP || 1200, Math.round(XP_CONSTANTS.DAILY_TOTAL_XP_CAP * effectiveIntensity))
     : XP_CONSTANTS.DAILY_TOTAL_XP_CAP;
 
   if (
@@ -409,6 +544,7 @@ async function claimSanctuaryOfRest(userId, timezone) {
         { $set: { recoveryXpClaimedAt: now } },
         { session }
       );
+      await updateAthleteStreak(userId, effectiveTimezone, session).catch(() => null);
     });
   } finally {
     await session.endSession();
@@ -814,10 +950,10 @@ async function getDailyProgressionBudget(userId, timezone = null) {
   );
 
   const scaledWorkoutCap = todayMaxIntensity > 1.0
-    ? Math.min(22, Math.round(XP_CONSTANTS.DAILY_WORKOUT_XP_CAP * todayMaxIntensity))
+    ? Math.min(XP_CONSTANTS.MAX_DAILY_WORKOUT_XP_CAP || 900, Math.round(XP_CONSTANTS.DAILY_WORKOUT_XP_CAP * todayMaxIntensity))
     : XP_CONSTANTS.DAILY_WORKOUT_XP_CAP;
   const scaledTotalCap = todayMaxIntensity > 1.0
-    ? Math.min(26, Math.round(XP_CONSTANTS.DAILY_TOTAL_XP_CAP * todayMaxIntensity))
+    ? Math.min(XP_CONSTANTS.MAX_DAILY_TOTAL_XP_CAP || 1200, Math.round(XP_CONSTANTS.DAILY_TOTAL_XP_CAP * todayMaxIntensity))
     : XP_CONSTANTS.DAILY_TOTAL_XP_CAP;
 
   const workoutCap = Math.max(XP_CONSTANTS.DAILY_WORKOUT_XP_CAP, scaledWorkoutCap, workoutEarned);
@@ -833,7 +969,7 @@ async function getDailyProgressionBudget(userId, timezone = null) {
     workoutEarned,
     workoutCap,
     baseWorkoutCap: XP_CONSTANTS.DAILY_WORKOUT_XP_CAP,
-    maxWorkoutCap: 22,
+    maxWorkoutCap: XP_CONSTANTS.MAX_DAILY_WORKOUT_XP_CAP || 900,
     questEarned,
     questCap: XP_CONSTANTS.DAILY_QUEST_XP_CAP,
     restEarned,
@@ -842,7 +978,7 @@ async function getDailyProgressionBudget(userId, timezone = null) {
     totalEarned,
     totalCap,
     baseTotalCap: XP_CONSTANTS.DAILY_TOTAL_XP_CAP,
-    maxTotalCap: 26,
+    maxTotalCap: XP_CONSTANTS.MAX_DAILY_TOTAL_XP_CAP || 1200,
     activeIntensityMultiplier: todayMaxIntensity,
     remainingDailyTotal: Math.max(0, totalCap - totalEarned),
     remainingWorkoutCap: Math.max(0, workoutCap - workoutEarned),
@@ -883,6 +1019,7 @@ async function getProgressionHistory(userId, query = {}) {
 module.exports = {
   awardProgressionXp,
   claimSanctuaryOfRest,
+  updateAthleteStreak,
   reconcileProfileFromLedger,
   reconcileWorkoutStatsForProfile,
   getProgressionHistory,

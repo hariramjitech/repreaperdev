@@ -5,13 +5,15 @@ import {
   Trash2,
   Droplets,
   ChevronRight,
+  Flame,
+  Shield,
 } from 'lucide-react';
 import { formatNumber, formatXp, formatBlood, formatVolume } from '../../../utils/formatters';
 import {
   MAX_XP,
   MAX_BLOOD,
   PARAGON_STEP,
-  XP_LEVEL_STEP,
+  XP_PER_LEVEL,
   DAILY_BLOOD_CAP,
   formatRankLabel,
 } from '../../../constants/progression';
@@ -67,12 +69,29 @@ export function AthleteOverviewCard({
                 onClick={() => onOpenRankModal?.('LADDER')}
                 className="text-xs font-semibold text-ink-2 hover:text-ink inline-flex items-center gap-1 transition-colors cursor-pointer"
               >
-                <span className="w-1.5 h-1.5 rounded-full bg-brand shrink-0" />
-                <span>{rank || 'Trainee'}</span>
+                <span
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{ backgroundColor: rankInfo?.badgeColor || '#E10600' }}
+                />
+                {rankInfo?.rankBadge && (
+                  <span className="px-1.5 py-0.5 rounded bg-[var(--accent-soft)] border border-[var(--accent-border)] text-brand-ink font-mono text-[10px] font-bold uppercase">
+                    {rankInfo.rankBadge}
+                  </span>
+                )}
+                <span>{rank || 'E-Rank Trainee'}</span>
                 <span className="text-muted">·</span>
-                <span className="tabular-nums">Level {level || 1}</span>
+                <span className="tabular-nums font-bold text-ink">Lv {level || 1}</span>
                 <ChevronRight className="w-3.5 h-3.5 text-muted" />
               </button>
+              {(Number(profile?.currentStreak || 0) > 0 || Number(profile?.streakFreezes ?? 1) > 0) && (
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-surface-2 border border-line text-[11px] font-semibold text-ink tabular-nums">
+                  <Flame className={`w-3 h-3 ${Number(profile?.currentStreak || 0) > 0 ? 'text-brand' : 'text-muted'}`} />
+                  <span>{Number(profile?.currentStreak || 0)}d streak</span>
+                  <span className="text-muted">·</span>
+                  <Shield className="w-3 h-3 text-emerald-400" />
+                  <span>{Number(profile?.streakFreezes ?? 1)}</span>
+                </span>
+              )}
               {rankInfo?.title && (
                 <span className="hidden sm:inline text-xs text-muted truncate">
                   · {rankInfo.title}
@@ -264,16 +283,16 @@ export function AthleteOverviewCard({
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs font-medium mb-2 gap-1">
             <span className="text-ink-2 group-hover:text-ink transition-colors">
-              Rank progress · Level {level || 1} of 7
+              Lv {level || 1} → Lv {(level || 1) + 1} · Linear Level Progress ({XP_PER_LEVEL} XP / level)
             </span>
             <span className="text-ink font-semibold tabular-nums">
-              {formatNumber(levelProgress?.currentLevelXp)} / {formatNumber(levelProgress?.nextLevelXp, String(XP_LEVEL_STEP))} XP ({progressPercent}%)
+              {formatNumber(levelProgress?.currentLevelXp)} / {formatNumber(levelProgress?.nextLevelXp, String(XP_PER_LEVEL))} XP ({progressPercent}%)
             </span>
           </div>
-          <div className="w-full bg-surface-2 h-1.5 rounded-full overflow-hidden">
+          <div className="w-full bg-surface-2 h-2 rounded-full overflow-hidden">
             <div
               className="h-full bg-brand transition-all duration-500 ease-out rounded-full"
-              style={{ width: `${progressPercent}%` }}
+              style={{ width: `${Math.max(2, progressPercent)}%` }}
             />
           </div>
 
@@ -281,14 +300,20 @@ export function AthleteOverviewCard({
             <span>
               {nextRankInfo ? (
                 <>
-                  Next rank: <strong className="text-ink font-medium">{nextRankInfo.name}</strong>
+                  Next rank: <strong className="text-ink font-medium">{nextRankInfo.name}</strong> (Lv {nextRankInfo.firstLevel || '—'})
                 </>
               ) : (
-                <span className="text-brand-ink font-semibold">Max rank reached</span>
+                <span className="text-brand-ink font-semibold">Shadow Monarch rank achieved</span>
               )}
             </span>
             <span>
-              <strong className="text-ink-2 font-medium">{formatNumber(Math.max(0, MAX_XP - Number(xp || 0)))} XP</strong> to Blood Ascendance
+              {nextRankInfo ? (
+                <>
+                  <strong className="text-ink-2 font-medium">{formatNumber(nextRankInfo.xpRemaining)} XP</strong> to {nextRankInfo.rankBadge || nextRankInfo.name}
+                </>
+              ) : (
+                <strong className="text-ink-2 font-medium">{formatNumber(XP_PER_LEVEL - (levelProgress?.currentLevelXp || 0))} XP to Lv {(level || 1) + 1}</strong>
+              )}
             </span>
           </div>
         </button>

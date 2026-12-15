@@ -41,27 +41,29 @@ describe('Frontend Domain & Formatting Edge Cases', () => {
   test('getLevelProgressInfo handles XP, Blood, exact boundaries, negatives, NaN, and Infinity', () => {
     assert.deepEqual(getLevelProgressInfo(0), {
       level: 1,
-      rankName: 'Trainee',
+      rankName: 'E-Rank Trainee',
+      rankBadge: 'E-Rank',
       currentInLevel: 0,
-      maxInLevel: 990,
+      maxInLevel: 500,
       percent: 0,
+      isMaxXp: false,
       isBlood: false,
     });
     assert.equal(getLevelProgressInfo(-100).level, 1);
     assert.equal(getLevelProgressInfo(Number.NaN).level, 1);
-    assert.equal(getLevelProgressInfo(989).rankName, 'Trainee');
-    assert.equal(getLevelProgressInfo(990).rankName, 'Iron Initiate');
-    assert.equal(getLevelProgressInfo(5939).rankName, 'Obsidian Overlord');
+    assert.equal(getLevelProgressInfo(499).rankName, 'E-Rank Trainee');
+    assert.equal(getLevelProgressInfo(2000).rankName, 'D-Rank Striker');
+    assert.equal(getLevelProgressInfo(24499).rankName, 'A-Rank Gladiator');
 
-    const reaperStart = getLevelProgressInfo(5940);
-    assert.equal(reaperStart.level, 7);
-    assert.equal(reaperStart.rankName, 'Grim Reaper');
-    assert.equal(reaperStart.currentInLevel, 0);
-    assert.equal(reaperStart.maxInLevel, 1500);
+    const monarchStart = getLevelProgressInfo(34500);
+    assert.equal(monarchStart.level, 70);
+    assert.equal(monarchStart.rankName, 'Shadow Monarch');
+    assert.equal(monarchStart.currentInLevel, 0);
+    assert.equal(monarchStart.maxInLevel, 500);
 
     const reaperMax = getLevelProgressInfo(MAX_XP);
     assert.equal(reaperMax.percent, 100);
-    assert.equal(reaperMax.currentInLevel, 1500);
+    assert.equal(reaperMax.currentInLevel, 500);
     assert.equal(getLevelProgressInfo(Infinity).percent, 100);
 
     assert.equal(getLevelProgressInfo(0, true).rankName, 'Sanguine Initiate');
@@ -208,6 +210,8 @@ describe('Frontend Domain & Formatting Edge Cases', () => {
 
     const ranked = searchExercises([curl, bench], 'bench press');
     assert.equal(ranked[0].canonicalName, 'Barbell Bench [Flat] Press');
+    const typoRanked = searchExercises([curl, bench], 'benc pres');
+    assert.equal(typoRanked[0].canonicalName, 'Barbell Bench [Flat] Press');
     assert.deepEqual(searchExercises([], 'chest'), []);
   });
 

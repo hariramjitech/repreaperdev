@@ -1,5 +1,5 @@
 import React from 'react';
-import { Play, Pause, SkipForward, Plus, Timer } from 'lucide-react';
+import { Play, Pause, SkipForward, Plus, Minus, Timer } from 'lucide-react';
 
 export function RestTimerDock({
   restRemaining,
@@ -43,11 +43,24 @@ export function RestTimerDock({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => onAddRest(-15)}
+            aria-label="Reduce rest by 15 seconds"
+            title="Reduce rest by 15s"
+            className="min-h-[42px] px-2.5 sm:px-3 rounded-lg bg-surface-2 hover:bg-surface-3 border border-line text-ink text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer tabular-nums"
+          >
+            <Minus className="w-3.5 h-3.5 text-ink-2" />
+            <span>15s</span>
+          </button>
+
           <button
             type="button"
             onClick={() => onAddRest(30)}
-            className="min-h-[42px] px-3 rounded-lg bg-surface-2 hover:bg-surface-3 border border-line text-ink text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer tabular-nums"
+            aria-label="Add 30 seconds rest"
+            title="Add 30s"
+            className="min-h-[42px] px-2.5 sm:px-3 rounded-lg bg-surface-2 hover:bg-surface-3 border border-line text-ink text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer tabular-nums"
           >
             <Plus className="w-3.5 h-3.5 text-ink-2" />
             <span>30s</span>
@@ -84,7 +97,7 @@ export function RestTimerDock({
         </div>
 
         <div className="w-full sm:w-auto flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5 sm:pt-0">
-          {[60, 90, 120, 180].map((sec) => (
+          {[30, 45, 60, 90, 120, 180].map((sec) => (
             <button
               key={sec}
               type="button"

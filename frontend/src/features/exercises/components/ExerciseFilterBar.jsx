@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, X, Plus, SlidersHorizontal } from 'lucide-react';
+import { Search, X, Plus, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { Card, Button } from '../../../components/ui';
 
 function FilterChipRow({
@@ -82,6 +82,8 @@ export function ExerciseFilterBar({
   onForceChange,
   showMoreFilters,
   onToggleMoreFilters,
+  aiSearchMode = false,
+  onToggleAiSearch,
 }) {
   const advancedFilterCount =
     (selectedMuscle !== 'ALL' && !selectedDiagramMuscle ? 1 : 0) +
@@ -113,6 +115,18 @@ export function ExerciseFilterBar({
             </button>
           )}
         </div>
+
+        {onToggleAiSearch && (
+          <Button
+            variant={aiSearchMode ? 'primary' : 'secondary'}
+            onClick={onToggleAiSearch}
+            title="Use AI semantic search (understands goals, pain-friendly swaps, slang & typos)"
+            className="shrink-0"
+          >
+            <Sparkles className={`w-4 h-4 ${aiSearchMode ? 'text-white' : 'text-brand'}`} />
+            <span>{aiSearchMode ? 'AI Search On' : 'AI Search'}</span>
+          </Button>
+        )}
 
         {searchQuery.trim().length >= 2 && (
           <Button

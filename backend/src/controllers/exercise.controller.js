@@ -109,7 +109,16 @@ const smartSearchExercises = asyncHandler(async (req, res) => {
   const rawQuery = vQuery.q || vQuery.search || vBody.query || vBody.q || '';
   const query = typeof rawQuery === 'string' ? rawQuery : '';
   const limit = vQuery.limit || vBody.limit || 10;
-  const result = await exerciseService.smartSearchExercises(query, limit);
+  const filters = {
+    primaryMuscle: vQuery.primaryMuscle || vBody.primaryMuscle,
+    equipmentRequired: vQuery.equipmentRequired || vBody.equipmentRequired || vQuery.equipment || vBody.equipment,
+    skillLevel: vQuery.skillLevel || vBody.skillLevel,
+    movementPattern: vQuery.movementPattern || vBody.movementPattern,
+    exerciseType: vQuery.exerciseType || vBody.exerciseType,
+    mechanics: vQuery.mechanics || vBody.mechanics,
+    force: vQuery.force || vBody.force,
+  };
+  const result = await exerciseService.smartSearchExercises(query, limit, filters);
   return ApiResponse.success(res, result, 'Smart search executed successfully');
 });
 

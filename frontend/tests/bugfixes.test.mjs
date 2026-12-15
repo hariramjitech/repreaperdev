@@ -80,20 +80,20 @@ describe('Frontend Bugfix Regressions', () => {
 
   test('calculateSessionXpEstimate and canonical REAPER_RANK_TIERS align with backend formulas', () => {
     assert.equal(REAPER_RANK_TIERS.length, 7);
-    assert.equal(REAPER_RANK_TIERS[1].name, 'Iron Initiate');
-    assert.equal(formatRankLabel('OBSIDIAN_OVERLORD'), 'Obsidian Overlord');
+    assert.equal(REAPER_RANK_TIERS[1].name, 'D-Rank Striker');
+    assert.equal(formatRankLabel('OBSIDIAN_OVERLORD'), 'S-Rank Reaper');
     assert.equal(formatRankLabel('NONE', 'Trainee'), 'Trainee');
 
     assert.equal(calculateSessionXpEstimate({ completedWorkingSets: 0, effortMultiplier: 2.0 }), 0);
-    assert.equal(calculateSessionXpEstimate({ completedWorkingSets: 2, effortMultiplier: 2.0 }), 8);
-    assert.equal(calculateSessionXpEstimate({ completedWorkingSets: 3, effortMultiplier: 1.0 }), 7);
-    assert.equal(calculateSessionXpEstimate({ completedWorkingSets: 6, effortMultiplier: 1.5 }), 12);
-    assert.equal(calculateSessionXpEstimate({ completedWorkingSets: 6, effortMultiplier: 2.0 }), 16);
-    assert.equal(calculateSessionXpEstimate({ completedWorkingSets: 20, effortMultiplier: 2.5, newPrCount: 2 }), 22);
+    assert.equal(calculateSessionXpEstimate({ completedWorkingSets: 2, effortMultiplier: 2.0 }), 54);
+    assert.equal(calculateSessionXpEstimate({ completedWorkingSets: 3, effortMultiplier: 1.0 }), 74);
+    assert.equal(calculateSessionXpEstimate({ completedWorkingSets: 6, effortMultiplier: 1.5 }), 122);
+    assert.equal(calculateSessionXpEstimate({ completedWorkingSets: 6, effortMultiplier: 2.0 }), 147);
+    assert.equal(calculateSessionXpEstimate({ completedWorkingSets: 20, effortMultiplier: 2.5, newPrCount: 2 }), 360);
 
     assert.equal(LANDING_RANK_SUMMARY.length, 7);
-    assert.equal(LANDING_RANK_SUMMARY[1].colorVar, 'var(--rank-iron)');
-    assert.equal(LANDING_RANK_SUMMARY[5].colorVar, 'var(--rank-obsidian)');
+    assert.equal(LANDING_RANK_SUMMARY[1].colorVar, '#34D399');
+    assert.equal(LANDING_RANK_SUMMARY[5].colorVar, '#E10600');
   });
 
   test('profileService.deleteMyAccount hits DELETE /profile/me', async () => {

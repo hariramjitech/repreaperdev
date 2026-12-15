@@ -135,6 +135,7 @@ export const ExerciseCatalogPage = () => {
   const [hasMore, setHasMore] = useState(false);
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [usingAiMatches, setUsingAiMatches] = useState(false);
+  const [aiSearchMode, setAiSearchMode] = useState(false);
 
   useEffect(() => {
     const handler = setTimeout(() => {
@@ -195,6 +196,28 @@ export const ExerciseCatalogPage = () => {
         if (selectedMechanics !== 'ALL') params.mechanics = selectedMechanics;
         if (selectedForce !== 'ALL') params.force = selectedForce;
 
+        const smartFilters = {
+          ...(params.primaryMuscle ? { primaryMuscle: params.primaryMuscle } : {}),
+          ...(params.equipmentRequired ? { equipmentRequired: params.equipmentRequired } : {}),
+          ...(params.movementPattern ? { movementPattern: params.movementPattern } : {}),
+          ...(params.skillLevel ? { skillLevel: params.skillLevel } : {}),
+          ...(params.exerciseType ? { exerciseType: params.exerciseType } : {}),
+          ...(params.mechanics ? { mechanics: params.mechanics } : {}),
+          ...(params.force ? { force: params.force } : {}),
+        };
+
+        if (aiSearchMode && debouncedSearch.length >= 2) {
+          const smartRes = await exerciseService.smartSearch(debouncedSearch, 24, smartFilters);
+          const smartList = smartRes?.data?.exercises || smartRes?.exercises || [];
+          if (!isCurrent) return;
+          const formattedSmart = (Array.isArray(smartList) ? smartList : []).map(formatLoadedExercise);
+          setUsingAiMatches(true);
+          setCatalogTotal(formattedSmart.length);
+          setHasMore(false);
+          setExercises(formattedSmart);
+          return;
+        }
+
         const res = await exerciseService.list(params);
         const payload = res?.data || res;
         if (!Array.isArray(payload?.exercises)) {
@@ -212,7 +235,7 @@ export const ExerciseCatalogPage = () => {
 
         if (formatted.length === 0 && debouncedSearch.length >= 2 && page === 1) {
           try {
-            const smartRes = await exerciseService.smartSearch(debouncedSearch, 18);
+            const smartRes = await exerciseService.smartSearch(debouncedSearch, 18, smartFilters);
             const smartList = smartRes?.data?.exercises || smartRes?.exercises || [];
             if (Array.isArray(smartList) && smartList.length > 0) {
               formatted = smartList.map(formatLoadedExercise);
@@ -256,6 +279,7 @@ export const ExerciseCatalogPage = () => {
     selectedExerciseType,
     selectedMechanics,
     selectedForce,
+    aiSearchMode,
     page,
   ]);
 
@@ -476,6 +500,11 @@ export const ExerciseCatalogPage = () => {
           }}
           discovering={discovering}
           onDiscoverExercise={handleDiscoverExercise}
+          aiSearchMode={aiSearchMode}
+          onToggleAiSearch={() => {
+            setAiSearchMode((v) => !v);
+            setPage(1);
+          }}
           metadataLoading={metadataLoading}
           equipmentOptions={equipmentOptions}
           selectedEquipment={selectedEquipment}

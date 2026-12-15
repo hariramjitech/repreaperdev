@@ -475,7 +475,7 @@ describe('Backend Bugfix Regression Suite', () => {
     try {
       const questId = new mongoose.Types.ObjectId();
       const claimRes = await questService.claimQuestReward('u-max', questId);
-      assert.match(claimRes.message, /\+1 Blood added|\+2 Blood added|\+3 Blood added/);
+      assert.match(claimRes.message, /\+(45|50|55|60|65|70|75) Blood added/);
     } finally {
       UserQuestProgressModel.findOne = originalQuestFindOne;
       ProfileModel.findOne = originalProfileFindOne;
@@ -535,7 +535,7 @@ describe('Backend Bugfix Regression Suite', () => {
           {
             createdAt: new Date(),
             sourceType: 'BLOOD_GAIN',
-            bloodDelta: 5,
+            bloodDelta: 300,
             metadata: { originalSourceType: 'REST_DAY_ADHERENCE' },
           },
         ],
@@ -558,11 +558,11 @@ describe('Backend Bugfix Regression Suite', () => {
         userId: 'u-max',
         sourceType: 'WORKOUT_COMPLETE',
         sourceId: new mongoose.Types.ObjectId(),
-        xpDelta: 8,
+        xpDelta: 600,
         timezone: 'UTC',
       });
-      // Remaining total cap = 10 - 5 (rest day) = 5, NOT falsely reduced to 3 by rest day being misclassified as workout
-      assert.equal(bloodRes.bloodGranted, 5);
+      // Remaining total cap = 850 - 300 (rest day) = 550, NOT falsely reduced to 300 by rest day being misclassified as workout
+      assert.equal(bloodRes.bloodGranted, 550);
     } finally {
       mongoose.startSession = originalStartSession;
       ProgressionLedgerModel.findOne = originalLedgerFindOne;

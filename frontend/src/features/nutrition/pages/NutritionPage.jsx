@@ -10,6 +10,8 @@ import NutritionHeaderControls from '../components/NutritionHeaderControls';
 import NutritionSummaryCard from '../components/NutritionSummaryCard';
 import MealPhaseList from '../components/MealPhaseList';
 import NutritionHistoryView from '../components/NutritionHistoryView';
+import NutritionCalculatorPanel from '../components/NutritionCalculatorPanel';
+import NutritionManagerPanel from '../components/NutritionManagerPanel';
 import FoodPickerModal from '../components/FoodPickerModal';
 import EditFoodEntryModal from '../components/EditFoodEntryModal';
 import EditTargetsModal from '../components/EditTargetsModal';
@@ -89,6 +91,9 @@ export const NutritionPage = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [actionError, setActionError] = useState('');
   const [foodCategory, setFoodCategory] = useState('ALL');
+  const [foodCuisine, setFoodCuisine] = useState('ALL');
+  const [macroFocus, setMacroFocus] = useState('ALL');
+  const [saveToMyLibrary, setSaveToMyLibrary] = useState(true);
   const [measureUnit, setMeasureUnit] = useState('COUNT');
   const [measureAmount, setMeasureAmount] = useState(1);
   const [activePhase, setActivePhase] = useState(null);
@@ -120,10 +125,12 @@ export const NutritionPage = () => {
   });
 
   const foodsQuery = useQuery({
-    queryKey: ['nutrition-foods', foodCategory, debouncedFoodSearch],
+    queryKey: ['nutrition-foods', foodCategory, foodCuisine, macroFocus, debouncedFoodSearch],
     queryFn: async () => {
-      const params = { limit: 120 };
+      const params = { limit: 150 };
       if (foodCategory && foodCategory !== 'ALL') params.category = foodCategory;
+      if (foodCuisine && foodCuisine !== 'ALL') params.cuisine = foodCuisine;
+      if (macroFocus && macroFocus !== 'ALL') params.macroFocus = macroFocus;
       if (debouncedFoodSearch) params.search = debouncedFoodSearch;
       const response = await nutritionService.listFoods(params);
       return response?.data?.foods || [];
@@ -131,11 +138,33 @@ export const NutritionPage = () => {
     staleTime: 60 * 1000,
   });
 
+  const foodFiltersQuery = useQuery({
+    queryKey: ['nutrition-food-filters'],
+    enabled: Boolean(activePhase),
+    queryFn: async () => {
+      const res = await nutritionService.getFoodFilters();
+      return res?.data?.cuisines || ['ALL'];
+    },
+    staleTime: 10 * 60 * 1000,
+  });
+
+  const managerQuery = useQuery({
+    queryKey: ['nutrition-manager'],
+    queryFn: async () => {
+      const res = await nutritionService.getManager();
+      return res?.data || { customFoods: [], mealTemplates: [] };
+    },
+    staleTime: 60 * 1000,
+  });
+
   const smartFoodsQuery = useQuery({
-    queryKey: ['nutrition-smart-foods', foodCategory, debouncedFoodSearch],
+    queryKey: ['nutrition-smart-foods', foodCategory, foodCuisine, macroFocus, debouncedFoodSearch],
     enabled: Boolean(activePhase && debouncedFoodSearch.length >= 2),
     queryFn: async () => {
-      const res = await nutritionService.smartSearchFoods(debouncedFoodSearch, foodCategory, 15);
+      const res = await nutritionService.smartSearchFoods(debouncedFoodSearch, foodCategory, 15, {
+        cuisine: foodCuisine,
+        macroFocus,
+      });
       return res?.data?.foods || res?.foods || [];
     },
     staleTime: 5 * 60 * 1000,
@@ -349,30 +378,31 @@ export const NutritionPage = () => {
 
   const { filteredFoods, usingAiMatches } = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const direct = foods.filter((food) =>
-      (foodCategory === 'ALL' || food.category === foodCategory) &&
-      (!q || [food.name, food.category, food.cuisine, food.portion]
-        .some((value) => String(value || '').toLowerCase().includes(q)))
-    );
+    const direct = foods.filter((food) => {
+      if (foodCategory !== 'ALL' && food.category !== foodCategory) return false;
+      if (foodCuisine !== 'ALL' && food.cuisine !== foodCuisine) return false;
+      if (macroFocus === 'HIGH_PROTEIN' && Number(food.protein || 0) < 15) return false;
+      if (macroFocus === 'LOW_CAL' && Number(food.calories || 0) > 150) return false;
+      if (macroFocus === 'LOW_CARB' && Number(food.carbs || 0) > 10) return false;
+      if (!q) return true;
+      return [food.name, food.category, food.cuisine, food.portion]
+        .some((value) => String(value || '').toLowerCase().includes(q));
+    });
 
     if (!q || direct.length >= 8) {
       return { filteredFoods: direct, usingAiMatches: false };
     }
 
     const aiList = Array.isArray(smartFoodsQuery.data) ? smartFoodsQuery.data : [];
-    if (aiList.length === 0) {
-      // Fall back to backend-scored foods even if literal substring didn't match
-      if (foods.length > 0 && direct.length === 0) {
-        return { filteredFoods: foods, usingAiMatches: true };
-      }
-      return { filteredFoods: direct, usingAiMatches: false };
-    }
-
     const seen = new Set(direct.map((f) => String(f._id || f.slug || f.name)));
     const extra = aiList.filter((f) => {
       const key = String(f._id || f.slug || f.name);
       if (seen.has(key)) return false;
       if (foodCategory !== 'ALL' && f.category && f.category !== foodCategory) return false;
+      if (foodCuisine !== 'ALL' && f.cuisine && f.cuisine !== foodCuisine) return false;
+      if (macroFocus === 'HIGH_PROTEIN' && Number(f.protein || 0) < 15) return false;
+      if (macroFocus === 'LOW_CAL' && Number(f.calories || 0) > 150) return false;
+      if (macroFocus === 'LOW_CARB' && Number(f.carbs || 0) > 10) return false;
       seen.add(key);
       return true;
     });
@@ -381,7 +411,133 @@ export const NutritionPage = () => {
       filteredFoods: [...direct, ...extra],
       usingAiMatches: direct.length === 0 && extra.length > 0,
     };
-  }, [foods, searchQuery, foodCategory, smartFoodsQuery.data]);
+  }, [foods, searchQuery, foodCategory, foodCuisine, macroFocus, smartFoodsQuery.data]);
+
+  const handleSaveToCustomLibrary = async (foodPayload) => {
+    setIsSaving(true);
+    setActionError('');
+    try {
+      const res = await nutritionService.saveCustomFood(foodPayload);
+      if (res?.data) {
+        queryClient.setQueryData(['nutrition-manager'], res.data);
+      } else {
+        queryClient.invalidateQueries({ queryKey: ['nutrition-manager'] });
+      }
+      setCopyFeedback(`Saved "${foodPayload.name}" to My Foods!`);
+      setTimeout(() => setCopyFeedback(''), 3500);
+      return true;
+    } catch (err) {
+      setActionError(err?.message || 'Could not save custom food.');
+      return false;
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleDeleteCustomFood = async (itemId) => {
+    setIsSaving(true);
+    try {
+      const res = await nutritionService.deleteCustomFood(itemId);
+      if (res?.data) queryClient.setQueryData(['nutrition-manager'], res.data);
+    } catch (err) {
+      setActionError(err?.message || 'Could not remove custom food.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleSavePhaseAsTemplate = async (phase, entries) => {
+    if (!entries?.length) return;
+    setIsSaving(true);
+    setActionError('');
+    try {
+      const res = await nutritionService.saveMealTemplate({
+        name: `${phase.name} (${entries.length} items)`,
+        defaultPhase: phase.id,
+        items: entries.map((e) => ({
+          foodId: e.foodId || null,
+          name: e.name,
+          portion: e.portion || '1 serving',
+          quantity: Number(e.quantity) || 1,
+          measureUnit: e.measureUnit || 'COUNT',
+          measureAmount: Number(e.measureAmount ?? e.quantity ?? 1),
+          calories: Number(e.calories) || 0,
+          protein: Number(e.protein) || 0,
+          carbs: Number(e.carbs) || 0,
+          fat: Number(e.fat) || 0,
+          category: e.category || 'CUSTOM',
+        })),
+      });
+      if (res?.data) queryClient.setQueryData(['nutrition-manager'], res.data);
+      setCopyFeedback(`Saved "${phase.name}" to Meal Manager!`);
+      setTimeout(() => setCopyFeedback(''), 3500);
+    } catch (err) {
+      setActionError(err?.message || 'Could not save meal template.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleDeleteMealTemplate = async (templateId) => {
+    setIsSaving(true);
+    try {
+      const res = await nutritionService.deleteMealTemplate(templateId);
+      if (res?.data) queryClient.setQueryData(['nutrition-manager'], res.data);
+    } catch (err) {
+      setActionError(err?.message || 'Could not delete meal template.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleLogMealTemplate = async (templateId, targetPhase) => {
+    setIsSaving(true);
+    setActionError('');
+    try {
+      const res = await nutritionService.logMealTemplate(templateId, {
+        dateKey: selectedDate,
+        phase: targetPhase,
+      });
+      applyDailyResponse(res);
+      setPageView('LOG');
+      setCopyFeedback('Logged saved meal into today’s log!');
+      setTimeout(() => setCopyFeedback(''), 3500);
+    } catch (err) {
+      setActionError(err?.message || 'Could not log saved meal.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleQuickLogCustomFood = async (cf, targetPhase) => {
+    setIsSaving(true);
+    setActionError('');
+    try {
+      const response = await nutritionService.addEntry({
+        dateKey: selectedDate,
+        phase: targetPhase,
+        quantity: 1,
+        measureUnit: 'COUNT',
+        measureAmount: 1,
+        customFood: {
+          name: cf.name,
+          portion: cf.portion || '1 serving',
+          calories: Number(cf.calories) || 0,
+          protein: Number(cf.protein) || 0,
+          carbs: Number(cf.carbs) || 0,
+          fat: Number(cf.fat) || 0,
+        },
+      });
+      applyDailyResponse(response);
+      setPageView('LOG');
+      setCopyFeedback(`Logged "${cf.name}"!`);
+      setTimeout(() => setCopyFeedback(''), 3000);
+    } catch (err) {
+      setActionError(err?.message || 'Could not log custom food.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   const handleCreateCustomFood = async (e) => {
     e.preventDefault();
@@ -394,6 +550,9 @@ export const NutritionPage = () => {
       carbs: Number(customFood.carbs) || 0,
       fat: Number(customFood.fat) || 0,
     };
+    if (saveToMyLibrary) {
+      await handleSaveToCustomLibrary(newFood);
+    }
     if (await handleAddFoodToPhase(newFood)) {
       setCustomFood({ name: '', portion: '1 Serving', calories: '', protein: '', carbs: '', fat: '' });
     }
@@ -445,7 +604,7 @@ export const NutritionPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-app text-ink py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-28 md:pb-12">
+    <div className="min-h-screen bg-app text-ink py-6 sm:py-8 px-4 sm:px-6 lg:px-8 pb-28 lg:pb-12">
       <div className="max-w-6xl mx-auto space-y-6 sm:space-y-8">
         <NutritionHeaderControls
           role={role}
@@ -516,8 +675,27 @@ export const NutritionPage = () => {
               }}
               onEditFood={(entry) => setEditingEntry(entry)}
               onRemoveFood={handleRemoveFood}
+              onSavePhaseTemplate={handleSavePhaseAsTemplate}
             />
           </>
+        ) : pageView === 'CALCULATOR' ? (
+          <NutritionCalculatorPanel
+            selectedDate={selectedDate}
+            currentTargets={targets}
+            onAppliedTargets={(response) => applyDailyResponse(response)}
+          />
+        ) : pageView === 'MANAGER' ? (
+          <NutritionManagerPanel
+            customFoods={managerQuery.data?.customFoods || []}
+            mealTemplates={managerQuery.data?.mealTemplates || []}
+            mealPhases={MEAL_PHASES}
+            isSaving={isSaving}
+            onSaveCustomFood={handleSaveToCustomLibrary}
+            onDeleteCustomFood={handleDeleteCustomFood}
+            onDeleteMealTemplate={handleDeleteMealTemplate}
+            onLogTemplate={handleLogMealTemplate}
+            onQuickLogCustomFood={handleQuickLogCustomFood}
+          />
         ) : (
           <NutritionHistoryView
             historyData={historyQuery.data}
@@ -562,14 +740,22 @@ export const NutritionPage = () => {
         foodCategory={foodCategory}
         onFoodCategoryChange={setFoodCategory}
         foodCategories={FOOD_CATEGORIES}
+        foodCuisine={foodCuisine}
+        onFoodCuisineChange={setFoodCuisine}
+        foodCuisines={foodFiltersQuery.data || ['ALL']}
+        macroFocus={macroFocus}
+        onMacroFocusChange={setMacroFocus}
         foods={foods}
         filteredFoods={filteredFoods}
+        myFoods={managerQuery.data?.customFoods || []}
         isFoodsLoading={foodsQuery.isLoading || smartFoodsQuery.isFetching}
         usingAiMatches={usingAiMatches}
         isSaving={isSaving}
         error={actionError}
         customFood={customFood}
         onCustomFoodChange={setCustomFood}
+        saveToMyLibrary={saveToMyLibrary}
+        onSaveToMyLibraryChange={setSaveToMyLibrary}
         onClose={() => {
           setActionError('');
           setActivePhase(null);

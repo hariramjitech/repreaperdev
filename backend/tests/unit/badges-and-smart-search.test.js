@@ -8,6 +8,7 @@ const {
   MAX_BLOOD,
 } = require('../../src/constants/ranks.constants');
 const { scoreFoodCandidates } = require('../../src/services/nutrition.service');
+const { rankAndPaginateExercises } = require('../../src/services/exercise/exerciseSearch.helper');
 const { fallbackHeuristicSearch } = require('../../src/services/gemini.service');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -62,17 +63,17 @@ describe('Warrior Badges & Breakdown Engine', () => {
       newPrCount: 1,
       intensityNumber: 1.5,
     });
-    assert.equal(breakdown.baseXp, 6);
-    assert.equal(breakdown.setsBonus, 2);
-    assert.equal(breakdown.prBonus, 2);
-    assert.equal(breakdown.rawXp, 10);
-    assert.equal(breakdown.multiplier, 1.5);
-    assert.equal(breakdown.totalXp, 15);
+    assert.equal(breakdown.baseXp, 50);
+    assert.equal(breakdown.setsBonus, 48);
+    assert.equal(breakdown.prBonus, 35);
+    assert.equal(breakdown.rawXp, 133);
+    assert.equal(breakdown.multiplier, 1.25);
+    assert.equal(breakdown.totalXp, 166);
     assert.equal(breakdown.wasCapped, false);
   });
 
-  test('calculateParagonFromOverflow tracks infinite prestige after 7,440 XP and 7,000 Blood', () => {
-    assert.equal(MAX_XP, 7440);
+  test('calculateParagonFromOverflow tracks infinite prestige after 500,000 XP and 7,000 Blood', () => {
+    assert.equal(MAX_XP, 500000);
     assert.equal(MAX_BLOOD, 7000);
     const p = calculateParagonFromOverflow(2450);
     assert.equal(p.paragonLevel, 2);
@@ -92,5 +93,27 @@ describe('Smart Food & Exercise Candidate Scoring', () => {
     const matches = fallbackHeuristicSearch('normal pushup', ['Barbell Squat', 'Pushups (Close and Wide Hand Positions)', 'Dumbbell Push-Up'], 5);
     assert.ok(matches.length >= 2);
     assert.ok(matches.every((m) => /push-?up/i.test(m.canonicalName)));
+  });
+
+  test('rankAndPaginateExercises prioritizes exact phrase matches and handles mild typos', () => {
+    const pool = [
+      { _id: '1', canonicalName: 'Bench Dip', primaryMuscle: 'Triceps', equipmentRequired: 'Bodyweight' },
+      { _id: '2', canonicalName: 'Barbell Bench Press', primaryMuscle: 'Chest', equipmentRequired: 'Barbell' },
+      { _id: '3', canonicalName: 'Incline Dumbbell Bench Press', primaryMuscle: 'Chest', equipmentRequired: 'Dumbbell' },
+    ];
+    const phraseRes = rankAndPaginateExercises(pool, { search: 'bench press', take: 5 });
+    assert.equal(phraseRes.exercises[0].canonicalName, 'Barbell Bench Press');
+
+    const typoRes = rankAndPaginateExercises(pool, { search: 'benc pres', take: 5 });
+    assert.ok(typoRes.exercises.some((e) => e.canonicalName === 'Barbell Bench Press'));
+  });
+
+  test('scoreFoodCandidates ranks exact whole-word matches above partial substring noise (roti vs rotisserie)', () => {
+    const foods = [
+      { _id: 'f1', name: 'Chicken, broiler, rotisserie, BBQ, meat only', category: 'MEAT' },
+      { _id: 'f2', name: 'Whole Wheat Roti / Chapati', category: 'GRAINS' },
+    ];
+    const ranked = scoreFoodCandidates(foods, 'roti', 5);
+    assert.equal(ranked[0].name, 'Whole Wheat Roti / Chapati');
   });
 });

@@ -141,6 +141,44 @@ export const EXERCISE_SEARCH_SYNONYMS = {
 };
 
 /**
+ * Normalizes text for phrase & typo-tolerant matching.
+ */
+function normalizeSearchText(str) {
+  return String(str || '')
+    .toLowerCase()
+    .replace(/[-_/]+/g, ' ')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function boundedLevenshtein(a, b, maxDist = 2) {
+  if (a === b) return 0;
+  const la = a.length;
+  const lb = b.length;
+  if (Math.abs(la - lb) > maxDist) return maxDist + 1;
+  if (la === 0) return lb;
+  if (lb === 0) return la;
+
+  let prev = new Array(lb + 1);
+  let curr = new Array(lb + 1);
+  for (let j = 0; j <= lb; j++) prev[j] = j;
+
+  for (let i = 1; i <= la; i++) {
+    curr[0] = i;
+    let rowMin = curr[0];
+    for (let j = 1; j <= lb; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+      if (curr[j] < rowMin) rowMin = curr[j];
+    }
+    if (rowMin > maxDist) return maxDist + 1;
+    [prev, curr] = [curr, prev];
+  }
+  return prev[lb];
+}
+
+/**
  * Calculates a search relevance score for an exercise given a search query.
  * Returns 0 if no match.
  */
@@ -157,9 +195,13 @@ export function scoreExercise(exercise, query) {
 
   const exerciseCode = (exercise.exerciseCode || '').trim().toLowerCase();
   const exName = (exercise.canonicalName || exercise.name || '').toLowerCase();
+  const nameNorm = normalizeSearchText(exName);
+  const nameWords = nameNorm ? nameNorm.split(' ') : [];
+  const queryNorm = normalizeSearchText(query);
   const aliases = (Array.isArray(exercise.aliases) ? exercise.aliases : []).map((a) =>
     String(a).toLowerCase()
   );
+  const aliasesNorm = aliases.map(normalizeSearchText);
   const primaryMuscle = (exercise.primaryMuscle || '').toLowerCase();
   const secondaryMuscles = (
     Array.isArray(exercise.secondaryMuscles) ? exercise.secondaryMuscles : []
@@ -173,51 +215,71 @@ export function scoreExercise(exercise, query) {
   let totalScore = 0;
   let matchedConceptCount = 0;
 
+  if (queryNorm) {
+    if (nameNorm === queryNorm) totalScore += 220;
+    else if (nameNorm.startsWith(queryNorm)) totalScore += 140;
+    else if (nameNorm.includes(queryNorm)) totalScore += 90;
+  }
+
   for (const term of activeTerms) {
-    const candidates = [term, ...(EXERCISE_SEARCH_SYNONYMS[term] || [])];
+    const normTerm = normalizeSearchText(term);
+    const compactTerm = term.replace(/-/g, '');
+    const candidates = [
+      ...new Set([
+        term,
+        ...(normTerm && normTerm !== term ? [normTerm] : []),
+        ...(compactTerm && compactTerm !== term ? [compactTerm] : []),
+        ...(EXERCISE_SEARCH_SYNONYMS[term] || []),
+        ...(compactTerm ? (EXERCISE_SEARCH_SYNONYMS[compactTerm] || []) : []),
+      ]),
+    ];
     let termScore = 0;
 
     if (exerciseCode) {
-      if (exerciseCode === term) {
-        termScore = Math.max(termScore, 120);
+      if (exerciseCode === term || exerciseCode === query.trim().toLowerCase()) {
+        termScore = Math.max(termScore, 240);
       } else if (exerciseCode.startsWith(term)) {
-        termScore = Math.max(termScore, 95);
+        termScore = Math.max(termScore, 150);
       } else if (exerciseCode.includes(term)) {
-        termScore = Math.max(termScore, 80);
+        termScore = Math.max(termScore, 90);
       }
     }
 
     for (const cand of candidates) {
       if (!cand) continue;
+      const candNorm = normalizeSearchText(cand);
+      const isDirect = cand === term || candNorm === normTerm;
 
-      // 1. Exact match in canonical name
-      if (exName === cand) {
-        termScore = Math.max(termScore, 100);
-      } else if (exName.includes(cand)) {
-        const escapedCand = cand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const isWord = new RegExp(`\\b${escapedCand}\\b`, 'i').test(exName);
-        termScore = Math.max(termScore, isWord ? 80 : 60);
+      // 1. Exact / word / substring match in canonical name
+      if (exName === cand || (candNorm && nameNorm === candNorm)) {
+        termScore = Math.max(termScore, isDirect ? 120 : 85);
+      } else if (exName.includes(cand) || (candNorm && nameNorm.includes(candNorm))) {
+        const escapedCand = (candNorm || cand).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const isWord = new RegExp(`\\b${escapedCand}\\b`, 'i').test(nameNorm || exName);
+        termScore = Math.max(termScore, isWord ? (isDirect ? 85 : 55) : (isDirect ? 60 : 35));
       }
 
-      // 2. Exact match in aliases
-      for (const al of aliases) {
-        if (al === cand) termScore = Math.max(termScore, 90);
-        else if (al.includes(cand)) termScore = Math.max(termScore, 50);
+      // 2. Match in aliases
+      for (let i = 0; i < aliases.length; i++) {
+        const al = aliases[i];
+        const alNorm = aliasesNorm[i];
+        if (al === cand || (candNorm && alNorm === candNorm)) termScore = Math.max(termScore, 95);
+        else if (al.includes(cand) || (candNorm && alNorm.includes(candNorm))) termScore = Math.max(termScore, 55);
       }
 
       // 3. Match in primary muscle
       if (primaryMuscle.includes(cand)) {
-        termScore = Math.max(termScore, 75);
+        termScore = Math.max(termScore, 70);
       }
 
       // 4. Match in secondary muscle
       for (const sm of secondaryMuscles) {
-        if (sm.includes(cand)) termScore = Math.max(termScore, 40);
+        if (sm.includes(cand)) termScore = Math.max(termScore, 35);
       }
 
       // 5. Match in movement pattern
       if (movementPattern.includes(cand)) {
-        termScore = Math.max(termScore, 45);
+        termScore = Math.max(termScore, 40);
       }
 
       // 6. Match in equipment
@@ -227,7 +289,18 @@ export function scoreExercise(exercise, query) {
 
       // 7. Match in instructions / coaching cues
       if (instructions.includes(cand)) {
-        termScore = Math.max(termScore, 15);
+        termScore = Math.max(termScore, 10);
+      }
+    }
+
+    if (termScore === 0 && normTerm.length >= 4) {
+      const maxDist = normTerm.length >= 7 ? 2 : 1;
+      for (const word of nameWords) {
+        if (word.length < 3) continue;
+        const dist = boundedLevenshtein(normTerm, word, maxDist);
+        if (dist <= maxDist) {
+          termScore = Math.max(termScore, dist === 1 ? 38 : 24);
+        }
       }
     }
 

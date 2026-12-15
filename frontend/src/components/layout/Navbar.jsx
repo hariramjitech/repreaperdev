@@ -25,6 +25,7 @@ import {
   Trophy,
   Award,
   Search,
+  Calculator,
 } from 'lucide-react';
 
 function SidebarLink({ path, icon: Icon, label, active, onSelect }) {
@@ -64,7 +65,9 @@ function GroupLabel({ children }) {
 export const Navbar = () => {
   const { isSignedIn, rank, level, signOut, profile, role } = useAuthContext();
   const location = useLocation();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const currentLocationKey = `${location.pathname}${location.search}`;
+  const [openForLocation, setOpenForLocation] = useState(null);
+  const mobileMenuOpen = openForLocation === currentLocationKey;
   const [quickJumpOpen, setQuickJumpOpen] = useState(false);
 
   useEffect(() => {
@@ -80,12 +83,17 @@ export const Navbar = () => {
   }, [isSignedIn]);
 
   useEffect(() => {
-    if (!mobileMenuOpen) return;
+    if (!mobileMenuOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') setMobileMenuOpen(false);
+      if (e.key === 'Escape') setOpenForLocation(null);
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [mobileMenuOpen]);
 
   const authRoutes = ['/login', '/register', '/forgot-password'];
@@ -113,10 +121,12 @@ export const Navbar = () => {
   ];
 
   const mobileMoreLinks = [
-    { label: 'Exercises',    path: '/exercises',                   icon: BookOpen },
+    { label: 'Compete',      path: '/competitions',                  icon: Trophy },
     { label: 'Leaderboards', path: '/competitions?tab=leaderboards', icon: Award },
-    { label: 'Progress',     path: '/overload',                    icon: TrendingUp },
-    { label: 'Community',    path: '/feed',                        icon: MessageSquare },
+    { label: 'Progress',     path: '/overload',                      icon: TrendingUp },
+    { label: 'Community',    path: '/feed',                          icon: MessageSquare },
+    { label: 'Calculator',   path: '/nutrition/analytics',           icon: Calculator },
+    { label: 'Workouts',     path: '/workouts',                      icon: Dumbbell },
   ];
 
   const isActive = (path) => {
@@ -140,12 +150,12 @@ export const Navbar = () => {
   const displayRank =
     isMaxedBlood && profile?.bloodRank && profile.bloodRank !== 'NONE'
       ? formatRankLabel(profile.bloodRank, 'Sanguine Initiate')
-      : formatRankLabel(rank, 'Trainee');
+      : formatRankLabel(rank, 'E-Rank Trainee');
   const displayLevel =
     isMaxedBlood && profile?.blood > 0
       ? `Blood Lv ${profile?.bloodLevel || 1}`
-      : `Level ${level || 1}`;
-  const closeMobileMenu = () => setMobileMenuOpen(false);
+      : `Lv ${level || 1}`;
+  const closeMobileMenu = () => setOpenForLocation(null);
 
   return (
     <>
@@ -257,7 +267,7 @@ export const Navbar = () => {
         <header
           className={`${
             useSidebar ? 'lg:hidden' : ''
-          } sticky top-0 z-30 w-full bg-surface/95 backdrop-blur-md border-b border-line`}
+          } sticky top-0 z-50 w-full bg-surface/95 backdrop-blur-md border-b border-line`}
         >
           <div className="max-w-7xl mx-auto px-4 h-[56px] flex items-center justify-between gap-3">
             <Link to={isSignedIn ? '/dashboard' : '/'} className="flex items-center shrink-0">
@@ -298,7 +308,7 @@ export const Navbar = () => {
               {isSignedIn && (
                 <button
                   type="button"
-                  onClick={() => setMobileMenuOpen((v) => !v)}
+                  onClick={() => setOpenForLocation((prev) => (prev === currentLocationKey ? null : currentLocationKey))}
                   aria-label="Toggle menu"
                   aria-expanded={mobileMenuOpen}
                   className="w-9 h-9 flex items-center justify-center rounded-lg bg-surface-2 border border-line text-ink cursor-pointer"
@@ -311,13 +321,22 @@ export const Navbar = () => {
 
           <AnimatePresence>
             {isSignedIn && mobileMenuOpen && (
-              <motion.div
-                initial={{ opacity: 0, y: -8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.16, ease: 'easeOut' }}
-                className="border-t border-line bg-surface px-4 py-4 space-y-3 max-h-[80dvh] overflow-y-auto"
-              >
+              <>
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.14 }}
+                  onClick={closeMobileMenu}
+                  className="fixed inset-x-0 top-[56px] bottom-0 z-40 bg-black/60 backdrop-blur-xs lg:hidden"
+                />
+                <motion.div
+                  initial={{ opacity: 0, y: -8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.16, ease: 'easeOut' }}
+                  className="relative z-50 border-t border-line bg-surface px-4 py-4 space-y-3 max-h-[82dvh] overflow-y-auto shadow-2xl"
+                >
                 <Link
                   to="/profile"
                   onClick={closeMobileMenu}
@@ -340,7 +359,9 @@ export const Navbar = () => {
                     {mobileMoreLinks.map((link) => {
                       const Icon = link.icon;
                       const basePath = link.path.split('?')[0];
-                      const active = isActive(basePath) && (!link.path.includes('?') || location.search.includes('leaderboards'));
+                      const active = link.path.includes('?')
+                        ? isActive(basePath) && location.search.includes('leaderboards')
+                        : isActive(basePath) && !location.search.includes('leaderboards');
                       return (
                         <Link
                           key={link.path}
@@ -384,7 +405,8 @@ export const Navbar = () => {
                     <span>Sign out</span>
                   </button>
                 </div>
-              </motion.div>
+                </motion.div>
+              </>
             )}
           </AnimatePresence>
         </header>

@@ -13,9 +13,50 @@ const smartSearchFoods = asyncHandler(async (req, res) => {
   const rawQuery = vQuery.q || vQuery.search || vBody.query || vBody.q || '';
   const query = typeof rawQuery === 'string' ? rawQuery : '';
   const category = vQuery.category || vBody.category || 'ALL';
+  const cuisine = vQuery.cuisine || vBody.cuisine || 'ALL';
+  const macroFocus = vQuery.macroFocus || vBody.macroFocus || 'ALL';
   const limit = vQuery.limit || vBody.limit || 15;
-  const result = await nutritionService.smartSearchFoods(query, { category, limit });
+  const result = await nutritionService.smartSearchFoods(query, { category, cuisine, macroFocus, limit });
   return ApiResponse.success(res, result, 'Smart nutrition search completed');
+});
+
+const getFoodFilters = asyncHandler(async (_req, res) => {
+  const filters = await nutritionService.getFoodFilters();
+  return ApiResponse.success(res, filters, 'Food filters retrieved successfully');
+});
+
+const getNutritionManager = asyncHandler(async (req, res) => {
+  const data = await nutritionService.getNutritionManager(req.user._id);
+  return ApiResponse.success(res, data, 'Nutrition manager library retrieved');
+});
+
+const saveCustomFood = asyncHandler(async (req, res) => {
+  const data = await nutritionService.saveCustomFood(req.user._id, req.validated?.body || req.body);
+  return ApiResponse.created(res, data, 'Custom food saved to your library');
+});
+
+const deleteCustomFood = asyncHandler(async (req, res) => {
+  const { itemId } = req.validated?.params || req.params;
+  const data = await nutritionService.deleteCustomFood(req.user._id, itemId);
+  return ApiResponse.success(res, data, 'Custom food removed from library');
+});
+
+const saveMealTemplate = asyncHandler(async (req, res) => {
+  const data = await nutritionService.saveMealTemplate(req.user._id, req.validated?.body || req.body);
+  return ApiResponse.created(res, data, 'Meal template saved');
+});
+
+const deleteMealTemplate = asyncHandler(async (req, res) => {
+  const { templateId } = req.validated?.params || req.params;
+  const data = await nutritionService.deleteMealTemplate(req.user._id, templateId);
+  return ApiResponse.success(res, data, 'Meal template removed');
+});
+
+const logMealTemplate = asyncHandler(async (req, res) => {
+  const { templateId } = req.validated?.params || req.params;
+  const { dateKey, phase } = req.validated?.body || req.body;
+  const daily = await nutritionService.logMealTemplate(req.user._id, templateId, { dateKey, phase });
+  return ApiResponse.success(res, { daily }, 'Saved meal logged successfully');
 });
 
 const listAdminFoods = asyncHandler(async (req, res) => {
@@ -98,6 +139,7 @@ const copyDayEntries = asyncHandler(async (req, res) => {
 
 module.exports = {
   listFoods,
+  getFoodFilters,
   smartSearchFoods,
   listAdminFoods,
   createFood,
@@ -112,4 +154,10 @@ module.exports = {
   clearDailyEntries,
   updateWater,
   updateTargets,
+  getNutritionManager,
+  saveCustomFood,
+  deleteCustomFood,
+  saveMealTemplate,
+  deleteMealTemplate,
+  logMealTemplate,
 };

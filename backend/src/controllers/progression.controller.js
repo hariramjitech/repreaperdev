@@ -70,6 +70,7 @@ const getMyProgression = asyncHandler(async (req, res) => {
       paragonLevel: paragonData.paragonLevel,
       paragonInfo: isBloodMaxed ? paragonData : null,
       badges: Array.isArray(profile.badges) ? profile.badges : [],
+      streakInfo: enriched.streakInfo || null,
       dailyBudget,
       maxXp: MAX_XP,
       maxBlood: MAX_BLOOD,

@@ -430,23 +430,23 @@ describe('Workout Edit and Delete Suite', () => {
   });
 
   test('XP Reversion calculations correctly downgrade level and rank when workout is deleted', () => {
-    // Starting athlete with 1,000 XP (Level 2 Iron Initiate)
-    const originalXp = 1000;
+    // Starting athlete with 2,000 XP (Level 5 D-Rank Striker)
+    const originalXp = 2000;
     const originalLevel = calculateLevelFromXp(originalXp);
     const originalRank = getRankForXp(originalXp);
-    assert.equal(originalLevel.level, 2);
-    assert.equal(originalRank.id, 'IRON_INITIATE');
+    assert.equal(originalLevel.level, 5);
+    assert.equal(originalRank.id, 'D_RANK');
 
-    // Workout awarded +20 XP (e.g. 8 XP session + bonuses)
-    const workoutAwardedXp = 20;
+    // Workout awarded +100 XP
+    const workoutAwardedXp = 100;
     const revertedXp = Math.max(0, originalXp - workoutAwardedXp);
-    assert.equal(revertedXp, 980);
+    assert.equal(revertedXp, 1900);
 
-    // Reverted level and rank should drop back to Level 1 Trainee
+    // Reverted level and rank should drop back to Level 4 E-Rank Trainee
     const revertedLevel = calculateLevelFromXp(revertedXp);
     const revertedRank = getRankForXp(revertedXp);
-    assert.equal(revertedLevel.level, 1);
-    assert.equal(revertedRank.id, 'TRAINEE');
+    assert.equal(revertedLevel.level, 4);
+    assert.equal(revertedRank.id, 'E_RANK');
   });
 
   test('Epley 1RM accurately computes benchmark values', () => {

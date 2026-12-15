@@ -203,7 +203,7 @@ export const AuthProvider = ({ children }) => {
             .split('_')
             .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
             .join(' ')
-        : 'Trainee'),
+        : 'E-Rank Trainee'),
     rankInfo: profile?.rankInfo || null,
     levelProgress: profile?.levelProgress || null,
     nextRankInfo: profile?.nextRankInfo || null,

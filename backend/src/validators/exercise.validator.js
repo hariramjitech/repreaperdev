@@ -104,6 +104,14 @@ const smartSearchExercisesSchema = z.object({
       q: z.string().trim().max(120).optional(),
       search: z.string().trim().max(120).optional(),
       limit: z.coerce.number().int().min(1).max(30).optional(),
+      primaryMuscle: z.string().trim().optional(),
+      equipmentRequired: z.enum(EquipmentTypes).optional(),
+      equipment: z.string().trim().optional(),
+      skillLevel: z.enum(SkillLevels).optional(),
+      movementPattern: z.enum(MovementPatterns).optional(),
+      exerciseType: z.enum(ExerciseTypes).optional(),
+      mechanics: z.enum(MechanicsTypes).optional(),
+      force: z.enum(ForceTypes).optional(),
     })
     .optional()
     .default({}),
@@ -112,6 +120,14 @@ const smartSearchExercisesSchema = z.object({
       query: z.string().trim().max(120).optional(),
       q: z.string().trim().max(120).optional(),
       limit: z.coerce.number().int().min(1).max(30).optional(),
+      primaryMuscle: z.string().trim().optional(),
+      equipmentRequired: z.enum(EquipmentTypes).optional(),
+      equipment: z.string().trim().optional(),
+      skillLevel: z.enum(SkillLevels).optional(),
+      movementPattern: z.enum(MovementPatterns).optional(),
+      exerciseType: z.enum(ExerciseTypes).optional(),
+      mechanics: z.enum(MechanicsTypes).optional(),
+      force: z.enum(ForceTypes).optional(),
     })
     .optional()
     .default({}),

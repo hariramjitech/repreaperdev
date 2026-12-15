@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Utensils, Plus, Trash2, Pencil, Target } from 'lucide-react';
+import { Utensils, Plus, Trash2, Pencil, Target, BookmarkPlus } from 'lucide-react';
 import { formatEntryMeasure } from '../utils/portionMeasure';
 
 const roundMacro = (val) => Math.round((Number(val) || 0) * 10) / 10;
@@ -17,6 +17,7 @@ export function MealPhaseList({
   onOpenPhaseModal,
   onEditFood,
   onRemoveFood,
+  onSavePhaseTemplate,
 }) {
   const hasAnyMeals = Object.values(meals).some((items) => items && items.length > 0);
 
@@ -119,15 +120,29 @@ export function MealPhaseList({
                       <span>{phaseFat}F</span>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => onOpenPhaseModal(phase.id)}
-                      disabled={isSaving}
-                      className="min-h-[36px] px-3 py-1.5 bg-surface-2 hover:bg-brand hover:text-white border border-line hover:border-transparent text-ink rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Add food</span>
-                    </button>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {entries.length > 0 && onSavePhaseTemplate && (
+                        <button
+                          type="button"
+                          onClick={() => onSavePhaseTemplate(phase, entries)}
+                          disabled={isSaving}
+                          title={`Save ${phase.name} as reusable meal template`}
+                          className="min-h-[36px] px-2.5 py-1.5 bg-surface-2 hover:bg-surface-3 border border-line text-ink-2 hover:text-ink rounded-lg text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+                        >
+                          <BookmarkPlus className="w-3.5 h-3.5 text-brand" />
+                          <span className="hidden sm:inline">Save meal</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onOpenPhaseModal(phase.id)}
+                        disabled={isSaving}
+                        className="min-h-[36px] px-3 py-1.5 bg-surface-2 hover:bg-brand hover:text-white border border-line hover:border-transparent text-ink rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add food</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
 

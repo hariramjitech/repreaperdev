@@ -283,8 +283,8 @@ describe('Audit Bugfix Regression Suite', () => {
           {
             createdAt: new Date(),
             sourceType: 'WORKOUT_COMPLETE',
-            xpDelta: 6,
-            bloodDelta: 4,
+            xpDelta: 400,
+            bloodDelta: 200,
             paragonDelta: 0,
             metadata: { intensityNumber: 1.0 },
           },
@@ -296,12 +296,12 @@ describe('Audit Bugfix Regression Suite', () => {
         userId: 'u-cap-1',
         sourceType: 'WORKOUT_EDIT_CORRECTION',
         sourceId: 'src-1',
-        xpDelta: 5,
+        xpDelta: 100,
         eventKey: 'evt_cap_crossover_1',
         metadata: { intensityNumber: 1.0 },
       });
 
-      // Same-day WORKOUT_COMPLETE (6 XP + 4 Blood = 10 total) exhausted the 10-point daily workout cap
+      // Same-day WORKOUT_COMPLETE (400 XP + 200 Blood = 600 total) exhausted the 600-point daily workout cap
       assert.equal(grant.xpGranted, 0);
       assert.equal(grant.bloodGranted, 0);
     } finally {

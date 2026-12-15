@@ -295,6 +295,13 @@ export const DashboardPage = () => {
   const liveRankInfo = progressionState?.rankInfo || rankInfo;
   const liveLevelProgress = progressionState?.levelProgress || levelProgress;
   const liveNextRankInfo = progressionState?.nextRankInfo || nextRankInfo;
+  const liveStreakInfo = progressionState?.streakInfo || profile?.streakInfo || {
+    currentStreak: profile?.currentStreak || 0,
+    longestStreak: profile?.longestStreak || 0,
+    streakFreezes: profile?.streakFreezes ?? 1,
+    maxStreakFreezes: 5,
+    streakBonusPercent: Math.min(50, (profile?.currentStreak || 0) * 5),
+  };
 
   const progressPercent = liveLevelProgress?.progressPercent || 0;
   const completedQuestsCount = quests.filter((q) => q.isCompleted || q.isClaimed).length;
@@ -379,6 +386,9 @@ export const DashboardPage = () => {
                   totalWorkouts: progressionState.totalWorkouts ?? profile?.totalWorkouts,
                   totalReps: progressionState.totalReps ?? profile?.totalReps,
                   totalVolumeKg: progressionState.totalVolumeKg ?? profile?.totalVolumeKg,
+                  currentStreak: liveStreakInfo.currentStreak,
+                  longestStreak: liveStreakInfo.longestStreak,
+                  streakFreezes: liveStreakInfo.streakFreezes,
                 }
               : profile
           }
@@ -516,6 +526,7 @@ export const DashboardPage = () => {
           onClaimRest={handleClaimRest}
           isXpMaxed={liveIsXpMaxed}
           dailyBudget={dailyBudget}
+          streakInfo={liveStreakInfo}
         />
 
         <RecentRecordsSection personalRecords={personalRecords} />

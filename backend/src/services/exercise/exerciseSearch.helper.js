@@ -62,7 +62,56 @@ const exerciseSearchSynonyms = {
   chinup: ['chin up', 'chin-up'],
   pushup: ['push up', 'push-up'],
   pushups: ['push up', 'push-up'],
+  'push-up': ['pushup', 'push up'],
+  'pull-up': ['pullup', 'pull up'],
+  'chin-up': ['chinup', 'chin up'],
+  db: ['dumbbell', 'dumbbells'],
+  bb: ['barbell'],
+  ez: ['ez-bar', 'ez bar', 'curl'],
+  fly: ['flye', 'crossover', 'pec deck'],
+  flye: ['fly', 'crossover'],
+  press: ['press', 'push'],
+  row: ['row', 'pull'],
+  curl: ['curl', 'bicep', 'biceps'],
+  pulldown: ['lat pulldown', 'pull down'],
+  pushdown: ['tricep pushdown', 'pressdown'],
+  hipthrust: ['hip thrust', 'glute bridge'],
 };
+
+function normalizeSearchText(str) {
+  return String(str || '')
+    .toLowerCase()
+    .replace(/[-_/]+/g, ' ')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function boundedLevenshtein(a, b, maxDist = 2) {
+  if (a === b) return 0;
+  const la = a.length;
+  const lb = b.length;
+  if (Math.abs(la - lb) > maxDist) return maxDist + 1;
+  if (la === 0) return lb;
+  if (lb === 0) return la;
+
+  let prev = new Array(lb + 1);
+  let curr = new Array(lb + 1);
+  for (let j = 0; j <= lb; j++) prev[j] = j;
+
+  for (let i = 1; i <= la; i++) {
+    curr[0] = i;
+    let rowMin = curr[0];
+    for (let j = 1; j <= lb; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+      if (curr[j] < rowMin) rowMin = curr[j];
+    }
+    if (rowMin > maxDist) return maxDist + 1;
+    [prev, curr] = [curr, prev];
+  }
+  return prev[lb];
+}
 
 const EQUIPMENT_CANONICAL_MAP = {
   DUMBBELL: 'DUMBBELLS',
@@ -212,7 +261,17 @@ function buildSearchTermConditions(search) {
   const searchTerms = nonStopTerms.length > 0 ? nonStopTerms : rawTerms.filter((t) => t.length > 0);
 
   return searchTerms.map((term) => {
-    const candidates = [term, ...(exerciseSearchSynonyms[term] || [])];
+    const spaceVariant = term.includes('-') ? term.replace(/-/g, ' ') : null;
+    const compactVariant = term.includes('-') ? term.replace(/-/g, '') : null;
+    const candidates = [
+      ...new Set([
+        term,
+        ...(spaceVariant ? [spaceVariant] : []),
+        ...(compactVariant ? [compactVariant] : []),
+        ...(exerciseSearchSynonyms[term] || []),
+        ...(compactVariant ? (exerciseSearchSynonyms[compactVariant] || []) : []),
+      ]),
+    ];
     return {
       $or: candidates.flatMap((candidate) =>
         SEARCHABLE_FIELDS.map((field) => ({
@@ -223,54 +282,148 @@ function buildSearchTermConditions(search) {
   });
 }
 
-function rankAndPaginateExercises(allMatches, { search, primaryMuscle, skip, take, page }) {
-  const qTerms = search
-    ? search.trim().toLowerCase().split(/[\s,+/&]+/).filter((t) => t.length > 0 && !STOP_WORDS.has(t))
-    : [];
+function scoreExerciseMatch(ex, { search = '', primaryMuscle = '' } = {}) {
+  const cleanSearch = String(search || '').trim();
+  const searchLower = cleanSearch.toLowerCase();
+  const searchNorm = normalizeSearchText(cleanSearch);
+  const rawTerms = searchLower ? searchLower.split(/[\s,+/&]+/).filter(Boolean) : [];
+  const cleanTerms = rawTerms.filter((t) => !STOP_WORDS.has(t));
+  const qTerms = cleanTerms.length > 0 ? cleanTerms : rawTerms;
   const pmTerm = primaryMuscle ? primaryMuscle.trim().toLowerCase() : '';
   const pmUpper = primaryMuscle ? primaryMuscle.trim().toUpperCase().replace(/[\s-]+/g, '_') : '';
   const pmRegion = pmUpper ? MUSCLE_REGION_PATTERNS[pmUpper] : null;
   const pmRegex = pmRegion ? new RegExp(pmRegion.regex, 'i') : null;
 
-  const scored = allMatches.map((ex) => {
-    let score = 0;
-    const codeLower = (ex.exerciseCode || '').toLowerCase();
-    const nameLower = (ex.canonicalName || '').toLowerCase();
-    const aliasesLower = (ex.aliases || []).map((a) => a.toLowerCase());
-    const primaryLower = (ex.primaryMuscle || '').toLowerCase();
-    const secondaryJoined = (ex.secondaryMuscles || []).join(' ').toLowerCase();
+  let score = 0;
+  const codeLower = (ex.exerciseCode || '').toLowerCase();
+  const nameLower = (ex.canonicalName || ex.name || '').toLowerCase();
+  const nameNorm = normalizeSearchText(nameLower);
+  const nameWords = nameNorm ? nameNorm.split(' ') : [];
+  const aliasesLower = (ex.aliases || []).map((a) => String(a || '').toLowerCase());
+  const aliasesNorm = aliasesLower.map(normalizeSearchText);
+  const primaryLower = (ex.primaryMuscle || '').toLowerCase();
+  const secondaryJoined = (ex.secondaryMuscles || []).join(' ').toLowerCase();
+  const equipLower = (ex.equipmentRequired || ex.equipment || '').toLowerCase();
+  const patternLower = (ex.movementPattern || '').toLowerCase();
 
-    if (search && codeLower) {
-      const searchLower = search.trim().toLowerCase();
-      if (codeLower === searchLower) score += 250;
-      else if (codeLower.startsWith(searchLower)) score += 150;
-      else if (codeLower.includes(searchLower)) score += 90;
+  if (searchLower && codeLower) {
+    if (codeLower === searchLower) score += 500;
+    else if (codeLower.startsWith(searchLower)) score += 280;
+    else if (codeLower.includes(searchLower)) score += 140;
+  }
+
+  if (pmRegex) {
+    if (pmRegex.test(ex.primaryMuscle || '')) score += 180;
+    else if (pmRegex.test(secondaryJoined)) score += 30;
+    else if (pmRegion.patterns.includes(ex.movementPattern)) score += 10;
+  } else if (pmTerm && primaryLower.includes(pmTerm)) {
+    score += 180;
+  }
+
+  if (searchNorm) {
+    if (nameNorm === searchNorm) {
+      score += 400;
+    } else if (nameNorm.startsWith(searchNorm)) {
+      score += 240;
+    } else if (new RegExp(`\\b${escapeRegex(searchNorm)}\\b`, 'i').test(nameNorm)) {
+      score += 180;
+    } else if (nameNorm.includes(searchNorm)) {
+      score += 130;
     }
 
-    if (pmRegex) {
-      if (pmRegex.test(ex.primaryMuscle || '')) score += 100;
-      else if (pmRegex.test(secondaryJoined)) score += 35;
-      else if (pmRegion.patterns.includes(ex.movementPattern)) score += 10;
-    } else if (pmTerm && primaryLower.includes(pmTerm)) {
-      score += 100;
+    if (aliasesNorm.some((a) => a === searchNorm)) {
+      score += 220;
+    } else if (aliasesNorm.some((a) => a.includes(searchNorm))) {
+      score += 110;
+    }
+  }
+
+  let matchedInName = 0;
+  for (const term of qTerms) {
+    const normTerm = normalizeSearchText(term);
+    const compactTerm = term.replace(/-/g, '');
+    const candidates = [
+      ...new Set([
+        term,
+        ...(normTerm && normTerm !== term ? [normTerm] : []),
+        ...(compactTerm && compactTerm !== term ? [compactTerm] : []),
+        ...(exerciseSearchSynonyms[term] || []),
+        ...(compactTerm ? (exerciseSearchSynonyms[compactTerm] || []) : []),
+      ]),
+    ];
+
+    let termBest = 0;
+    for (const cand of candidates) {
+      const candNorm = normalizeSearchText(cand);
+      if (!candNorm) continue;
+      const isDirect = cand === term || candNorm === normTerm;
+      const wordRegex = new RegExp(`\\b${escapeRegex(candNorm)}\\b`, 'i');
+
+      if (wordRegex.test(nameNorm)) {
+        termBest = Math.max(termBest, isDirect ? 75 : 42);
+      } else if (nameNorm.includes(candNorm) || nameLower.includes(cand)) {
+        termBest = Math.max(termBest, isDirect ? 50 : 28);
+      }
+
+      if (aliasesNorm.some((a) => wordRegex.test(a))) {
+        termBest = Math.max(termBest, isDirect ? 55 : 32);
+      } else if (aliasesLower.some((a) => a.includes(cand)) || aliasesNorm.some((a) => a.includes(candNorm))) {
+        termBest = Math.max(termBest, isDirect ? 38 : 22);
+      }
+
+      if (primaryLower.includes(cand) || normalizeSearchText(primaryLower).includes(candNorm)) {
+        termBest = Math.max(termBest, isDirect ? 35 : 22);
+      }
+      if (equipLower.includes(cand) || patternLower.includes(cand)) {
+        termBest = Math.max(termBest, 20);
+      }
+      if (secondaryJoined.includes(cand)) {
+        termBest = Math.max(termBest, 12);
+      }
     }
 
-    for (const term of qTerms) {
-      const candidates = [term, ...(exerciseSearchSynonyms[term] || [])];
-      if (candidates.some((c) => nameLower.includes(c))) score += 50;
-      if (candidates.some((c) => aliasesLower.some((a) => a.includes(c)))) score += 40;
-      if (candidates.some((c) => primaryLower.includes(c))) score += 35;
+    // Typo tolerance against canonical name words when direct match missed
+    if (termBest === 0 && normTerm.length >= 4) {
+      const maxDist = normTerm.length >= 7 ? 2 : 1;
+      for (const word of nameWords) {
+        if (word.length < 3) continue;
+        const dist = boundedLevenshtein(normTerm, word, maxDist);
+        if (dist <= maxDist) {
+          termBest = Math.max(termBest, dist === 1 ? 34 : 20);
+        }
+      }
     }
 
-    if (ex.skillLevel === 'BEGINNER') score += 15;
-    else if (ex.skillLevel === 'INTERMEDIATE') score += 5;
-
-    if (!search || !/^\d/.test(search.trim())) {
-      if (/^(\d|1\.5|45-degree|pause|tempo)/i.test(nameLower)) score -= 20;
+    if (termBest > 0) {
+      score += termBest;
+      if (termBest >= 42) matchedInName += 1;
     }
+  }
 
-    return { ex, score };
-  });
+  if (qTerms.length > 1 && matchedInName === qTerms.length) {
+    score += 120;
+  }
+
+  if (ex.skillLevel === 'BEGINNER') score += 15;
+  else if (ex.skillLevel === 'INTERMEDIATE') score += 5;
+
+  if (!cleanSearch || !/^\d/.test(cleanSearch)) {
+    if (/^(\d|1\.5|45-degree|pause|tempo|band[- ]resisted|chains)/i.test(nameLower)) score -= 20;
+  }
+
+  // Slight preference for concise, standard movement names over overly verbose variants when search is active
+  if (cleanSearch && score > 0 && nameLower.length > 35) {
+    score -= Math.min(12, Math.floor((nameLower.length - 35) / 5));
+  }
+
+  return score;
+}
+
+function rankAndPaginateExercises(allMatches, { search, primaryMuscle, skip, take, page }) {
+  const hasSearch = Boolean(search && String(search).trim());
+  const scored = allMatches
+    .map((ex) => ({ ex, score: scoreExerciseMatch(ex, { search, primaryMuscle }) }))
+    .filter((item) => !hasSearch || item.score > 0);
 
   scored.sort((a, b) => b.score - a.score || (a.ex.canonicalName || '').localeCompare(b.ex.canonicalName || ''));
   const total = scored.length;
@@ -299,6 +452,9 @@ module.exports = {
   escapeRegex,
   normalizeEquipment,
   normalizeMuscleGroup,
+  normalizeSearchText,
+  boundedLevenshtein,
+  scoreExerciseMatch,
   formatExercise,
   buildSearchTermConditions,
   rankAndPaginateExercises,
