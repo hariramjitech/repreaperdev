@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 
 const REST_TIMER_STORAGE_KEY = 'repreaper_rest_timer_v1';
 const REST_DEFAULT_STORAGE_KEY = 'repreaper_rest_default_s';
+const REST_SESSION_PREFIX = 'repreaper_rest_session_v1:';
 
 function readPreferredRestSeconds() {
   if (typeof window === 'undefined' || !window.localStorage) return 90;
@@ -20,6 +21,47 @@ function writePreferredRestSeconds(sec) {
   } catch {
     // Ignore storage quota/privacy errors
   }
+}
+
+function getSessionRestKey(sessionKey) {
+  return `${REST_SESSION_PREFIX}${sessionKey || 'active-session'}`;
+}
+
+function readSessionRestStats(sessionKey) {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return { accumulatedSeconds: 0, activeStartMs: null };
+  }
+  try {
+    const raw = window.localStorage.getItem(getSessionRestKey(sessionKey));
+    if (!raw) return { accumulatedSeconds: 0, activeStartMs: null };
+    const parsed = JSON.parse(raw);
+    return {
+      accumulatedSeconds: Math.max(0, Number(parsed?.accumulatedSeconds) || 0),
+      activeStartMs: Number.isFinite(Number(parsed?.activeStartMs)) ? Number(parsed.activeStartMs) : null,
+    };
+  } catch {
+    return { accumulatedSeconds: 0, activeStartMs: null };
+  }
+}
+
+function writeSessionRestStats(sessionKey, stats) {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    const key = getSessionRestKey(sessionKey);
+    if (!stats) {
+      window.localStorage.removeItem(key);
+    } else {
+      window.localStorage.setItem(key, JSON.stringify(stats));
+    }
+  } catch {
+    // Ignore storage quota/privacy errors
+  }
+}
+
+function computeLiveRestSeconds(accumulatedSeconds, activeStartMs, nowMs = Date.now()) {
+  const base = Math.max(0, Math.floor(Number(accumulatedSeconds) || 0));
+  if (!activeStartMs || !Number.isFinite(activeStartMs)) return base;
+  return base + Math.max(0, Math.floor((nowMs - activeStartMs) / 1000));
 }
 
 function readPersistedTimer() {
@@ -75,18 +117,54 @@ function writePersistedTimer(payload) {
   }
 }
 
-export function useRestTimer() {
+export function useRestTimer(sessionKey = 'active-session') {
   const [initial] = useState(() => readPersistedTimer());
-
   const [restRemaining, setRestRemaining] = useState(() => initial?.restRemaining ?? 0);
   const [totalRest, setTotalRest] = useState(() => initial?.totalRest ?? 0);
   const [isRestActive, setIsRestActive] = useState(() => initial?.isRestActive ?? false);
   const [isPaused, setIsPaused] = useState(() => initial?.isPaused ?? false);
+  const [totalRestSeconds, setTotalRestSeconds] = useState(() => {
+    const initialStats = readSessionRestStats(sessionKey);
+    return computeLiveRestSeconds(initialStats.accumulatedSeconds, initialStats.activeStartMs);
+  });
 
   const audioContextRef = useRef(null);
   const restRemainingRef = useRef(initial?.restRemaining ?? 0);
   const totalRestRef = useRef(initial?.totalRest ?? 0);
   const endTimeMsRef = useRef(initial?.endTimeMs ?? null);
+
+  const commitActiveRestSegment = useCallback(
+    (nowMs = Date.now()) => {
+      const current = readSessionRestStats(sessionKey);
+      const nextAccumulated = current.activeStartMs
+        ? current.accumulatedSeconds + Math.max(0, Math.round((nowMs - current.activeStartMs) / 1000))
+        : current.accumulatedSeconds;
+      writeSessionRestStats(sessionKey, {
+        accumulatedSeconds: nextAccumulated,
+        activeStartMs: null,
+      });
+      setTotalRestSeconds(nextAccumulated);
+    },
+    [sessionKey]
+  );
+
+  const beginActiveRestSegment = useCallback(
+    (nowMs = Date.now()) => {
+      const current = readSessionRestStats(sessionKey);
+      const nextStart = current.activeStartMs || nowMs;
+      writeSessionRestStats(sessionKey, {
+        accumulatedSeconds: current.accumulatedSeconds,
+        activeStartMs: nextStart,
+      });
+      setTotalRestSeconds(computeLiveRestSeconds(current.accumulatedSeconds, nextStart, nowMs));
+    },
+    [sessionKey]
+  );
+
+  const clearSessionRestTotal = useCallback(() => {
+    writeSessionRestStats(sessionKey, null);
+    setTotalRestSeconds(0);
+  }, [sessionKey]);
 
   const getAudioContext = useCallback(() => {
     if (typeof window === 'undefined') return null;
@@ -150,8 +228,11 @@ export function useRestTimer() {
     if (seconds !== undefined && seconds !== null && Number.isFinite(Number(seconds)) && Number(seconds) >= 15) {
       writePreferredRestSeconds(sec);
     }
+    const nowMs = Date.now();
+    commitActiveRestSegment(nowMs);
+    beginActiveRestSegment(nowMs);
     getAudioContext();
-    const endTimeMs = Date.now() + sec * 1000;
+    const endTimeMs = nowMs + sec * 1000;
     endTimeMsRef.current = endTimeMs;
     restRemainingRef.current = sec;
     totalRestRef.current = sec;
@@ -165,12 +246,14 @@ export function useRestTimer() {
       isPaused: false,
       pausedRemaining: null,
     });
-  }, [getAudioContext]);
+  }, [beginActiveRestSegment, commitActiveRestSegment, getAudioContext]);
 
   const pauseRest = useCallback(() => {
+    const nowMs = Date.now();
     const remaining = endTimeMsRef.current
-      ? Math.max(0, Math.ceil((endTimeMsRef.current - Date.now()) / 1000))
+      ? Math.max(0, Math.ceil((endTimeMsRef.current - nowMs) / 1000))
       : restRemainingRef.current;
+    commitActiveRestSegment(nowMs);
     endTimeMsRef.current = null;
     restRemainingRef.current = remaining;
     setRestRemaining(remaining);
@@ -181,12 +264,14 @@ export function useRestTimer() {
       isPaused: true,
       pausedRemaining: remaining,
     });
-  }, []);
+  }, [commitActiveRestSegment]);
 
   const resumeRest = useCallback(() => {
+    const nowMs = Date.now();
     const remaining = Math.max(1, restRemainingRef.current);
-    const endTimeMs = Date.now() + remaining * 1000;
+    const endTimeMs = nowMs + remaining * 1000;
     endTimeMsRef.current = endTimeMs;
+    beginActiveRestSegment(nowMs);
     setIsPaused(false);
     setIsRestActive(true);
     writePersistedTimer({
@@ -195,9 +280,10 @@ export function useRestTimer() {
       isPaused: false,
       pausedRemaining: null,
     });
-  }, []);
+  }, [beginActiveRestSegment]);
 
   const skipRest = useCallback(() => {
+    commitActiveRestSegment(Date.now());
     endTimeMsRef.current = null;
     restRemainingRef.current = 0;
     totalRestRef.current = 0;
@@ -206,7 +292,7 @@ export function useRestTimer() {
     setTotalRest(0);
     setIsPaused(false);
     writePersistedTimer(null);
-  }, []);
+  }, [commitActiveRestSegment]);
 
   const addRest = useCallback((seconds = 30) => {
     const delta = Number(seconds) || 0;
@@ -224,8 +310,10 @@ export function useRestTimer() {
       restRemainingRef.current = nextRemaining;
       setRestRemaining(nextRemaining);
       if (!isRestActive) {
-        const endTimeMs = Date.now() + nextRemaining * 1000;
+        const nowMs = Date.now();
+        const endTimeMs = nowMs + nextRemaining * 1000;
         endTimeMsRef.current = endTimeMs;
+        beginActiveRestSegment(nowMs);
         setIsRestActive(true);
         setIsPaused(false);
         writePersistedTimer({
@@ -264,20 +352,30 @@ export function useRestTimer() {
       isPaused: false,
       pausedRemaining: null,
     });
-  }, [isRestActive, isPaused, skipRest]);
+  }, [beginActiveRestSegment, isRestActive, isPaused, skipRest]);
 
   useEffect(() => {
     if (!isRestActive || isPaused) return;
+    const nowMs = Date.now();
     if (!endTimeMsRef.current) {
-      endTimeMsRef.current = Date.now() + restRemainingRef.current * 1000;
+      endTimeMsRef.current = nowMs + restRemainingRef.current * 1000;
+    }
+    const existingStats = readSessionRestStats(sessionKey);
+    if (!existingStats.activeStartMs) {
+      writeSessionRestStats(sessionKey, {
+        accumulatedSeconds: existingStats.accumulatedSeconds,
+        activeStartMs: nowMs,
+      });
     }
 
     const tick = () => {
+      const now = Date.now();
       const endMs = endTimeMsRef.current;
-      const next = endMs ? Math.max(0, Math.ceil((endMs - Date.now()) / 1000)) : 0;
+      const next = endMs ? Math.max(0, Math.ceil((endMs - now) / 1000)) : 0;
       restRemainingRef.current = next;
       setRestRemaining(next);
       if (next <= 0) {
+        commitActiveRestSegment(endMs && endMs <= now ? endMs : now);
         endTimeMsRef.current = null;
         writePersistedTimer(null);
         setIsRestActive(false);
@@ -285,6 +383,10 @@ export function useRestTimer() {
         triggerHaptic();
         return true;
       }
+      const stats = readSessionRestStats(sessionKey);
+      setTotalRestSeconds(
+        computeLiveRestSeconds(stats.accumulatedSeconds, stats.activeStartMs, now)
+      );
       return false;
     };
 
@@ -307,7 +409,14 @@ export function useRestTimer() {
         document.removeEventListener('visibilitychange', onVisibilityChange);
       }
     };
-  }, [isRestActive, isPaused, playRestCompleteTone, triggerHaptic]);
+  }, [
+    sessionKey,
+    commitActiveRestSegment,
+    isRestActive,
+    isPaused,
+    playRestCompleteTone,
+    triggerHaptic,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -321,6 +430,7 @@ export function useRestTimer() {
   return {
     restRemaining,
     totalRest,
+    totalRestSeconds,
     isRestActive,
     isPaused,
     startRest,
@@ -328,5 +438,6 @@ export function useRestTimer() {
     resumeRest,
     skipRest,
     addRest,
+    clearSessionRestTotal,
   };
 }

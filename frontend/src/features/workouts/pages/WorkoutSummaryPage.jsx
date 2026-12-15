@@ -16,6 +16,7 @@ import {
 import { getExerciseMetadata } from '../../../utils/exerciseFormatters';
 import { getLevelProgressInfo, formatRankLabel } from '../../../constants/progression';
 import { getWorkoutRewardDisplay } from '../utils/workoutCalculations';
+import { formatHumanDuration, formatTimeRange } from '../utils/workoutTimeDisplay';
 import WorkoutFeedbackCard from '../components/WorkoutFeedbackCard';
 import WarriorBadgesSection from '../components/WarriorBadgesSection';
 import EditWorkoutModal from '../components/EditWorkoutModal';
@@ -530,11 +531,22 @@ export const WorkoutSummaryPage = () => {
             {(workout.sessionMeta?.startedAtLocal || workout.startedAt) && (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface-2 border border-line font-mono">
                 <Clock className="w-3 h-3 text-muted" />
-                {workout.sessionMeta?.startedAtLocal?.localTime || new Date(workout.startedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                {workout.sessionMeta?.endedAtLocal?.localTime ? ` – ${workout.sessionMeta.endedAtLocal.localTime}` : ''}
+                {formatTimeRange(workout.startedAt, workout.endedAt || workout.completedAt, {
+                  startLocal: workout.sessionMeta?.startedAtLocal?.localTime,
+                  endLocal: workout.sessionMeta?.endedAtLocal?.localTime,
+                })}
                 {workout.timezone && workout.timezone !== 'UTC' ? ` (${workout.timezone})` : ''}
               </span>
             )}
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface-2 border border-line font-mono tabular-nums">
+              Active {formatHumanDuration(workout.durationSeconds || 0)}
+            </span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface-2 border border-line font-mono tabular-nums">
+              Paused {formatHumanDuration(workout.totalPausedSeconds ?? workout.sessionMeta?.totalPausedSeconds ?? 0)}
+            </span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface-2 border border-line font-mono tabular-nums">
+              Rest taken {formatHumanDuration(workout.totalRestSeconds ?? workout.sessionMeta?.totalRestSeconds ?? 0)}
+            </span>
             {(workout.musclesWorked || completion.musclesWorked || []).slice(0, 6).map((m) => (
               <span key={m} className="px-2 py-1 rounded-md bg-[var(--accent-soft)] border border-[var(--accent-border)] text-brand-ink font-medium">
                 {m}

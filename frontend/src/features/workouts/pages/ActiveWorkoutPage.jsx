@@ -22,7 +22,11 @@ import { useToast } from '../../../hooks/useToast';
 import { formatVolume } from '../../../utils/formatters';
 import { calculateSessionXpEstimate } from '../../../constants/progression';
 import { computeWorkoutTotals, getWorkoutRewardDisplay } from '../utils/workoutCalculations';
-import { formatClockTime, formatTimerDuration } from '../utils/workoutTimeDisplay';
+import {
+  formatClockTime,
+  formatTimerDuration,
+  computeLivePausedSeconds,
+} from '../utils/workoutTimeDisplay';
 import { useActiveWorkout, getWorkoutSetPayload } from '../hooks/useActiveWorkout';
 import { useRestTimer } from '../hooks/useRestTimer';
 import ExerciseCard from '../components/ExerciseCard';
@@ -42,7 +46,7 @@ export const ActiveWorkoutPage = () => {
   const preferredUnits = profile?.preferredUnits || 'METRIC_KG';
   const toast = useToast();
   const { state, actions } = useActiveWorkout(workoutId);
-  const restTimer = useRestTimer();
+  const restTimer = useRestTimer(workoutId);
 
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [isPlatesOpen, setIsPlatesOpen] = useState(false);
@@ -55,14 +59,27 @@ export const ActiveWorkoutPage = () => {
   const [currentTimeMs, setCurrentTimeMs] = useState(() => Date.now());
 
   useEffect(() => {
+    const intervalMs = state.isPaused ? 1000 : 10000;
     const id = setInterval(() => {
       setCurrentTimeMs(Date.now());
-    }, 10000);
+    }, intervalMs);
     return () => clearInterval(id);
-  }, []);
+  }, [state.isPaused]);
 
   const startedAtLabel = useMemo(() => formatClockTime(state.startedAt), [state.startedAt]);
   const currentTimeLabel = useMemo(() => formatClockTime(currentTimeMs), [currentTimeMs]);
+  const livePausedSeconds = useMemo(
+    () =>
+      computeLivePausedSeconds(
+        {
+          totalPausedSeconds: state.totalPausedSeconds,
+          isPaused: state.isPaused,
+          pausedAt: state.pausedAt,
+        },
+        currentTimeMs
+      ),
+    [state.totalPausedSeconds, state.isPaused, state.pausedAt, currentTimeMs]
+  );
 
   // Calculate live total working volume (respecting unilateral 2-side multiplier & excluding warmup), working sets, and working reps
   const {
@@ -112,6 +129,7 @@ export const ActiveWorkoutPage = () => {
         ...(state.workoutIntensity > 1.0 ? { intensityNumber: state.workoutIntensity } : {}),
         notes: state.workoutNotes,
         durationSeconds: state.elapsedSeconds,
+        totalRestSeconds: restTimer.totalRestSeconds,
         sets: getWorkoutSetPayload(state.exercises),
       });
 
@@ -121,6 +139,7 @@ export const ActiveWorkoutPage = () => {
       }
 
       actions.clearSessionBackup();
+      restTimer.clearSessionRestTotal();
       queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview() });
       queryClient.invalidateQueries({ queryKey: queryKeys.workouts.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.routines.all });
@@ -166,6 +185,7 @@ export const ActiveWorkoutPage = () => {
         await workoutService.discard(state.workoutId);
       }
       actions.clearSessionBackup();
+      restTimer.clearSessionRestTotal();
       setIsDiscardConfirmOpen(false);
       navigate('/workouts');
     } catch (err) {
@@ -387,6 +407,27 @@ export const ActiveWorkoutPage = () => {
               </span>
             </div>
           </div>
+        </div>
+
+        {/* Session Timing Breakdown */}
+        <div className="bg-surface border border-line rounded-xl px-3.5 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs tabular-nums">
+          <span className="inline-flex items-center gap-1.5 text-ink-2">
+            <Clock className="w-3.5 h-3.5 text-muted shrink-0" />
+            <span className="font-medium">
+              {startedAtLabel && currentTimeLabel
+                ? `${startedAtLabel} – ${currentTimeLabel}`
+                : startedAtLabel || currentTimeLabel || 'Live'}
+            </span>
+          </span>
+          <span className="text-muted">
+            Active <strong className="text-ink font-semibold">{formatTimer(state.elapsedSeconds)}</strong>
+          </span>
+          <span className="text-muted">
+            Paused <strong className={`font-semibold ${state.isPaused ? 'text-[var(--warn-ink)]' : 'text-ink'}`}>{formatTimer(livePausedSeconds)}</strong>
+          </span>
+          <span className="text-muted">
+            Rest taken <strong className={`font-semibold ${restTimer.isRestActive ? 'text-brand-ink' : 'text-ink'}`}>{formatTimer(restTimer.totalRestSeconds)}</strong>
+          </span>
         </div>
 
         {(totalExercises > 0 || musclesWorked.length > 0 || equipmentUsed.length > 0 || warmupSetsCount > 0) && (
