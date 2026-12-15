@@ -41,7 +41,7 @@ const { GuardianConsentModel } = require('../../src/models/guardianConsent.model
 const { SafetyReportModel, UserBlockModel } = require('../../src/models/safetyReport.model');
 const { ExerciseModel } = require('../../src/models/exercise.model');
 const { AuditLogModel } = require('../../src/models/auditLog.model');
-const { clerkClient } = require('../../src/middleware/auth.middleware');
+const { clerkClient, adminClerkClient } = require('../../src/middleware/auth.middleware');
 const { MAX_XP, MAX_BLOOD } = require('../../src/constants/ranks.constants');
 const cache = require('../../src/utils/cache');
 
@@ -156,6 +156,8 @@ test('Deep Functional & Edge-Case Verification Suite', async (t) => {
     const origAuditCreate = AuditLogModel.create;
     const origCreateInvite = clerkClient.invitations.createInvitation;
     const origRevokeInvite = clerkClient.invitations.revokeInvitation;
+    const origAdminCreateInvite = adminClerkClient?.invitations?.createInvitation;
+    const origAdminRevokeInvite = adminClerkClient?.invitations?.revokeInvitation;
 
     try {
       // Self-suspension blocked
@@ -189,10 +191,16 @@ test('Deep Functional & Edge-Case Verification Suite', async (t) => {
       // Clerk invitation is revoked if UserModel.create fails
       let revokedId = null;
       UserModel.findOne = async () => null;
-      clerkClient.invitations.createInvitation = async () => ({ id: 'inv_rollback_1' });
-      clerkClient.invitations.revokeInvitation = async (id) => {
+      const mockCreateInvite = async () => ({ id: 'inv_rollback_1' });
+      const mockRevokeInvite = async (id) => {
         revokedId = id;
       };
+      clerkClient.invitations.createInvitation = mockCreateInvite;
+      clerkClient.invitations.revokeInvitation = mockRevokeInvite;
+      if (adminClerkClient?.invitations) {
+        adminClerkClient.invitations.createInvitation = mockCreateInvite;
+        adminClerkClient.invitations.revokeInvitation = mockRevokeInvite;
+      }
       UserModel.create = async () => {
         throw new Error('Mongo duplicate/validation error');
       };
@@ -209,6 +217,10 @@ test('Deep Functional & Edge-Case Verification Suite', async (t) => {
       AuditLogModel.create = origAuditCreate;
       clerkClient.invitations.createInvitation = origCreateInvite;
       clerkClient.invitations.revokeInvitation = origRevokeInvite;
+      if (adminClerkClient?.invitations) {
+        adminClerkClient.invitations.createInvitation = origAdminCreateInvite;
+        adminClerkClient.invitations.revokeInvitation = origAdminRevokeInvite;
+      }
     }
   });
 
