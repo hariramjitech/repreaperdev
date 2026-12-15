@@ -40,6 +40,22 @@ if (process.env.VERCEL_URL) {
 const devOriginPattern = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 const vercelPreviewPattern = /^https:\/\/[a-z0-9-]+\.vercel\.app$/i;
 
+function warnOnProductionPreviewCors(envConfig = config, log = logger) {
+  if (envConfig.NODE_ENV === 'production' && envConfig.ALLOW_VERCEL_PREVIEW_ORIGINS) {
+    log.warn(
+      {
+        nodeEnv: envConfig.NODE_ENV,
+        allowVercelPreviewOrigins: true,
+      },
+      '[Security Warning] ALLOW_VERCEL_PREVIEW_ORIGINS is true in production; wildcard *.vercel.app preview origins are allowed by CORS.'
+    );
+    return true;
+  }
+  return false;
+}
+
+warnOnProductionPreviewCors();
+
 app.use(
   cors({
     origin: (origin, callback) => {
@@ -144,5 +160,7 @@ app.use(config.API_PREFIX, routes);
 // 404 & Global Error Handling
 app.use(notFoundHandler);
 app.use(errorHandler);
+
+app.warnOnProductionPreviewCors = warnOnProductionPreviewCors;
 
 module.exports = app;
