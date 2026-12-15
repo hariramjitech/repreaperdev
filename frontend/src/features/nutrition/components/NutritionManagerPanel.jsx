@@ -205,6 +205,7 @@ export function NutritionManagerPanel({
             <input
               type="number"
               min="0"
+              step="any"
               placeholder={`Kcal (auto: ${computedCalories})`}
               value={foodForm.calories}
               onChange={(e) => setFoodForm({ ...foodForm, calories: e.target.value })}
@@ -215,7 +216,7 @@ export function NutritionManagerPanel({
             <input
               type="number"
               min="0"
-              step="0.5"
+              step="any"
               placeholder="Protein (g)"
               value={foodForm.protein}
               onChange={(e) => setFoodForm({ ...foodForm, protein: e.target.value })}
@@ -224,7 +225,7 @@ export function NutritionManagerPanel({
             <input
               type="number"
               min="0"
-              step="0.5"
+              step="any"
               placeholder="Carbs (g)"
               value={foodForm.carbs}
               onChange={(e) => setFoodForm({ ...foodForm, carbs: e.target.value })}
@@ -233,7 +234,7 @@ export function NutritionManagerPanel({
             <input
               type="number"
               min="0"
-              step="0.5"
+              step="any"
               placeholder="Fat (g)"
               value={foodForm.fat}
               onChange={(e) => setFoodForm({ ...foodForm, fat: e.target.value })}

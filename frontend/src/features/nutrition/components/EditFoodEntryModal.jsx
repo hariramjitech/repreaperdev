@@ -258,6 +258,7 @@ export function EditFoodEntryModal({
                     type="number"
                     min="0"
                     max="20000"
+                    step="any"
                     value={customCalories}
                     onChange={(e) => setCustomCalories(e.target.value)}
                     className="w-full min-h-[40px] bg-input border border-line-strong rounded-[10px] px-3 text-xs sm:text-sm text-ink focus:outline-none focus:border-brand"
@@ -272,7 +273,7 @@ export function EditFoodEntryModal({
                     type="number"
                     min="0"
                     max="2000"
-                    step="0.5"
+                    step="any"
                     value={customProtein}
                     onChange={(e) => setCustomProtein(e.target.value)}
                     className="w-full min-h-[40px] bg-input border border-line-strong rounded-[10px] px-3 text-xs sm:text-sm text-ink focus:outline-none focus:border-brand"
@@ -284,7 +285,7 @@ export function EditFoodEntryModal({
                     type="number"
                     min="0"
                     max="2000"
-                    step="0.5"
+                    step="any"
                     value={customCarbs}
                     onChange={(e) => setCustomCarbs(e.target.value)}
                     className="w-full min-h-[40px] bg-input border border-line-strong rounded-[10px] px-3 text-xs sm:text-sm text-ink focus:outline-none focus:border-brand"
@@ -296,7 +297,7 @@ export function EditFoodEntryModal({
                     type="number"
                     min="0"
                     max="2000"
-                    step="0.5"
+                    step="any"
                     value={customFat}
                     onChange={(e) => setCustomFat(e.target.value)}
                     className="w-full min-h-[40px] bg-input border border-line-strong rounded-[10px] px-3 text-xs sm:text-sm text-ink focus:outline-none focus:border-brand"

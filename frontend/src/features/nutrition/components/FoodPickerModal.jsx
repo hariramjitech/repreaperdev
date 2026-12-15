@@ -419,6 +419,7 @@ export function FoodPickerModal({
                     type="number"
                     min="0"
                     max="20000"
+                    step="any"
                     placeholder="Auto from macros"
                     value={customFood.calories}
                     onChange={(e) => onCustomFoodChange({ ...customFood, calories: e.target.value })}
@@ -434,7 +435,7 @@ export function FoodPickerModal({
                     type="number"
                     min="0"
                     max="2000"
-                    step="0.5"
+                    step="any"
                     placeholder="0"
                     value={customFood.protein}
                     onChange={(e) => onCustomFoodChange({ ...customFood, protein: e.target.value })}
@@ -448,7 +449,7 @@ export function FoodPickerModal({
                     type="number"
                     min="0"
                     max="2000"
-                    step="0.5"
+                    step="any"
                     placeholder="0"
                     value={customFood.carbs}
                     onChange={(e) => onCustomFoodChange({ ...customFood, carbs: e.target.value })}
@@ -462,7 +463,7 @@ export function FoodPickerModal({
                     type="number"
                     min="0"
                     max="2000"
-                    step="0.5"
+                    step="any"
                     placeholder="0"
                     value={customFood.fat}
                     onChange={(e) => onCustomFoodChange({ ...customFood, fat: e.target.value })}

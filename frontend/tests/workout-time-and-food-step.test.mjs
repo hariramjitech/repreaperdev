@@ -35,4 +35,6 @@ test('EditFoodEntryModal and FoodPickerModal allow arbitrary count and gram quan
 
   assert.match(editModalSource, /id="edit-measure-amount"[\s\S]*?min=\{activeUnit === 'GRAMS' \? '1' : '0\.01'\}[\s\S]*?step="any"/);
   assert.match(pickerModalSource, /id="food-measure-amount"[\s\S]*?min=\{measureUnit === 'GRAMS' \? '1' : '0\.01'\}[\s\S]*?step="any"/);
+  assert.equal(editModalSource.includes('step="0.5"'), false);
+  assert.equal(pickerModalSource.includes('step="0.5"'), false);
 });
