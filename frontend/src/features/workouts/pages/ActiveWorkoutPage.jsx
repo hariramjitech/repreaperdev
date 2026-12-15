@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Play,
@@ -11,6 +11,8 @@ import {
   AlertTriangle,
   ArrowLeft,
   BookmarkPlus,
+  Clock,
+  Timer,
 } from 'lucide-react';
 import { workoutService, exerciseService } from '../../../services/api';
 import { queryClient } from '../../../lib/queryClient';
@@ -20,6 +22,7 @@ import { useToast } from '../../../hooks/useToast';
 import { formatVolume } from '../../../utils/formatters';
 import { calculateSessionXpEstimate } from '../../../constants/progression';
 import { computeWorkoutTotals, getWorkoutRewardDisplay } from '../utils/workoutCalculations';
+import { formatClockTime, formatTimerDuration } from '../utils/workoutTimeDisplay';
 import { useActiveWorkout, getWorkoutSetPayload } from '../hooks/useActiveWorkout';
 import { useRestTimer } from '../hooks/useRestTimer';
 import ExerciseCard from '../components/ExerciseCard';
@@ -49,6 +52,17 @@ export const ActiveWorkoutPage = () => {
   const [isDiscardConfirmOpen, setIsDiscardConfirmOpen] = useState(false);
   const [isDiscarding, setIsDiscarding] = useState(false);
   const [isSaveRoutineOpen, setIsSaveRoutineOpen] = useState(false);
+  const [currentTimeMs, setCurrentTimeMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setCurrentTimeMs(Date.now());
+    }, 10000);
+    return () => clearInterval(id);
+  }, []);
+
+  const startedAtLabel = useMemo(() => formatClockTime(state.startedAt), [state.startedAt]);
+  const currentTimeLabel = useMemo(() => formatClockTime(currentTimeMs), [currentTimeMs]);
 
   // Calculate live total working volume (respecting unilateral 2-side multiplier & excluding warmup), working sets, and working reps
   const {
@@ -163,15 +177,7 @@ export const ActiveWorkoutPage = () => {
     }
   };
 
-  const formatTimer = (secs) => {
-    const hours = Math.floor(secs / 3600);
-    const mins = Math.floor((secs % 3600) / 60);
-    const remainder = secs % 60;
-    if (hours > 0) {
-      return `${hours}:${mins.toString().padStart(2, '0')}:${remainder.toString().padStart(2, '0')}`;
-    }
-    return `${mins.toString().padStart(2, '0')}:${remainder.toString().padStart(2, '0')}`;
-  };
+  const formatTimer = formatTimerDuration;
 
   if (!state.workoutLoaded) {
     return (
@@ -206,7 +212,7 @@ export const ActiveWorkoutPage = () => {
     <div className="min-h-screen bg-app text-ink pb-32">
       {/* Top App Bar */}
       <header className="sticky top-0 z-30 bg-surface/95 backdrop-blur-md border-b border-line px-4 py-3">
-        <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
+        <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -244,12 +250,22 @@ export const ActiveWorkoutPage = () => {
                   <Edit2 className="w-3.5 h-3.5 text-muted opacity-60 group-hover:opacity-100 transition-opacity shrink-0" />
                 </button>
               )}
-              <div className="flex items-center gap-2 mt-0.5 text-xs text-muted">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 text-xs text-muted">
                 <span className={state.saveStatus === 'error' ? 'text-brand-ink font-medium' : state.saveStatus === 'saving' ? 'text-[var(--warn-ink)]' : 'text-muted'}>
                   {state.saveStatus === 'saving' ? 'Saving...' : state.saveStatus === 'error' ? 'Sync error' : 'Saved'}
                 </span>
                 <span>·</span>
                 <span className="tabular-nums">{state.exercises.length} {state.exercises.length === 1 ? 'exercise' : 'exercises'}</span>
+                {(startedAtLabel || currentTimeLabel) && (
+                  <>
+                    <span>·</span>
+                    <span className="inline-flex items-center gap-1 tabular-nums text-ink-2">
+                      <Clock className="w-3 h-3 text-muted shrink-0" />
+                      {startedAtLabel ? `Started ${startedAtLabel} · ` : ''}
+                      {currentTimeLabel ? `Now ${currentTimeLabel}` : ''}
+                    </span>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -268,7 +284,37 @@ export const ActiveWorkoutPage = () => {
             )}
             <button
               type="button"
+              onClick={() => {
+                if (!restTimer.isRestActive) {
+                  restTimer.startRest();
+                } else if (restTimer.isPaused) {
+                  restTimer.resumeRest();
+                } else {
+                  restTimer.pauseRest();
+                }
+              }}
+              aria-label={
+                restTimer.isRestActive
+                  ? `Rest timer ${formatTimer(restTimer.restRemaining)}${restTimer.isPaused ? ' (paused)' : ''}`
+                  : 'Start rest timer'
+              }
+              title={restTimer.isRestActive ? 'Pause or resume rest timer' : 'Start rest timer'}
+              className={`min-h-[42px] px-3 rounded-lg border flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                restTimer.isRestActive
+                  ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-brand-ink'
+                  : 'bg-surface-2 border-line text-ink-2 hover:text-ink hover:bg-surface-3'
+              }`}
+            >
+              <Timer className={`w-3.5 h-3.5 ${restTimer.isRestActive ? 'text-brand' : 'text-muted'}`} />
+              <span className="tabular-nums font-bold">
+                {restTimer.isRestActive ? formatTimer(restTimer.restRemaining) : 'Rest'}
+              </span>
+            </button>
+            <button
+              type="button"
               onClick={actions.togglePause}
+              aria-label={state.isPaused ? 'Resume workout timer' : 'Pause workout timer'}
+              title={state.isPaused ? 'Resume workout timer' : 'Pause workout timer'}
               className={`min-h-[42px] px-3.5 rounded-lg border flex items-center gap-2 text-xs font-semibold transition-colors cursor-pointer ${
                 state.isPaused
                   ? 'border-[var(--warn-border)] bg-[var(--warn-bg)] text-[var(--warn-ink)]'

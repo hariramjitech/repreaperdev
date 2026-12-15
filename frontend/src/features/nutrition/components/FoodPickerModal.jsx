@@ -149,9 +149,9 @@ export function FoodPickerModal({
                 <input
                   id="food-measure-amount"
                   type="number"
-                  min={measureUnit === 'GRAMS' ? '1' : '0.25'}
+                  min={measureUnit === 'GRAMS' ? '1' : '0.01'}
                   max={measureUnit === 'GRAMS' ? '5000' : '50'}
-                  step={measureUnit === 'GRAMS' ? '5' : '0.25'}
+                  step="any"
                   value={measureAmount}
                   onChange={(e) => {
                     const raw = e.target.value;
@@ -167,7 +167,7 @@ export function FoodPickerModal({
                   }}
                   onBlur={() => {
                     const fallback = measureUnit === 'GRAMS' ? 100 : 1;
-                    const min = measureUnit === 'GRAMS' ? 1 : 0.1;
+                    const min = measureUnit === 'GRAMS' ? 1 : 0.01;
                     if (!measureAmount || Number(measureAmount) < min) {
                       onMeasureAmountChange(fallback);
                     }

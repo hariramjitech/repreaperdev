@@ -174,9 +174,9 @@ export function EditFoodEntryModal({
                   <input
                     id="edit-measure-amount"
                     type="number"
-                    min={activeUnit === 'GRAMS' ? '1' : '0.1'}
+                    min={activeUnit === 'GRAMS' ? '1' : '0.01'}
                     max={activeUnit === 'GRAMS' ? '5000' : '50'}
-                    step={activeUnit === 'GRAMS' ? '5' : '0.25'}
+                    step="any"
                     value={measureAmount}
                     onChange={(e) => {
                       const raw = e.target.value;
@@ -192,7 +192,7 @@ export function EditFoodEntryModal({
                     }}
                     onBlur={() => {
                       const fallback = activeUnit === 'GRAMS' ? portionInfo.baseGrams || 100 : 1;
-                      const min = activeUnit === 'GRAMS' ? 1 : 0.1;
+                      const min = activeUnit === 'GRAMS' ? 1 : 0.01;
                       if (!measureAmount || Number(measureAmount) < min) {
                         setMeasureAmount(fallback);
                       }
