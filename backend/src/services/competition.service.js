@@ -149,7 +149,7 @@ async function getCompetitionById(competitionId, userId) {
 async function createCompetition(organizerId, data) {
   const payload = { ...data };
   if (payload.passcode) {
-    payload.passcode = hashPasscode(payload.passcode);
+    payload.passcode = await hashPasscode(payload.passcode);
   }
   const competition = await CompetitionModel.create({
     ...payload,
@@ -194,7 +194,7 @@ async function joinCompetition(competitionId, userId, passcode) {
   }
 
   if (competition.isPrivate) {
-    if (!verifyPasscode(passcode, competition.passcode)) {
+    if (!(await verifyPasscode(passcode, competition.passcode))) {
       throw ApiError.forbidden('Invalid passcode for this private competition.');
     }
   }

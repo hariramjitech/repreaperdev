@@ -6,6 +6,7 @@ const {
   requireRole,
 } = require('../middleware/auth.middleware');
 const validate = require('../middleware/validate.middleware');
+const { competitionJoinLimiter } = require('../middleware/rateLimit.middleware');
 const { UserRoles } = require('../constants/roles.constants');
 const {
   createCompetitionSchema,
@@ -37,6 +38,7 @@ router.post(
   '/:id/join',
   requireApiAuth,
   authenticateAndSyncUser,
+  competitionJoinLimiter,
   validate(joinCompetitionSchema),
   competitionController.joinCompetition
 );

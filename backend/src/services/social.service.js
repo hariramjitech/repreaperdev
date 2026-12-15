@@ -171,7 +171,7 @@ async function createTeam(userId, data) {
     leaderId: userId,
     memberCount: 1,
     isPrivate: data.isPrivate || false,
-    passcode: data.passcode ? hashPasscode(data.passcode) : null,
+    passcode: data.passcode ? await hashPasscode(data.passcode) : null,
   });
 
   try {
@@ -236,7 +236,7 @@ async function joinTeam(teamId, userId, passcode) {
   if (!team) throw ApiError.notFound('Team not found');
 
   if (team.isPrivate) {
-    if (!verifyPasscode(passcode, team.passcode)) {
+    if (!(await verifyPasscode(passcode, team.passcode))) {
       throw ApiError.forbidden('Invalid team passcode');
     }
   }

@@ -83,13 +83,13 @@ function createRedisRateLimitStore(prefix, windowMs) {
   };
 }
 
-function buildLimiter({ prefix, windowMs = 60 * 1000, max, message, keyGenerator }) {
+function buildLimiter({ prefix, windowMs = 60 * 1000, max, message, keyGenerator, skip }) {
   return rateLimit({
     windowMs,
     max,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
-    skip: () => config.NODE_ENV === 'test',
+    skip: skip || (() => config.NODE_ENV === 'test'),
     keyGenerator,
     validate: { forwardedHeader: false, xForwardedForHeader: false },
     store: config.REDIS_URL ? createRedisRateLimitStore(prefix, windowMs) : undefined,
@@ -132,6 +132,23 @@ const publicSearchLimiter = buildLimiter({
   message: 'Catalog search rate limit exceeded. Please pause before searching again.',
 });
 
+function createCompetitionJoinLimiter(options = {}) {
+  return buildLimiter({
+    prefix: 'comp-join',
+    windowMs: 10 * 60 * 1000,
+    max: 5,
+    keyGenerator: (req) => {
+      const userKey = req.user?._id || req.userId || ipKeyGenerator(req.ip || '127.0.0.1');
+      const competitionKey = req.params?.id || 'unknown';
+      return `${String(userKey)}:${String(competitionKey)}`;
+    },
+    message: 'Too many join attempts for this competition. Please wait 10 minutes and try again.',
+    ...options,
+  });
+}
+
+const competitionJoinLimiter = createCompetitionJoinLimiter();
+
 const apiLimiter = buildLimiter({
   prefix: 'api',
   windowMs: 60 * 1000,
@@ -142,6 +159,8 @@ module.exports = {
   authLimiter,
   workoutSyncLimiter,
   publicSearchLimiter,
+  competitionJoinLimiter,
+  createCompetitionJoinLimiter,
   apiLimiter,
   createRedisRateLimitStore,
 };
